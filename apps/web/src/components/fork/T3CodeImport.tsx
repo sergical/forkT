@@ -99,35 +99,35 @@ function FolderPicker({
     (folderTitle(folder) + " " + folder.path).toLowerCase().includes(query),
   );
   const picked = available.filter((folder) => selected.has(folder.path));
-  async function add() {
+  async function importSelected() {
+    for (const folder of picked) {
+      const projectId = attempts.current.get(folder.path) ?? newProjectId();
+      attempts.current.set(folder.path, projectId);
+      const response = await create({
+        environmentId,
+        input: {
+          projectId,
+          commandId: CommandId.make(`forkt:import-project:${projectId}`),
+          title: folderTitle(folder),
+          workspaceRoot: folder.path,
+          createWorkspaceRootIfMissing: false,
+          defaultModelSelection: null,
+        },
+      });
+      if (response._tag !== "Success") return;
+      select((prev) => {
+        const next = new Set(prev);
+        next.delete(folder.path);
+        return next;
+      });
+    }
+    close();
+  }
+
+  function add() {
     if (busy || !picked.length) return;
     setBusy(true);
-    try {
-      for (const folder of picked) {
-        const projectId = attempts.current.get(folder.path) ?? newProjectId();
-        attempts.current.set(folder.path, projectId);
-        const response = await create({
-          environmentId,
-          input: {
-            projectId,
-            commandId: CommandId.make(`forkt:import-project:${projectId}`),
-            title: folderTitle(folder),
-            workspaceRoot: folder.path,
-            createWorkspaceRootIfMissing: false,
-            defaultModelSelection: null,
-          },
-        });
-        if (response._tag !== "Success") return;
-        select((prev) => {
-          const next = new Set(prev);
-          next.delete(folder.path);
-          return next;
-        });
-      }
-      close();
-    } finally {
-      setBusy(false);
-    }
+    void importSelected().finally(() => setBusy(false));
   }
   return (
     <DialogPopup>
@@ -217,7 +217,7 @@ function FolderPicker({
         <Button variant="outline" disabled={busy} onClick={close}>
           <T>Cancel</T>
         </Button>
-        <Button disabled={busy || !picked.length} onClick={() => void add()}>
+        <Button disabled={busy || !picked.length} onClick={add}>
           {gt("Import selected ({count})", { count: picked.length })}
         </Button>
       </DialogFooter>
