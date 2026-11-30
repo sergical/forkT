@@ -1,6 +1,7 @@
 import "vite-plus/test/config";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- tsdown needs the asset path when it reads this config.
+// @effect-diagnostics nodeBuiltinImport:off -- tsdown resolves package entry points and asset paths while building.
 import * as NodePath from "node:path";
+import * as NodeModule from "node:module";
 import { defineConfig, mergeConfig } from "vite-plus";
 
 import baseConfig from "../../vite.config.ts";
@@ -138,7 +139,15 @@ export default mergeConfig(
           }
         : {}),
       // jsonc-parser's UMD main requires its own files at runtime, which the bundle cannot follow.
-      alias: { "jsonc-parser": "jsonc-parser/lib/esm/main.js" },
+      alias: {
+        "jsonc-parser": "jsonc-parser/lib/esm/main.js",
+        // The single executable resolves the profiler's native binding through CommonJS.
+        ...(packExecutable && {
+          "@sentry/profiling-node": NodeModule.createRequire(import.meta.url).resolve(
+            "@sentry/profiling-node",
+          ),
+        }),
+      },
       deps: {
         // alwaysBundle=false has no opinion; neverBundle must retain transitive native acceleration.
         alwaysBundle: shouldBundleCliDependency,
