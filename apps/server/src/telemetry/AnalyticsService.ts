@@ -1,4 +1,3 @@
-// T3 ingest retains events and deduplicates retries by UUID.
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { isDoNotTrackSet } from "@t3tools/shared/otelEnvironment";
 import type { ClientOs } from "@t3tools/contracts";
@@ -11,6 +10,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
+import { constant } from "effect/Function";
 import * as Option from "effect/Option";
 import * as Random from "effect/Random";
 import * as Ref from "effect/Ref";
@@ -143,15 +143,14 @@ function serverOsFromNodePlatform(platform: string): ClientOs {
 }
 
 /** @public */
-/** @public */
 export const make = Effect.gen(function* () {
   const telemetryConfig = yield* TelemetryEnvConfig;
   const hostEnvironment = yield* HostProcess.Environment;
   const awaitingShellConsent = hostEnvironment.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING === "1";
   if (!telemetryConfig.ingestHost.trim() || !telemetryConfig.ingestKey.trim()) {
     return AnalyticsService.of({
-      record: () => Effect.succeed(false),
-      recordOwners: () => Effect.void,
+      record: constant(Effect.succeed(false)),
+      recordOwners: constant(Effect.void),
       flush: Effect.void,
     });
   }

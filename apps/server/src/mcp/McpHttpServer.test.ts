@@ -2199,6 +2199,7 @@ it.effect("admits an MCP request while the thread's forge lookup has not answere
               servesProject: () =>
                 Deferred.succeed(lookupStarted, undefined).pipe(Effect.andThen(Effect.never)),
             }),
+            Layer.mock(TaskFolders.TaskFolders)({}),
             Layer.mock(GitManager.GitManager)({}),
             Layer.mock(Orchestrator.OrchestratorV2)({}),
             Layer.mock(ProjectionStore.ProjectionStoreV2)({

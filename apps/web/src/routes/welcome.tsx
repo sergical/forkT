@@ -6,6 +6,7 @@ import * as Option from "effect/Option";
 
 import { NoProjectsHero } from "../components/NoProjectsHero";
 import { WelcomePage } from "../components/onboarding/WelcomePage";
+import { useNewThreadHandler } from "../hooks/useHandleNewThread";
 import { useEnvironments, usePrimaryEnvironmentId } from "../state/environments";
 
 const decodeEnvironmentId = Schema.decodeOption(EnvironmentId);
@@ -44,6 +45,7 @@ function WelcomeRouteView() {
   // The root can remount this pending outlet after navigation; do not reopen setup.
   const isWelcomeRoute = useLocation({ select: (location) => location.pathname === "/welcome" });
   const [dismissed, setDismissed] = useState(false);
+  const openNewThread = useNewThreadHandler();
   if (waitingForCatalog) return null;
   if (environmentId === null || !isWelcomeRoute || dismissed) return <NoProjectsHero />;
   return (
@@ -51,9 +53,14 @@ function WelcomeRouteView() {
       key={environmentId}
       environmentId={environmentId}
       reviewProjects={reviewProjects}
-      onDone={async () => {
+      onDone={async (projectRef) => {
         setDismissed(true);
-        // T3 fork lands on its home, where the first message opens the project coordinator.
+        if (reviewProjects && projectRef !== undefined) {
+          await openNewThread(projectRef, { replace: true }).catch(() =>
+            navigate({ to: "/", replace: true }),
+          );
+          return;
+        }
         await navigate({ to: "/", replace: true });
       }}
     />

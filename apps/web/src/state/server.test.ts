@@ -160,6 +160,8 @@ it("clears relay tracing permission when the primary session ends", () => {
   });
 
   registry.set(sessionConfig, null);
+  registry.set(sessionConfig, config([]));
+  expect(registry.get(primaryRelayTracingAllowedAtom)).toBe(false);
   registry.set(sessionConfig, config([], false));
 
   expect(answers).toEqual([true, null, false]);

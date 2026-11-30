@@ -4,7 +4,7 @@ forkT starts with product usage analytics and relay connection tracing off. Cras
 
 ## Product usage events
 
-To send usage events to your own collector, set `T3CODE_TELEMETRY_ENABLED=true`, `FORKT_ANALYTICS_HOST`, and `FORKT_ANALYTICS_KEY` in the server environment. forkT ships without a collector address or project key. Events can include a hashed install ID, project and thread counts, provider, model, duration, and token counts.
+To send usage events to your own collector, set `T3CODE_TELEMETRY_ENABLED=true`, `FORKT_ANALYTICS_HOST`, and `FORKT_ANALYTICS_KEY` in the server environment. On macOS, quit forkT and run `/Applications/forkT.app/Contents/MacOS/forkT` from the terminal where those variables are exported. Opening it from Finder does not import custom collector credentials from your shell. forkT ships without a collector address or project key. Events can include a hashed install ID, project and thread counts, provider, model, duration, and token counts.
 
 ## Relay connection diagnostics
 
