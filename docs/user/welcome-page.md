@@ -3,6 +3,7 @@
 forkT opens the [main coordinator](./t3-fork.md) on first launch. Its Welcome page lists the agents on your computer, recent projects from your Claude Code, Codex, and Pi history, and the T3 Code mobile app.
 
 - Reopen it anytime from **Settings → About → Welcome page → Open**.
+- To import more projects later, open **Settings → Projects → Import projects and their threads**. It scans the environment shown there and opens the full project list; pick another environment in Settings to import from it.
 - Hosted `app.t3.codes` skips this page and prompts you to sign in to T3 Connect and run `t3 connect` on your computer instead.
 
 ## Agents
