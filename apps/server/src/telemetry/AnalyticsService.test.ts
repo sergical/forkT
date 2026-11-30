@@ -121,7 +121,11 @@ const recordTwentyEvents = Effect.gen(function* () {
 const analyticsLayerWith = (
   client: HttpClient.HttpClient,
   policy?: ManagedPolicyDocument,
-  telemetryEnv: { readonly T3CODE_TELEMETRY_ENABLED?: boolean } = {
+  telemetryEnv: {
+    readonly T3CODE_TELEMETRY_ENABLED?: boolean;
+    readonly FORKT_ANALYTICS_HOST?: string | undefined;
+    readonly FORKT_ANALYTICS_KEY?: string | undefined;
+  } = {
     T3CODE_TELEMETRY_ENABLED: true,
   },
 ) =>
@@ -132,9 +136,11 @@ const analyticsLayerWith = (
     Layer.provide(
       ConfigProvider.layer(
         ConfigProvider.fromUnknown({
+          T3CODE_TELEMETRY_HOST: "https://upstream.example.test",
+          T3CODE_TELEMETRY_KEY: "upstream-key",
+          FORKT_ANALYTICS_KEY: "phc_test_key",
+          FORKT_ANALYTICS_HOST: "http://localhost",
           ...telemetryEnv,
-          T3CODE_TELEMETRY_KEY: "phc_test_key",
-          T3CODE_TELEMETRY_HOST: "http://localhost",
         }),
       ),
     ),
@@ -328,14 +334,22 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AnalyticsService
       }),
   );
 
-  it.effect("sends nothing on a CI runner unless the environment opts in", () =>
+  it.effect("sends product analytics only with consent and an explicit collector and key", () =>
     Effect.gen(function* () {
-      const onCi = (telemetryEnv: Parameters<typeof analyticsLayerWith>[2]) =>
-        sendFor(1, respondWithStatus(204), recordTwentyEvents, undefined, telemetryEnv).pipe(
-          Effect.provideService(HostProcess.Environment, { GITHUB_ACTIONS: "true" }),
+      const send = (env: Parameters<typeof analyticsLayerWith>[2]) =>
+        sendFor(1, respondWithStatus(204), recordTwentyEvents, undefined, env).pipe(
+          Effect.provideService(HostProcess.Environment, {}),
         );
-      assert.deepEqual(yield* onCi({}), []);
-      assert.equal((yield* onCi({ T3CODE_TELEMETRY_ENABLED: true })).length, 1);
+      assert.deepEqual(yield* send({}), []);
+      assert.deepEqual(
+        yield* send({ T3CODE_TELEMETRY_ENABLED: true, FORKT_ANALYTICS_HOST: undefined }),
+        [],
+      );
+      assert.deepEqual(
+        yield* send({ T3CODE_TELEMETRY_ENABLED: true, FORKT_ANALYTICS_KEY: undefined }),
+        [],
+      );
+      assert.equal((yield* send({ T3CODE_TELEMETRY_ENABLED: true })).length, 1);
     }),
   );
 
@@ -372,8 +386,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AnalyticsService
       const layerConfig = ConfigProvider.layer(
         ConfigProvider.fromUnknown({
           T3CODE_TELEMETRY_ENABLED: true,
-          T3CODE_TELEMETRY_KEY: "phc_test_key",
-          T3CODE_TELEMETRY_HOST: "http://localhost",
+          FORKT_ANALYTICS_KEY: "phc_test_key",
+          FORKT_ANALYTICS_HOST: "http://localhost",
           T3CODE_TELEMETRY_FLUSH_BATCH_SIZE: 20,
           // A name its user chose; only the family may leave the machine.
           WSL_DISTRO_NAME: "Acme-Client-Secret-Ubuntu",
@@ -479,8 +493,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AnalyticsService
       const layerConfig = ConfigProvider.layer(
         ConfigProvider.fromUnknown({
           T3CODE_TELEMETRY_ENABLED: false,
-          T3CODE_TELEMETRY_KEY: "phc_test_key",
-          T3CODE_TELEMETRY_HOST: "http://localhost",
+          FORKT_ANALYTICS_KEY: "phc_test_key",
+          FORKT_ANALYTICS_HOST: "http://localhost",
         }),
       );
       const layerBatchServer = HttpServer.serve(
