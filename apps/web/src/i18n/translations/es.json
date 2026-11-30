@@ -13277,5 +13277,14 @@
   "9a0d4e2bbb72187d": "Para tomar un bloque, pulsa Espacio o Intro. Muévelo con las flechas, suéltalo con Espacio o Intro y cancela con Escape.",
   "e4ed2fe1630d8098": "{item} está sobre {target}.",
   "b0fd34adb523d69c": "{item} se soltó en {target}.",
-  "f8dbc1bf18416476": "{item} vuelve a su lugar."
+  "f8dbc1bf18416476": "{item} vuelve a su lugar.",
+  "caf4e5b6ebbf7c15": "Buscar carpetas",
+  "1cadab62fc93b02e": "Importar selección ({count})",
+  "516d7b82d1b587a9": "Importar desde T3 Code",
+  "a1abf93b661203c8": "Elige proyectos o árboles de trabajo existentes. forkT abre cada uno como proyecto con los archivos y la rama que ya tienes en el disco. Las conversaciones se quedan en T3 Code.",
+  "f9c6ef990ecc28ee": "Actualiza forkT en este equipo para importar desde T3 Code.",
+  "fccc186b960ae162": "No hay proyectos ni árboles de trabajo nuevos de T3 Code en este equipo.",
+  "97049f2ae858e2ea": "Ninguna carpeta coincide.",
+  "58a56cb3f0905132": "Mostrar más",
+  "a68fb0284a62bc75": "Carpetas de proyectos y árboles de trabajo"
 }

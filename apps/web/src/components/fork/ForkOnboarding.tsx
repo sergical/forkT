@@ -4,6 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { msg, useGT, useMessages } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
+import { T3CodeImport } from "./T3CodeImport";
 import { cn, randomUUID } from "../../lib/utils";
 import {
   DEFAULT_SELECTION_MIN_THREADS,
@@ -477,6 +478,11 @@ export function ForkOnboarding({
             ))}
           </div>
         ) : null}
+        {!isImporting && (
+          <div className="mt-3 self-start">
+            <T3CodeImport key={environmentId} environmentId={environmentId} />
+          </div>
+        )}
         {/* Remounts as the conversation grows, keeping the newest message in view. */}
         <div
           key={`${lines.length}:${typing}:${choices !== null}`}

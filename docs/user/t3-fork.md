@@ -16,4 +16,6 @@ To share new messages from one conversation with Sentry, open its thread menu an
 
 In **Sentry → Explore → Agents**, the LLM call count shows how many provider turns forkT observed. A provider can make several internal requests during one turn. The summary shows the last user input for each turn and groups its assistant updates. To see an initial question, a mid-turn instruction, and progress in their original order, open the chat span and read its input and output messages by their `ordinal` values.
 
-The fork defaults to its own data directory, `~/.t3-fork-lab`. Its memory schema has a separate migration history from upstream T3 Code. An explicit home directory still takes precedence.
+To bring existing work over, choose **Import from T3 Code** during setup or in **Settings → Projects** for the computer that has the files. Select the project folders and worktrees you want. forkT opens those checkouts in place, including uncommitted changes. Removing a checkout on disk affects both apps. Chats, credentials and running tasks stay with T3 Code.
+
+New installations keep data in `~/.forkt`. When your existing profile is in `~/.t3-fork-lab`, forkT keeps using it so worktree paths and launchers continue to work. An explicit home directory still takes precedence.

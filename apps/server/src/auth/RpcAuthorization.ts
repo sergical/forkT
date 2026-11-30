@@ -5,6 +5,7 @@ import {
   containsSecretReference,
   authScopeRequiredResponse,
   AssetCreateUrlInput,
+  AgentSessionScanInput,
   AuthAccessReadScope,
   ServerSettingsPatch,
   ProviderInstanceMutation,
@@ -292,6 +293,7 @@ const requiredScopesForSettingsUpdate = (payload: unknown) => {
 };
 
 const decodeProjectMutation = Schema.decodeUnknownSync(ProjectMutation);
+const decodeAgentSessionScanInput = Schema.decodeUnknownSync(AgentSessionScanInput);
 const decodeAssetCreateUrlInput = Schema.decodeUnknownSync(AssetCreateUrlInput);
 const decodeSecretRequestAnswer = Schema.decodeUnknownSync(SecretRequestAnswerInput);
 
@@ -325,6 +327,12 @@ const requiredScopesForRpcCall = (
   method: string,
   payload: unknown,
 ): ReadonlyArray<AuthEnvironmentScope> => {
+  if (
+    method === WS_METHODS.agentSessionsScan &&
+    decodeAgentSessionScanInput(payload).source === "t3Code"
+  ) {
+    return [AuthOrchestrationOperateScope];
+  }
   if (method === WS_METHODS.serverRetryResourceTelemetry) {
     return [AuthEnvironmentMaintainScope, AuthDiagnosticsReadScope];
   }

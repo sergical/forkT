@@ -1,3 +1,4 @@
+import { defaultForkHome } from "@t3tools/shared/forkHome";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   buildEnvironmentCaptureCommand,
@@ -293,7 +294,7 @@ export const expandHomePath = Effect.fn(function* (input: string) {
 export const resolveBaseDir = Effect.fn(function* (raw: string | undefined) {
   const { join, resolve } = yield* Path.Path;
   if (!raw || raw.trim().length === 0) {
-    return join(yield* HostProcess.HomeDirectory, ".t3-fork-lab");
+    return defaultForkHome(yield* HostProcess.HomeDirectory, join);
   }
   return resolve(yield* expandHomePath(raw.trim()));
 });

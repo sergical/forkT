@@ -20,7 +20,17 @@ export const AgentSessionImportSource = Schema.Struct({
 });
 export type AgentSessionImportSource = typeof AgentSessionImportSource.Type;
 
-export const AgentSessionScanInput = Schema.Struct({});
+export const T3CodeFolder = Schema.Struct({
+  path: TrimmedNonEmptyString,
+  title: TrimmedNonEmptyString,
+  kind: Schema.Literals(["project", "worktree"]),
+  branch: Schema.optional(TrimmedNonEmptyString),
+});
+export type T3CodeFolder = typeof T3CodeFolder.Type;
+
+export const AgentSessionScanInput = Schema.Struct({
+  source: Schema.optional(Schema.Literal("t3Code")),
+});
 export type AgentSessionScanInput = typeof AgentSessionScanInput.Type;
 
 export const AgentSessionProjectGit = Schema.Struct({
@@ -48,6 +58,7 @@ export type AgentSessionProjectCandidate = typeof AgentSessionProjectCandidate.T
 export const AgentSessionScanResult = Schema.Struct({
   candidates: Schema.Array(AgentSessionProjectCandidate),
   scannedAt: IsoDateTime,
+  t3CodeFolders: Schema.optional(Schema.Array(T3CodeFolder)),
   truncated: Schema.optional(Schema.Boolean),
 });
 export type AgentSessionScanResult = typeof AgentSessionScanResult.Type;

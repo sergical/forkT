@@ -3,6 +3,8 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
 
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import * as DesktopConfig from "./DesktopConfig.ts";
@@ -60,6 +62,32 @@ describe("DesktopEnvironment", () => {
     }),
   );
 
+  it.effect("reopens existing forkT data on upgrade and honors an explicit home", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const homeDirectory = yield* fs.makeTempDirectoryScoped();
+      const legacy = path.join(homeDirectory, ".t3-fork-lab");
+      yield* fs.makeDirectory(path.join(legacy, "sync"), { recursive: true });
+      const fresh = path.join(homeDirectory, ".forkt");
+      assert.equal(
+        (yield* makeEnvironment({ homeDirectory })).stateDir,
+        path.join(fresh, "userdata"),
+      );
+      yield* fs.makeDirectory(fresh);
+      yield* fs.makeDirectory(path.join(legacy, "userdata"));
+      assert.equal(
+        (yield* makeEnvironment({ homeDirectory })).stateDir,
+        path.join(legacy, "userdata"),
+      );
+      const custom = path.join(homeDirectory, "custom");
+      assert.equal(
+        (yield* makeEnvironment({ homeDirectory }, { T3CODE_HOME: custom })).stateDir,
+        path.join(custom, "userdata"),
+      );
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
   it.effect("keeps implicit development state separate from production state", () =>
     Effect.gen(function* () {
       const development = yield* makeEnvironment(
@@ -68,8 +96,8 @@ describe("DesktopEnvironment", () => {
       );
       const production = yield* makeEnvironment();
 
-      assert.equal(development.stateDir, "/Users/alice/.t3-fork-lab/dev");
-      assert.equal(production.stateDir, "/Users/alice/.t3-fork-lab/userdata");
+      assert.equal(development.stateDir, "/Users/alice/.forkt/dev");
+      assert.equal(production.stateDir, "/Users/alice/.forkt/userdata");
     }),
   );
 });

@@ -411,6 +411,97 @@ const layerReportingProcessRunner = (
   ).pipe(Layer.provide(ProcessRunner.layer), Layer.provide(NodeServices.layer));
 
 it.layer(NodeServices.layer)("AgentSessionScanner", (it) => {
+  it.effect(
+    "offers existing T3 projects and linked worktrees once and leaves the source intact",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const home = yield* makeTempDir("forkt-import-");
+        const data = path.join(home, ".t3", "userdata");
+        const repo = path.join(home, "store");
+        const checkout = path.join(home, "checkout with spaces");
+        yield* fs.makeDirectory(data, { recursive: true });
+        NodeChildProcess.execFileSync("git", ["init", "-q", repo]);
+        NodeChildProcess.execFileSync("git", [
+          "-C",
+          repo,
+          "-c",
+          "user.name=Test",
+          "-c",
+          "user.email=test@example.org",
+          "-c",
+          "commit.gpgsign=false",
+          "commit",
+          "-qm",
+          "Initial",
+          "--allow-empty",
+        ]);
+        NodeChildProcess.execFileSync("git", [
+          "-C",
+          repo,
+          "worktree",
+          "add",
+          "-q",
+          "-b",
+          "cart",
+          checkout,
+        ]);
+        yield* fs.writeFileString(path.join(checkout, "draft.txt"), "uncommitted");
+        const scan = (importedWorkspaceRoots: string[] = []) =>
+          AgentSessionScanner.AgentSessionScanner.pipe(
+            Effect.flatMap((service) => service.scanT3Code),
+            Effect.provide(
+              layerScannerTest({
+                claudeHomePath: home,
+                codexHomePath: home,
+                importedWorkspaceRoots,
+              }),
+            ),
+            Effect.provideService(HostProcess.HomeDirectory, home),
+          );
+        expect((yield* scan()).t3CodeFolders).toEqual([]);
+        const root = yield* fs.realPath(repo);
+        const worktree = yield* fs.realPath(checkout);
+        for (const v2 of [false, true]) {
+          const file = path.join(data, v2 ? "statev2.sqlite" : "state.sqlite");
+          {
+            using db = new NodeSqlite.DatabaseSync(file);
+            db.exec(
+              "CREATE TABLE projection_projects(project_id TEXT, title TEXT, workspace_root TEXT, deleted_at TEXT, archived_at TEXT)",
+            );
+            db.prepare("INSERT INTO projection_projects VALUES ('p', 'Store', ?, NULL, NULL)").run(
+              repo,
+            );
+            if (v2) {
+              db.exec(
+                "CREATE TABLE orchestration_v2_projection_threads(project_id TEXT, payload_json TEXT, deleted_at TEXT)",
+              );
+              const insert = db.prepare(
+                "INSERT INTO orchestration_v2_projection_threads VALUES ('p', ?, NULL)",
+              );
+              for (const worktreePath of [checkout, checkout, path.join(home, "gone")])
+                insert.run(JSON.stringify({ worktreePath, branch: "old-name" }));
+            } else {
+              db.exec(
+                "CREATE TABLE projection_threads(project_id TEXT, worktree_path TEXT, branch TEXT, deleted_at TEXT)",
+              );
+              db.prepare("INSERT INTO projection_threads VALUES ('p', ?, 'cart', NULL)").run(
+                checkout,
+              );
+            }
+          }
+          const before = yield* fs.readFile(file);
+          expect((yield* scan()).t3CodeFolders).toEqual([
+            { path: root, title: "Store", kind: "project" },
+            { path: worktree, title: "Store", kind: "worktree", branch: "cart" },
+          ]);
+          expect((yield* scan([repo, checkout])).t3CodeFolders).toEqual([]);
+          expect(yield* fs.readFile(file)).toEqual(before);
+        }
+        expect(yield* fs.readFileString(path.join(checkout, "draft.txt"))).toBe("uncommitted");
+      }),
+  );
   describe("scan", () => {
     it.effect("reads Claude project cwds from transcripts, newest first", () =>
       Effect.gen(function* () {

@@ -13289,5 +13289,14 @@
   "9a0d4e2bbb72187d": "Tryck på blanksteg eller Retur för att plocka upp ett block. Flytta det med piltangenterna, släpp det med blanksteg eller Retur och avbryt med Escape.",
   "e4ed2fe1630d8098": "{item} är över {target}.",
   "b0fd34adb523d69c": "{item} släpptes vid {target}.",
-  "f8dbc1bf18416476": "{item} är tillbaka på sin plats."
+  "f8dbc1bf18416476": "{item} är tillbaka på sin plats.",
+  "caf4e5b6ebbf7c15": "Sök mappar",
+  "1cadab62fc93b02e": "Importera markerade ({count})",
+  "516d7b82d1b587a9": "Importera från T3 Code",
+  "a1abf93b661203c8": "Välj befintliga projekt eller arbetsträd. forkT öppnar vart och ett som ett projekt med de filer och den gren som redan finns på disken. Konversationerna stannar i T3 Code.",
+  "f9c6ef990ecc28ee": "Uppdatera forkT på den här datorn för att importera från T3 Code.",
+  "fccc186b960ae162": "Inga nya T3 Code-projekt eller arbetsträd hittades på den här datorn.",
+  "97049f2ae858e2ea": "Inga matchande mappar.",
+  "58a56cb3f0905132": "Visa fler",
+  "a68fb0284a62bc75": "Projektmappar och arbetsträd"
 }

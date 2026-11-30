@@ -13282,5 +13282,14 @@
   "9a0d4e2bbb72187d": "Drücke Leertaste oder Eingabe, um einen Block aufzunehmen. Verschiebe ihn mit den Pfeiltasten, lege ihn mit Leertaste oder Eingabe ab und brich mit Escape ab.",
   "e4ed2fe1630d8098": "{item} ist über {target}.",
   "b0fd34adb523d69c": "{item} bei {target} abgelegt.",
-  "f8dbc1bf18416476": "{item} ist wieder an seinem Platz."
+  "f8dbc1bf18416476": "{item} ist wieder an seinem Platz.",
+  "caf4e5b6ebbf7c15": "Ordner suchen",
+  "1cadab62fc93b02e": "Auswahl importieren ({count})",
+  "516d7b82d1b587a9": "Aus T3 Code importieren",
+  "a1abf93b661203c8": "Wähle vorhandene Projekte oder Worktrees aus. forkT öffnet sie als Projekte mit den Dateien und dem Branch auf diesem Computer. Unterhaltungen bleiben in T3 Code.",
+  "f9c6ef990ecc28ee": "Aktualisiere forkT auf diesem Computer, um aus T3 Code zu importieren.",
+  "fccc186b960ae162": "Auf diesem Computer wurden keine neuen T3-Code-Projekte oder Worktrees gefunden.",
+  "97049f2ae858e2ea": "Keine passenden Ordner.",
+  "58a56cb3f0905132": "Mehr anzeigen",
+  "a68fb0284a62bc75": "Projektordner und Worktrees"
 }

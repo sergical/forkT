@@ -13282,5 +13282,14 @@
   "9a0d4e2bbb72187d": "Para pegar um bloco, pressione Espaço ou Enter. Mova-o com as setas, solte-o com Espaço ou Enter e cancele com Esc.",
   "e4ed2fe1630d8098": "{item} está sobre {target}.",
   "b0fd34adb523d69c": "{item} solto em {target}.",
-  "f8dbc1bf18416476": "{item} voltou ao seu lugar."
+  "f8dbc1bf18416476": "{item} voltou ao seu lugar.",
+  "caf4e5b6ebbf7c15": "Buscar pastas",
+  "1cadab62fc93b02e": "Importar seleção ({count})",
+  "516d7b82d1b587a9": "Importar do T3 Code",
+  "a1abf93b661203c8": "Escolha projetos ou árvores de trabalho existentes. O forkT abre cada um como projeto usando os arquivos e a branch que já estão no disco. As conversas ficam no T3 Code.",
+  "f9c6ef990ecc28ee": "Atualize o forkT neste computador para importar do T3 Code.",
+  "fccc186b960ae162": "Nenhum projeto ou árvore de trabalho nova do T3 Code neste computador.",
+  "97049f2ae858e2ea": "Nenhuma pasta correspondente.",
+  "58a56cb3f0905132": "Mostrar mais",
+  "a68fb0284a62bc75": "Pastas de projetos e árvores de trabalho"
 }

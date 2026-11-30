@@ -13240,5 +13240,14 @@
   "9a0d4e2bbb72187d": "Aby podnieść blok, naciśnij Spację lub Enter. Przesuwaj go strzałkami, upuść Spacją lub Enterem, a anuluj Escape.",
   "e4ed2fe1630d8098": "{item} jest nad {target}.",
   "b0fd34adb523d69c": "Upuszczono {item} na {target}.",
-  "f8dbc1bf18416476": "{item} wrócił na swoje miejsce."
+  "f8dbc1bf18416476": "{item} wrócił na swoje miejsce.",
+  "caf4e5b6ebbf7c15": "Szukaj folderów",
+  "1cadab62fc93b02e": "Importuj wybrane ({count})",
+  "516d7b82d1b587a9": "Importuj z T3 Code",
+  "a1abf93b661203c8": "Wybierz istniejące projekty lub drzewa robocze. forkT otworzy każde z nich jako projekt, korzystając z plików i gałęzi na dysku. Rozmowy pozostaną w T3 Code.",
+  "f9c6ef990ecc28ee": "Zaktualizuj forkT na tym komputerze, aby importować z T3 Code.",
+  "fccc186b960ae162": "Na tym komputerze nie znaleziono nowych projektów ani drzew roboczych T3 Code.",
+  "97049f2ae858e2ea": "Brak pasujących folderów.",
+  "58a56cb3f0905132": "Pokaż więcej",
+  "a68fb0284a62bc75": "Foldery projektów i drzewa robocze"
 }

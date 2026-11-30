@@ -103,6 +103,10 @@
       "types": "./src/otelEnvironment.ts",
       "import": "./src/otelEnvironment.ts"
     },
+    "./forkHome": {
+      "types": "./src/forkHome.ts",
+      "import": "./src/forkHome.ts"
+    },
     "./forkSentry": {
       "types": "./src/forkSentry.ts",
       "import": "./src/forkSentry.ts"

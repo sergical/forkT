@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { LayersIcon } from "lucide-react";
 
+import { T3CodeImport } from "../fork/T3CodeImport";
 import { Button } from "../ui/button";
 import { ProjectActionsSettings } from "./ProjectActionsSettings";
 import { ProjectSettingsPanel } from "./ProjectSettingsPanel";
@@ -42,6 +43,16 @@ export function ProjectsSettings() {
     <div className="flex min-h-0 flex-1 flex-col">
       {environment ? (
         <div className="shrink-0 border-b border-border/60 px-6 py-3">
+          <SettingsRow
+            title={gt("Project folders and worktrees")}
+            description={environment.label}
+            control={
+              <T3CodeImport
+                key={environment.environmentId}
+                environmentId={environment.environmentId}
+              />
+            }
+          />
           <SettingsRow
             title={gt("Import projects and their threads")}
             description={environment.label}

@@ -915,6 +915,37 @@ it.effect("separates host file URLs from readable attachment URLs", () =>
   }),
 );
 
+it.effect(
+  "allows readers to scan provider sessions and requires an operator to import T3 folders",
+  () =>
+    Effect.gen(function* () {
+      const group = WsRpcGroup.omit(
+        ...[...WsRpcGroup.requests.keys()].filter(
+          (
+            tag,
+          ): tag is Exclude<
+            keyof typeof RPC_REQUIRED_SCOPES,
+            typeof WS_METHODS.agentSessionsScan
+          > => tag !== WS_METHODS.agentSessionsScan,
+        ),
+      );
+      const client = yield* RpcTest.makeClient(group).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            group.toLayerHandler(WS_METHODS.agentSessionsScan, () =>
+              Effect.succeed({ candidates: [], scannedAt: "2026-01-01T00:00:00.000Z" }),
+            ),
+            RpcAuthorization.layer([AuthOrchestrationReadScope]),
+          ),
+        ),
+      );
+      yield* client[WS_METHODS.agentSessionsScan]({});
+      expect(
+        yield* client[WS_METHODS.agentSessionsScan]({ source: "t3Code" }).pipe(Effect.flip),
+      ).toMatchObject({ requiredPermission: AuthOrchestrationOperateScope });
+    }),
+);
+
 it.effect("denies manual cleanup before the handler without settings permission", () =>
   Effect.gen(function* () {
     const group = WsRpcGroup.omit(

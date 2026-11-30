@@ -41,6 +41,7 @@ import {
 import { msg, T, useGT, useLocale, useMessages, Var } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 
+import { T3CodeImport } from "../fork/T3CodeImport";
 import { TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "../../appearanceFonts";
 import { MOBILE_APP_URL } from "../../branding";
 import { isElectron } from "../../env";
@@ -304,6 +305,10 @@ export function WelcomePage({
                 onImportSourceEnabled={() => scans[0]?.refresh()}
               />
               <div id={`projects:${environmentId}`}>
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 py-5">
+                  <span className="text-sm font-medium">{gt("Project folders and worktrees")}</span>
+                  <T3CodeImport key={environmentId} environmentId={environmentId} />
+                </div>
                 {scanRequested ? (
                   <ProjectsSection
                     environmentId={environmentId}

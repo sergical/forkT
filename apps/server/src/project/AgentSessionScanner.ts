@@ -46,6 +46,7 @@ import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import { piHome, resolvePiSessionsDir } from "@t3tools/provider-pi/server/usage";
 import * as ServerSettings from "../serverSettings.ts";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
+import { scanT3CodeFolders } from "./T3CodeFolders.ts";
 import { parseGitfileTarget } from "./worktreeContainer.ts";
 import {
   createTranscriptJsonReader,
@@ -251,6 +252,7 @@ export class AgentSessionScanner extends Context.Service<
   AgentSessionScanner,
   {
     readonly scan: Effect.Effect<AgentSessionScanResult, AgentSessionScanError>;
+    readonly scanT3Code: Effect.Effect<AgentSessionScanResult, AgentSessionScanError>;
     readonly recentThreads: (
       workspaceRoot: string,
       completedSources?: ReadonlyArray<AgentSessionImportSource>,
@@ -2516,7 +2518,37 @@ export const make = Effect.gen(function* () {
     completedSources = [],
   ) => Stream.unwrap(prepareRecentThreads(workspaceRoot, completedSources));
 
-  return AgentSessionScanner.of({ scan, recentThreads });
+  const scanT3Code = Effect.gen(function* () {
+    const folders = yield* scanT3CodeFolders(homeDir).pipe(
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+      Effect.provideService(Path.Path, path),
+    );
+    const projects = yield* projectStore
+      .listShells()
+      .pipe(
+        Effect.mapError(
+          (cause) => new AgentSessionScanError({ operation: "read-projects", cause }),
+        ),
+      );
+    const roots = yield* Effect.forEach(
+      projects,
+      (project) =>
+        fileSystem.realPath(project.workspaceRoot).pipe(
+          Effect.orElseSucceed(() => project.workspaceRoot),
+          Effect.map(normalizeProjectPathForComparison),
+        ),
+      { concurrency: 12 },
+    );
+    const existing = new Set(roots);
+    return {
+      candidates: [],
+      scannedAt: DateTime.formatIso(yield* DateTime.now),
+      t3CodeFolders: folders.filter(
+        (folder) => !existing.has(normalizeProjectPathForComparison(folder.path)),
+      ),
+    };
+  });
+  return AgentSessionScanner.of({ scan, recentThreads, scanT3Code });
 });
 
 export const layer = Layer.effect(AgentSessionScanner, make).pipe(
