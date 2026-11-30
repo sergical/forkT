@@ -1230,6 +1230,44 @@ export const make = Effect.gen(function* () {
     return identities;
   });
 
+  const readWorktreeBranch = Effect.fn("AgentSessionScanner.readWorktreeBranch")(function* (
+    resolved: string,
+    gitDir: string,
+  ) {
+    const headPath = path.join(gitDir, "HEAD");
+    const head = (yield* readGitFiles([headPath])).get(headPath) ?? "";
+    let branch = /^ref: refs\/heads\/(.+)$/.exec(trimAsciiWhitespace(head))?.[1] ?? null;
+    // Reftable repositories keep this placeholder in HEAD, so only Git knows the branch.
+    if (branch === ".invalid") {
+      const result = yield* processRunner
+        .run({
+          command: "git",
+          args: ["-C", resolved, "symbolic-ref", "--quiet", "HEAD"],
+          timeout: GIT_FILE_READ_DEADLINE,
+          timeoutBehavior: "timedOutResult",
+          maxOutputBytes: MAX_GIT_FILE_BYTES,
+          outputMode: "truncate",
+        })
+        .pipe(Effect.option);
+      branch =
+        Option.isSome(result) && result.value.code === 0
+          ? (/^refs\/heads\/(.+)$/.exec(trimAsciiWhitespace(result.value.stdout))?.[1] ?? null)
+          : null;
+    }
+    return branch;
+  });
+
+  const readLinkedWorktree = Effect.fn("AgentSessionScanner.readLinkedWorktree")(function* (
+    directory: string,
+  ) {
+    const gitFile = path.join(directory, ".git");
+    const pointer = parseGitfileTarget((yield* readGitFiles([gitFile])).get(gitFile) ?? "");
+    if (!pointer) return null;
+    const gitDir = path.resolve(directory, pointer);
+    if (!(yield* fileSystem.exists(path.join(gitDir, "HEAD")))) return null;
+    return { branch: yield* readWorktreeBranch(directory, gitDir) };
+  });
+
   /** Maps each directory to the project it counts toward: a linked worktree counts toward its main checkout. */
   const resolveDirectoryProjects = Effect.fn("AgentSessionScanner.resolveDirectoryProjects")(
     function* (resolvedDirectories: ReadonlyArray<string>) {
@@ -2264,26 +2302,7 @@ export const make = Effect.gen(function* () {
           : (directoryProjects.get(resolved)?.worktreeGitDir ?? null);
       let worktree: { path: string; branch: string | null } | null = null;
       if (gitDir !== null) {
-        const headPath = path.join(gitDir, "HEAD");
-        const head = (yield* readGitFiles([headPath])).get(headPath) ?? "";
-        let branch = /^ref: refs\/heads\/(.+)$/.exec(trimAsciiWhitespace(head))?.[1] ?? null;
-        // Reftable repositories keep this placeholder in HEAD, so only Git knows the branch.
-        if (branch === ".invalid") {
-          const result = yield* processRunner
-            .run({
-              command: "git",
-              args: ["-C", resolved, "symbolic-ref", "--quiet", "HEAD"],
-              timeout: GIT_FILE_READ_DEADLINE,
-              timeoutBehavior: "timedOutResult",
-              maxOutputBytes: MAX_GIT_FILE_BYTES,
-              outputMode: "truncate",
-            })
-            .pipe(Effect.option);
-          branch =
-            Option.isSome(result) && result.value.code === 0
-              ? (/^refs\/heads\/(.+)$/.exec(trimAsciiWhitespace(result.value.stdout))?.[1] ?? null)
-              : null;
-        }
+        const branch = yield* readWorktreeBranch(resolved, gitDir);
         worktree = { path: resolved, branch };
       }
       worktreesByDirectory.set(resolved, worktree);
@@ -2519,7 +2538,7 @@ export const make = Effect.gen(function* () {
   ) => Stream.unwrap(prepareRecentThreads(workspaceRoot, completedSources));
 
   const scanT3Code = Effect.gen(function* () {
-    const folders = yield* scanT3CodeFolders(homeDir).pipe(
+    const folders = yield* scanT3CodeFolders(homeDir, readLinkedWorktree).pipe(
       Effect.provideService(FileSystem.FileSystem, fileSystem),
       Effect.provideService(Path.Path, path),
     );

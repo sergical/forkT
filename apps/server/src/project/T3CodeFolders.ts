@@ -6,8 +6,7 @@ import { normalizeProjectPathForComparison } from "@t3tools/shared/path";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
-
-import { parseGitfileTarget } from "./worktreeContainer.ts";
+import type { PlatformError } from "effect/PlatformError";
 
 function readFolders(database: string): T3CodeFolder[] {
   const db = new NodeSqlite.DatabaseSync(database, { readOnly: true });
@@ -64,6 +63,9 @@ const scanError = (cause: unknown) =>
 
 export const scanT3CodeFolders = Effect.fn("AgentSessionScanner.scanT3CodeFolders")(function* (
   home: string,
+  readLinkedWorktree: (
+    directory: string,
+  ) => Effect.Effect<{ branch: string | null } | null, PlatformError>,
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -80,13 +82,9 @@ export const scanT3CodeFolders = Effect.fn("AgentSessionScanner.scanT3CodeFolder
         if (!path.isAbsolute(folder.path)) return null;
         const real = yield* fs.realPath(folder.path);
         if ((yield* fs.stat(real)).type !== "Directory") return null;
-        let branch: string | undefined;
-        if (folder.kind === "worktree") {
-          const pointer = parseGitfileTarget(yield* fs.readFileString(path.join(real, ".git")));
-          if (!pointer) return null;
-          const head = (yield* fs.readFileString(path.resolve(real, pointer, "HEAD"))).trim();
-          if (head.startsWith("ref: refs/heads/")) branch = head.slice("ref: refs/heads/".length);
-        }
+        const worktree = folder.kind === "worktree" ? yield* readLinkedWorktree(real) : null;
+        if (folder.kind === "worktree" && !worktree) return null;
+        const branch = worktree?.branch;
         return {
           key: normalizeProjectPathForComparison(real),
           folder: { ...folder, path: real, ...(branch ? { branch } : {}) },

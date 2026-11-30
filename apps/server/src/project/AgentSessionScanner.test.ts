@@ -422,7 +422,12 @@ it.layer(NodeServices.layer)("AgentSessionScanner", (it) => {
         const repo = path.join(home, "store");
         const checkout = path.join(home, "checkout with spaces");
         yield* fs.makeDirectory(data, { recursive: true });
-        NodeChildProcess.execFileSync("git", ["init", "-q", repo]);
+        NodeChildProcess.execFileSync("git", [
+          "init",
+          "-q",
+          ...(reftableSupported ? ["--ref-format=reftable"] : []),
+          repo,
+        ]);
         NodeChildProcess.execFileSync("git", [
           "-C",
           repo,
