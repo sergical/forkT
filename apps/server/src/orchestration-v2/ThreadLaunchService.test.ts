@@ -1,6 +1,7 @@
 import { McpSchema, McpServer } from "effect/ai";
 import * as McpHttpServer from "../mcp/McpHttpServer.ts";
 import * as Invocation from "../mcp/McpInvocationContext.ts";
+import * as HandoffTestkit from "../peer/handoff/ThreadHandoff.testkit.ts";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import * as PeerLinks from "../peer/PeerLinks.ts";
 import * as PeerLinkRequests from "../peer/PeerLinkRequests.ts";
@@ -3894,6 +3895,7 @@ it.live.each(["member repositories", "single repository"])(
             Layer.mock(PeerForwarding.PeerForwarding)({}),
             Layer.mock(PeerLinks.PeerLinks)({}),
             Layer.mock(PeerLinkRequests.PeerLinkRequests)({}),
+            HandoffTestkit.layerUnused,
             Layer.mock(SecretRequests.SecretRequests)({}),
             Layer.mock(ScheduledTasks.ScheduledTaskService)({}),
             Layer.mock(RemoteDelegation.RemoteDelegation)({}),
