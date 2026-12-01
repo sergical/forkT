@@ -109,6 +109,7 @@ it("waits on thread navigation shortcuts while a confirmation dialog is open", a
   using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
+    boringSidebarEnabled: false,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
   });
   await page.viewport(1400, 900);
@@ -130,7 +131,7 @@ it("waits on thread navigation shortcuts while a confirmation dialog is open", a
 
   const events: KeyboardEvent[] = [];
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === "]" || event.key === "}" || event.key === "1") {
+    if (event.key === "]" || event.key === "}" || event.key === "3") {
       events.push(event);
     }
   };
@@ -148,7 +149,7 @@ it("waits on thread navigation shortcuts while a confirmation dialog is open", a
 
   document.body.append(dialog);
   await userEvent.click(page.getByRole("button", { name: "Cancel" }));
-  await userEvent.keyboard("{Control>}1{/Control}");
+  await userEvent.keyboard("{Control>}3{/Control}");
   expect(router.history.location.pathname).toBe(secondPath);
   expect(events.at(-1)?.defaultPrevented).toBe(true);
 });

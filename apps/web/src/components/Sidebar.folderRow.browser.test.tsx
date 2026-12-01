@@ -45,6 +45,7 @@ it("offers snooze on an active thread row inside a boring sidebar folder", async
   const router = getRouter(createMemoryHistory({ initialEntries: ["/"] }));
   await router.load();
   await using _app = await render(<AppRoot router={router} />, { router: false });
+  await userEvent.click(page.getByRole("button", { name: "Show threads", exact: true }));
   const row = page.getByTestId("sidebar-row-folder").filter({ hasText: thread.title });
   await expect.element(row.getByRole("button", { name: "Settle thread" })).toBeInTheDocument();
   await expect.element(row.getByRole("button", { name: "Snooze thread" })).toBeInTheDocument();
