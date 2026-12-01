@@ -663,15 +663,36 @@
         opacity: 0.8;
       }
 
-      #boot-error-report {
-        display: flex;
-        align-items: center;
-        gap: 16px;
+      #boot-feedback:not([hidden]) {
+        display: grid;
+        gap: 8px;
       }
 
-      #boot-error-report button {
-        height: 28px;
-        padding: 0 10px;
+      #boot-feedback textarea {
+        box-sizing: border-box;
+        width: 100%;
+        padding: 8px;
+        border: 1px solid var(--boot-error-line);
+        border-radius: 6px;
+        color: inherit;
+        background: var(--boot-error-bg);
+        font: inherit;
+        resize: vertical;
+      }
+
+      #boot-error button:disabled {
+        opacity: 0.6;
+        cursor: default;
+      }
+
+      #boot-error .boot-feedback-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      #boot-error [role="status"]:empty {
+        display: none;
       }
 
       .boot-error-sr {

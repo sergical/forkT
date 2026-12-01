@@ -1,9 +1,9 @@
 import type { DesktopBridge, DesktopUpdateState } from "@t3tools/contracts";
 
 import { FORK_REPOSITORY_URL } from "../branding.logic";
+import { sendStartupFeedback } from "./startupFeedback";
 
 const FALLBACK_TRIAGE_COMMAND = "npx t3 triage";
-const ISSUE_URL = `${FORK_REPOSITORY_URL}/issues/new`;
 const LAST_FAILURE_KEY = "t3code:boot-failed-at";
 const REPEAT_FAILURE_MS = 5 * 60_000;
 const MAX_CAUSES = 3;
@@ -167,7 +167,8 @@ function element<K extends keyof HTMLElementTagNameMap>(
   props: Partial<HTMLElementTagNameMap[K]> = {},
   children: ReadonlyArray<Node | string> = [],
 ) {
-  const node = Object.assign(document.createElement(tag), props);
+  const node = document.createElement(tag);
+  Object.assign(node, props);
   node.append(...children);
   return node;
 }
@@ -256,6 +257,85 @@ function mountUpdateButton(
   } catch (error) {
     console.warn("Could not read the desktop update state.", error);
   }
+}
+
+function startupReportForm(environment: BootErrorEnvironment, details: string) {
+  const open = element("button", { type: "button", textContent: "Report a bug" });
+  const description = element("textarea", {
+    id: "boot-report-description",
+    required: true,
+    maxLength: 2000,
+    rows: 4,
+  });
+  const includeDetails = element("input", { type: "checkbox" });
+  const send = element("button", { type: "submit", textContent: "Send report" });
+  const cancel = element("button", { type: "button", textContent: "Cancel" });
+  const status = element("p", { role: "status", tabIndex: -1 });
+  const form = element("form", { hidden: true, id: "boot-feedback" });
+  form.append(
+    element("label", { htmlFor: description.id, textContent: "What happened?" }),
+    description,
+    element("label", {}, [includeDetails, " Include the error details shown above"]),
+    element("p", {
+      textContent: `Your report goes privately to the forkT team through Sentry. It includes your description and forkT version (${environment.version}, ${environment.surface}).`,
+    }),
+    element("div", { className: "boot-feedback-actions" }, [send, cancel]),
+  );
+
+  let previous: { message: string; eventId: string } | undefined;
+  open.addEventListener("click", () => {
+    open.hidden = true;
+    form.hidden = false;
+    description.focus();
+  });
+  cancel.addEventListener("click", () => {
+    form.reset();
+    description.setCustomValidity("");
+    previous = undefined;
+    status.textContent = "";
+    form.hidden = true;
+    open.hidden = false;
+    open.focus();
+  });
+  description.addEventListener("input", () => description.setCustomValidity(""));
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (send.disabled) return;
+    const draft = description.value.trim();
+    if (!draft) {
+      description.setCustomValidity("Describe what happened.");
+      description.reportValidity();
+      return;
+    }
+    send.disabled = cancel.disabled = includeDetails.disabled = description.disabled = true;
+    status.textContent = "Sending…";
+    try {
+      const message = includeDetails.checked ? `${draft}\n\n${details}` : draft;
+      if (previous?.message !== message) {
+        const bytes = crypto.getRandomValues(new Uint8Array(16));
+        bytes[6] = (bytes[6]! & 0x0f) | 0x40;
+        bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+        previous = {
+          message,
+          eventId: Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(""),
+        };
+      }
+      await sendStartupFeedback({
+        ...previous,
+        version: environment.version,
+        surface: environment.surface,
+      });
+      form.reset();
+      form.hidden = true;
+      status.textContent = "Report sent.";
+      status.focus();
+    } catch {
+      status.textContent = "Couldn’t send the report. Your draft is still here.";
+    } finally {
+      send.disabled = cancel.disabled = includeDetails.disabled = description.disabled = false;
+    }
+  });
+  return { open, form, status };
 }
 
 export function showBootError(error: unknown) {
@@ -351,12 +431,7 @@ export function showBootError(error: unknown) {
     ),
   );
 
-  const issue = new URL(ISSUE_URL);
-  issue.searchParams.set("template", "bug_report.yml");
-  issue.searchParams.set("title", "forkT failed to start");
-  issue.searchParams.set("area", "apps/web");
-  issue.searchParams.set("version", `${environment.version} (${environment.channel})`);
-  issue.searchParams.set("environment", `${environment.surface}, ${environment.platform}`);
+  const feedback = startupReportForm(environment, report);
   const link = (href: string, textContent: string) =>
     element("a", { href, textContent, target: "_blank", rel: "noreferrer" });
 
@@ -375,10 +450,9 @@ export function showBootError(error: unknown) {
       element("p", {
         textContent: "Details may include local file paths and names. Check before sharing.",
       }),
-      element("div", { id: "boot-error-report" }, [
-        copyDetails,
-        link(issue.href, "File a bug report on GitHub"),
-      ]),
+      element("div", { className: "boot-feedback-actions" }, [feedback.open, copyDetails]),
+      feedback.form,
+      feedback.status,
     ]),
   ]);
 

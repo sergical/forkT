@@ -31,6 +31,7 @@ it("initializes React refresh before a shared UI chunk runs in bundled dev", asy
       "src/bootstrap.ts",
       "src/branding.logic.ts",
       "src/lib/bootError.ts",
+      "src/lib/startupFeedback.ts",
       "src/lib/chunkReloadGuard.ts",
     ]) {
       await NodeFSP.copyFile(new URL(`../${file}`, import.meta.url), NodePath.join(root, file));
@@ -51,7 +52,12 @@ export const startup = Promise.resolve().then(() => globalThis.onStarted(Shared(
       publicDir: NodeURL.fileURLToPath(new URL("../public", import.meta.url)),
       logLevel: "silent",
       resolve: {
-        alias: { react: NodePath.dirname(NodeURL.fileURLToPath(import.meta.resolve("react"))) },
+        alias: {
+          react: NodePath.dirname(NodeURL.fileURLToPath(import.meta.resolve("react"))),
+          "@t3tools/shared/forkSentry": NodeURL.fileURLToPath(
+            import.meta.resolve("@t3tools/shared/forkSentry"),
+          ),
+        },
       },
       experimental: { bundledDev: true },
       plugins: [

@@ -12,6 +12,10 @@ To send usage events to your own collector, set `T3CODE_TELEMETRY_ENABLED=true`,
 
 Set `DO_NOT_TRACK=1` or `T3CODE_TELEMETRY_ENABLED=false` to disable server usage reporting and relay tracing. Administrators can enforce this with [managed policy](./managed-policy.md#other-capabilities). Restart the desktop app or server after changing its environment.
 
+## Report a startup problem
+
+If forkT fails to start on desktop or web, open **More options if it keeps failing → Report a bug**. **Send report** sends your description, app version, and whether you used desktop or web privately to the forkT team through Sentry. You can also include the error details shown on screen. These can contain local file paths. Sending a report works with usage analytics and automatic crash reporting off.
+
 ## Agent feedback
 
 Optional tool for agents to report T3 Code bugs or missing capabilities. Configure in **Settings → Labs → Agent feedback**:
