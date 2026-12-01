@@ -3,14 +3,17 @@ import type { SearchMiddleware } from "@tanstack/react-router";
 import { validateSettingsScopeSearch, type SettingsScopeSearch } from "./settingsScope";
 
 export function validateSettingsRouteSearch(raw: Record<string, unknown>) {
-  return validateSettingsScopeSearch(
+  const scope = validateSettingsScopeSearch(raw);
+  if (
     typeof raw.environmentId === "string" &&
-      raw.memory === undefined &&
-      raw.machine === undefined &&
-      raw.project === undefined
-      ? { ...raw, machine: raw.environmentId }
-      : raw,
-  );
+    raw.environmentId.trim().length > 0 &&
+    raw.memory === undefined &&
+    scope.machine === undefined &&
+    scope.project === undefined
+  ) {
+    return { ...scope, machine: raw.environmentId };
+  }
+  return scope;
 }
 
 const SCOPE_KEYS = [
