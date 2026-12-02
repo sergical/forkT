@@ -3751,8 +3751,8 @@ it.effect(
   },
 );
 
-it.live.each(["member repositories", "single repository"])(
-  "delegates worktrees and links worker pull requests in a project with %s",
+it.live.each(["member repositories", "single repository", "no repositories"])(
+  "delegates workers in the project workspace with %s",
   (layout) => {
     const layerGit = GitVcsDriver.layer.pipe(
       Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "delegate-shop-" })),
@@ -3771,7 +3771,7 @@ it.live.each(["member repositories", "single repository"])(
           .pipe(Effect.map((r) => r.stdout.trim()));
       const forgeRoot = yield* fs.makeTempDirectoryScoped({ prefix: "delegate-forge-" });
       const member = (name: string) => ({ path: path.join(shop, name) });
-      for (const name of ["api", "web"]) {
+      for (const name of layout === "no repositories" ? [] : ["api", "web"]) {
         const { path: folder } = member(name);
         yield* fs.makeDirectory(folder);
         yield* run(folder, "init", "-b", "main");
@@ -3795,6 +3795,10 @@ it.live.each(["member repositories", "single repository"])(
       const single = layout === "single repository";
       const workspaceRoot = single ? member("api").path : shop;
       const state = { workspaceRoot, trackedFolders: [], thread: null };
+      yield* fs.writeFileString(
+        path.join(workspaceRoot, "t3.json"),
+        JSON.stringify({ defaultThreadEnvMode: "worktree" }),
+      );
       const harness = makeHarness({
         workspaceRoot,
         isGitRepository: () => Effect.succeed(single),
@@ -3915,7 +3919,7 @@ it.live.each(["member repositories", "single repository"])(
         const parent = yield* launches.launch(
           launchInput({
             command: "shop:parent",
-            thread: "shop:parent",
+            thread: `fork:project:${projectId}:1`,
             message: "Coordinate pricing",
           }),
         );
@@ -3947,16 +3951,30 @@ it.live.each(["member repositories", "single repository"])(
               issuedAt: 1,
             }),
           );
+        if (layout === "no repositories") {
+          const result = yield* call(parent.threadId, "delegate_task", {
+            task: "Write the first draft",
+          });
+          assert.isNotTrue(result.isError, JSON.stringify(result.content));
+          const child = (yield* decodeDelegatedTask(result.structuredContent)).childThreadId!;
+          const projection = yield* threads.getThreadProjection(child);
+          assert.isUndefined(projection.runs[0]?.workspacePreparation);
+          assert.isNull(projection.thread.worktreePath);
+          return;
+        }
         for (const names of single ? [["api"]] : [["api"], ["web"], ["api", "web"]]) {
           const input = {
             task: "Implement pricing",
-            isolation: "worktree",
             ...(single ? {} : { repositories: names.map(member) }),
             clientRequestId: names.join("-"),
           };
           const result = yield* call(parent.threadId, "delegate_task", input);
           assert.isNotTrue(result.isError, JSON.stringify(result.content));
           const child = (yield* decodeDelegatedTask(result.structuredContent)).childThreadId!;
+          assert.equal(
+            (yield* threads.getThreadProjection(child)).runs[0]?.workspacePreparation?.type,
+            "worktree",
+          );
           const { thread } = yield* preparationSettled(child);
           assert.isNotNull(thread.worktreePath);
           const folder = yield* taskFolders.find(thread.worktreePath!);
@@ -4050,6 +4068,27 @@ it.live.each(["member repositories", "single repository"])(
             assert.isTrue(refused.isError);
             assert.include(JSON.stringify(refused.content), "is no longer a worktree");
           }
+          if (single) {
+            const settings = yield* ServerSettings.ServerSettingsService;
+            const shared = yield* call(parent.threadId, "delegate_task", {
+              task: "Review the uncommitted edit",
+              isolation: "shared",
+              clientRequestId: "review-local",
+            });
+            assert.isNotTrue(shared.isError, JSON.stringify(shared.content));
+            const review = (yield* decodeDelegatedTask(shared.structuredContent)).childThreadId!;
+            assert.isNull((yield* threads.getThreadProjection(review)).thread.worktreePath);
+            yield* settings.updateSettings({
+              projectSettingsOverrides: { [projectId]: { defaultThreadEnvMode: "local" } },
+            });
+            const local = yield* call(parent.threadId, "delegate_task", {
+              task: "Review this checkout",
+              clientRequestId: "default-local",
+            });
+            assert.isNotTrue(local.isError, JSON.stringify(local.content));
+            const localChild = (yield* decodeDelegatedTask(local.structuredContent)).childThreadId!;
+            assert.isNull((yield* threads.getThreadProjection(localChild)).thread.worktreePath);
+          }
           assert.deepInclude(
             (yield* call(parent.threadId, "delegate_task", input)).structuredContent,
             { childThreadId: child },
@@ -4064,13 +4103,11 @@ it.live.each(["member repositories", "single repository"])(
         assert.include(JSON.stringify(invalid.content), "invalid_request");
         const shared = yield* call(parent.threadId, "delegate_task", {
           task: "Invalid",
+          isolation: "shared",
           repositories: [member("api")],
         });
         assert.isTrue(shared.isError);
-        assert.lengthOf(
-          (yield* threads.getThreadProjection(parent.threadId)).subagents,
-          single ? 1 : 3,
-        );
+        assert.lengthOf((yield* threads.getThreadProjection(parent.threadId)).subagents, 3);
       }).pipe(Effect.provide(layer));
     }).pipe(Effect.provide(layerGit), Effect.scoped);
   },

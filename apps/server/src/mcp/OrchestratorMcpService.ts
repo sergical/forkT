@@ -97,8 +97,10 @@ import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
+import type * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import type * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -134,6 +136,7 @@ import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { isSnoozed } from "../orchestration-v2/ThreadSettlementService.ts";
 import { userFacingDispatchErrorMessage } from "../orchestration-v2/UserFacingErrors.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import * as T3ProjectFileLoader from "../project/T3ProjectFileLoader.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -1435,6 +1438,7 @@ const make = Effect.gen(function* () {
   const providerAdapters = yield* ProviderAdapterRegistry.ProviderAdapterRegistryV2;
   const scheduledTasks = yield* ScheduledTaskService.ScheduledTaskService;
   const projects = yield* ProjectService.ProjectService;
+  const projectFiles = yield* T3ProjectFileLoader.T3ProjectFileLoader;
   const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
   const gitDriver = yield* GitVcsDriver.GitVcsDriver;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
@@ -1453,6 +1457,20 @@ const make = Effect.gen(function* () {
         }),
       ),
     );
+
+  const projectUsesWorktree = Effect.fn("OrchestratorMcpService.projectUsesWorktree")(function* (
+    projectId: ProjectId,
+  ) {
+    const project = yield* requireProject(projectId);
+    const settings = yield* serverSettings.getSettings.pipe(
+      Effect.mapError(() => failure("orchestration_error", "Unable to read server settings.")),
+    );
+    const file = yield* projectFiles.load(project.workspaceRoot);
+    return (
+      resolveProjectSettings(settings, projectId, project, Option.getOrNull(file)).settings
+        .defaultThreadEnvMode === "worktree"
+    );
+  });
 
   const projectDefaultModelSelection = Effect.fn(
     "OrchestratorMcpService.projectDefaultModelSelection",
@@ -3194,11 +3212,13 @@ const make = Effect.gen(function* () {
       let workspaceStrategy:
         | Extract<OrchestrationV2ThreadLaunchWorkspaceStrategy, { type: "worktree" }>
         | undefined;
-      if (
-        input.isolation === "worktree" &&
+      const useWorktree =
         !isRetryOfAcceptedDelegation &&
-        (yield* threadLaunch.isNonGitProject(parent.thread.projectId))
-      ) {
+        (input.isolation === undefined
+          ? forkCoordinatorProjectId(parent.thread.id) === parent.thread.projectId &&
+            (yield* projectUsesWorktree(parent.thread.projectId))
+          : input.isolation === "worktree");
+      if (useWorktree && (yield* threadLaunch.isNonGitProject(parent.thread.projectId))) {
         const repositories = yield* threadLaunch
           .childWorktreeRepositories({
             projectId: parent.thread.projectId,
@@ -3214,12 +3234,18 @@ const make = Effect.gen(function* () {
           );
         // A plain project folder has no commit of its own: each repository starts from the
         // parent's branch where it has it, and `HEAD` leaves it on its default branch.
-        workspaceStrategy = {
-          type: "worktree",
-          baseRef: parent.thread.branch ?? "HEAD",
-          ...(repositories === undefined ? {} : { repositories }),
-        };
-      } else if (input.isolation === "worktree" && !isRetryOfAcceptedDelegation) {
+        if (
+          repositories !== null ||
+          input.isolation === "worktree" ||
+          input.repositories !== undefined
+        ) {
+          workspaceStrategy = {
+            type: "worktree",
+            baseRef: parent.thread.branch ?? "HEAD",
+            ...(repositories == null ? {} : { repositories }),
+          };
+        }
+      } else if (useWorktree) {
         const project = yield* requireProject(parent.thread.projectId);
         const base = yield* gitDriver
           .resolveCommit({
@@ -4281,6 +4307,8 @@ export const layer: Layer.Layer<
   OrchestratorMcpService,
   never,
   | SecureRandom.SecureRandom
+  | FileSystem.FileSystem
+  | Path.Path
   | ThreadManagementService.ThreadManagementService
   | ThreadLaunchService.ThreadLaunchService
   | GitVcsDriver.GitVcsDriver
@@ -4291,4 +4319,4 @@ export const layer: Layer.Layer<
   | SecretRequests.SecretRequests
   | ServerSettings.ServerSettingsService
   | RemoteDelegation.RemoteDelegation
-> = Layer.effect(OrchestratorMcpService, make);
+> = Layer.effect(OrchestratorMcpService, make).pipe(Layer.provide(T3ProjectFileLoader.layer));

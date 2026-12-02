@@ -189,7 +189,7 @@ export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
   isolation: Schema.optional(
     Schema.Literals(["shared", "worktree"]).annotate({
       description:
-        "'shared' (default): parent checkout. 'worktree': new prepared checkout from the parent commit, for a separate checkout or PR per child. Uncommitted edits stay out.",
+        "'shared': parent checkout including edits. 'worktree': checkout of the parent commit. Same-project coordinator tasks default to project Workspace; others share.",
     }),
   ),
   repositories: Schema.optional(

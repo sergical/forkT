@@ -8,6 +8,8 @@ In the sidebar’s folder view, each project coordinator stays at the top of its
 
 Use **Dream about this project** after some work has finished. It starts a separate review of up to 40 recent messages and a saved memory index, using the project coordinator's model. The review proposes lessons in plan mode. It does not accept memories or change code. Inspect the proposals and tell your coordinator which supported lessons to save. Stop a review with the normal thread controls. Repeated requests reuse an active review or an unchanged snapshot.
 
+Your project coordinator uses the project’s **Workspace** setting when it hands work to a worker. Choose **New worktree** for a separate checkout or **Current checkout** to share the coordinator’s working files. In a project with several repositories, forkT prepares the selected repositories. A plain folder with no repositories stays shared. You can override the setting for one task, for example by asking a reviewer to use the current checkout to see your uncommitted edits.
+
 The [delegation guide](t3-fork-model-routing.md) explains how coordinators choose an account and model for child tasks.
 
 Answer questions, review plans, and approve or decline requests in **Inbox**. The sidebar shows the number of decisions waiting. Each item links to the thread that asked, and Back returns to your place in the queue. A recorded answer clears the item unless the agent asks for another decision. When the agent that asked marks one option as its recommendation, Inbox labels it **Recommended** and starts with it selected; nothing is sent until you press Send. Memory and coordinator state live on the project's environment; they are not synchronized between machines.
