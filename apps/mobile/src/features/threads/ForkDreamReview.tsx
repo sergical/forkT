@@ -138,18 +138,24 @@ function DreamSuggestion({
     <View className="gap-3 rounded-2xl border border-border bg-card-alt p-4">
       {suggestion.original && (
         <MemoryWording
-          label={gt("Original · revision {revision}", { revision: suggestion.expectedRevision })}
+          label={
+            suggestion.action === "retire"
+              ? gt("Proposed for archive")
+              : gt("Original · revision {revision}", { revision: suggestion.expectedRevision })
+          }
           wording={suggestion.original}
         />
       )}
-      <MemoryWording
-        label={
-          suggestion.action === "new"
-            ? gt("Proposed new memory")
-            : gt("Proposed revision {revision}", { revision: suggestion.expectedRevision + 1 })
-        }
-        wording={suggestion.proposed}
-      />
+      {suggestion.action !== "retire" && (
+        <MemoryWording
+          label={
+            suggestion.action === "new"
+              ? gt("Proposed new memory")
+              : gt("Proposed revision {revision}", { revision: suggestion.expectedRevision + 1 })
+          }
+          wording={suggestion.proposed}
+        />
+      )}
       <AppText selectable className="text-foreground-muted">
         {suggestion.reason}
       </AppText>
@@ -179,7 +185,9 @@ function DreamSuggestion({
       ))}
       {status !== "pending" && (
         <AppText accessibilityLiveRegion="polite" className="font-t3-medium">
-          {m(dreamDecisions[status])}
+          {suggestion.action === "retire" && status === "saved"
+            ? gt("Archived")
+            : m(dreamDecisions[status])}
         </AppText>
       )}
       {error && <AppText accessibilityRole="alert">{error}</AppText>}
@@ -188,7 +196,11 @@ function DreamSuggestion({
           {status === "pending" && (
             <Button
               tone="primary"
-              label={gt("Save", { $context: "verb, confirm button" })}
+              label={
+                suggestion.action === "retire"
+                  ? gt("Archive")
+                  : gt("Save", { $context: "verb, confirm button" })
+              }
               disabled={!canDecide || busy}
               onPress={() => void choose("save")}
             />

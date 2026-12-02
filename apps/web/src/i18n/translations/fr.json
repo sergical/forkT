@@ -13337,7 +13337,6 @@
   "e5096c7976a98844": "Copie de {label}",
   "cffe50b67bd844b7": "{n, plural, one {{tokens} token n’a pas de prix connu} other {{tokens} tokens n’ont pas de prix connu}}",
   "1f72a25fddc7ab59": "{share} du coût · {tokens} {n, plural, one {token} other {tokens}}",
-  "38705c4188d2be27": "Questions par type",
   "a71b4e5963ed76b1": "{total, plural, one {code supprimé, {shown} ligne de diff affichée sur {total}} other {code supprimé, {shown} lignes de diff affichées sur {total}}}",
   "64d9fbe4f194dd7b": "{total, plural, one {{shown} ligne de diff affichée sur {total}} other {{shown} lignes de diff affichées sur {total}}}",
   "c28218a21b0c1bc4": "Demande à Grok Build l’utilisation de votre compte, avec la clé d’API fournie à T3 Code.",
@@ -13356,5 +13355,9 @@
   "987dc6b9898eff50": "Exécution du workflow",
   "cc33fdbe7deb587e": "Sélectionnez d’abord une exécution",
   "e3588d60727537d6": "Impossible de déplacer le message en file d’attente vers le stash",
-  "4cc9772e657ae667": "Le message est toujours en file d’attente."
+  "4cc9772e657ae667": "Le message est toujours en file d’attente.",
+  "a6ebe32aefd6362b": "Archivage proposé",
+  "90585f4150afc7b3": "Archivé",
+  "9dc5a39aa71e6fec": "Restaurer la mémoire",
+  "1105db011b10183e": "Enregistrer la mémoire"
 }

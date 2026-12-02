@@ -47,6 +47,7 @@ export class ForkMemoryService extends Context.Service<
     ) => Effect.Effect<boolean, ForkMemoryError>;
     readonly dreamMemories: (
       projectId: ProjectId,
+      sources: ReadonlyArray<{ readonly text: string }>,
     ) => Effect.Effect<
       ReadonlyArray<Pick<ForkMemory, "id" | "kind" | "revision" | "title" | "body">>,
       ForkMemoryError
@@ -76,6 +77,9 @@ const BriefReferences = Schema.fromJsonString(
       revision: ForkMemory.fields.revision,
     }),
   ),
+);
+const encodeMemoryIds = Schema.encodeEffect(
+  Schema.fromJsonString(Schema.Array(ForkMemory.fields.id)),
 );
 const encodeReferences = Schema.encodeEffect(BriefReferences);
 const decodeBriefRows = Schema.decodeUnknownEffect(
@@ -151,13 +155,13 @@ const make = Effect.gen(function* () {
       match === ""
         ? sql`
           SELECT payload_json AS payload, revision FROM fork_memories
-          WHERE scope = ${scope} AND payload_json IS NOT NULL
+          WHERE scope = ${scope} AND payload_json IS NOT NULL AND json_extract(payload_json, '$.archived') IS NOT 1
           ORDER BY json_extract(payload_json, '$.updatedAt') DESC, memory_id LIMIT 100
         `
         : sql`
           SELECT m.payload_json AS payload, m.revision FROM fork_memory_search s
           JOIN fork_memories m ON m.scope = s.scope AND m.memory_id = s.memory_id
-          WHERE fork_memory_search MATCH ${match} AND s.scope = ${scope} AND m.payload_json IS NOT NULL
+          WHERE fork_memory_search MATCH ${match} AND s.scope = ${scope} AND m.payload_json IS NOT NULL AND json_extract(m.payload_json, '$.archived') IS NOT 1
           ORDER BY rank, m.memory_id LIMIT 20
         `
     ).pipe(Effect.flatMap(decodeRows));
@@ -216,6 +220,7 @@ const make = Effect.gen(function* () {
         ? []
         : [
             {
+              ...(row.payload.archived && { archived: true }),
               projectId: row.payload.projectId,
               id: row.payload.id,
               kind: row.payload.kind,
@@ -283,7 +288,7 @@ const make = Effect.gen(function* () {
         SELECT r.payload_json AS payload, r.revision FROM fork_memory_revisions r
         JOIN fork_memories m ON m.scope = r.scope AND m.memory_id = r.memory_id
         WHERE r.scope = ${scopeOf(ref.projectId)} AND r.memory_id = ${ref.id}
-          AND r.revision = ${ref.revision} AND m.payload_json IS NOT NULL
+          AND r.revision = ${ref.revision} AND m.payload_json IS NOT NULL AND json_extract(m.payload_json, '$.archived') IS NOT 1
       `.pipe(Effect.flatMap(decodeRows)),
         );
         const selection = buildMemoryBrief(
@@ -328,6 +333,7 @@ const make = Effect.gen(function* () {
             receipt.id !== input.id ||
             receipt.projectId !== input.projectId ||
             receipt.revision !== input.expectedRevision + 1 ||
+            (input.archived !== undefined && !!receipt.archived !== input.archived) ||
             receipt.kind !== input.kind ||
             receipt.title !== input.title ||
             receipt.body !== input.body ||
@@ -373,6 +379,7 @@ const make = Effect.gen(function* () {
           sources.push(source);
         }
         const memory: ForkMemory = {
+          ...((input.archived ?? current?.payload?.archived) && { archived: true }),
           projectId: input.projectId,
           id: input.id,
           kind: input.kind,
@@ -437,13 +444,47 @@ const make = Effect.gen(function* () {
 
   const dreamMemories = Effect.fn("ForkMemoryService.dreamMemories")(function* (
     projectId: ProjectId,
+    sources: ReadonlyArray<{ readonly text: string }>,
   ) {
     yield* checkProject(projectId);
+    const scope = scopeOf(projectId);
+    // Compare each excerpt’s best hits before taking second-place hits from the same excerpt.
+    const queries = new Set(
+      sources.map(({ text }) => {
+        const terms = new Set(text.toLowerCase().match(/[\p{L}\p{N}_]+/gu));
+        return [...terms].map((term) => `"${term}"`).join(" OR ");
+      }),
+    );
+    const candidates = new Map<string, { position: number; score: number }>();
+    for (const query of queries) {
+      if (!query) continue;
+      const hits = yield* sql<{ id: string; score: number }>`
+        SELECT s.memory_id AS id, rank AS score FROM fork_memory_search s
+        JOIN fork_memories m ON m.scope = s.scope AND m.memory_id = s.memory_id
+        WHERE fork_memory_search MATCH ${query} AND s.scope = ${scope}
+          AND json_extract(m.payload_json, '$.archived') IS NOT 1
+        ORDER BY rank, s.memory_id LIMIT 20`;
+      for (const [position, { id, score }] of hits.entries()) {
+        const prior = candidates.get(id);
+        if (
+          !prior ||
+          position < prior.position ||
+          (position === prior.position && score < prior.score)
+        ) {
+          candidates.set(id, { position, score });
+        }
+      }
+    }
+    const ids = [...candidates]
+      .sort(([, a], [, b]) => a.position - b.position || a.score - b.score)
+      .map(([id]) => id);
+    const rankedIds = yield* encodeMemoryIds(ids.slice(0, 20));
     const entries = yield* sql<Pick<ForkMemory, "id" | "kind" | "revision" | "title" | "body">>`
       SELECT memory_id AS id, revision, json_extract(payload_json, '$.kind') AS kind,
         json_extract(payload_json, '$.title') AS title, json_extract(payload_json, '$.body') AS body
-      FROM fork_memories WHERE scope = ${scopeOf(projectId)} AND payload_json IS NOT NULL
-      ORDER BY json_extract(payload_json, '$.updatedAt') DESC, memory_id LIMIT 20`;
+      FROM fork_memories LEFT JOIN json_each(${rankedIds}) AS hits ON hits.value = memory_id
+      WHERE scope = ${scope} AND payload_json IS NOT NULL AND json_extract(payload_json, '$.archived') IS NOT 1
+      ORDER BY hits.key IS NULL, hits.key, json_extract(payload_json, '$.updatedAt') DESC, memory_id LIMIT 20`;
     let remaining = 16_000;
     return entries.flatMap(({ id, kind, revision, title, body }) => {
       if (body.length + title.length > remaining) return [];

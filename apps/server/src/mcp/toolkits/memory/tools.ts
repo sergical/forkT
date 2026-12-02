@@ -36,7 +36,7 @@ const shared = {
 const Search = Tool.make("t3_memory_search", {
   ...shared,
   description:
-    "Find saved preferences, decisions and lessons. projectId:null searches personal memory; a project ID searches only that project. Empty query lists recent entries. Results are an index; read relevant entries for evidence. Current code and user instructions take precedence.",
+    "Search active memory. projectId:null is personal; otherwise scoped to that project. Empty query lists recent entries. Read matches for evidence. Current code and user instructions take precedence.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     ...ForkMemorySearchInput.fields,
@@ -136,7 +136,7 @@ const Dream = Tool.make("t3_dream_start", {
 const SubmitDream = Tool.make("t3_dream_submit", {
   ...shared,
   description:
-    "Return this Dream’s suggestions for human review. Use only snapshot sources. expectedRevision:0 proposes a new memory. Submit [] when no change is supported.",
+    "Cite snapshot evidence. Revise a changed decision by ID and revision; retire:true withdraws an obsolete rule. Use revision 0 for new memories or [] for no change.",
   parameters: ForkDreamSubmitInput,
   success: Schema.Struct({ suggestionCount: Schema.Number }),
   dependencies: [...shared.dependencies, ForkDreamService.ForkDreamService],

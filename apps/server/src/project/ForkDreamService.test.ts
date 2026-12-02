@@ -27,6 +27,7 @@ import { MemoryToolkit } from "../mcp/toolkits/memory/tools.ts";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as TestClock from "effect/testing/TestClock";
 import * as SqlClient from "effect/sql/SqlClient";
 import { runMigrations } from "../persistence/Migrations.ts";
 import { idleThreadProjection, liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
@@ -44,7 +45,7 @@ const seed = Effect.gen(function* () {
   yield* sql`INSERT INTO projection_projects (project_id, title, workspace_root, scripts_json, created_at, updated_at) VALUES (${projectId}, 'Dream', '/workspace/dream', '[]', '1970-01-01', '1970-01-01')`;
   yield* sql`INSERT INTO orchestration_v2_projection_threads (thread_id, project_id, title, default_provider, runtime_mode, interaction_mode, created_at, updated_at, payload_json) VALUES ('worker-source', ${projectId}, 'Worker', 'codex', 'full-access', 'default', '1970-01-01', '1970-01-01', '{}')`;
   yield* sql`INSERT INTO orchestration_v2_projection_runs (run_id, thread_id, ordinal, provider, status, requested_at, payload_json) VALUES ('source-run', 'worker-source', 1, 'codex', 'completed', '1970-01-01', '{}')`;
-  yield* sql`INSERT INTO orchestration_v2_projection_messages (message_id, thread_id, run_id, role, streaming, created_at, updated_at, payload_json) VALUES ('source-message', 'worker-source', 'source-run', 'assistant', 0, '1970-01-01', '1970-01-01', ${JSON.stringify({ text: "Verified: retain the retry key across reconnects." })})`;
+  yield* sql`INSERT INTO orchestration_v2_projection_messages (message_id, thread_id, run_id, role, streaming, created_at, updated_at, payload_json) VALUES ('source-message', 'worker-source', 'source-run', 'assistant', 0, '1970-01-01', '1970-01-01', ${JSON.stringify({ text: "Retain the retry key across reconnects. The watchdog fallback has been removed." })})`;
 });
 const database = (filename: string) =>
   Layer.merge(Store.layer, Memory.layer).pipe(
@@ -160,7 +161,7 @@ it.effect(
         assert.strictEqual(active.threadId, resumed.threadId);
         yield* dreams.submit(resumed.threadId, RunId.make(input.commandId), { suggestions: [] });
         yield* sql`UPDATE orchestration_v2_projection_runs SET status = 'completed' WHERE thread_id = ${resumed.threadId}`;
-        yield* sql`INSERT INTO orchestration_v2_projection_messages (message_id, thread_id, run_id, role, streaming, created_at, updated_at, payload_json) VALUES ('source-message', 'worker-source', 'source-run', 'assistant', 0, '1970-01-01', '1970-01-01', ${JSON.stringify({ text: "Verified: retain the retry key across reconnects." })})`;
+        yield* sql`INSERT INTO orchestration_v2_projection_messages (message_id, thread_id, run_id, role, streaming, created_at, updated_at, payload_json) VALUES ('source-message', 'worker-source', 'source-run', 'assistant', 0, '1970-01-01', '1970-01-01', ${JSON.stringify({ text: "Retain the retry key across reconnects. The watchdog fallback has been removed." })})`;
         const unchanged = yield* dreams.start({
           ...input,
           commandId: CommandId.make("no-new-evidence"),
@@ -234,6 +235,13 @@ it.effect(
         proposed,
         { ...proposed, memoryId: "retry-log", expectedRevision: 0, title: "Retry log" },
         { ...proposed, memoryId: "other", title: "Other rule" },
+        {
+          memoryId: "watchdog",
+          expectedRevision: 1,
+          retire: true as const,
+          reason: "The fallback was removed.",
+          sources: [source],
+        },
       ];
       const first = Effect.gen(function* () {
         yield* seed;
@@ -244,6 +252,24 @@ it.effect(
           const sql = yield* SqlClient.SqlClient;
           yield* memory.save(before);
           yield* memory.save({ ...before, id: "other", commandId: CommandId.make("other-before") });
+          yield* memory.save({
+            ...before,
+            id: "watchdog",
+            title: "Watchdog fallback",
+            body: "Enable the watchdog fallback.",
+            commandId: CommandId.make("watchdog-before"),
+          });
+          yield* TestClock.adjust("1 day");
+          for (let i = 0; i < 24; i++) {
+            yield* memory.save({
+              ...before,
+              id: `theme-${i}`,
+              title: "Dark theme",
+              body: "Use muted colors.",
+              sources: [],
+              commandId: CommandId.make(`newer-${i}`),
+            });
+          }
           const server = yield* McpServer.McpServer;
           const profile = {
             protocolVersion: "2025-06-18" as const,
@@ -272,6 +298,15 @@ it.effect(
               .threadId,
             threadId,
           );
+          const snapshot = (yield* sql<{
+            snapshot_json: string;
+          }>`SELECT snapshot_json FROM fork_dream_reviews WHERE thread_id = ${threadId}`)[0]!;
+          const candidates = JSON.parse(snapshot.snapshot_json).memories as Array<{ id: string }>;
+          assert.includeMembers(
+            candidates.map((entry) => entry.id),
+            [key.id, "watchdog"],
+          );
+          assert.isAtMost(candidates.length, 20);
           const submit = (input: ForkDreamSubmitInput) => call(threadId, "t3_dream_submit", input);
           assert.isTrue(
             yield* call(caller, "t3_dream_submit", { suggestions }).pipe(
@@ -287,10 +322,10 @@ it.effect(
             (yield* submit({ suggestions: [{ ...proposed, expectedRevision: 2 }] })).isError,
           );
           assert.deepEqual((yield* submit({ suggestions })).structuredContent, {
-            suggestionCount: 3,
+            suggestionCount: 4,
           });
           assert.deepEqual((yield* submit({ suggestions })).structuredContent, {
-            suggestionCount: 3,
+            suggestionCount: 4,
           });
           assert.deepEqual(yield* dreams.results(caller), []);
           assert.lengthOf(yield* memory.history(key), 1);
@@ -301,7 +336,7 @@ it.effect(
               threadId,
               projectId,
               state: "ready" as const,
-              suggestionCount: 3,
+              suggestionCount: 4,
               completedAt: "2026-11-17T01:30:00Z",
             },
           ];
@@ -315,7 +350,10 @@ it.effect(
             body: before.body,
           });
           assert.deepEqual(detail?.suggestions[0]?.sources, [
-            { ...source, text: "Verified: retain the retry key across reconnects." },
+            {
+              ...source,
+              text: "Retain the retry key across reconnects. The watchdog fallback has been removed.",
+            },
           ]);
           yield* memory.save({
             ...before,
@@ -364,6 +402,15 @@ it.effect(
           );
           yield* dreams.decide({ threadId, suggestionId: "other", decision: "keep" });
           yield* dreams.decide({ threadId, suggestionId: "retry-log", decision: "save" });
+          const query = {
+            projectId,
+            query: "watchdog",
+            runId: RunId.make("recalled-before-retirement"),
+          };
+          assert.include(yield* memory.brief(query), "Enable the watchdog");
+          yield* dreams.decide({ threadId, suggestionId: "watchdog", decision: "save" });
+          assert.notInclude(yield* memory.brief(query), "Enable the watchdog");
+          assert.deepEqual(yield* memory.search(query), []);
         }).pipe(
           Effect.provide(
             McpHttpServer.toolkitRegistration(MemoryToolkit, MemoryHandlers.layer).pipe(
@@ -387,9 +434,32 @@ it.effect(
             });
             assert.deepEqual(
               review.suggestions.map((s) => s.status),
-              ["saved", "saved", "kept"],
+              ["saved", "saved", "kept", "saved"],
             );
             assert.lengthOf(yield* dreams.results(caller), 1);
+            const retiredKey = { projectId, id: "watchdog" };
+            const archived = yield* memory.get(retiredKey);
+            assert.isOk(archived);
+            assert.isTrue(archived.archived);
+            assert.deepEqual(
+              (yield* memory.history(retiredKey)).map((r) => r.revision),
+              [2, 1],
+            );
+            yield* memory.save({
+              ...archived,
+              archived: false,
+              expectedRevision: archived.revision,
+              commandId: CommandId.make("restore-watchdog"),
+              reason: "The feature is back.",
+            });
+            assert.include(
+              yield* memory.brief({
+                projectId,
+                query: "watchdog",
+                runId: RunId.make("after-restore"),
+              }),
+              "Enable the watchdog",
+            );
             assert.lengthOf(yield* memory.history(key), 2);
             assert.strictEqual((yield* memory.get(key))?.body, proposed.body);
             assert.strictEqual((yield* memory.get({ ...key, id: "retry-log" }))?.revision, 1);

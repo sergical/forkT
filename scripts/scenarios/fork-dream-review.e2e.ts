@@ -18,7 +18,7 @@ test(
       project,
       title: "Handoff agreement",
       messages: [
-        "For cross-team handoffs, include the original request link. Keep the weekly roundup to one paragraph.",
+        "For cross-team handoffs, include the original request link. Keep the weekly roundup to one paragraph. The fax service has been removed.",
       ],
     });
     const origin = app.baseUrl ?? "";
@@ -43,6 +43,17 @@ test(
           body: "Send work to the responsible project.",
           reason: "Existing agreement.",
           sources: [{ threadId: projection.thread.id, messageId: evidence.id }],
+        });
+        yield* client["forkMemory.save"]({
+          commandId: CommandId.make("seed-fax"),
+          projectId,
+          id: "fax",
+          expectedRevision: 0,
+          kind: "decision",
+          title: "Fax handoffs",
+          body: "Fax a copy on Fridays.",
+          reason: "Previous agreement.",
+          sources: [],
         });
         return { projectId, evidence };
       }).pipe(Effect.scoped),
@@ -88,7 +99,7 @@ test(
       await composer.press("Enter");
     };
     await requestReview("Please run a Dream review of our project handoffs.");
-    const receipt = screen.getByRole("link", "Review 2 suggestions", { exact: true });
+    const receipt = screen.getByRole("link", "Review 3 suggestions", { exact: true });
     await expect(receipt).toHaveCount(1);
     const reviewHref = await receipt.getAttribute("href");
     if (!reviewHref) throw new Error("The review receipt has no destination.");
@@ -114,7 +125,10 @@ test(
     await screen.getByRole("link", "Back to Dream review").tap();
     await update.getByRole("button", "Save", { exact: true }).tap();
     await addition.getByRole("button", "Keep as is").tap();
+    const fax = review.getByRole("region", "Fax handoffs");
+    await fax.getByRole("button", "Archive", { exact: true }).tap();
     await app.open(reviewHref);
+    await expect(fax.getByText("Archived", { exact: true })).toBeVisible();
     await expect(update.getByText("Saved", { exact: true })).toBeVisible();
     await expect(addition.getByText("Kept as is", { exact: true })).toBeVisible();
     await app.screenshot("dream-decisions");

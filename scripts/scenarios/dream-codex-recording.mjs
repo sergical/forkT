@@ -67,6 +67,13 @@ async function respond(input, turn, threadId) {
               sources: citations,
             },
             {
+              memoryId: "fax",
+              expectedRevision: 1,
+              retire: true,
+              reason: "The maintainer removed the fax service.",
+              sources: citations,
+            },
+            {
               memoryId: "weekly-roundup",
               expectedRevision: 0,
               title: "Weekly roundup",

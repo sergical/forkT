@@ -243,18 +243,24 @@ function DreamSuggestion({
     <section aria-label={suggestion.proposed.title} className="space-y-3 border-b pb-5 text-sm">
       {suggestion.original && (
         <MemoryWording
-          label={gt("Original · revision {revision}", { revision: suggestion.expectedRevision })}
+          label={
+            suggestion.action === "retire"
+              ? gt("Proposed for archive")
+              : gt("Original · revision {revision}", { revision: suggestion.expectedRevision })
+          }
           wording={suggestion.original}
         />
       )}
-      <MemoryWording
-        label={
-          suggestion.action === "new"
-            ? gt("Proposed new memory")
-            : gt("Proposed revision {revision}", { revision: suggestion.expectedRevision + 1 })
-        }
-        wording={suggestion.proposed}
-      />
+      {suggestion.action !== "retire" && (
+        <MemoryWording
+          label={
+            suggestion.action === "new"
+              ? gt("Proposed new memory")
+              : gt("Proposed revision {revision}", { revision: suggestion.expectedRevision + 1 })
+          }
+          wording={suggestion.proposed}
+        />
+      )}
       <p className="whitespace-pre-wrap wrap-anywhere text-muted-foreground">{suggestion.reason}</p>
       {suggestion.sources.map((source) => (
         <blockquote
@@ -279,7 +285,9 @@ function DreamSuggestion({
       ))}
       {status !== "pending" && (
         <p role="status" className="font-medium">
-          {m(dreamDecisions[status])}
+          {suggestion.action === "retire" && status === "saved"
+            ? gt("Archived")
+            : m(dreamDecisions[status])}
         </p>
       )}
       {error && <p role="alert">{error}</p>}
@@ -287,7 +295,9 @@ function DreamSuggestion({
         <div className="flex flex-wrap gap-2">
           {status === "pending" && (
             <Button disabled={!canDecide || busy} onClick={() => void choose("save")}>
-              {gt("Save", { $context: "verb, confirm button" })}
+              {suggestion.action === "retire"
+                ? gt("Archive")
+                : gt("Save", { $context: "verb, confirm button" })}
             </Button>
           )}
           <Button

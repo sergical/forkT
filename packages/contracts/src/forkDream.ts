@@ -18,7 +18,10 @@ export const ForkDreamSubmitInput = Schema.Struct({
   suggestions: Schema.Array(
     Schema.Struct({
       ...proposalFields,
-      ...ForkDreamWording.fields,
+      retire: Schema.optionalKey(Schema.Boolean),
+      kind: Schema.optionalKey(ForkDreamWording.fields.kind),
+      title: Schema.optionalKey(ForkDreamWording.fields.title),
+      body: Schema.optionalKey(ForkDreamWording.fields.body),
       sources: ForkMemorySaveInput.fields.sources.check(Schema.isMinLength(1)),
     }),
   ).check(Schema.isMaxLength(5)),
@@ -28,7 +31,7 @@ export type ForkDreamSubmitInput = typeof ForkDreamSubmitInput.Type;
 export const ForkDreamSuggestion = Schema.Struct({
   ...proposalFields,
   suggestionId: ForkMemory.fields.id,
-  action: Schema.Literals(["new", "update"]),
+  action: Schema.Literals(["new", "update", "retire"]),
   original: Schema.NullOr(ForkDreamWording),
   proposed: ForkDreamWording,
   sources: Schema.Array(ForkMemorySource),

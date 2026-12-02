@@ -218,6 +218,7 @@ function EnvironmentMemories({
                     className="block truncate rounded-md px-2 py-1.5 text-sm hover:bg-accent aria-[current=page]:bg-accent aria-[current=page]:font-medium"
                   >
                     {entry.title}
+                    {entry.archived && <> · {gt("Archived")}</>}
                   </Link>
                 </li>
               );
@@ -352,6 +353,7 @@ function MemoryEditor({
   onSaved: (saved: ForkMemory | null) => void;
   onClose: () => void;
 }) {
+  const gt = useGT();
   const [id] = useState(() => memory?.id ?? randomUUID());
   const [title, setTitle] = useState(memory?.title ?? "");
   const [body, setBody] = useState(memory?.body ?? "");
@@ -379,6 +381,7 @@ function MemoryEditor({
         id,
         commandId: CommandId.make(randomUUID()),
         expectedRevision: memory?.revision ?? 0,
+        ...(memory?.archived && { archived: false }),
         kind,
         title,
         body,
@@ -470,7 +473,7 @@ function MemoryEditor({
         ) : null}
         <div className="flex gap-2">
           <Button type="submit" disabled={busy || !canSave}>
-            Save memory
+            {memory?.archived ? gt("Restore memory") : gt("Save memory")}
           </Button>
           <Button variant="ghost" onClick={onClose}>
             Close
@@ -506,7 +509,8 @@ function MemoryEditor({
             {history.data?.map((revision) => (
               <div key={revision.revision} className="mt-3 space-y-1 border-t pt-3 text-sm">
                 <p>
-                  Revision {revision.revision} · {new Date(revision.updatedAt).toLocaleString()}
+                  {revision.archived && <>{gt("Archived")} · </>}Revision {revision.revision} ·{" "}
+                  {new Date(revision.updatedAt).toLocaleString()}
                 </p>
                 <p>{revision.reason}</p>
                 <p className="whitespace-pre-wrap text-muted-foreground">{revision.body}</p>

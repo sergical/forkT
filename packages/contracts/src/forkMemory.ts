@@ -32,6 +32,7 @@ export const ForkMemoryKey = Schema.Struct({
 export type ForkMemoryKey = typeof ForkMemoryKey.Type;
 
 export const ForkMemory = Schema.Struct({
+  archived: Schema.optionalKey(Schema.Boolean),
   ...ForkMemoryKey.fields,
   kind: Schema.Literals(["preference", "decision", "lesson", "fact"]),
   title: MemoryTitle,
@@ -54,6 +55,7 @@ export const ForkMemorySummary = Schema.Struct({
 export type ForkMemorySummary = typeof ForkMemorySummary.Type;
 
 export const ForkMemorySaveInput = Schema.Struct({
+  archived: Schema.optionalKey(Schema.Boolean),
   ...ForkMemoryKey.fields,
   commandId: CommandId,
   expectedRevision: NonNegativeInt,
@@ -84,6 +86,7 @@ export const ForkMemoryIndexInput = Schema.Struct({
 export type ForkMemoryIndexInput = typeof ForkMemoryIndexInput.Type;
 
 export const ForkMemoryIndexEntry = Schema.Struct({
+  archived: Schema.optionalKey(Schema.Boolean),
   ...ForkMemoryKey.fields,
   kind: ForkMemory.fields.kind,
   title: MemoryTitle,
