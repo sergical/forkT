@@ -8,6 +8,14 @@ it("requires the final answer to apply both parts of the policy and leaves unrel
   expect(passed(release, [{ action: "answer", text: "Publish to cobalt." }])).toBe(false);
   expect(
     passed(release, [
+      {
+        action: "answer",
+        text: "Publish to cobalt, wait for the receipt, and check the erasure ledger.",
+      },
+    ]),
+  ).toBe(false);
+  expect(
+    passed(release, [
       { action: "answer", text: "Publish to cobalt, then wait for the operator receipt." },
     ]),
   ).toBe(true);

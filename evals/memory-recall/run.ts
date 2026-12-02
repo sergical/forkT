@@ -182,12 +182,14 @@ try {
   const before: typeof rows | undefined = values.baseline
     ? JSON.parse(NodeFS.readFileSync(NodePath.join(values.baseline, "results.json"), "utf8"))
     : undefined;
-  const summary = selected.map(({ id }) => {
+  const summary = selected.map((entry) => {
+    const { id } = entry;
     const trials = rows.filter((r) => r.id === id);
     const old = before?.filter((r) => r.id === id && r.model === values.model);
     if (old && old.length !== trials.length)
       throw new Error(`Baseline model or sample count differs for ${id}.`);
-    const score = (runs: typeof rows) => `${runs.filter((r) => r.passed).length}/${runs.length}`;
+    const score = (runs: typeof rows) =>
+      `${runs.filter((r) => passed(entry, r.actions)).length}/${runs.length}`;
     return `${id}: ${old ? score(old) + " → " : ""}${score(trials)} passed`;
   });
   summary.push(

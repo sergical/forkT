@@ -16,7 +16,7 @@ export function buildMemoryBrief(entries: ReadonlyArray<MemoryBriefEntry>, index
   const header =
     indexedScope === undefined
       ? heading
-      : `Saved memory for projectId ${JSON.stringify(indexedScope)}. Current user instructions and verified code take precedence. When the task touches a saved decision, include its concrete requirements in what you do or propose. This applies to short follow-ups too. If nothing applies, proceed normally.
+      : `Saved memory for projectId ${JSON.stringify(indexedScope)}. Current user instructions and verified code take precedence. Match the user's intent to the subject of a decision, even on short follow-ups. Apply that decision's concrete requirements. Keep the response focused on the requested task; omit tangential decisions, hypothetical branches and catalog recaps. If nothing applies, proceed normally.
 Decisions: [id,title,optional excerpt]. For missing details or evidence, use t3_memory_read with the exact id. Browse all with t3_memory_search, empty query and empty afterDecisionId; continue after the last ID.\n`;
   let bytes = Buffer.byteLength(header);
   const notes = new Map<
