@@ -20,7 +20,11 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
-import { buildMemoryBrief } from "./forkMemoryBrief.ts";
+import {
+  buildMemoryBrief,
+  MEMORY_BRIEF_MAX_BYTES,
+  type MemoryBriefEntry,
+} from "./forkMemoryBrief.ts";
 
 export class ForkMemoryService extends Context.Service<
   ForkMemoryService,
@@ -57,7 +61,7 @@ export class ForkMemoryService extends Context.Service<
       readonly projectId: ProjectId;
       readonly runId: RunId;
       readonly query: string;
-      readonly mainCoordinator?: boolean;
+      readonly coordinatorScope?: "global" | "project";
     }) => Effect.Effect<string, ForkMemoryError>;
   }
 >()("t3/project/ForkMemoryService") {}
@@ -75,6 +79,8 @@ const BriefReferences = Schema.fromJsonString(
     Schema.Struct({
       ...ForkMemoryKey.fields,
       revision: ForkMemory.fields.revision,
+      indexScope: Schema.optionalKey(ProjectId),
+      view: Schema.optionalKey(Schema.Literals(["title", "summary"])),
     }),
   ),
 );
@@ -99,6 +105,13 @@ const traceScope = (projectId: ForkMemoryKey["projectId"]) =>
     : projectId === MAIN_COORDINATOR_MEMORY_SCOPE
       ? "main"
       : "project";
+const DECISION_EXCERPT_CHARS = 160;
+function decisionSummary(excerpt: string) {
+  const characters = [...excerpt];
+  const line = characters.slice(0, DECISION_EXCERPT_CHARS).join("").replace(/\s+/gu, " ").trim();
+  return characters.length > DECISION_EXCERPT_CHARS ? line + "…" : line;
+}
+
 const versionRef = ({
   projectId,
   id,
@@ -168,8 +181,28 @@ const make = Effect.gen(function* () {
     return rows.flatMap((row) => (row.payload === null ? [] : [row.payload]));
   }, Effect.mapError(storageError));
 
+  const decisionPage = Effect.fn("ForkMemoryService.decisionPage")(function* (
+    projectId: ForkMemoryKey["projectId"],
+    after: string,
+    limit: number,
+  ) {
+    const rows = yield* sql<Omit<ForkMemorySummary, "projectId" | "kind">>`
+      SELECT memory_id AS id, revision, json_extract(payload_json, '$.title') AS title,
+        substr(json_extract(payload_json, '$.body'), 1, ${DECISION_EXCERPT_CHARS + 1}) AS excerpt, json_extract(payload_json, '$.updatedAt') AS updatedAt
+      FROM fork_memories WHERE scope = ${scopeOf(projectId)} AND memory_id > ${after}
+        AND json_extract(payload_json, '$.kind') = 'decision'
+        AND json_extract(payload_json, '$.archived') IS NOT 1
+      ORDER BY memory_id LIMIT ${limit}`;
+    return rows.map((row) => ({ ...row, projectId, kind: "decision" as const }));
+  });
+
   const search = Effect.fn("fork.memory.search")(function* (input: ForkMemorySearchInput) {
     yield* Effect.annotateCurrentSpan("fork.memory.scope", traceScope(input.projectId));
+    if (input.afterDecisionId !== undefined) {
+      if (input.query !== "") return yield* new ForkMemoryError({ reason: "invalid" });
+      yield* checkProject(input.projectId);
+      return yield* decisionPage(input.projectId, input.afterDecisionId, 100);
+    }
     const entries = yield* searchEntries(input);
     yield* Effect.annotateCurrentSpan("fork.memory.result_count", entries.length);
     return entries.map(({ projectId, id, kind, title, body, revision, updatedAt }) => ({
@@ -181,7 +214,7 @@ const make = Effect.gen(function* () {
       revision,
       updatedAt,
     }));
-  });
+  }, Effect.mapError(storageError));
 
   const index = Effect.fn("ForkMemoryService.index")(function* (input: ForkMemoryIndexInput) {
     yield* Effect.annotateCurrentSpan("fork.memory.scope", "all");
@@ -251,10 +284,10 @@ const make = Effect.gen(function* () {
     readonly projectId: ProjectId;
     readonly runId: RunId;
     readonly query: string;
-    readonly mainCoordinator?: boolean;
+    readonly coordinatorScope?: "global" | "project";
   }) {
     yield* Effect.annotateCurrentSpan({
-      "fork.memory.scope": input.mainCoordinator ? "main" : "project",
+      "fork.memory.scope": input.coordinatorScope === "global" ? "main" : "project",
       "fork.run.ref": hashTelemetryId(input.runId),
     });
     const { selection, reused } = yield* sql.withTransaction(
@@ -264,39 +297,73 @@ const make = Effect.gen(function* () {
         SELECT project_id AS projectId, references_json AS "references"
         FROM fork_memory_briefs WHERE run_id = ${input.runId}
       `.pipe(Effect.flatMap(decodeBriefRows));
-        let references = receipts[0]?.references;
-        if (receipts[0] !== undefined && receipts[0].projectId !== input.projectId) {
+        const receipt = receipts[0];
+        if (receipt && receipt.projectId !== input.projectId) {
           return yield* new ForkMemoryError({ reason: "invalid" });
         }
-        if (references === undefined) {
-          const personal = (yield* searchEntries({ projectId: null, query: "" }))
-            .filter((entry) => entry.kind === "preference")
-            .slice(0, 3);
-          const project = (yield* searchEntries({
-            projectId: input.mainCoordinator ? MAIN_COORDINATOR_MEMORY_SCOPE : input.projectId,
-            query: input.query.slice(0, 500),
-          })).slice(0, 8);
-          references = buildMemoryBrief([...personal, ...project]).references;
-          const encoded = yield* encodeReferences(references);
-          yield* sql`
-          INSERT INTO fork_memory_briefs (run_id, project_id, references_json)
-          VALUES (${input.runId}, ${input.projectId}, ${encoded})
-        `;
+        const scope =
+          input.coordinatorScope === "global" ? MAIN_COORDINATOR_MEMORY_SCOPE : input.projectId;
+        const indexedScope = input.coordinatorScope ? scope : undefined;
+        if (receipt) {
+          const encoded = yield* encodeReferences(receipt.references);
+          const entries = yield* sql<
+            Omit<MemoryBriefEntry, "body" | "summary"> & {
+              body: string | null;
+              excerpt: string | null;
+            }
+          >`
+            SELECT json_extract(ref.value, '$.projectId') AS projectId, r.memory_id AS id, r.revision,
+              json_extract(r.payload_json, '$.title') AS title, json_extract(r.payload_json, '$.kind') AS kind,
+              CASE WHEN json_extract(ref.value, '$.view') IS NULL THEN json_extract(r.payload_json, '$.body') END AS body,
+              CASE WHEN json_extract(ref.value, '$.view') = 'summary' THEN substr(json_extract(r.payload_json, '$.body'),1,${DECISION_EXCERPT_CHARS + 1}) END AS excerpt
+            FROM json_each(${encoded}) AS ref
+            JOIN fork_memory_revisions r ON r.scope = COALESCE('project:' || json_extract(ref.value, '$.projectId'), 'personal')
+              AND r.memory_id = json_extract(ref.value, '$.id') AND r.revision = json_extract(ref.value, '$.revision')
+            JOIN fork_memories m ON m.scope = r.scope AND m.memory_id = r.memory_id
+            WHERE m.payload_json IS NOT NULL AND json_extract(m.payload_json, '$.archived') IS NOT 1
+            ORDER BY ref.key`;
+          const selection = buildMemoryBrief(
+            entries.map(({ body, excerpt, ...entry }) => ({
+              ...entry,
+              ...(body !== null && { body }),
+              ...(excerpt !== null && { summary: decisionSummary(excerpt) }),
+            })),
+            receipt.references[0]?.indexScope,
+          );
+          return { selection, reused: true };
         }
-        const entries = yield* Effect.forEach(references, (ref) =>
-          sql`
-        SELECT r.payload_json AS payload, r.revision FROM fork_memory_revisions r
-        JOIN fork_memories m ON m.scope = r.scope AND m.memory_id = r.memory_id
-        WHERE r.scope = ${scopeOf(ref.projectId)} AND r.memory_id = ${ref.id}
-          AND r.revision = ${ref.revision} AND m.payload_json IS NOT NULL AND json_extract(m.payload_json, '$.archived') IS NOT 1
-      `.pipe(Effect.flatMap(decodeRows)),
+        const personal = (yield* searchEntries({ projectId: null, query: "" }))
+          .filter((entry) => entry.kind === "preference")
+          .slice(0, 3);
+        const matches = yield* searchEntries({
+          projectId: scope,
+          query: input.query.slice(0, 500),
+        });
+        // Even the shortest [id,title] row takes at least eight bytes.
+        const index =
+          indexedScope === undefined
+            ? []
+            : yield* decisionPage(scope, "", Math.ceil(MEMORY_BRIEF_MAX_BYTES / 8));
+        // Keep the strongest hit in full, fit the index, then expand other matches with the space left.
+        const entries =
+          indexedScope === undefined
+            ? [...personal, ...matches.slice(0, 8)]
+            : [
+                ...personal,
+                ...matches.slice(0, 1),
+                ...index,
+                ...matches.slice(1),
+                ...index.map((row) => ({ ...row, summary: decisionSummary(row.excerpt) })),
+              ];
+        const selection = buildMemoryBrief(entries, indexedScope);
+        const [first, ...rest] = selection.references;
+        const encoded = yield* encodeReferences(
+          indexedScope && first
+            ? [{ ...first, indexScope: indexedScope }, ...rest]
+            : selection.references,
         );
-        const selection = buildMemoryBrief(
-          entries.flatMap((rows) =>
-            rows.flatMap((row) => (row.payload === null ? [] : [row.payload])),
-          ),
-        );
-        return { selection, reused: receipts.length > 0 };
+        yield* sql`INSERT INTO fork_memory_briefs (run_id, project_id, references_json) VALUES (${input.runId}, ${input.projectId}, ${encoded})`;
+        return { selection, reused: false };
       }),
     );
     yield* Effect.annotateCurrentSpan({

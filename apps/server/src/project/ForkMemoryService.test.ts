@@ -222,7 +222,7 @@ it.effect("reopens saved memory with its source and revision after closing the d
           projectId,
           runId: RunId.make("main-after-reopen"),
           query: "payment",
-          mainCoordinator: true,
+          coordinatorScope: "global",
         });
         assert.include(main, decision);
         assert.notInclude(main, "idempotency key");
@@ -236,6 +236,75 @@ it.effect("reopens saved memory with its source and revision after closing the d
       }).pipe(Effect.provide(layer)),
     );
   }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect(
+  "finds standing decisions on vague coordinator turns and browses decisions past the prompt budget",
+  () =>
+    Effect.gen(function* () {
+      const memory = yield* setup;
+      const request = {
+        projectId,
+        runId: RunId.make("coordinator-release"),
+        query: "ship it",
+        coordinatorScope: "project" as const,
+      };
+      const release = yield* memory.save({
+        ...input,
+        id: "rollout",
+        commandId: CommandId.make("rule"),
+        title: "Production rollout policy",
+        body: "Publish to the cobalt ring and wait for the operator receipt.",
+      });
+      const first = yield* memory.brief(request);
+      assert.include(first, release.body);
+      assert.strictEqual(
+        yield* memory.brief({ projectId, runId: RunId.make("worker"), query: request.query }),
+        "",
+      );
+      const revised = yield* memory.save({
+        ...release,
+        expectedRevision: 1,
+        commandId: CommandId.make("revise"),
+        body: "Publish to the amber ring first.",
+      });
+      assert.strictEqual(yield* memory.brief(request), first);
+      for (let i = 0; i < 105; i++) {
+        const id = `column-${String(i).padStart(3, "0")}`;
+        yield* memory.save({
+          ...input,
+          id,
+          commandId: CommandId.make(id),
+          title: `Column ${i} — ${"見積書".repeat(22)}`,
+        });
+      }
+      const crowded = yield* memory.brief({ ...request, runId: RunId.make("crowded") });
+      assert.isAtMost(Buffer.byteLength(crowded), MEMORY_BRIEF_MAX_BYTES);
+      assert.notInclude(crowded, "column-104");
+      const page = yield* memory.search({ projectId, query: "", afterDecisionId: "" });
+      const tail = () => memory.search({ projectId, query: "", afterDecisionId: page.at(-1)!.id });
+      assert.strictEqual(new Set([...page, ...(yield* tail())].map((note) => note.id)).size, 106);
+      assert.include(
+        (yield* tail()).map((note) => note.id),
+        release.id,
+      );
+      assert.strictEqual((yield* memory.get({ projectId, id: release.id }))?.body, revised.body);
+      assert.deepStrictEqual(
+        yield* memory.search({ projectId: otherProjectId, query: "", afterDecisionId: "" }),
+        [],
+      );
+      yield* memory.save({
+        ...revised,
+        expectedRevision: 2,
+        commandId: CommandId.make("archive"),
+        archived: true,
+      });
+      assert.notInclude(
+        (yield* tail()).map((note) => note.id),
+        release.id,
+      );
+      assert.strictEqual(yield* memory.brief(request), "");
+    }).pipe(Effect.provide(memoryLayer)),
 );
 
 it.effect("bounds memory context and keeps retry selection stable while honoring forgetting", () =>
@@ -260,6 +329,7 @@ it.effect("bounds memory context and keeps retry selection stable while honoring
       body: "The decision has changed.",
     });
     assert.strictEqual(yield* memory.brief(request), first);
+    assert.strictEqual(yield* memory.brief({ ...request, coordinatorScope: "project" }), first);
     assert.strictEqual(
       (yield* memory.brief({ ...request, projectId: otherProjectId }).pipe(Effect.flip)).reason,
       "invalid",

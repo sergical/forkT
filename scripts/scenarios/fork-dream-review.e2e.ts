@@ -134,6 +134,10 @@ test(
     await app.screenshot("dream-decisions");
 
     await t3.open(requester);
+    await requestReview("Go ahead.");
+    await expect(
+      screen.getByText("I’ll include the original request link in the handoff.", { exact: true }),
+    ).toBeVisible();
     await requestReview("Review the project again now that the changes are settled.");
     await expect(
       screen.getByText("Reviewed. No changes recommended.", { exact: true }),

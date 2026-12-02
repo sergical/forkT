@@ -101,6 +101,14 @@ async function respond(input, turn, threadId) {
         params: { threadId, turnId: turn.id, item: plan, completedAtMs: Date.now() },
       });
       reply = "Finished reviewing the project evidence.";
+    } else if (userTask.trim() === "Go ahead.") {
+      if (
+        !text.includes("Include the original request link when handing work to its project.") ||
+        text.includes("Fax a copy on Fridays.")
+      ) {
+        throw new Error("The follow-up did not receive the current handoff policy.");
+      }
+      reply = "I’ll include the original request link in the handoff.";
     } else {
       const commandId = userTask.includes("again")
         ? "review-after-decisions"

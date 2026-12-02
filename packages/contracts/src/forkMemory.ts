@@ -74,6 +74,7 @@ export const ForkMemoryForgetInput = Schema.Struct({
 export type ForkMemoryForgetInput = typeof ForkMemoryForgetInput.Type;
 
 export const ForkMemorySearchInput = Schema.Struct({
+  afterDecisionId: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(100))),
   projectId: Schema.NullOr(ProjectId),
   query: Schema.String.check(Schema.isMaxLength(500)),
 });

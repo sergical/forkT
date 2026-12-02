@@ -36,7 +36,7 @@ const shared = {
 const Search = Tool.make("t3_memory_search", {
   ...shared,
   description:
-    "Search active memory. projectId:null is personal; otherwise scoped to that project. Empty query lists recent entries. Read matches for evidence. Current code and user instructions take precedence.",
+    "Search active notes (null scope: personal). Empty query: recent; with afterDecisionId: decisions by ID (empty starts, last ID continues).",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     ...ForkMemorySearchInput.fields,

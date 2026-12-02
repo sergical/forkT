@@ -2592,7 +2592,9 @@ export const layer: Layer.Layer<
                   projectId: projection.thread.projectId,
                   runId,
                   query: userText,
-                  mainCoordinator: coordinator?.scope === "global",
+                  ...(coordinator && {
+                    coordinatorScope: coordinator.scope === "global" ? "global" : "project",
+                  }),
                 })
                 .pipe(
                   Effect.catch((error) =>
