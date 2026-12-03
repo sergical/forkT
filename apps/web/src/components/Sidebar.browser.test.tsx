@@ -43,7 +43,6 @@ import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useNowMinute } from "../hooks/useNowMinute";
 import { __setClientSettingsForTests, getClientSettings } from "../hooks/useSettings";
 import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
-import { I18nProvider } from "../i18n/I18nProvider";
 import { settleAndAdvance } from "../settleAndAdvance";
 import {
   readEnvironmentServerConfigLoaded,
@@ -497,29 +496,24 @@ describe("sidebar render isolation", () => {
         createRoute({ getParentRoute: () => root, path: "/" }),
         createRoute({ getParentRoute: () => root, path: "/$environmentId/$threadId" }),
       ]),
-      history: createMemoryHistory({ initialEntries: ["/local/thread-0"] }),
+      history: createMemoryHistory({ initialEntries: ["/local/thread-3"] }),
       disableGlobalCatchBoundary: true,
     });
     vi.mocked(useThreadRunningTerminalIds).mockClear();
-    await using screen = await render(
-      <I18nProvider>
-        <RouterProvider router={router} />
-      </I18nProvider>,
-      {
-        // The sidebar needs real route params for each navigation.
-        router: false,
-      },
-    );
+    await using screen = await render(<RouterProvider router={router} />, {
+      // The sidebar needs real route params for each navigation.
+      router: false,
+    });
     const row = (index: number) =>
       page.elementLocator(screen.container.querySelector(`[data-sidebar-row="${keys[index]}"]`)!);
     const unaffectedRowRenders = () =>
       vi.mocked(useThreadRunningTerminalIds).mock.calls.filter(([ref]) => {
         return ref.threadId === threads[2]!.id || ref.threadId === threads[3]!.id;
       }).length;
+    await expect.element(row(3)).toHaveAttribute("aria-current", "page");
+    await userEvent.click(screen.getByText("Thread 0", { exact: true }));
     await expect.element(row(0)).toHaveAttribute("aria-current", "page");
     const nextThread = screen.getByText("Thread 1", { exact: true });
-    // Let the sortable rows finish mounting before measuring the navigation click.
-    await userEvent.hover(nextThread);
     const beforeSwitch = unaffectedRowRenders();
     expect(beforeSwitch).toBeGreaterThan(0);
 
