@@ -5914,5 +5914,7 @@
   "bd9130b2a7ca2500": "{count, plural, =1 {Tried to search pull requests} other {Tried to search pull requests {count} times}}",
   "f0dd2a6ab5be5bf0": "{status, select, inProgress {Searching pull requests} completed {Searched pull requests} failed {Failed to search pull requests} declined {Declined to search pull requests} stopped {Stopped searching pull requests} other {Searching pull requests}}",
   "a6ebe32aefd6362b": "Proposed for archive",
-  "90585f4150afc7b3": "Archived"
+  "90585f4150afc7b3": "Archived",
+  "e62a9f4feb225f7c": "Automatic Dream reviews",
+  "12bf085d45949155": "Use the coordinator’s model to review memory after 30 quiet minutes on this environment."
 }

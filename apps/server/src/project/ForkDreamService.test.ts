@@ -7,6 +7,7 @@ import {
   ProviderInstanceId,
   ThreadId,
   MessageId,
+  MAIN_COORDINATOR_MEMORY_SCOPE,
   EnvironmentId,
   type ForkDreamSubmitInput,
   WS_METHODS,
@@ -472,4 +473,101 @@ it.effect(
         }).pipe(Effect.provide(db)),
       );
     }).pipe(Effect.provide(Layer.merge(NodeCrypto.layer, NodeServices.layer))),
+);
+
+it.effect(
+  "a quiet project automatically reviews completed work once and reports suggestions to Main",
+  () =>
+    Effect.gen(function* () {
+      yield* seed;
+      const sql = yield* SqlClient.SqlClient;
+      const { services, claimed, requests } = yield* testServices;
+      const store = yield* Store.ForkCoordinatorStore;
+      const main = yield* store.claim({
+        projectId,
+        global: true,
+        modelSelection,
+        runtimeMode: "full-access",
+      });
+      for (const id of [claimed.threadId, main.threadId]) {
+        yield* sql`INSERT INTO orchestration_v2_projection_threads (thread_id,project_id,title,default_provider,runtime_mode,interaction_mode,created_at,updated_at,payload_json) SELECT ${id},project_id,'Coordinator',default_provider,runtime_mode,interaction_mode,created_at,updated_at,payload_json FROM orchestration_v2_projection_threads WHERE thread_id='worker-source'`;
+      }
+      yield* Effect.gen(function* () {
+        const dreams = yield* Dream.ForkDreamService;
+        yield* sql`UPDATE orchestration_v2_projection_runs SET status='running' WHERE run_id='source-run'`;
+        yield* sql`UPDATE orchestration_v2_projection_runs SET status='completed', completed_at='1970-01-01T00:00:00.000Z' WHERE run_id='source-run'`;
+        yield* dreams.runDue;
+        assert.lengthOf(requests, 0);
+        yield* sql`INSERT INTO orchestration_v2_projection_runs (run_id,thread_id,ordinal,provider,status,requested_at,payload_json) VALUES ('parked',${claimed.threadId},1,'codex','running','1970-01-01','{}')`;
+        yield* TestClock.adjust("30 minutes");
+        yield* dreams.runDue;
+        assert.lengthOf(requests, 0);
+        yield* sql`UPDATE orchestration_v2_projection_runs SET status='waiting' WHERE run_id='parked'`;
+        yield* dreams.runDue;
+        const first = requests[0]!;
+        assert.lengthOf(requests, 1);
+        assert.strictEqual(first.createdBy, "system");
+        assert.include(first.initialMessage!.text, "source-message");
+        yield* dreams.submit(first.threadId!, RunId.make(first.commandId), {
+          suggestions: [
+            {
+              memoryId: "retry",
+              expectedRevision: 0,
+              kind: "decision",
+              title: "Retries",
+              body: "Keep the retry key.",
+              reason: "Project agreement.",
+              sources: [
+                {
+                  threadId: ThreadId.make("worker-source"),
+                  messageId: MessageId.make("source-message"),
+                },
+              ],
+            },
+          ],
+        });
+        yield* sql`UPDATE orchestration_v2_projection_runs SET status='completed',completed_at='1970-01-01T00:30:00.000Z' WHERE thread_id=${first.threadId!}`;
+        assert.lengthOf(yield* dreams.results(main.threadId), 1);
+        assert.lengthOf(yield* dreams.results(claimed.threadId), 1);
+        assert.isNull(yield* (yield* Memory.ForkMemoryService).get({ projectId, id: "retry" }));
+        yield* TestClock.adjust("1 day");
+        yield* dreams.runDue;
+        assert.lengthOf(requests, 1);
+
+        yield* sql`INSERT INTO orchestration_v2_projection_runs (run_id,thread_id,ordinal,provider,status,requested_at,payload_json) VALUES ('main-task',${main.threadId},1,'codex','running','1970-01-02','{}')`;
+        yield* sql`INSERT INTO orchestration_v2_projection_messages (message_id,thread_id,run_id,role,streaming,created_at,updated_at,payload_json) VALUES ('main-message',${main.threadId},'main-task','user',0,'1970-01-02','1970-01-02',${JSON.stringify({ text: "For cross-project releases, write a digest." })})`;
+        yield* sql`UPDATE orchestration_v2_projection_runs SET status='completed',completed_at='1970-01-02T00:00:00.000Z' WHERE run_id='main-task'`;
+        yield* dreams.runDue;
+        assert.lengthOf(requests, 2);
+        const globalReview = requests[1]!;
+        assert.include(globalReview.initialMessage!.text, "main-message");
+        assert.notInclude(globalReview.initialMessage!.text, "source-message");
+        const body = "Write a digest for cross-project releases.";
+        yield* dreams.submit(globalReview.threadId!, RunId.make(globalReview.commandId), {
+          suggestions: [
+            {
+              memoryId: "digest",
+              expectedRevision: 0,
+              kind: "decision",
+              title: "Release digest",
+              body,
+              reason: "Requested in Main.",
+              sources: [{ threadId: main.threadId, messageId: MessageId.make("main-message") }],
+            },
+          ],
+        });
+        yield* sql`UPDATE orchestration_v2_projection_runs SET status='completed' WHERE thread_id=${globalReview.threadId!}`;
+        yield* dreams.decide({
+          threadId: globalReview.threadId!,
+          suggestionId: "digest",
+          decision: "save",
+        });
+        const memory = yield* Memory.ForkMemoryService;
+        assert.strictEqual(
+          (yield* memory.get({ projectId: MAIN_COORDINATOR_MEMORY_SCOPE, id: "digest" }))?.body,
+          body,
+        );
+        assert.isNull(yield* memory.get({ projectId, id: "digest" }));
+      }).pipe(Effect.provide(services));
+    }).pipe(Effect.provide(database(":memory:"))),
 );

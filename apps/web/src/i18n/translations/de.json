@@ -13359,5 +13359,7 @@
   "a6ebe32aefd6362b": "Zur Archivierung vorgeschlagen",
   "90585f4150afc7b3": "Archiviert",
   "9dc5a39aa71e6fec": "Erinnerung wiederherstellen",
-  "1105db011b10183e": "Erinnerung speichern"
+  "1105db011b10183e": "Erinnerung speichern",
+  "e62a9f4feb225f7c": "Automatische Dream-Prüfungen",
+  "12bf085d45949155": "Das Modell des Koordinators prüft den Speicher nach 30 Minuten Inaktivität in dieser Umgebung."
 }

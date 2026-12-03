@@ -10,6 +10,10 @@ import { forkMemory } from "../../state/forkMemory";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ForkDecisionInbox } from "../fork/ForkDecisionInbox";
 import { usePrimaryEnvironmentId } from "../../state/environments";
+import { useUpdateEnvironmentSettings } from "../../hooks/useSettings";
+import { serverEnvironment } from "../../state/server";
+import { Switch } from "../ui/switch";
+import { SettingsRow } from "./settingsLayout";
 import { ForkCoordinatorAccounts } from "./ForkCoordinatorAccounts";
 import { Button } from "../ui/button";
 import { Select, SelectTrigger, SelectValue, SelectPopup, SelectItem } from "../ui/select";
@@ -39,7 +43,10 @@ export function ForkThreadTools() {
     return (
       <>
         {primaryEnvironmentId ? (
-          <ForkCoordinatorAccounts environmentId={primaryEnvironmentId} />
+          <>
+            <ForkCoordinatorAccounts environmentId={primaryEnvironmentId} />
+            <AutomaticDreams environmentId={primaryEnvironmentId} />
+          </>
         ) : null}
         <p className="text-sm text-muted-foreground">
           <T>Add a project to use coordinators and Dream.</T>
@@ -52,6 +59,7 @@ export function ForkThreadTools() {
         key={selected.environmentId}
         environmentId={selected.environmentId}
       />
+      <AutomaticDreams environmentId={selected.environmentId} />
       <div className="max-w-sm">
         <label className="mb-2 block text-sm font-medium" htmlFor="fork-project">
           <T>Project</T>
@@ -97,6 +105,30 @@ export function ForkThreadTools() {
         )}
       </section>
     </div>
+  );
+}
+
+function AutomaticDreams({ environmentId }: { environmentId: EnvironmentId }) {
+  const gt = useGT();
+  const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
+  const canEdit = useAtomValue(serverEnvironment.updateSettings.permissionAtom(environmentId));
+  const update = useUpdateEnvironmentSettings(environmentId);
+  const title = gt("Automatic Dream reviews");
+  return (
+    <SettingsRow
+      title={title}
+      description={gt(
+        "Use the coordinator’s model to review memory after 30 quiet minutes on this environment.",
+      )}
+      control={
+        <Switch
+          aria-label={title}
+          disabled={!canEdit || !settings}
+          checked={settings?.forkAutomaticDreams ?? false}
+          onCheckedChange={(value) => update({ forkAutomaticDreams: value })}
+        />
+      }
+    />
   );
 }
 

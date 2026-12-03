@@ -13369,5 +13369,7 @@
   "a6ebe32aefd6362b": "Proposed for archive",
   "90585f4150afc7b3": "Archived",
   "9dc5a39aa71e6fec": "Restore memory",
-  "1105db011b10183e": "Save memory"
+  "1105db011b10183e": "Save memory",
+  "e62a9f4feb225f7c": "Automatic Dream reviews",
+  "12bf085d45949155": "Use the coordinator’s model to review memory after 30 quiet minutes on this environment."
 }

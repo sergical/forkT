@@ -5906,5 +5906,7 @@
   "bd9130b2a7ca2500": "{count, plural, =1 {Tentou buscar pull requests} other {Tentou buscar pull requests {count} vezes}}",
   "f0dd2a6ab5be5bf0": "{status, select, inProgress {Buscando pull requests} completed {Pull requests buscados} failed {Falha ao buscar pull requests} declined {Busca de pull requests recusada} stopped {Busca de pull requests interrompida} other {Buscando pull requests}}",
   "a6ebe32aefd6362b": "Arquivamento proposto",
-  "90585f4150afc7b3": "Arquivado"
+  "90585f4150afc7b3": "Arquivado",
+  "e62a9f4feb225f7c": "Revisões automáticas do Dream",
+  "12bf085d45949155": "Use o modelo do coordenador para revisar a memória após 30 minutos de inatividade neste ambiente."
 }

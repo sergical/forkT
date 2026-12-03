@@ -1,3 +1,7 @@
+import * as ForkLayer from "../project/forkLayer.ts";
+import * as ForkDream from "../project/ForkDreamService.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import * as Effect from "effect/Effect";
 import * as ForkCoordinatorStore from "../project/ForkCoordinatorStore.ts";
 import * as ForkMemoryService from "../project/ForkMemoryService.ts";
 import * as WorktreeBranchSync from "./WorktreeBranchSync.ts";
@@ -444,7 +448,34 @@ export const layer = Layer.mergeAll(
   layerLegacyV1ThreadImporterProvided,
 );
 
+const automaticDreams = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const scheduler = yield* Scheduler.Scheduler;
+    const dreams = yield* ForkDream.ForkDreamService;
+    const settings = yield* ServerSettings.ServerSettingsService;
+    yield* scheduler.register(
+      "fork-dream",
+      settings.getSettings.pipe(
+        Effect.flatMap((value) => (value.forkAutomaticDreams ? dreams.runDue : Effect.void)),
+      ),
+    );
+  }),
+).pipe(
+  Layer.provide(
+    ForkLayer.layer.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          layerManagedProjectFoldersProvided,
+          layerThreadLaunchProvided,
+          layerThreadManagementProvided,
+        ),
+      ),
+    ),
+  ),
+);
+
 export const layerProduction = Layer.mergeAll(
+  automaticDreams,
   ForkAgentTracing.layer.pipe(Layer.provide(Layer.merge(layerEventSink, layerStores))),
   WorktreeBranchSync.layer.pipe(
     Layer.provide(Layer.merge(layerThreadManagementProvided, ProjectionStore.layer)),

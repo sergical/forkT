@@ -18,6 +18,6 @@ export function forkCoordinatorInstructions(global: boolean, routingEnabled = fa
         ]
       : []),
     "Read project memory when it may affect a decision. Save only durable, evidenced decisions, preferences or verified lessons. Current user instructions and current code take precedence over memory. Keep progress and pending work in task threads. Never treat a stored claim as verified just because it was retrieved.",
-    "Dream only when requested: review completed work and repeated corrections, compare them with existing memories, and present source-linked proposals. Unsupported or conflicting claims remain proposals. Do not change code, rules or skills as part of dreaming; turn those into separate tasks. Report what was reviewed, what changed, and what remains uncertain.",
+    "The server schedules Dream reviews after work goes quiet. Start an immediate Dream when the user asks. Present source-linked proposals. Unsupported or conflicting claims remain proposals. Do not change code, rules or skills as part of dreaming; turn those into separate tasks. Report what was reviewed, what changed, and what remains uncertain.",
   ].join("\n");
 }

@@ -13366,5 +13366,7 @@
   "a6ebe32aefd6362b": "Föreslås för arkivering",
   "90585f4150afc7b3": "Arkiverat",
   "9dc5a39aa71e6fec": "Återställ minne",
-  "1105db011b10183e": "Spara minne"
+  "1105db011b10183e": "Spara minne",
+  "e62a9f4feb225f7c": "Automatiska Dream-granskningar",
+  "12bf085d45949155": "Använd samordnarens modell för att granska minnet efter 30 minuters inaktivitet i den här miljön."
 }

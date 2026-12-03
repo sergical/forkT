@@ -1,5 +1,6 @@
 // @effect-diagnostics nodeBuiltinImport:off -- The isolated Codex peer uses the native process protocol.
 import * as NodeFSP from "node:fs/promises";
+import * as NodeSqlite from "node:sqlite";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 import { CommandId, ProviderDriverKind, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
@@ -10,7 +11,7 @@ import { T3_HOME } from "../e2e.config.ts";
 import { rpcClient, runPromise, test, WEB } from "./t3.ts";
 
 test(
-  "A requested Dream returns to its chat for an optional, source-backed decision",
+  "A quiet project returns an automatic Dream to its chat for a source-backed decision",
   WEB,
   async ({ t3, app, screen, browser }) => {
     const project = await t3.project("Release notes");
@@ -98,7 +99,29 @@ test(
       await composer.fill(text);
       await composer.press("Enter");
     };
-    await requestReview("Please run a Dream review of our project handoffs.");
+    await t3.thread({
+      project,
+      title: "Implement the handoff",
+      messages: ["Add the request link to outgoing handoffs."],
+    });
+    await app.open("/settings/threads");
+    const automatic = screen.getByRole("switch", "Automatic Dream reviews", { exact: true });
+    await expect(automatic).toHaveAttribute("aria-checked", "true");
+    await automatic.tap();
+    await expect(automatic).toHaveAttribute("aria-checked", "false");
+    // Advance the persisted due time in the isolated scenario profile; the real scheduler must launch the review.
+    {
+      using db = new NodeSqlite.DatabaseSync(NodePath.join(T3_HOME, "userdata/statev2.sqlite"));
+      const due = db
+        .prepare("UPDATE fork_dream_pending SET due_at = ? WHERE coordinator_id = ?")
+        .run("1970-01-01T00:00:00.000Z", requester.threadId);
+      expect(Number(due.changes)).toBe(1);
+    }
+    await app.open("/settings/threads");
+    await expect(automatic).toHaveAttribute("aria-checked", "false");
+    await automatic.tap();
+    await expect(automatic).toHaveAttribute("aria-checked", "true");
+    await t3.open(requester);
     const receipt = screen.getByRole("link", "Review 3 suggestions", { exact: true });
     await expect(receipt).toHaveCount(1);
     const reviewHref = await receipt.getAttribute("href");

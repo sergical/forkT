@@ -407,6 +407,20 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     onValueChange={(value) => write({ enableAgentBrowserAccess: value })}
                   />
                 </SettingsSection>
+                {!projectSelected && (
+                  <SettingsSection title={gt("Dream review")}>
+                    <SettingsSwitchRow
+                      icon="moon"
+                      label={gt("Automatic Dream reviews")}
+                      subtitle={gt(
+                        "Use the coordinator’s model to review memory after 30 quiet minutes on this environment.",
+                      )}
+                      value={uniform("forkAutomaticDreams")}
+                      disabled={disabledFor("forkAutomaticDreams")}
+                      onValueChange={(value) => write({ forkAutomaticDreams: value })}
+                    />
+                  </SettingsSection>
+                )}
                 <AutoSettleSettingsRows write={write} pending={pendingWrites > 0} />
               </>
             ) : null}
