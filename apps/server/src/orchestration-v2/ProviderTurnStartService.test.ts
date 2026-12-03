@@ -2448,6 +2448,8 @@ effectIt.effect("delivers memory and coordinator role on ordinary turns without 
     const text = harness.startTurn.mock.calls[0]?.[0].message.text;
     expect(text).toContain("SAVED_MEMORY");
     expect(text).toContain("persistent coordinator");
+    const message = harness.projection().messages.find((entry) => entry.text === "Check retries")!;
+    expect(text).toContain(JSON.stringify({ threadId: message.threadId, messageId: message.id }));
     expect(text).toContain("Check retries");
   }),
 );
@@ -2680,11 +2682,22 @@ effectIt.effect.each([
       const texts = harness.startTurn.mock.calls.map(([turn]) => turn.message.text);
       expect(texts).toHaveLength(1);
       if (resendsOriginal || context === "") {
+        const original = harness
+          .projection()
+          .messages.find((entry) => entry.text === "Original request");
         expect(texts[0]).toBe(
           withInlineContext(
             [
               context,
-              ...(resendsOriginal ? [forkCoordinatorInstructions(false), "SAVED_MEMORY"] : []),
+              ...(resendsOriginal
+                ? [
+                    forkCoordinatorInstructions(false, false, {
+                      threadId: original!.threadId,
+                      messageId: original!.id,
+                    }),
+                    "SAVED_MEMORY",
+                  ]
+                : []),
             ]
               .filter(Boolean)
               .join("\n\n"),

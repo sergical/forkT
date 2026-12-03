@@ -1,10 +1,12 @@
 import { ForkDreamService } from "../../../project/ForkDreamService.ts";
+import { ForkCoordinatorStore } from "../../../project/ForkCoordinatorStore.ts";
 import { ForkCoordinatorService } from "../../../project/ForkCoordinatorService.ts";
 import { expect, it } from "@effect/vitest";
 import {
   CommandId,
   EnvironmentId,
   ForkMemoryError,
+  MAIN_COORDINATOR_MEMORY_SCOPE,
   MessageId,
   ProjectId,
   ProviderInstanceId,
@@ -21,7 +23,26 @@ import { liveThreadShell } from "../../McpToolAccess.testkit.ts";
 import * as MemoryHandlers from "./handlers.ts";
 import { MemoryToolkit } from "./tools.ts";
 
+const projectId = ProjectId.make("project-memory");
+const projectCoordinator = ThreadId.make("fork:project:project-memory:1");
+const mainCoordinator = ThreadId.make("fork:global:1");
+const auto = {
+  runtimeMode: "auto",
+  interactionMode: "default",
+  active: true,
+  threadId: projectCoordinator,
+  allowed: false,
+} as const;
+
 it.effect.each([
+  { ...auto, allowed: true },
+  { ...auto, threadId: mainCoordinator, target: MAIN_COORDINATOR_MEMORY_SCOPE, allowed: true },
+  { ...auto, target: ProjectId.make("other-project") },
+  { ...auto, target: null },
+  { ...auto, threadId: ThreadId.make("ordinary-worker") },
+  { ...auto, interactionMode: "plan" },
+  { ...auto, subagent: true },
+  { ...auto, active: false },
   { runtimeMode: "full-access", interactionMode: "default", active: true, allowed: true },
   { runtimeMode: "approval-required", interactionMode: "default", active: true, allowed: false },
   { runtimeMode: "full-access", interactionMode: "plan", active: true, allowed: false },
@@ -37,11 +58,30 @@ it.effect.each([
   Effect.gen(function* () {
     const { runtimeMode, interactionMode, active, allowed } = scenario;
     const threadId = ThreadId.make(
-      "dream" in scenario ? "fork:dream:memory-caller" : "memory-caller",
+      "threadId" in scenario
+        ? scenario.threadId
+        : "dream" in scenario
+          ? "fork:dream:memory-caller"
+          : "memory-caller",
     );
     let writes = 0;
     const dependencies = Layer.mergeAll(
       Layer.mock(ForkCoordinatorService)({}),
+      Layer.mock(ForkCoordinatorStore)({
+        forThread: (id) =>
+          Effect.succeed(
+            id === mainCoordinator || id === projectCoordinator
+              ? {
+                  scope: id === mainCoordinator ? "global" : `project:${projectId}`,
+                  projectId,
+                  threadId: id,
+                  generation: 1,
+                  modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "test" },
+                  runtimeMode: "auto",
+                }
+              : null,
+          ),
+      }),
       Layer.mock(ForkDreamService)({}),
       Layer.succeed(McpInvocationContext.McpInvocationContext, {
         environmentId: EnvironmentId.make("memory-environment"),
@@ -49,6 +89,7 @@ it.effect.each([
         thread: {
           threadId,
           providerSessionId: "memory-session",
+          subagent: "subagent" in scenario,
           providerInstanceId: ProviderInstanceId.make("codex"),
         },
         client: undefined,
@@ -76,7 +117,7 @@ it.effect.each([
       const toolkit = yield* MemoryToolkit;
       return yield* toolkit
         .handle("t3_memory_save", {
-          projectId: ProjectId.make("project-memory"),
+          projectId: "target" in scenario ? scenario.target : projectId,
           id: "decision",
           commandId: CommandId.make("memory-save"),
           expectedRevision: 0,

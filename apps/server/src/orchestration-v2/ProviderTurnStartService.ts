@@ -2585,13 +2585,20 @@ export const layer: Layer.Layer<
           const coordinatorContext =
             coordinator === null
               ? ""
-              : forkCoordinatorInstructions(coordinator.scope === "global", forkRoutingEnabled);
+              : forkCoordinatorInstructions(
+                  coordinator.scope === "global",
+                  forkRoutingEnabled,
+                  providerMessage.createdBy === "user"
+                    ? { threadId: providerMessage.threadId, messageId: providerMessage.id }
+                    : undefined,
+                );
           const memoryContext = includeForkContext
             ? yield* memories
                 .brief({
                   projectId: projection.thread.projectId,
                   runId,
                   query: userText,
+                  firstTurn: run.ordinal === 1,
                   ...(coordinator && {
                     coordinatorScope: coordinator.scope === "global" ? "global" : "project",
                   }),

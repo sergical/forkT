@@ -269,6 +269,14 @@ it.effect(
         body: "Publish to the amber ring first.",
       });
       assert.strictEqual(yield* memory.brief(request), first);
+      const freshThread = yield* memory.brief({
+        projectId,
+        runId: RunId.make("new-release-thread"),
+        query: request.query,
+        firstTurn: true,
+      });
+      assert.include(freshThread, revised.body);
+      assert.notInclude(freshThread, release.body);
       for (let i = 0; i < 105; i++) {
         const id = `column-${String(i).padStart(3, "0")}`;
         yield* memory.save({

@@ -15,6 +15,7 @@ import {
 } from "@t3tools/contracts";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
 import * as Schema from "effect/Schema";
+import * as ForkCoordinatorStore from "../../../project/ForkCoordinatorStore.ts";
 import * as ForkDreamService from "../../../project/ForkDreamService.ts";
 import * as ForkCoordinatorService from "../../../project/ForkCoordinatorService.ts";
 import * as ForkMemoryService from "../../../project/ForkMemoryService.ts";
@@ -74,13 +75,14 @@ const Read = Tool.make("t3_memory_read", {
 const Save = Tool.make("t3_memory_save", {
   ...shared,
   description:
-    "Save a durable, source-backed lesson or explicit user decision. Read before editing; expectedRevision:0 creates. Cite completed message IDs, not invented evidence. Use a stable id; never reuse a forgotten id. Reuse commandId only for an identical retry. A conflict requires rereading and reconciling. Keep project facts in their project; personal memory is for general preferences. Needs full-access/default mode.",
+    "Save a durable, source-backed lesson or explicit user decision. Read before editing; expectedRevision:0 creates. Cite completed message IDs, not invented evidence. Use a stable id; never reuse a forgotten id. Reuse commandId only for an identical retry. A conflict requires rereading and reconciling. Personal scope is for general preferences. In Auto/default a coordinator may save its own scope locally. Other writes need full-access/default.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     ...ForkMemorySaveInput.fields,
     sources: ForkMemorySaveInput.fields.sources.check(Schema.isMinLength(1)),
   }),
   success: ForkMemory,
+  dependencies: [...shared.dependencies, ForkCoordinatorStore.ForkCoordinatorStore],
 })
   .annotate(Tool.Destructive, true)
   .annotate(Tool.Idempotent, true);

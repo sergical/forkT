@@ -1,4 +1,5 @@
 import { ForkDreamService } from "../project/ForkDreamService.ts";
+import { ForkCoordinatorStore } from "../project/ForkCoordinatorStore.ts";
 import { ForkCoordinatorService } from "../project/ForkCoordinatorService.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -68,6 +69,7 @@ import budget from "./agentContextBudget.json" with { type: "json" };
 // Registration only stores tool definitions, so the handlers' services are never called.
 const toolHandlerServices = Layer.mergeAll(
   Layer.mock(ForkCoordinatorService)({}),
+  Layer.mock(ForkCoordinatorStore)({}),
   Layer.mock(ForkDreamService)({}),
   Layer.mock(AnalyticsService)({}),
   Layer.mock(AssetSigner)({}),

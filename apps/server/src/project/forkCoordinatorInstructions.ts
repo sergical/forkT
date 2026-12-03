@@ -1,6 +1,10 @@
-import { MAIN_COORDINATOR_MEMORY_SCOPE } from "@t3tools/contracts";
+import { MAIN_COORDINATOR_MEMORY_SCOPE, type ForkMemorySourceRef } from "@t3tools/contracts";
 
-export function forkCoordinatorInstructions(global: boolean, routingEnabled = false): string {
+export function forkCoordinatorInstructions(
+  global: boolean,
+  routingEnabled = false,
+  source?: typeof ForkMemorySourceRef.Type,
+): string {
   return [
     "T3 fork coordinator role (selected by the user):",
     global
@@ -19,5 +23,8 @@ export function forkCoordinatorInstructions(global: boolean, routingEnabled = fa
       : []),
     "Read project memory when it may affect a decision. Save only durable, evidenced decisions, preferences or verified lessons. Current user instructions and current code take precedence over memory. Keep progress and pending work in task threads. Never treat a stored claim as verified just because it was retrieved.",
     "The server schedules Dream reviews after work goes quiet. Start an immediate Dream when the user asks. Present source-linked proposals. Unsupported or conflicting claims remain proposals. Do not change code, rules or skills as part of dreaming; turn those into separate tasks. Report what was reviewed, what changed, and what remains uncertain.",
+    ...(source
+      ? [`If saving a decision from this user message, cite ${JSON.stringify(source)}.`]
+      : []),
   ].join("\n");
 }

@@ -347,21 +347,35 @@ const fullAccessRequired =
   "Changing projects or environment settings needs a live full-access/default calling thread or a full-access client.";
 const changesEnvironment = "change projects or environment settings";
 
-export const environmentWriteCaller = (allowLinked = false) =>
+export const environmentWriteCaller = <R = never>(
+  allowLinked = false,
+  localAutoScope?: (threadId: ThreadId) => Effect.Effect<boolean, OrchestratorMcpFailure, R>,
+) =>
   orchestratingCaller.pipe(
     Effect.tap((caller) =>
       allowLinked ? Effect.void : assertNotLinked(caller, changesEnvironment),
     ),
-    Effect.tap((caller) =>
-      assertFullAccessNamingLink(caller, fullAccessRequired, changesEnvironment),
-    ),
+    Effect.tap((caller) => {
+      const full = assertFullAccessNamingLink(caller, fullAccessRequired, changesEnvironment);
+      if (
+        localAutoScope === undefined ||
+        caller.limits.runtimeMode !== "auto" ||
+        caller.limits.interactionMode !== "default" ||
+        !caller.caller?.activeRunId ||
+        caller.scope.thread?.subagent
+      )
+        return full;
+      return localAutoScope(caller.caller.id).pipe(
+        Effect.flatMap((allowed) => (allowed ? Effect.void : full)),
+      );
+    }),
   );
 
 /** Recheck after waits before writing; caller modes may have changed. */
-export const writesEnvironment = <P, A, E, R>(
+export const writesEnvironment = <P, A, E, R, LocalR = never>(
   handle: (
     params: P,
-    check: Effect.Effect<Caller, OrchestratorMcpFailure, CheckServices>,
+    check: Effect.Effect<Caller, OrchestratorMcpFailure, CheckServices | LocalR>,
   ) => Effect.Effect<A, E, R>,
   options?: {
     /**
@@ -369,11 +383,21 @@ export const writesEnvironment = <P, A, E, R>(
      * everything already here as it was.
      */
     readonly linkedCallers?: "allowed";
+    readonly localAutoScope?: (
+      params: P,
+      threadId: ThreadId,
+    ) => Effect.Effect<boolean, OrchestratorMcpFailure, LocalR>;
   },
 ) => {
-  const check = environmentWriteCaller(options?.linkedCallers === "allowed");
+  const localAutoScope = options?.localAutoScope;
   return declare(
-    (params: P) => check.pipe(Effect.flatMap(() => handle(params, check))),
+    (params: P) => {
+      const check = environmentWriteCaller(
+        options?.linkedCallers === "allowed",
+        localAutoScope && ((threadId) => localAutoScope(params, threadId)),
+      );
+      return check.pipe(Effect.flatMap(() => handle(params, check)));
+    },
     // Linked work never reaches a link at all; that is checked as the call goes.
     () =>
       orchestratingCaller.pipe(

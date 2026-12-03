@@ -6,13 +6,14 @@ import {
   type ProjectId,
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
+import * as ForkCoordinatorStore from "../../../project/ForkCoordinatorStore.ts";
 import * as ForkDreamService from "../../../project/ForkDreamService.ts";
 import * as ForkCoordinatorService from "../../../project/ForkCoordinatorService.ts";
 import * as ForkMemoryService from "../../../project/ForkMemoryService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { handoffProjectDeliverable } from "../../handoffProjectDeliverable.ts";
-import { readCaller } from "../../threadAccess.ts";
+import { readCaller, unavailable } from "../../threadAccess.ts";
 import { MemoryToolkit } from "./tools.ts";
 
 const failure = (error: ForkMemoryError) =>
@@ -139,15 +140,27 @@ export const layer = McpToolAccess.toLayer(MemoryToolkit, {
       };
     }),
   ),
-  t3_memory_save: McpToolAccess.writesEnvironment((input) =>
-    Effect.gen(function* () {
-      yield* refuseDreamWrite;
-      const memory =
-        input.projectId === MAIN_COORDINATOR_MEMORY_SCOPE
-          ? yield* access(input.projectId)
-          : yield* ForkMemoryService.ForkMemoryService;
-      return yield* memory.save(input).pipe(Effect.mapError(failure));
-    }),
+  t3_memory_save: McpToolAccess.writesEnvironment(
+    (input) =>
+      Effect.gen(function* () {
+        yield* refuseDreamWrite;
+        const memory =
+          input.projectId === MAIN_COORDINATOR_MEMORY_SCOPE
+            ? yield* access(input.projectId)
+            : yield* ForkMemoryService.ForkMemoryService;
+        return yield* memory.save(input).pipe(Effect.mapError(failure));
+      }),
+    {
+      localAutoScope: Effect.fn("ForkMemoryTool.localAutoScope")(function* (input, threadId) {
+        const store = yield* ForkCoordinatorStore.ForkCoordinatorStore;
+        const coordinator = yield* store.forThread(threadId).pipe(Effect.mapError(unavailable));
+        return (
+          coordinator !== null &&
+          input.projectId ===
+            (coordinator.scope === "global" ? MAIN_COORDINATOR_MEMORY_SCOPE : coordinator.projectId)
+        );
+      }),
+    },
   ),
   t3_memory_forget: McpToolAccess.writesEnvironment((input) =>
     Effect.gen(function* () {

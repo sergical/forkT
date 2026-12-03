@@ -61,6 +61,7 @@ export class ForkMemoryService extends Context.Service<
       readonly projectId: ProjectId;
       readonly runId: RunId;
       readonly query: string;
+      readonly firstTurn?: boolean;
       readonly coordinatorScope?: "global" | "project";
     }) => Effect.Effect<string, ForkMemoryError>;
   }
@@ -284,6 +285,7 @@ const make = Effect.gen(function* () {
     readonly projectId: ProjectId;
     readonly runId: RunId;
     readonly query: string;
+    readonly firstTurn?: boolean;
     readonly coordinatorScope?: "global" | "project";
   }) {
     yield* Effect.annotateCurrentSpan({
@@ -303,7 +305,7 @@ const make = Effect.gen(function* () {
         }
         const scope =
           input.coordinatorScope === "global" ? MAIN_COORDINATOR_MEMORY_SCOPE : input.projectId;
-        const indexedScope = input.coordinatorScope ? scope : undefined;
+        const indexedScope = input.firstTurn || input.coordinatorScope ? scope : undefined;
         if (receipt) {
           const encoded = yield* encodeReferences(receipt.references);
           const entries = yield* sql<
