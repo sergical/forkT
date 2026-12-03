@@ -13304,14 +13304,14 @@
   "368639f5fb5b6e49": ["Pull request ", ["pullRequest"]],
   "b70691c3397cbb6f": ["Repositorio ", ["repository"]],
   "cd186c9e57ca07aa": ["Modelo ", ["model"]],
-  "69ece49dd9a80d0f": [
+  "66fbb56e1569d2ef": [
     [
       "count",
       "plural",
       {
-        "one": ["T3 Code quitó ", ["count"], " carácter oculto. Lee el prompt antes de enviarlo."],
+        "one": ["forkT quitó ", ["count"], " carácter oculto. Lee el prompt antes de enviarlo."],
         "other": [
-          "T3 Code quitó ",
+          "forkT quitó ",
           ["count"],
           " caracteres ocultos. Lee el prompt antes de enviarlo."
         ]

@@ -836,6 +836,7 @@ export const layer: Layer.Layer<
           readonly error: Error;
           readonly message?: string;
           readonly code?: string;
+          readonly retryable?: boolean;
         }) {
           yield* settleRunBeforeStart({
             run,
@@ -855,6 +856,7 @@ export const layer: Layer.Layer<
                 message: failed.message ?? startFailureMessage(failed.error),
                 class: "provider_error",
                 code: failed.code,
+                ...(failed.retryable !== undefined && { retryable: failed.retryable }),
               }),
             },
           });
@@ -891,6 +893,7 @@ export const layer: Layer.Layer<
           yield* settleStartFailure({
             signal: "fork-subscription-routing",
             code: "fork_subscription_routing",
+            retryable: true,
             title: "Fork subscription could not start this turn",
             error: new Error(refusal),
           });

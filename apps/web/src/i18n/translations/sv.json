@@ -13235,17 +13235,13 @@
   "368639f5fb5b6e49": ["Pull request ", ["pullRequest"]],
   "b70691c3397cbb6f": ["Repo ", ["repository"]],
   "cd186c9e57ca07aa": ["Modell ", ["model"]],
-  "69ece49dd9a80d0f": [
+  "66fbb56e1569d2ef": [
     [
       "count",
       "plural",
       {
-        "one": ["T3 Code tog bort ", ["count"], " dolt tecken. Läs prompten innan du skickar den."],
-        "other": [
-          "T3 Code tog bort ",
-          ["count"],
-          " dolda tecken. Läs prompten innan du skickar den."
-        ]
+        "one": ["forkT tog bort ", ["count"], " dolt tecken. Läs prompten innan du skickar den."],
+        "other": ["forkT tog bort ", ["count"], " dolda tecken. Läs prompten innan du skickar den."]
       }
     ]
   ],

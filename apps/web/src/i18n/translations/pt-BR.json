@@ -13342,18 +13342,18 @@
   "368639f5fb5b6e49": ["Pull request ", ["pullRequest"]],
   "b70691c3397cbb6f": ["Repositório ", ["repository"]],
   "cd186c9e57ca07aa": ["Modelo ", ["model"]],
-  "69ece49dd9a80d0f": [
+  "66fbb56e1569d2ef": [
     [
       "count",
       "plural",
       {
         "one": [
-          "O T3 Code removeu ",
+          "O forkT removeu ",
           ["count"],
           " caractere oculto. Leia o prompt antes de enviá-lo."
         ],
         "other": [
-          "O T3 Code removeu ",
+          "O forkT removeu ",
           ["count"],
           " caracteres ocultos. Leia o prompt antes de enviá-lo."
         ]

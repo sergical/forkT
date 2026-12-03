@@ -12733,13 +12733,13 @@
   "368639f5fb5b6e49": ["プルリクエスト ", ["pullRequest"]],
   "b70691c3397cbb6f": ["リポジトリ ", ["repository"]],
   "cd186c9e57ca07aa": ["モデル ", ["model"]],
-  "69ece49dd9a80d0f": [
+  "66fbb56e1569d2ef": [
     [
       "count",
       "plural",
       {
         "other": [
-          "T3 Code は ",
+          "forkT は ",
           ["count"],
           " 個の隠し文字を削除しました。送信する前にプロンプトを読んでください。"
         ]

@@ -56,6 +56,7 @@ it("keeps custom thread shortcuts working after the composer takes focus", async
   using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
+    boringSidebarEnabled: false,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
   });
   await page.viewport(1400, 900);
@@ -89,10 +90,14 @@ it("keeps custom thread shortcuts working after the composer takes focus", async
   }
 
   // A focused widget that claims a thread jump (the SSH host suggestions) keeps it.
-  input.addEventListener("keydown", (event) => event.stopPropagation());
+  const claimJump = (event: KeyboardEvent) => event.stopPropagation();
+  input.addEventListener("keydown", claimJump);
   input.focus();
-  await userEvent.keyboard("{Meta>}1{/Meta}");
+  await userEvent.keyboard("{Meta>}3{/Meta}");
   expect(router.history.location.pathname).toBe(path(second.id));
+  input.removeEventListener("keydown", claimJump);
+  await userEvent.keyboard("{Meta>}3{/Meta}");
+  await vi.waitFor(() => expect(router.history.location.pathname).toBe(path(first.id)));
 });
 
 it("leaves thread shortcuts and their hints to the preview when their rules exclude it", async () => {

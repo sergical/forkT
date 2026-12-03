@@ -12305,12 +12305,12 @@
   "368639f5fb5b6e49": ["PR ", ["pullRequest"]],
   "b70691c3397cbb6f": ["仓库 ", ["repository"]],
   "cd186c9e57ca07aa": ["模型 ", ["model"]],
-  "69ece49dd9a80d0f": [
+  "66fbb56e1569d2ef": [
     [
       "count",
       "plural",
       {
-        "other": ["T3 Code 移除了 ", ["count"], " 个隐藏字符。发送前请阅读提示词。"]
+        "other": ["forkT 移除了 ", ["count"], " 个隐藏字符。发送前请阅读提示词。"]
       }
     ]
   ],

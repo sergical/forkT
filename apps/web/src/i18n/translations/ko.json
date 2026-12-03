@@ -12581,13 +12581,13 @@
   "368639f5fb5b6e49": ["풀 리퀘스트 ", ["pullRequest"]],
   "b70691c3397cbb6f": ["저장소 ", ["repository"]],
   "cd186c9e57ca07aa": ["모델 ", ["model"]],
-  "69ece49dd9a80d0f": [
+  "66fbb56e1569d2ef": [
     [
       "count",
       "plural",
       {
         "other": [
-          "T3 Code가 숨겨진 문자 ",
+          "forkT가 숨겨진 문자 ",
           ["count"],
           "개를 제거했습니다. 보내기 전에 프롬프트를 읽어 보세요."
         ]
