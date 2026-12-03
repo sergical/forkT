@@ -435,7 +435,11 @@ describe("sidebar render isolation", () => {
     using stack = new DisposableStack();
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarWorkingShelfEnabled: false });
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      boringSidebarEnabled: false,
+      sidebarWorkingShelfEnabled: false,
+    });
 
     const activeProject = project("active");
     const threads = ["aa", "ba", "ca", "da"].map((activeOrderKey, index) => ({
@@ -513,10 +517,13 @@ describe("sidebar render isolation", () => {
         return ref.threadId === threads[2]!.id || ref.threadId === threads[3]!.id;
       }).length;
     await expect.element(row(0)).toHaveAttribute("aria-current", "page");
+    const nextThread = screen.getByText("Thread 1", { exact: true });
+    // Let the sortable rows finish mounting before measuring the navigation click.
+    await userEvent.hover(nextThread);
     const beforeSwitch = unaffectedRowRenders();
     expect(beforeSwitch).toBeGreaterThan(0);
 
-    await userEvent.click(screen.getByText("Thread 1", { exact: true }));
+    await userEvent.click(nextThread);
     await expect.element(row(1)).toHaveAttribute("aria-current", "page");
     expect(unaffectedRowRenders() - beforeSwitch, "unaffected row renders").toBe(0);
 
@@ -740,7 +747,11 @@ describe("sidebar settle and advance", () => {
     using stack = new DisposableStack();
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, sidebarWorkingShelfEnabled: false });
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      boringSidebarEnabled: false,
+      sidebarWorkingShelfEnabled: false,
+    });
 
     const local = project("local-work");
     const current = { ...threadShell(local.id, 0), activeOrderKey: "aa" };
@@ -1098,6 +1109,7 @@ describe("sidebar settled pagination", () => {
   });
 
   it("retries a failed page without revealing another one", async () => {
+    using _layout = useFlatSidebarForTest();
     // Threads below `loaded` are listed; a page past them fails while `failing` is set.
     let loaded = 0;
     let failing = false;
