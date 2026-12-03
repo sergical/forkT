@@ -209,7 +209,7 @@ export function idleCompactionModeLabel(
   return resolve(IDLE_COMPACTION_MODE_LABELS[mode]);
 }
 
-const BROWSER_IMPORT_FAILURE_MESSAGES: Record<BrowserImportFailureReason, string> = {
+const BROWSER_IMPORT_FAILURE_MESSAGES: Record<BrowserImportFailureReason, string | Msg> = {
   notInstalled: msg("Not installed on this machine."),
   needsKeychainApproval: msg("Needs Keychain access to read its cookies."),
   keychainItemMissing: msg(

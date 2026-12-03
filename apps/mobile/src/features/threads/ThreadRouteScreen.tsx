@@ -1323,7 +1323,11 @@ function ThreadRouteContent(
     selectedThreadDetail.runs.findLast((run) => run.workspacePreparation !== undefined)
       ?.workspacePreparation?.type === "worktree";
   const serverConfig = routeEnvironmentRuntime?.serverConfig ?? null;
-  const canResume = canOperateThread && composer.canResume && routeConnectionState === "connected";
+  const canResume =
+    canOperateThread &&
+    composer.canResume &&
+    routeConnectionState === "connected" &&
+    missingWorkspace === null;
   return (
     <ThreadResumeContext
       value={
@@ -1442,7 +1446,7 @@ function ThreadRouteContent(
         serverConfig={serverConfig}
         onStopThread={handleRequestStopThread}
         missingWorkspace={missingWorkspace}
-        onResumeQueue={canResume && missingWorkspace === null ? handleResumeQueue : null}
+        onResumeQueue={canResume ? handleResumeQueue : null}
         onSendMessage={composer.onSendMessage}
         offersSideChat={composer.sideChatUnavailableReason === null}
         onSendCommand={composer.onSendCommand}
