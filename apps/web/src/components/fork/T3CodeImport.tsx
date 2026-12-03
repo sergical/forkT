@@ -165,8 +165,8 @@ function FolderPicker({
         ) : (
           <div className="grid gap-2">
             <Input
-              aria-label={gt("Search folders")}
-              placeholder={gt("Search folders")}
+              aria-label={gt`Search folders`}
+              placeholder={gt`Search folders`}
               value={filter}
               onChange={(e) => {
                 setFilter(e.target.value);
@@ -218,7 +218,7 @@ function FolderPicker({
           <T>Cancel</T>
         </Button>
         <Button disabled={busy || !picked.length} onClick={add}>
-          {gt("Import selected ({count})", { count: picked.length })}
+          {gt`Import selected (${{ count: picked.length }})`}
         </Button>
       </DialogFooter>
     </DialogPopup>

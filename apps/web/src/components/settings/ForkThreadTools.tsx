@@ -35,7 +35,7 @@ export function ForkThreadTools() {
       key: `${environmentId}/all`,
       environmentId,
       projectId: null,
-      title: gt("All projects"),
+      title: gt`All projects`,
     })),
   ];
   const selected = scopes.find((scope) => scope.key === scopeKey) ?? scopes[0];
@@ -89,13 +89,13 @@ export function ForkThreadTools() {
           projectId={selected.projectId}
         />
       ) : null}
-      <section className="space-y-3" aria-label={gt("Inbox")}>
+      <section className="space-y-3" aria-label={gt`Inbox`}>
         <h2 className="text-lg font-medium">
           <T>Inbox</T>
         </h2>
         {selected.projectId === null && selected.environmentId === primaryEnvironmentId ? (
           <Link to="/inbox" className="text-sm underline">
-            {gt("Inbox")}
+            {gt`Inbox`}
           </Link>
         ) : (
           <ForkDecisionInbox
@@ -113,13 +113,11 @@ function AutomaticDreams({ environmentId }: { environmentId: EnvironmentId }) {
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
   const canEdit = useAtomValue(serverEnvironment.updateSettings.permissionAtom(environmentId));
   const update = useUpdateEnvironmentSettings(environmentId);
-  const title = gt("Automatic Dream reviews");
+  const title = gt`Automatic Dream reviews`;
   return (
     <SettingsRow
       title={title}
-      description={gt(
-        "Use the coordinator’s model to review memory after 30 quiet minutes on this environment.",
-      )}
+      description={gt`Use the coordinator’s model to review memory after 30 quiet minutes on this environment.`}
       control={
         <Switch
           aria-label={title}
@@ -180,7 +178,7 @@ function CoordinatorControls({
     else setError(String(squashAtomCommandFailure(result)));
   };
   return (
-    <section className="space-y-3 rounded-xl border p-5" aria-label={gt("Coordinators")}>
+    <section className="space-y-3 rounded-xl border p-5" aria-label={gt`Coordinators`}>
       <div className="flex flex-wrap gap-3">
         <Button disabled={!allowed || busy} onClick={() => void enter(false)}>
           <T>Open project coordinator</T>

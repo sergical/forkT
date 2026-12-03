@@ -52,13 +52,8 @@ export function ForkProjectIntro({
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-3 px-6 pt-10 pb-6">
         <p className="max-w-[80%] self-start rounded-2xl bg-muted px-3.5 py-2 text-sm text-pretty">
           {name === null
-            ? gt(
-                "I'm this project's coordinator. Tell me what you want done, and I'll run it in task threads and report back.",
-              )
-            : gt(
-                "I'm the coordinator for {project}. Tell me what you want done, and I'll run it in task threads and report back.",
-                { project: name },
-              )}
+            ? gt`I'm this project's coordinator. Tell me what you want done, and I'll run it in task threads and report back.`
+            : gt`I'm the coordinator for ${{ project: name }}. Tell me what you want done, and I'll run it in task threads and report back.`}
         </p>
         <div className="flex flex-wrap justify-end gap-1.5">
           {NEXT_STEPS.map((step, index) => (

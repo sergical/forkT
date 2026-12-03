@@ -60,11 +60,11 @@ export function ForkDreamSourceReturn({
           }
         }}
       >
-        {gt("Back to Dream review")}
+        {gt`Back to Dream review`}
       </Link>
       {unavailable && (
         <span role="status">
-          {gt("The original message is unavailable. The review still has its excerpt.")}
+          {gt`The original message is unavailable. The review still has its excerpt.`}
         </span>
       )}
     </div>
@@ -129,8 +129,8 @@ export function ForkDreamReview({ thread }: { thread: ScopedThreadRef }) {
     ? dreamReviewNote(review, m)
     : (query.error ??
       (query.isSuccess
-        ? gt("Review details are unavailable. See the conversation.")
-        : gt("Loading review…")));
+        ? gt`Review details are unavailable. See the conversation.`
+        : gt`Loading review…`));
   const close = () =>
     void navigate({
       to: "/$environmentId/$threadId",
@@ -154,7 +154,7 @@ export function ForkDreamReview({ thread }: { thread: ScopedThreadRef }) {
             hash="dream-review"
             hashScrollIntoView={false}
           >
-            {gt("Open Dream review")} <ArrowUpRightIcon aria-hidden className="size-3.5" />
+            {gt`Open Dream review`} <ArrowUpRightIcon aria-hidden className="size-3.5" />
           </Link>
         </div>
       </div>
@@ -166,7 +166,7 @@ export function ForkDreamReview({ thread }: { thread: ScopedThreadRef }) {
       >
         <DialogPopup className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>{gt("Dream review")}</DialogTitle>
+            <DialogTitle>{gt`Dream review`}</DialogTitle>
           </DialogHeader>
           <DialogPanel>
             {note && (
@@ -176,7 +176,7 @@ export function ForkDreamReview({ thread }: { thread: ScopedThreadRef }) {
             )}
             {query.error && (
               <Button variant="outline" onClick={query.refresh}>
-                {gt("Retry")}
+                {gt`Retry`}
               </Button>
             )}
             {review?.state === "ready" &&
@@ -188,7 +188,7 @@ export function ForkDreamReview({ thread }: { thread: ScopedThreadRef }) {
                 />
               ))}
             <Button variant="link" onClick={close}>
-              {gt("View conversation")}
+              {gt`View conversation`}
             </Button>
           </DialogPanel>
         </DialogPopup>
@@ -245,8 +245,8 @@ function DreamSuggestion({
         <MemoryWording
           label={
             suggestion.action === "retire"
-              ? gt("Proposed for archive")
-              : gt("Original · revision {revision}", { revision: suggestion.expectedRevision })
+              ? gt`Proposed for archive`
+              : gt`Original · revision ${{ revision: suggestion.expectedRevision }}`
           }
           wording={suggestion.original}
         />
@@ -255,8 +255,8 @@ function DreamSuggestion({
         <MemoryWording
           label={
             suggestion.action === "new"
-              ? gt("Proposed new memory")
-              : gt("Proposed revision {revision}", { revision: suggestion.expectedRevision + 1 })
+              ? gt`Proposed new memory`
+              : gt`Proposed revision ${{ revision: suggestion.expectedRevision + 1 }}`
           }
           wording={suggestion.proposed}
         />
@@ -279,14 +279,14 @@ function DreamSuggestion({
             }).toString()}
             hashScrollIntoView={false}
           >
-            {gt("Open source message")} <ArrowUpRightIcon aria-hidden className="size-3.5" />
+            {gt`Open source message`} <ArrowUpRightIcon aria-hidden className="size-3.5" />
           </Link>
         </blockquote>
       ))}
       {status !== "pending" && (
         <p role="status" className="font-medium">
           {suggestion.action === "retire" && status === "saved"
-            ? gt("Archived")
+            ? gt`Archived`
             : m(dreamDecisions[status])}
         </p>
       )}
@@ -296,8 +296,8 @@ function DreamSuggestion({
           {status === "pending" && (
             <Button disabled={!canDecide || busy} onClick={() => void choose("save")}>
               {suggestion.action === "retire"
-                ? gt("Archive")
-                : gt("Save", { $context: "verb, confirm button" })}
+                ? gt`Archive`
+                : gt({ context: "verb, confirm button" })`Save`}
             </Button>
           )}
           <Button
@@ -305,7 +305,7 @@ function DreamSuggestion({
             disabled={!canDecide || busy}
             onClick={() => void choose("keep")}
           >
-            {gt("Keep as is")}
+            {gt`Keep as is`}
           </Button>
         </div>
       )}

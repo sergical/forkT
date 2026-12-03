@@ -1,7 +1,7 @@
 import * as Sentry from "@sentry/react";
 import { CommandId, type EnvironmentId, type ThreadId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { msg, useGT, useMessages } from "gt-react";
+import { msg, useGT, useMessages, plural, part } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { T3CodeImport } from "./T3CodeImport";
@@ -382,9 +382,7 @@ export function ForkOnboarding({
                       />
                       <span className="truncate">{candidate.title}</span>
                       <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
-                        {gt("{count, plural, one {{count} thread} other {{count} threads}}", {
-                          count: threads,
-                        })}
+                        {gt`${plural({ count: threads }, { one: part`${{ count: threads }} thread`, other: part`${{ count: threads }} threads` })}`}
                       </span>
                     </label>
                   </li>
@@ -402,19 +400,13 @@ export function ForkOnboarding({
                           className="w-full cursor-pointer px-3 py-2 text-left text-sm text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                           onClick={() => setShowMore(true)}
                         >
-                          {gt("Show {count} more", { count: line.more.length })}
+                          {gt`Show ${{ count: line.more.length }} more`}
                         </button>
                       </li>
                     ) : null}
                   </ul>
                   <p className="px-1 text-xs text-muted-foreground">
-                    {gt(
-                      "Picked by default: Git repos with {count}+ threads in the last {days} days.",
-                      {
-                        count: DEFAULT_SELECTION_MIN_THREADS,
-                        days: RECENT_PROJECT_WINDOW_DAYS,
-                      },
-                    )}
+                    {gt`Picked by default: Git repos with ${{ count: DEFAULT_SELECTION_MIN_THREADS }}+ threads in the last ${{ days: RECENT_PROJECT_WINDOW_DAYS }} days.`}
                   </p>
                 </div>
               );

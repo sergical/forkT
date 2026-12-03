@@ -56,7 +56,7 @@ function MemoriesPage() {
       ref.projectId === null
         ? "Personal"
         : ref.projectId === MAIN_COORDINATOR_MEMORY_SCOPE
-          ? gt("Main coordinator")
+          ? gt`Main coordinator`
           : (projects.find(
               (project) =>
                 project.environmentId === ref.environmentId && project.id === ref.projectId,
@@ -88,13 +88,13 @@ function MemoriesPage() {
   return (
     <ScrollArea className="min-h-0 flex-1" observeContent>
       <div className="mx-auto w-full max-w-5xl p-6">
-        <section id="memories" className="space-y-4" aria-label={gt("Memories")}>
+        <section id="memories" className="space-y-4" aria-label={gt`Memories`}>
           <div className="flex gap-2">
             <div className="flex-1">
               <Input
                 type="search"
-                aria-label={gt("Search memories")}
-                placeholder={gt("Search memories")}
+                aria-label={gt`Search memories`}
+                placeholder={gt`Search memories`}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 maxLength={500}
@@ -173,7 +173,7 @@ function EnvironmentMemories({
   const entries = useEnvironmentQuery(
     connected ? forkMemory.index({ environmentId, input: { query } }) : null,
   );
-  const groups = groupMemoryEntries(entries.data ?? [], projects, gt("Main coordinator"));
+  const groups = groupMemoryEntries(entries.data ?? [], projects, gt`Main coordinator`);
   const body = !connected ? (
     <p className="text-sm text-muted-foreground">
       Unavailable while {label ?? "this environment"} is disconnected.
@@ -218,7 +218,7 @@ function EnvironmentMemories({
                     className="block truncate rounded-md px-2 py-1.5 text-sm hover:bg-accent aria-[current=page]:bg-accent aria-[current=page]:font-medium"
                   >
                     {entry.title}
-                    {entry.archived && <> · {gt("Archived")}</>}
+                    {entry.archived && <> · {gt`Archived`}</>}
                   </Link>
                 </li>
               );
@@ -473,7 +473,7 @@ function MemoryEditor({
         ) : null}
         <div className="flex gap-2">
           <Button type="submit" disabled={busy || !canSave}>
-            {memory?.archived ? gt("Restore memory") : gt("Save memory")}
+            {memory?.archived ? gt`Restore memory` : gt`Save memory`}
           </Button>
           <Button variant="ghost" onClick={onClose}>
             Close
@@ -509,7 +509,7 @@ function MemoryEditor({
             {history.data?.map((revision) => (
               <div key={revision.revision} className="mt-3 space-y-1 border-t pt-3 text-sm">
                 <p>
-                  {revision.archived && <>{gt("Archived")} · </>}Revision {revision.revision} ·{" "}
+                  {revision.archived && <>{gt`Archived`} · </>}Revision {revision.revision} ·{" "}
                   {new Date(revision.updatedAt).toLocaleString()}
                 </p>
                 <p>{revision.reason}</p>

@@ -45,12 +45,12 @@ export function ForkCoordinatorAccounts({ environmentId }: { environmentId: Envi
   );
   return (
     <SettingsRow
-      title={gt("Coordinator accounts")}
+      title={gt`Coordinator accounts`}
       description={
         policy === undefined
-          ? gt("Subscription routing is off.")
+          ? gt`Subscription routing is off.`
           : allowed.length === 0
-            ? gt("No allowed subscriptions.")
+            ? gt`No allowed subscriptions.`
             : new Intl.ListFormat().format(allowed.map(accountName))
       }
       control={

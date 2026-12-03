@@ -24,7 +24,7 @@ function InboxPage() {
     >
       <WorkspacePageHeader electron={isElectron} className="border-b">
         <h1 ref={heading} tabIndex={-1} className="text-sm font-semibold outline-none">
-          {gt("Inbox")}
+          {gt`Inbox`}
         </h1>
       </WorkspacePageHeader>
       <div

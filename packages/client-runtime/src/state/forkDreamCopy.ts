@@ -1,6 +1,6 @@
 import type { ForkDreamResult, ForkDreamReview, ForkDreamSuggestion } from "@t3tools/contracts";
-import { msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { msg, plural, part } from "gt-i18n";
+import type { M } from "gt-i18n";
 
 export const dreamMemoryKinds = {
   preference: msg("Preference"),
@@ -15,17 +15,17 @@ export const dreamDecisions = {
   stale: msg("This memory changed after the review. This suggestion can no longer be saved."),
 } satisfies Record<Exclude<ForkDreamSuggestion["status"], "pending">, string>;
 
-export function dreamResultLabel(result: ForkDreamResult, m: MFunctionType) {
+export function dreamResultLabel(result: ForkDreamResult, m: M) {
   if (result.state === "legacy") return m(msg("Read earlier Dream review"));
   if (result.state === "incomplete") return m(msg("Dream review incomplete"));
   return result.suggestionCount === 0
     ? m(msg("Reviewed. No changes recommended."))
-    : m(msg("Review {count, plural, one {{count} suggestion} other {{count} suggestions}}"), {
-        count: result.suggestionCount,
-      });
+    : m(
+        msg`Review ${plural({ count: result.suggestionCount }, { one: part`${{ count: result.suggestionCount }} suggestion`, other: part`${{ count: result.suggestionCount }} suggestions` })}`,
+      );
 }
 
-export function dreamReviewNote(review: ForkDreamReview, m: MFunctionType) {
+export function dreamReviewNote(review: ForkDreamReview, m: M) {
   switch (review.state) {
     case "running":
       return m(msg("Dream is reviewing this project."));

@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { useGT } from "gt-react";
+import { useGT, select, part } from "gt-react";
 import { BookMarkedIcon } from "lucide-react";
 import { use } from "react";
 
@@ -15,14 +15,8 @@ export function MemoryChangeTimelineRow({ change }: { change: MemoryChange }) {
   const { threadRef } = use(TimelineRowCtx);
   const label =
     change.title === null
-      ? gt(
-          "{action, select, saved {Saved memory} updated {Updated memory} other {Removed memory}}",
-          { action: change.action },
-        )
-      : gt(
-          "{action, select, saved {Saved memory · {title}} updated {Updated memory · {title}} other {Removed memory · {title}}}",
-          { action: change.action, title: change.title },
-        );
+      ? gt`${select({ action: change.action }, { other: "Removed memory", saved: "Saved memory", updated: "Updated memory" })}`
+      : gt`${select({ action: change.action }, { other: part`Removed memory · ${{ title: change.title }}`, saved: part`Saved memory · ${{ title: change.title }}`, updated: part`Updated memory · ${{ title: change.title }}` })}`;
   const icon = <BookMarkedIcon className="size-3.5 text-icon-muted" aria-hidden />;
   const environmentId = change.memory?.environmentId ?? threadRef?.environmentId ?? null;
   const memory = change.memory;

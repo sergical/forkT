@@ -38,7 +38,7 @@ export function ForkDreamResults({ thread }: { thread: ScopedThreadRef }) {
           key={result.threadId}
           tone="text"
           label={dreamResultLabel(result, m)}
-          accessibilityLabel={gt("Open Dream review")}
+          accessibilityLabel={gt`Open Dream review`}
           accessibilityHint={dreamResultLabel(result, m)}
           onPress={() =>
             navigation.dispatch(
@@ -72,15 +72,15 @@ export function ForkDreamReview({ thread }: { thread: ScopedThreadRef }) {
     ? dreamReviewNote(review, m)
     : (query.error ??
       (query.isSuccess
-        ? gt("Review details are unavailable. See the conversation.")
-        : gt("Loading review…")));
+        ? gt`Review details are unavailable. See the conversation.`
+        : gt`Loading review…`));
   return (
     <View className="my-3 gap-3">
       <AppText accessibilityRole="header" className="font-t3-bold text-lg">
-        {gt("Dream review")}
+        {gt`Dream review`}
       </AppText>
       {note && <AppText>{note}</AppText>}
-      {query.error && <Button tone="text" label={gt("Retry")} onPress={query.refresh} />}
+      {query.error && <Button tone="text" label={gt`Retry`} onPress={query.refresh} />}
       {review?.state === "ready" &&
         review.suggestions.map((suggestion) => (
           <DreamSuggestion key={suggestion.suggestionId} thread={thread} suggestion={suggestion} />
@@ -140,8 +140,8 @@ function DreamSuggestion({
         <MemoryWording
           label={
             suggestion.action === "retire"
-              ? gt("Proposed for archive")
-              : gt("Original · revision {revision}", { revision: suggestion.expectedRevision })
+              ? gt`Proposed for archive`
+              : gt`Original · revision ${{ revision: suggestion.expectedRevision }}`
           }
           wording={suggestion.original}
         />
@@ -150,8 +150,8 @@ function DreamSuggestion({
         <MemoryWording
           label={
             suggestion.action === "new"
-              ? gt("Proposed new memory")
-              : gt("Proposed revision {revision}", { revision: suggestion.expectedRevision + 1 })
+              ? gt`Proposed new memory`
+              : gt`Proposed revision ${{ revision: suggestion.expectedRevision + 1 }}`
           }
           wording={suggestion.proposed}
         />
@@ -167,7 +167,7 @@ function DreamSuggestion({
           <AppText selectable>{source.text}</AppText>
           <Button
             tone="text"
-            label={gt("Open source message")}
+            label={gt`Open source message`}
             onPress={() => {
               requestThreadMessageJump(
                 scopedThreadKey(thread.environmentId, source.threadId),
@@ -186,7 +186,7 @@ function DreamSuggestion({
       {status !== "pending" && (
         <AppText accessibilityLiveRegion="polite" className="font-t3-medium">
           {suggestion.action === "retire" && status === "saved"
-            ? gt("Archived")
+            ? gt`Archived`
             : m(dreamDecisions[status])}
         </AppText>
       )}
@@ -198,15 +198,15 @@ function DreamSuggestion({
               tone="primary"
               label={
                 suggestion.action === "retire"
-                  ? gt("Archive")
-                  : gt("Save", { $context: "verb, confirm button" })
+                  ? gt`Archive`
+                  : gt({ context: "verb, confirm button" })`Save`
               }
               disabled={!canDecide || busy}
               onPress={() => void choose("save")}
             />
           )}
           <Button
-            label={gt("Keep as is")}
+            label={gt`Keep as is`}
             disabled={!canDecide || busy}
             onPress={() => void choose("keep")}
           />

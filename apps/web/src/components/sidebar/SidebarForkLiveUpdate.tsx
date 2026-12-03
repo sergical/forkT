@@ -5,7 +5,7 @@ import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { RotateCwIcon } from "lucide-react";
-import { T, useGT } from "gt-react";
+import { T, useGT, plural, part } from "gt-react";
 import { useState } from "react";
 
 import { primaryEnvironmentIdAtom } from "~/state/primaryEnvironment";
@@ -63,7 +63,7 @@ function ForkLiveUpdateNotice() {
   const state = AsyncResult.getOrElse(useAtomValue(forkUpdateStateAtom), () => null);
   if (!state?.ready) return null;
 
-  const label = gt("Update ready, restart");
+  const label = gt`Update ready, restart`;
   return (
     <SidebarMenu>
       <SidebarMenuItem>
@@ -108,10 +108,7 @@ function ForkLiveUpdateDetails({
         <DialogTitle>{label}</DialogTitle>
         <DialogDescription>
           <span className="block tabular-nums">
-            {gt(
-              "{count, plural, one {Restarting will stop {count} agent run.} other {Restarting will stop {count} agent runs.}}",
-              { count: running },
-            )}
+            {gt`${plural({ count: running }, { one: part`Restarting will stop ${{ count: running }} agent run.`, other: part`Restarting will stop ${{ count: running }} agent runs.` })}`}
           </span>
         </DialogDescription>
       </DialogHeader>

@@ -393,15 +393,15 @@ function InboxPlan({
         },
       });
       if (result._tag === "Success") {
-        onRecorded(gt("Plan response recorded"));
+        onRecorded(gt`Plan response recorded`);
       } else if (!isAtomCommandInterrupted(result)) {
         setError(
           thrownErrorMessage(squashAtomCommandFailure(result), messages) ??
-            gt("Failed to submit plan response."),
+            gt`Failed to submit plan response.`,
         );
       }
     } catch (cause) {
-      setError(thrownErrorMessage(cause, messages) ?? gt("Failed to submit plan response."));
+      setError(thrownErrorMessage(cause, messages) ?? gt`Failed to submit plan response.`);
     }
     inFlight.current = false;
     setSending(false);
@@ -419,7 +419,7 @@ function InboxPlan({
       />
       {requestingChanges && (
         <Textarea
-          aria-label={gt("Plan changes")}
+          aria-label={gt`Plan changes`}
           value={changes}
           onChange={(event) => setChanges(event.target.value)}
         />
@@ -434,7 +434,7 @@ function InboxPlan({
           disabled={!canRespond || sending || (requestingChanges && changes.trim() === "")}
           onClick={() => (requestingChanges ? void respond(false) : setRequestingChanges(true))}
         >
-          {requestingChanges ? gt("Send changes") : gt("Request changes")}
+          {requestingChanges ? gt`Send changes` : gt`Request changes`}
         </Button>
       </div>
       {error && (
@@ -509,15 +509,15 @@ function InboxApproval({
                 input: { threadId: threadRef.threadId, requestId, decision },
               });
               if (result._tag === "Success") {
-                onRecorded(gt("Decision recorded"));
+                onRecorded(gt`Decision recorded`);
               } else if (!isAtomCommandInterrupted(result)) {
                 setError(
                   thrownErrorMessage(squashAtomCommandFailure(result), m) ??
-                    gt("Failed to submit approval decision."),
+                    gt`Failed to submit approval decision.`,
                 );
               }
             } catch (cause) {
-              setError(thrownErrorMessage(cause, m) ?? gt("Failed to submit approval decision."));
+              setError(thrownErrorMessage(cause, m) ?? gt`Failed to submit approval decision.`);
             }
             inFlight.current = false;
             setResponding(false);
@@ -576,15 +576,15 @@ function InboxQuestion({
             input: { threadId: threadRef.threadId, requestId: prompt.requestId, answers },
           });
           if (result._tag === "Success") {
-            onRecorded(gt("Answer recorded"));
+            onRecorded(gt`Answer recorded`);
           } else if (!isAtomCommandInterrupted(result)) {
             setError(
               thrownErrorMessage(squashAtomCommandFailure(result), m) ??
-                gt("Failed to submit user input."),
+                gt`Failed to submit user input.`,
             );
           }
         } catch (cause) {
-          setError(thrownErrorMessage(cause, m) ?? gt("Failed to submit user input."));
+          setError(thrownErrorMessage(cause, m) ?? gt`Failed to submit user input.`);
         }
         inFlight.current = false;
         setSending(false);
@@ -626,7 +626,7 @@ function InboxQuestion({
                     {option.label}
                     {option.recommended && (
                       <span className="ms-2 rounded bg-primary/15 px-1.5 py-0.5 text-xs font-medium text-primary">
-                        {gt("Recommended")}
+                        {gt`Recommended`}
                       </span>
                     )}
                     {option.description && option.description.trim() !== option.label.trim() && (
@@ -644,7 +644,7 @@ function InboxQuestion({
             {question.allowCustomAnswer !== false && (
               <Textarea
                 aria-label={question.question}
-                placeholder={gt("Type an answer")}
+                placeholder={gt`Type an answer`}
                 value={draft?.customAnswer ?? ""}
                 onChange={(event) => {
                   const customAnswer = event.target.value;

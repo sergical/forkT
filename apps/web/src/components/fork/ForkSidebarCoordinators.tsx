@@ -87,7 +87,7 @@ export function ForkSidebarCoordinators(props: {
         }}
       >
         <GitForkIcon aria-hidden className="size-4 shrink-0" />
-        <span className="min-w-0 flex-1 truncate font-medium">{gt("Main coordinator")}</span>
+        <span className="min-w-0 flex-1 truncate font-medium">{gt`Main coordinator`}</span>
         {props.jumpLabel ? <JumpHintBadge label={props.jumpLabel} /> : null}
       </button>
       {props.environmentId && (
@@ -120,7 +120,7 @@ function ForkInboxRow({
       activeProps={{ className: rowClassName(true) }}
     >
       <InboxIcon aria-hidden className="size-4 shrink-0" />
-      <span className="min-w-0 flex-1 truncate">{gt("Inbox")}</span>
+      <span className="min-w-0 flex-1 truncate">{gt`Inbox`}</span>
       {count > 0 && <span className="text-xs tabular-nums">{count}</span>}
       {jumpLabel && <JumpHintBadge label={jumpLabel} />}
     </Link>
@@ -166,9 +166,9 @@ export function ForkFolderCoordinatorRow(props: {
     thread?.hasPendingApprovals ||
     thread?.hasPendingUserInput ||
     thread?.pendingSubagentRequest != null
-      ? gt("Needs you")
+      ? gt`Needs you`
       : thread?.runtime?.status === "running"
-        ? gt("Working")
+        ? gt`Working`
         : props.projectName;
   return (
     <li className="list-none">
@@ -182,7 +182,7 @@ export function ForkFolderCoordinatorRow(props: {
         onClick={() => void openProject()}
       >
         <span className="min-w-0 flex-1">
-          <span className="block truncate">{gt("Coordinator")}</span>
+          <span className="block truncate">{gt`Coordinator`}</span>
           <span className="block truncate text-xs text-sidebar-muted-foreground">{status}</span>
         </span>
       </button>
