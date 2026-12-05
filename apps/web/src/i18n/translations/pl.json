@@ -16,13 +16,6 @@
   "ece7c59acc26a52f": "Rozwiązywanie delt",
   "72ff7998c0bc5796": "Checkout plików",
   "f999afca00c8768e": "Utknął",
-  "c4e175123afc377d": [["organization"], " zarządza aktualizacjami ", ["appName"], "."],
-  "f65398aba87b5993": [
-    ["organization"],
-    " zarządza aktualizacjami ",
-    ["appName"],
-    ". Instalować można tylko stabilne wydania."
-  ],
   "78f24f0bffc911e5": [["organization"], " ogranicza wątki do trybu Nadzorowany."],
   "3d01047596ba4f86": [
     ["organization"],
@@ -63,11 +56,6 @@
   "173fdc5b4643db9d": "Nie zainstalowano na tym komputerze.",
   "844111bf06abda7b": "Potrzebuje dostępu do Pęku kluczy, aby odczytać swoje pliki cookie.",
   "5200d1e06ba2b6af": "Brak klucza szyfrowania w Twoim Pęku kluczy. Zaloguj się raz w tej przeglądarce, a następnie spróbuj ponownie.",
-  "317250da22a2bc02": [
-    "Nadaj ",
-    ["appName"],
-    " pełny dostęp do dysku w Ustawieniach systemowych → Poufność i bezpieczeństwo, a potem spróbuj ponownie."
-  ],
   "0014fd338f658c7e": "Najpierw zamknij przeglądarkę, aby można było odczytać jej bazę plików cookie.",
   "a9c9b92f663fa340": "Import z tej przeglądarki nie jest możliwy na tej platformie.",
   "d8429a8868b599d8": "Nie udało się uzyskać dostępu do systemowego pęku kluczy. Upewnij się, że pęk kluczy pulpitu działa i jest odblokowany, a następnie spróbuj ponownie.",
@@ -319,6 +307,9 @@
   "ecc6d3027eee509d": "Normalny",
   "4d4fa2e9cff279f9": [["label"], ": włączone"],
   "c3ebf54d06929c29": [["label"], ": wyłączone"],
+  "b6bcd5a674924f68": "Pull requesty",
+  "b1b6544a2908aef6": "Zgłoszenia",
+  "883cb1fd1467ce6f": "Użycie",
   "a4656c0da1840e7b": [
     "Używanie ",
     ["names"],
@@ -439,6 +430,18 @@
   "3b19d691f2c79ea8": [["names"], " zareagowali emoji rakiety"],
   "b54f5b24c2e54e66": [["names"], " zareagowali emoji oczu"],
   "282ea8ade30077e7": "Ty",
+  "f9365a94ba556723": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["label"], ", ", ["count"], " warstwy stosu przez #", ["number"]],
+        "many": [["label"], ", ", ["count"], " warstw stosu przez #", ["number"]],
+        "one": [["label"], ", ", ["count"], " warstwa stosu przez #", ["number"]],
+        "other": [["label"], ", ", ["count"], " warstw stosu przez #", ["number"]]
+      }
+    ]
+  ],
   "fdd298e5952bda51": "Odpowiedz na pytanie, aby edytować wiadomości w kolejce",
   "84207cfdd492fd97": "Kontekst, bez kodu",
   "79ffc779b271fe0b": [
@@ -479,6 +482,19 @@
   "a5d0450a81e31cfa": "Wklej sekret",
   "5b9acf8a434c232e": "Zapisane bezpiecznie i zachowane w prywatności",
   "383ec0d25615ca90": ["Użyj odwołania 1Password, na przykład ", ["example"], "."],
+  "6e0ac92f285866e9": ["Niedostępne na tym serwerze: ", ["hint"]],
+  "a033a865a7861bfe": ["Uwierzytelniono jako ", ["account"], " · ", ["detail"]],
+  "c0012a8eed24d513": ["Uwierzytelniono jako ", ["account"]],
+  "2dd1b3ac133792fd": ["Uwierzytelniono · ", ["detail"]],
+  "ba513bd51a61d626": "Uwierzytelniono",
+  "c00323370f90cbca": ["Dostępne. ", ["hint"]],
+  "42ea98e35c9634c1": ["Każdy host ", ["provider"], " jest wyłączony."],
+  "b614bcadc63db44f": [
+    "Brak uwierzytelnienia na tym serwerze. Zaloguj się narzędziem ",
+    ["tool"],
+    " na hoście serwera albo zapisz tutaj token."
+  ],
+  "98ab3de98919a4ea": ["Nie udało się zweryfikować ", ["provider"], ". ", ["detail"]],
   "449bdf8b5897d197": [
     [
       "count",
@@ -887,8 +903,6 @@
       }
     ]
   ],
-  "2e4caa56c4efefc2": "Zmieniono odbiorców odpowiedzi",
-  "d90fc231c96726ec": "Próbowano zmienić odbiorców odpowiedzi",
   "62d95a59cfbd7766": [
     [
       "count",
@@ -3201,6 +3215,14 @@
   "bbb06b41a032f146": "Działające podagenty",
   "62d0b7045746d0a3": "Czas i status",
   "064952735a6b1186": "Odstęp",
+  "671bbeb40c37e051": "Dodaj dynamiczne przepływy pracy do aplikacji mobilnej",
+  "2e109cbe2e177777": "Krótkie pytanie o pasek boczny",
+  "a8c4fb20a2f35c12": "Napraw niestabilny test wdrożenia",
+  "d55514f06c3526dd": "Zmień nazwy sekcji ustawień",
+  "5a71c832489d5820": "Przyspiesz pamięć podręczną kompilacji",
+  "b069ded57ef01684": "Przejrzyj teksty wprowadzenia",
+  "01f591cca48d38b4": "Przenieś edytor na nowe API",
+  "10205cfa484b5416": "Sprawdź, dlaczego pasek boczny skacze przy zmianie rozmiaru okna w widoku podzielonym",
   "df4fdf30955a7955": "Kompaktowanie przed wygaśnięciem cache…",
   "01072a167f10eb08": "Kompaktowanie…",
   "cd7b04b6cf312a8e": "Automatycznie skompaktowano przed wygaśnięciem cache",
@@ -3287,17 +3309,6 @@
     ["host"],
     " sprawdź Ustawienia > Udostępnianie i dostęp albo uruchom `t3 connect status`."
   ],
-  "1ffc40ba38d466a4": [
-    "Połącz to urządzenie z internetem. ",
-    ["appName"],
-    " połączy się ponownie sam."
-  ],
-  "bdb33b2e371d903b": ["Odczekaj chwilę. ", ["appName"], " ponowi próbę sam."],
-  "752d33976f33c655": [
-    "Jeśli będzie dalej czekać, odśwież lub zrestartuj ",
-    ["appName"],
-    " na tym urządzeniu."
-  ],
   "d8acbd125d2486c5": [
     "Na urządzeniu już połączonym z ",
     ["host"],
@@ -3329,8 +3340,6 @@
     ["host"],
     " otwórz Ustawienia > Udostępnianie i dostęp i włącz T3 Connect."
   ],
-  "5910674e133ea574": ["Odczekaj minutę. ", ["appName"], " ponowi próbę sam."],
-  "1c12d774a627d1bb": ["Odczekaj kilka minut. ", ["appName"], " ponowi próbę sam."],
   "e3f82d69d5f4af68": "Jeśli nadal się nie udaje, skopiuj diagnostykę i zgłoś to.",
   "22c061bbf746d551": ["Upewnij się, że ", ["host"], " nie śpi i że działa na nim T3 Code."],
   "39eb7a38b5f05efa": [
@@ -3340,7 +3349,6 @@
   ],
   "3819e28f9f4791d8": ["Otwórz lub uruchom ponownie T3 Code na ", ["host"], "."],
   "9bf7e48e6694d2cf": ["Upewnij się, że ", ["host"], " nie śpi i jest online."],
-  "47b53143b2afabae": ["Zrestartuj ", ["appName"], " na tym urządzeniu."],
   "a06bdd94d9a766d7": [
     "Jeśli nadal się nie udaje, usuń ",
     ["host"],
@@ -3713,31 +3721,6 @@
   "4e2c7d3a46bfc1a4": "Nie udało się autoryzować żądania środowiska.",
   "a38602a0ece3f34d": "Środowisko odrzuciło odnowioną autoryzację sesji.",
   "83297c79d5753217": "To środowisko nie jest połączone.",
-  "4b809238e23ca1f6": "Preferencja",
-  "e6a26e148e451b3e": "Decyzja",
-  "c76878d80e0b0727": "Wniosek",
-  "8ab5eb6aa1f4a1cf": "Fakt",
-  "a88a5f313dac798f": "Zapisane",
-  "525ffa3dc9a2d575": "Pozostawiono bez zmian",
-  "a7bdf7d90f66961f": "Ten wpis w pamięci zmienił się od czasu przeglądu. Nie można już zapisać tej sugestii.",
-  "731684d3e22c3d5f": "Otwórz poprzedni przegląd Dream",
-  "4074548675e00f0c": "Niedokończony przegląd Dream",
-  "c35aea94109ee62b": "Przegląd zakończony. Brak zalecanych zmian.",
-  "383c917c7022ca04": [
-    [
-      "count",
-      "plural",
-      {
-        "few": ["Przejrzyj ", ["count"], " sugestie"],
-        "many": ["Przejrzyj ", ["count"], " sugestii"],
-        "one": "Przejrzyj jedną sugestię",
-        "other": ["Przejrzyj ", ["count"], " sugestii"]
-      }
-    ]
-  ],
-  "11dbf564c8ab3367": "Dream przegląda ten projekt.",
-  "aa93016d09c53556": "W tym wcześniejszym przebiegu Dream zapisał podsumowanie w rozmowie. Brak zapisanych decyzji.",
-  "5d2c45aa02375ebf": "Dream zakończył działanie przed ukończeniem przeglądu. Szczegóły znajdziesz w rozmowie.",
   "e97081b544864b59": "Commit",
   "e7b903477a595cf7": "Push",
   "f6a09d428343a9b9": ["Wyświetl ", ["shortLabel"]],
@@ -3992,24 +3975,9 @@
   "94e485621988ab44": ["Ścieżka: ", ["path"]],
   "ff56417bdb195448": ["Środowisko: ", ["environment"]],
   "d4c2ae84e841347e": ["To usuwa ", ["count"], " zgrupowanych wpisów projektów."],
-  "5b799af351393238": [
-    "Te wątki i wszystkie zarchiwizowane wątki zostają usunięte z ",
-    ["appName"],
-    ". Sesje dostawców są zachowane."
-  ],
-  "59e87f1ad2edfbef": [
-    "Wszystkie zarchiwizowane wątki zostają usunięte z ",
-    ["appName"],
-    ". Sesje dostawców są zachowane."
-  ],
   "bebcd316dae945d9": "To usuwa tylko wpisy projektów, nie pliki na dysku.",
   "35dbd4fa0d95b57e": "Inne wpisy w tym zgrupowanym projekcie pozostają nietknięte.",
   "0e54bead1984a4c7": "Tego działania nie można cofnąć.",
-  "70a7eb843f8bb311": [
-    "Ta sesja środowiska nie jest już ważna (invalid_credential). Odśwież stronę albo wyjdź i otwórz ponownie ",
-    ["appName"],
-    "."
-  ],
   "f35ed412353e4761": "Środowisko nie odpowiedziało na żądanie PR.",
   "fbd8f6c6e68baa18": "Środowisko zostało usunięte.",
   "d08ccb18ce9f350f": "Połączenie HTTP ze środowiskiem nie jest gotowe.",
@@ -4248,6 +4216,18 @@
   "b194c0c461e28712": ["Opinia wysłana do OpenAI.\n\nIdentyfikator wątku: `", ["feedbackId"], "`"],
   "a1dbcb6bfbe48af8": ["Nie udało się wysłać opinii do OpenAI.\n\n", ["errorMessage"]],
   "4f6f8b15315d1da7": "Wystąpił błąd.",
+  "7c3356f5c9b20257": "<1 min",
+  "be0b1613de92e6ea": [["count"], " min"],
+  "2623428ac6566efa": [["count"], " godz."],
+  "0494da6b334ce1dc": [["count"], " dni"],
+  "99176868269d7231": "Więcej",
+  "d45dc451f6f567a2": "Uporządkuj",
+  "768276567a03861e": "Dokończ",
+  "9d8419ae066f8832": "Zmień kolejność",
+  "a0e3354bdf2fe7d5": "Przypnij",
+  "08a29ac62ed7b44d": "Odepnij",
+  "912fa18b4e5bb780": "Cofnij dokończenie",
+  "1fd83569bffef27c": "Obudź",
   "0311ad49db915a1c": "Repozytoria",
   "ffb70d35dc17a8fa": "Wybierz repozytoria",
   "3b547051bce84063": "Brak repozytoriów",
@@ -4270,23 +4250,6 @@
   "86fd5e56fce46f08": "Skonfigurowany hook",
   "983f531acc51c3c2": "Dlaczego dostaję to pytanie?",
   "2f74dfe54d8347e3": "Pełny dostęp pomija zatwierdzenia, ale reguła pytania we własnych ustawieniach agenta pasuje do tej akcji, więc nadal pyta. Usuń lub zawęź tę regułę, aby te monity zniknęły.",
-  "5327d411ecb2622c": [
-    "Pełny dostęp pomija zatwierdzenia, ale agent nadal zatrzymuje się na kilka własnych sprawdzeń bezpieczeństwa, których żadne ustawienie nie może pominąć, np. usunięcie, którego ścieżki nie może zweryfikować. ",
-    ["appName"],
-    " nie może ich wyłączyć, więc sprawdź żądanie i zatwierdź je, jeśli tego oczekujesz."
-  ],
-  "c3ccc1115a8f3183": [
-    [
-      "count",
-      "plural",
-      {
-        "few": ["Twoja odpowiedź trafi do ", ["count"], " agentów."],
-        "many": ["Twoja odpowiedź trafi do ", ["count"], " agentów."],
-        "one": "Twoja odpowiedź trafi do jednego agenta.",
-        "other": ["Twoja odpowiedź trafi do ", ["count"], " agenta."]
-      }
-    ]
-  ],
   "1c7d050a23500052": [
     [
       "count",
@@ -4480,6 +4443,34 @@
   "db435cff553147fd": "Wykonywanie akcji kontroli wersji",
   "958ec4f90d68fdc9": "Akcja kontroli wersji nie powiodła się.",
   "826ca2fdfddfd546": ["Wykonywanie ", ["hook"], "..."],
+  "710b4429b8e77959": "Jesteś offline",
+  "73ae933280f91012": "Synchronizowanie wątków...",
+  "4b1d10bc052bf149": "Wczytywanie wątków...",
+  "b657e8b493467eb8": ["Łączenie ponownie z ", ["environment"]],
+  "d4efac8239be04b7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Ponowne łączenie ", ["count"], " środowiska"],
+        "other": ["Ponowne łączenie ", ["count"], " środowisk"]
+      }
+    ]
+  ],
+  "db330a304b3c7a17": "Niepołączony",
+  "5bd53cc3c8ecec50": "Wczytywanie środowisk",
+  "06a6837ef2355d03": "Sprawdzanie zapisanych środowisk na tym urządzeniu.",
+  "476fd625ccf17b09": "Brak połączonych środowisk",
+  "e5739bec88e46560": "Dodaj środowisko, aby wczytać projekty i rozpocząć sesje kodowania.",
+  "b0a2aea74890dbd9": "Środowisko niedostępne",
+  "a1b1ad7638c27b05": "Zapisane środowisko jest offline. Sprawdź adres URL albo uruchom środowisko, a następnie spróbuj ponownie.",
+  "4232ec1946495fe2": "Wczytywanie wątków",
+  "45309e4e87cd56db": "Łączenie ze środowiskiem",
+  "552e6bb504844616": "Wczytywanie projektów i wątków z zapisanego środowiska.",
+  "78ae0b1006dcefe8": "Nie znaleziono projektów",
+  "f5fc4bc69775b43d": "Połączone środowisko nie zgłosiło żadnych projektów.",
+  "2451a27fb2dd15e8": "Nie ma jeszcze wątków",
+  "7c2012f984145017": "Utwórz zadanie, aby rozpocząć nową sesję kodowania w jednym z Twoich połączonych projektów.",
   "693b52d94887fcc3": "Dostęp do mikrofonu jest wymagany do wprowadzania głosowego. Zezwól na dostęp w ustawieniach przeglądarki lub systemu i spróbuj ponownie.",
   "32797e6594b78e39": "Transkrypcja głosowa jeszcze się kończy. Spróbuj ponownie za chwilę.",
   "e0296e22375fb2af": "Transkrypcja głosowa nie jest dostępna dla tego języka.",
@@ -6182,6 +6173,62 @@
       }
     ]
   ],
+  "946012c2d263ccd3": "Myślenie",
+  "e9425ec49c42b470": "Myśl",
+  "547f96861c267f10": "Odczytano plik",
+  "7e2c9d593ebbeb07": [["path"], " +", ["count"], " więcej"],
+  "571efb12978c1c17": ["Kontekst skompaktowany po ", ["age"], " bezczynności"],
+  "c2c58c0234355f79": "Subagent",
+  "812f4df4864ba0f4": "Polecenie",
+  "2f7cc468e7ae06d8": ["Zmieniono ", ["fileName"]],
+  "d4471bc42477dbff": "Przeszukano internet",
+  "9e804a6f336ca577": "Poproszono o zatwierdzenie",
+  "07f0df035a3cea89": "Poproszono o odpowiedź",
+  "8ddb4a77c3d05bb4": "Zapisano checkpoint",
+  "e2927f34730718d0": "Zażądano przerwania",
+  "bd4f319919f61b8c": "Uruchomienie przerwane",
+  "499d4cb718be8538": "Osiągnięto limit użycia",
+  "257edec5a125ff6e": "Błąd dostawcy",
+  "dd4c9171aa1932db": "Kontekst przekazany",
+  "93518930036bf744": "Wątek sforkowany",
+  "680804065f42e3a9": "Utworzono wątek",
+  "40a7e6fe2f6fce24": "Opinia dla zespołu T3",
+  "fd895c390f33d87d": "Przenieś ten wątek",
+  "804788512db53b4b": ["Podłącz ", ["target"]],
+  "3731506899160dae": "Wywołanie narzędzia",
+  "16f96e4020f1904a": "Proponowany plan",
+  "91fd96002f12aebc": "Plan zaktualizowany",
+  "dcd6d2153897f9d9": "Wiadomość użytkownika",
+  "f43267cdde770d6a": "Wiadomość asystenta",
+  "9e04b82c3fc2dbe5": [
+    [
+      "count",
+      "plural",
+      {
+        "few": [["count"], " zmienione pliki"],
+        "many": [["count"], " zmienionych plików"],
+        "one": [["count"], " zmieniony plik"],
+        "other": [["count"], " zmienionych plików"]
+      }
+    ]
+  ],
+  "1b8bff3c6b607a41": [["completed"], "/", ["total"], " ukończonych"],
+  "765df8cc0e8f9ddd": "Zmiana pliku",
+  "91c3bfc16eff1f65": "Przeszukiwanie plików",
+  "eb3d2650a8b6632a": "Wyszukiwanie w sieci",
+  "1f04bb13e0cc55da": "Narzędzie",
+  "58f82f7100dc158f": ["Zatrzymałeś po ", ["duration"]],
+  "78c7ab410041fdc3": "Zatrzymałeś tę odpowiedź",
+  "5adf4a9b90f2f182": ["Działał przez ", ["duration"]],
+  "29b81a372276b911": "Działał",
+  "dcfb78b72269e855": ["Kontynuował przez ", ["duration"]],
+  "01d648b9b0fedad7": "Kontynuował",
+  "5ede12d8455e7071": "Wcześniejsza praca",
+  "01a5a4203bb508e0": ["Uruchamianie ", ["program"]],
+  "d0afd5296ea5b685": ["Niepowodzenie ", ["program"]],
+  "fa8fc2599c4baea4": ["Odrzucono ", ["program"]],
+  "9381c8db61c7b0d4": ["Zatrzymano ", ["program"]],
+  "2916e741be39d31d": ["Uruchomiono ", ["program"]],
   "49b406b255637447": "Podgląd ograniczony do plików poniżej 50 MB.",
   "ad271893f311ae30": "To archiwum zawiera więcej niż 2048 wpisów.",
   "81cddad25a0e45f4": "Ścieżka w archiwum jest za długa do podglądu.",
@@ -6252,29 +6299,7 @@
   "b6696b946a92478c": [["name"], " (konfiguracja, po zakończeniu)"],
   "28876a1af0f91aaf": [["name"], " (konfiguracja)"],
   "88cabe9d3d76aa3c": [["name"], " (po zakończeniu)"],
-  "458906581ccbbfda": [
-    "Ten prompt ma więcej niż ",
-    ["maxLength"],
-    " znaków, więc ",
-    ["appName"],
-    " go nie otworzyło."
-  ],
-  "7f49cb60766a0cfc": [
-    "Ten prompt zawierał tylko ukryte znaki, więc może być złośliwy. ",
-    ["appName"],
-    " go nie otworzyło."
-  ],
-  "9c2ec6522ec0bc4d": [
-    "Ten link wskazuje pull request, którego ",
-    ["appName"],
-    " nie może odczytać."
-  ],
   "7e2a2a42f64ae9aa": "Ten link nie ma promptu.",
-  "311d5e4c6390ec10": [
-    "Ten link wskazuje repozytorium, którego ",
-    ["appName"],
-    " nie może odczytać."
-  ],
   "f6dd82054d2c8b75": [
     "Po zatrzymaniu ",
     ["environment"],
@@ -6424,7 +6449,6 @@
   "2decd7b55c7e3ff2": ["Przeszukano ", ["query"]],
   "e5019e8ccbb2fe6d": ["Przeszukano w ", ["target"]],
   "68a6002c522ab033": ["Odczytano plik +", ["count"], " więcej"],
-  "547f96861c267f10": "Odczytano plik",
   "27b24e3e8eaada60": ["Odczytano ", ["path"], " +", ["count"], " więcej"],
   "1eda8f0046341481": ["Odczytano ", ["path"]],
   "730cbd27813906fc": [
@@ -6647,8 +6671,6 @@
   "6e4e458bf87aab2f": "Wróć do dostawcy i spróbuj ponownie.",
   "6201064c845571c1": "Połącz się ponownie ze środowiskiem i spróbuj ponownie.",
   "973ddef4f49f2163": "Urządzenie",
-  "499d4cb718be8538": "Osiągnięto limit użycia",
-  "257edec5a125ff6e": "Błąd dostawcy",
   "8d7d4c2cb1e435e6": ["Ponawianie dostawcy (", ["progress"], ")"],
   "bbcaa620cee86923": [
     [
@@ -6692,19 +6714,14 @@
   "47f95f4de9ad6ad4": "Utworzono wątek",
   "087a8b438583ce99": "Myślenie",
   "506b8c7398c3eba8": "Polecenie",
-  "2f7cc468e7ae06d8": ["Zmieniono ", ["fileName"]],
   "3e46100a6e6ab6cf": "Zmiana pliku",
   "6e56a289346003a5": "Wyszukiwanie plików",
-  "d4471bc42477dbff": "Przeszukano internet",
   "c88c197f21703ff3": "Wyszukiwanie w internecie",
-  "8ddb4a77c3d05bb4": "Zapisano checkpoint",
   "35856b73c20c09cc": "Wywołanie narzędzia",
   "2f0365a92862cf13": "Narzędzie",
   "9d13b8d79d337e93": ["Zadania ", ["done"], "/", ["total"], " · ", ["current"]],
   "3eea9d71e49b0c3f": ["Zadania ", ["done"], "/", ["total"]],
-  "9e804a6f336ca577": "Poproszono o zatwierdzenie",
   "2f4fd2c1c3dd6a80": "Odpowiedziano na pytania",
-  "07f0df035a3cea89": "Poproszono o odpowiedź",
   "e3da1d6d6694b748": "Grupuj według repozytorium",
   "36831bc0db6942ef": "Grupuj według ścieżki repozytorium",
   "8d8e2265dc1a2795": "Zostaw osobno",
@@ -6844,13 +6861,6 @@
   "71ef516a6e88d519": "Nie udało się wczytać klucza dowodu DPoP.",
   "3f9563182b529c14": "Nie udało się podpisać dowodu DPoP.",
   "ff1dd4ea3170126c": "Nie udało się sprawdzić dostępności klienta relay.",
-  "e8bb2a57e3bddd5f": [
-    "forkT nie może automatycznie zainstalować klienta relay na ",
-    ["platform"],
-    "-",
-    ["arch"],
-    "."
-  ],
   "d65253205c9f4a93": "Nie udało się potwierdzić instalacji klienta relay.",
   "4a5bb477d80642f2": "Instalacja klienta relay została anulowana.",
   "a5f4d16e788288fe": "Nie udało się zainstalować klienta relay.",
@@ -7225,7 +7235,6 @@
   "65c0e1f3e7dcdb5e": ["Klonuj ", ["source"], " ", ["hint"]],
   "7de91e99c8908488": "Otwórz Ustawienia -> Kontrola wersji i zgłoszenia, aby skonfigurować tego dostawcę.",
   "98192642bb3e48bc": "Źródła",
-  "b0a2aea74890dbd9": "Środowisko niedostępne",
   "caa7eab3d2b45bf3": [["environment"], " nie jest połączone."],
   "8f9283941fb0dbdb": "Wybrane środowisko nie jest połączone.",
   "5fc39e81d8249875": "Środowiska",
@@ -7235,7 +7244,6 @@
   "7ad1ff3a368cfe88": "Nowy wątek w...",
   "571ffaa4bc0b1432": "Nowy wątek bez projektu",
   "9a9813c9ac981d18": "Klasyfikuj zgłoszenie",
-  "15b7bde313357221": "Agent bada problem w oryginalnej aplikacji T3 Code i pomaga go zgłosić",
   "f6386ab1adfc0f0a": "Znajdź w bieżącym wątku",
   "0a11016604287688": "Znajdź na stronie w przeglądarce",
   "1e4799a24780496c": "Skopiuj link do promptu",
@@ -7253,9 +7261,7 @@
   "5e80a98bcdfca4b7": "Otwórz folder WSL",
   "62b66356b58cb841": "Otwórz pull requesty",
   "6e63446be265174c": "Otwórz zgłoszenia",
-  "60679b26eeb62bcb": "Użyj forkT w innej aplikacji (MCP)",
   "c4a57796810f295b": "Otwórz przepływy pracy",
-  "e337050f764eaf8a": "Wpisy w pamięci",
   "cb786d50180baabf": "Otwórz użycie",
   "43bf8f748f083289": "Przejdź do następnego obszaru workspace",
   "b67bb846c01caafa": "Przejdź do poprzedniego obszaru workspace",
@@ -7454,7 +7460,6 @@
   "dd2bf8db8f44ab76": "Niezcommitowane",
   "bdad1a43dd00bd8f": "Zmiany",
   "47e42af053fd291e": ["Tura ", ["count"]],
-  "3731506899160dae": "Wywołanie narzędzia",
   "08ee131f304c3cfa": "Commit",
   "7a5d1c9379d91c1d": "Ostatnia tura",
   "44ef16f15cee8fc2": "Folder projektu",
@@ -7904,9 +7909,7 @@
   "809d74fd98dd8b0f": "Checkoutnij gałąź funkcjonalności i kontynuuj",
   "cfb1a85746fe42a4": "Dodawanie gwiazdki…",
   "567b7f461cf778d0": "Dzięki za gwiazdkę!",
-  "f8a375ff1394f1db": "To naprawdę pomaga forkT rosnąć.",
   "3c5be802ccc64b05": "Otwórz GitHuba",
-  "a7fc6c6e6881b696": "Podoba Ci się forkT?",
   "99020a2649fd8ba8": "Daj nam gwiazdkę na GitHubie, żebyśmy wiedzieli!",
   "0bd1b8f50cb4b363": "Daj gwiazdkę na GitHubie",
   "a9c009ddc444e832": "Zamknij",
@@ -7914,11 +7917,12 @@
   "ae659281075cedc6": "Brak podłączonego komputera",
   "3ad17519c118edf8": "Włącz go ponownie lub podłącz inny komputer.",
   "1fa714c0c7855545": "Twoi agenci działają na Twoim komputerze.",
-  "aed63de6a491bb67": "Twoi agenci działają na Twoim komputerze. Najpierw uruchom forkT tam.",
   "0e2f68b7c6915c72": "Otwórz Środowiska",
+  "6b4bbecf3df324fa": "Ponów logowanie",
+  "83be7aade7ff6360": "Zalogowano",
+  "ec21b232e0eacd4a": "Zaloguj się",
   "c65de112b48a66ed": "Dodaj link parowania",
   "bc8ab792af1d656f": "Uruchom na swoim komputerze:",
-  "b6bb4b6d41e11845": "Informacje o forkT na GitHubie",
   "ba27e7c4e7a7e907": "Nie udało się otworzyć pliku skrótów klawiszowych",
   "36c667ef3056f8c7": "Nieznany błąd podczas otwierania pliku.",
   "72a2da9567734e5e": [
@@ -8260,7 +8264,6 @@
   "d71dae2d1974f886": ["Naciśnij ", ["shortcut"], " ponownie, aby wyjść"],
   "95edd468c7119d8f": "Nie udało się ponownie otworzyć widoku",
   "158a785cabe10dda": "Panel obszaru roboczego",
-  "5aea23e7419adcdb": "Przeglądarka podglądu jest dostępna tylko w aplikacji desktopowej forkT.",
   "0391227db64b87f9": "Terminale są dostępne tylko z wątku projektu.",
   "102c7f0fb471514a": "Pliki są dostępne tylko wtedy, gdy projekt jest otwarty.",
   "f50dec606ae09c8d": "Diff jest dostępny tylko dla wątków serwera w repozytoriach Git.",
@@ -8472,7 +8475,6 @@
   "d83ad0e030e11756": "Projekt utworzony",
   "34a59f5a86403a52": "Nie udało się przekształcić wątku w projekt",
   "47ceb9578c6420dc": "Nie udało się zaktualizować automatycznego dokańczania",
-  "2434d5d4afd2ae04": "Nie udało się zmienić ustawień udostępniania w Sentry",
   "d496164500ab1b6d": "Ścieżka niedostępna",
   "aed3c03f29d8a756": "Ten wątek nie ma ścieżki obszaru roboczego do skopiowania.",
   "4bc62b1c19ddcfc8": ["Zarchiwizować wątek \\\"", ["title"], "\\\"?"],
@@ -8492,8 +8494,6 @@
   "90ed733a01d81862": ["Brak aktywnych wątków w ", ["project"]],
   "88ebc386a522f422": "Nie ma jeszcze wątków w tych projektach",
   "cbe7b2d6bc34a814": ["Nie ma jeszcze wątków w ", ["project"]],
-  "15713351a8c25743": "Ukryj wątki",
-  "e0843c4aaaf429aa": "Pokaż wątki",
   "9d9449dceadb1b2c": [
     [
       "count",
@@ -8507,14 +8507,13 @@
     ]
   ],
   "a23adc330fb9a3a3": "Pokaż mniej",
-  "3fa8f2db539948b2": "Wczytywanie",
-  "b655b62eded46c1a": "Nie udało się wczytać starszych wątków. Ponów",
-  "92f67a0fb7be7d44": "Pokaż starsze wątki",
   "1c8202dc72ed807c": "Przypięte",
   "3b9253caa570fffe": "Aktywne",
   "abfca5724188e907": "Pracujące",
   "738ac7479292dfc6": "Uśpione",
   "663f4b255cfd45d7": "Dokończone",
+  "3fa8f2db539948b2": "Wczytywanie",
+  "b655b62eded46c1a": "Nie udało się wczytać starszych wątków. Ponów",
   "08ff4b5e32bc46b8": "Brak pasujących projektów.",
   "6392f9e0f61ae70c": "Nie ma jeszcze projektów",
   "19df05d390e2c3ae": "Pokaż wszystkie projekty",
@@ -9201,9 +9200,6 @@
   "d8b012879dd4aea8": ["Załącznik obrazu, ", ["name"], ", ", ["size"]],
   "c8cd74c7315ff2e9": ["Niedostępny kontekst, ", ["label"]],
   "37f1cbba3275d771": "Ta instalacja używa poprawnej architektury.",
-  "2cf285866bc481ba": "Ten Mac ma Apple Silicon, ale forkT nadal uruchamia wersję Intel pod Rosettą. Pobierz dostępną aktualizację, aby przełączyć się na natywną wersję Apple Silicon.",
-  "5264f18f0b54ad7e": "Ten Mac ma Apple Silicon, ale forkT nadal uruchamia wersję Intel pod Rosettą. Uruchom ponownie, aby zainstalować pobraną wersję Apple Silicon.",
-  "6937c8f89f9f2f09": "Ten Mac ma Apple Silicon, ale forkT nadal uruchamia wersję Intel pod Rosettą. Następna aktualizacja aplikacji zastąpi ją natywną wersją Apple Silicon.",
   "58403ab5a809153d": [
     "Aktualizacja ",
     ["version"],
@@ -9232,12 +9228,6 @@
   "da7dbb06eb0521bc": "Aktualne",
   "1d45e88138b4a837": "Aktualizacja gotowa do pobrania",
   "f44a122983fb1952": "Aktualizacja gotowa do instalacji",
-  "a6b8badf8f96d173": [
-    "Zainstalować aktualizację ",
-    ["version"],
-    " i ponownie uruchomić forkT?\n\nWszelkie uruchomione zadania zostaną przerwane. Upewnij się, że jesteś gotowy, zanim kontynuujesz."
-  ],
-  "2234815665c412f2": "Zainstalować aktualizację i ponownie uruchomić forkT?\n\nWszelkie uruchomione zadania zostaną przerwane. Upewnij się, że jesteś gotowy, zanim kontynuujesz.",
   "592fa6b64e637926": "Automatyczne aktualizacje nie są dostępne w tej wersji.",
   "21f3082feec7a4a3": "Aktualizacje niedostępne",
   "785d723afe13e35d": "Sprawdź aktualizacje",
@@ -9318,7 +9308,6 @@
   "3c857a9759c68dc6": "Ponowne generowanie…",
   "a63790d180d14271": "Wygeneruj ponownie tytuł",
   "9d28d58651b90271": "Oznacz jako nieprzeczytane",
-  "c0dc1ed2719f1119": "Wysyłaj nowe wiadomości i odpowiedzi do Sentry",
   "37217296b2d03faf": "Przenieś do projektu…",
   "73b1134b02efda15": "Kontynuuj na innym komputerze…",
   "c3f232dde5df8094": "Pokaż wszystkie projekty",
@@ -9582,7 +9571,6 @@
     ["error"],
     " Pojawi się na pasku bocznym, gdy ten klient nadrobi opóźnienie."
   ],
-  "b8d626baf20df4f3": "forkT nie mógł dodać projektu.",
   "fb68ae7ea4686b5e": "Połącz wybrane środowisko i spróbuj ponownie.",
   "12c17fc60b42a941": ["Połącz ", ["environment"], " i spróbuj ponownie."],
   "03a98c96b3759e56": [["title"], " na bieżącym środowisku"],
@@ -9621,7 +9609,6 @@
     ["command"],
     " w terminalu na tym komputerze."
   ],
-  "03a15d927991a22c": "forkT nie mógł otworzyć nowego wątku.",
   "6e01e12de3f3f856": "Ten komputer nie może rozpoczynać wątków bez projektu.",
   "2154e532c4f5d9e7": "Rozpoczynanie triażu…",
   "73a5d7d37a9886ae": "Działania na wątkach niedostępne",
@@ -9678,7 +9665,6 @@
   "a00152beb1dfb9b0": "Nieobsługiwany typ obrazu",
   "945fc37af717d8d2": "Oryginalny plik nie jest już dostępny",
   "9b2c37550a7641c3": "Przesyłanie nie mogło się rozpocząć",
-  "db330a304b3c7a17": "Niepołączony",
   "387850e113c7c8fc": [["reason"]],
   "aa7388bbde62cd14": "Przesłanego załącznika nie udało się zweryfikować. Załącz plik ponownie.",
   "62fa1bcd43970758": "Przesłany załącznik wygasł. Usuń go i załącz ponownie.",
@@ -9832,8 +9818,6 @@
   "a76e3ae104cb075e": "Wróć na stronę główną",
   "32f0bf2767460473": "Odśwież aplikację",
   "e1ee7933d7e81c9e": "Raport o błędach",
-  "d7fd5405856262ab": "Skrzynka odbiorcza",
-  "f2a954acf9396664": "Wszystko załatwione.",
   "b3036052b23a9f21": "Nie udało się otworzyć linku",
   "967eb96bfc72256f": ["Połącz ponownie ", ["label"], ", aby skonfigurować jego dostawców."],
   "e005ab50ede7a5e6": "Połącz środowisko, aby skonfigurować jego dostawców.",
@@ -9857,7 +9841,6 @@
     " aby zmienić jego ustawienia."
   ],
   "886648d451e3a22e": "Podgląd tylko na desktopie",
-  "b119d1396e6c9938": "Otwórz forkT w aplikacji desktopowej, aby korzystać z podglądu w aplikacji.",
   "ea57f4b5a0a6b25f": [
     [
       "mode",
@@ -9946,8 +9929,6 @@
   "c676da8becd21c5a": "Chwila, Twoje konto się wczytuje.",
   "d6c43dfe20214413": "Zaloguj się, aby zatwierdzić",
   "28febb238a1a8954": "Zaloguj się do T3 Connect kontem, z którym powiązane jest to środowisko.",
-  "6b4bbecf3df324fa": "Ponów logowanie",
-  "ec21b232e0eacd4a": "Zaloguj się",
   "f1002e7e5d33605c": "Użyj zamiast tego kodu logowania",
   "5913b58cf86d9b58": "Użyj innego konta",
   "cbb0ab0547a749c5": "Tylko odczyt",
@@ -10034,16 +10015,6 @@
   ],
   "c54cc9c75db9dc58": "Zatwierdzaj tylko logowanie, które właśnie rozpocząłeś.",
   "e9f4b93c4ec30453": "Kod logowania",
-  "ede898b4799bf860": [
-    "Uzyskaj go w opcji Użyj forkT w innej aplikacji (MCP), w Ustawienia → Udostępnianie i dostęp albo po wykonaniu",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "t3 auth pairing create"
-    },
-    " na tym komputerze."
-  ],
   "49e3cf16b3ac3e5f": "Dostęp",
   "9699d255b374e215": "Co może robić",
   "86f5769278f5fa4d": "Poza tylko odczytem może uruchamiać wątki, wysyłać im wiadomości i zatrzymywać je, a żaden z nich nie może działać z uprawnieniami większymi niż wybrany tryb.",
@@ -10147,6 +10118,7 @@
   "2188eee8f81b0f51": "Otwórz subagenta",
   "b90e87f4b7125237": "Szczegóły",
   "16dc67f5429d8bae": "Praca w tle",
+  "cd4d7b3556bc9fdf": "Wklejony obraz nie został jeszcze w pełni skopiowany. Wklej go ponownie za chwilę.",
   "3a630343c380cc91": "Wyjścia terminala nie można dodać do odpowiedzi na pytanie.",
   "f18898795b277134": "Najpierw odpowiedz na pytanie albo je odrzuć, a następnie dodaj je do czatu.",
   "8178a60ae9696668": "Zaktualizuj ten serwer, aby wysyłać pliki z odpowiedziami na pytania",
@@ -10320,7 +10292,6 @@
   "62e73a0258ffec13": "Szukaj języków",
   "71d8b593668d2106": "Brak pasujących języków.",
   "f7801b67d901b54d": "Pliki i foldery",
-  "b6bcd5a674924f68": "Pull requesty",
   "a1959ad320a84f28": "Polecenia",
   "3625049ca3119da9": "Umiejętności",
   "8f8e68974908693e": "Aplikacja",
@@ -10380,11 +10351,9 @@
   "bf587ec07350b1ba": "Zawsze zezwalaj w tej sesji",
   "a33947f17a81a235": "Zatwierdź",
   "a8175464e9a87042": "Więcej opcji zatwierdzenia",
-  "7bae8ad099c8ab34": "Więcej",
   "6c11f1262e9345cf": "Pokaż pytanie i jego opcje",
   "8d81f55316b149aa": "Ukryj pytanie i jego opcje",
   "2b5e43938bc6c7cf": "Zamknij pytanie bez udzielania odpowiedzi",
-  "b04636a77e7686a9": "Zalecane",
   "22fd06b218d9da8a": "Przesyłanie...",
   "90fb00d7799dd2a1": "Prześlij",
   "41f80cd5e5ee9ff2": "Dalej",
@@ -10567,7 +10536,6 @@
   "2b36dc7c5be8ad4e": "Następne multimedia",
   "49e543f73bb88d18": "Połącz ponownie z tym środowiskiem i otwórz multimedia ponownie.",
   "d6b607cda6d4b09c": "Środowisko zwróciło nieprawidłowy adres URL multimediów.",
-  "40a7e6fe2f6fce24": "Opinia dla zespołu T3",
   "4e0710d19dfc2e7e": "Wysłać ten raport zespołowi T3?",
   "87d0ae0723ba75d1": "To wszystko, co opuszcza Twój komputer. Nic nie zostanie wysłane, dopóki nie naciśniesz Wyślij.",
   "bf19826f81484328": "Dołącz rozmowę",
@@ -10617,7 +10585,6 @@
   "abd89e9eefedf11b": "Gotowe",
   "18d166056c1ab6ff": "Przestań udostępniać",
   "7a2d510eac9e4587": "Link gościa wygasł",
-  "fd895c390f33d87d": "Przenieś ten wątek",
   "a43197fc01c3931b": "Nie udało się przenieść wątku.",
   "f8aff030f772cdeb": "Komputer, na którym kontynuować",
   "95aa1ee493ef0d9d": "Odpytywanie powiązanych komputerów…",
@@ -10810,7 +10777,6 @@
   ],
   "03266c0790a8be16": ["Zalogowano do ", ["server"]],
   "247271111f0b1553": ["Zaloguj się do ", ["server"]],
-  "83be7aade7ff6360": "Zalogowano",
   "8aecbd38f1facf71": "Zatwierdź dostęp w przeglądarce. Następnie otworzy się strona, która może się nie wczytać: skopiuj adres tej strony i wklej go tutaj.",
   "2281dc87b05d4a4c": "Rozpoczynanie logowania…",
   "f91296e641fed934": "Otwórz stronę logowania",
@@ -10829,8 +10795,6 @@
   ],
   "9bbecec926c3b695": "Ponów",
   "de5331276861cb54": "Kopiuj wiadomość",
-  "e9425ec49c42b470": "Myśl",
-  "eb3d2650a8b6632a": "Wyszukiwanie w sieci",
   "4e61e6a74e395adc": [
     [
       "count",
@@ -10843,19 +10807,6 @@
       }
     ]
   ],
-  "946012c2d263ccd3": "Myślenie",
-  "01a5a4203bb508e0": ["Uruchamianie ", ["program"]],
-  "d0afd5296ea5b685": ["Niepowodzenie ", ["program"]],
-  "fa8fc2599c4baea4": ["Odrzucono ", ["program"]],
-  "9381c8db61c7b0d4": ["Zatrzymano ", ["program"]],
-  "2916e741be39d31d": ["Uruchomiono ", ["program"]],
-  "58f82f7100dc158f": ["Zatrzymałeś po ", ["duration"]],
-  "78c7ab410041fdc3": "Zatrzymałeś tę odpowiedź",
-  "5adf4a9b90f2f182": ["Działał przez ", ["duration"]],
-  "29b81a372276b911": "Działał",
-  "dcfb78b72269e855": ["Kontynuował przez ", ["duration"]],
-  "01d648b9b0fedad7": "Kontynuował",
-  "571efb12978c1c17": ["Kontekst skompaktowany po ", ["age"], " bezczynności"],
   "42b5d2e261922d73": "Zastąpiona próba",
   "c2cd1abeed1da46d": "Kompaktowanie kontekstu",
   "b155a9a21242207e": "Kontekst z",
@@ -10949,7 +10900,6 @@
   "c4c0a9a5a182aa6b": [["label"], ": Nie gotowe."],
   "c77fb2068a5a56ec": "Dostawcy",
   "3b205a1c17c06fbd": "Ulubione",
-  "c2c58c0234355f79": "Subagent",
   "d567966a45ff32be": "Praca subagenta",
   "4740c38b2edd194d": "Tylko do odczytu. Te subagenty nie mogą przyjmować wiadomości.",
   "5a0125dd9241cdec": "Wczytywanie…",
@@ -10994,7 +10944,6 @@
   "b2087513c8c98673": "Nie udało się skopiować planu do schowka.",
   "4ec45d8f95fdcfe2": "Nie udało się skopiować planu",
   "80a67966e7dfb289": "Wystąpił błąd podczas kopiowania.",
-  "16f96e4020f1904a": "Proponowany plan",
   "6daa4fed550a9d8e": "Ścieżka obszaru roboczego jest niedostępna",
   "59b1319c8aabaa79": "Ten wątek nie ma ścieżki obszaru roboczego do zapisu.",
   "6000c9d9d237a5f1": "Podaj ścieżkę obszaru roboczego",
@@ -11123,7 +11072,6 @@
   "0a390286be34ef82": "Zapisywanie",
   "aa48b4d278b7fae5": "Edytowanie w kompozytorze",
   "49414ffb9aed57ab": "Usuń z kolejki",
-  "7bcaf284c38257d5": "Wysłane przez forkT",
   "ded43a280aed9f20": "Otwórz wątek",
   "7635dd64bbbe10ec": "Otwórz automatyzację",
   "6f0e108a57a89d78": "Pull requesty niedostępne",
@@ -11679,7 +11627,6 @@
   "f6958f38dc87c712": "Forkuj z tej odpowiedzi",
   "72f8e14b1246d224": "Odpowiedz na tę odpowiedź",
   "b4d65967585aebbc": ["Przejdź do wiadomości: ", ["text"]],
-  "dcd6d2153897f9d9": "Wiadomość użytkownika",
   "2e428efbedf8ca48": "Poprzednia tura",
   "97997b64983b4f64": "Następna tura",
   "570979af44ad1b2d": "Wiadomość użytkownika",
@@ -11688,7 +11635,6 @@
   "c9abb1f1d73b02f5": "Zatwierdzenie polecenia",
   "7b3d8a0f4282aa0f": "Polecenie",
   "477d148a74f0ac47": "Zatwierdzenie zmiany pliku",
-  "765df8cc0e8f9ddd": "Zmiana pliku",
   "869abeccaab20e89": "Zatwierdzenie odczytu pliku",
   "4c02201b4a55b4e9": "Plik do odczytania",
   "aeb4576691e3b4e5": "Zatwierdzenie uprawnienia aplikacji",
@@ -11927,7 +11873,6 @@
   "3bbfb30862ee6508": "Niepowodzenie",
   "d4eb1f779523e500": "Zatrzymano",
   "d7df88d3f5e7494c": "Zaktualizowano",
-  "bd4f319919f61b8c": "Uruchomienie przerwane",
   "cceac3a5f47e5ff0": "Sforkowane z rozmowy",
   "8a30892cbcdde512": "Fork rozmowy",
   "d62145682f19ece0": "Otwórz rozmowę źródłową",
@@ -12212,6 +12157,7 @@
   "0a58171324dc365f": "Nie udało się otworzyć podglądu",
   "d20f79d41609a48e": "Blok kodu w czacie",
   "31b60d3150b19482": "To pytanie nie może przyjmować załączników.",
+  "ae7c801438d57a3c": ["Nie udało się odczytać '", ["name"], "' jako obrazu."],
   "422734bb99eac85f": ["Możesz załączyć do ", ["max"], " plików na wiadomość."],
   "e6fe89c225496515": [
     "'",
@@ -12226,7 +12172,6 @@
     ["shortcut"],
     ", aby zostawić duże wklejenie w treści."
   ],
-  "ae7c801438d57a3c": ["Nie udało się odczytać '", ["name"], "' jako obrazu."],
   "019717b4c58809c6": ["'", ["name"], "' jest za duży do załączenia, nawet po kompresji."],
   "0fcedfe017ea763a": [
     "Nie udało się przywrócić ",
@@ -12623,6 +12568,7 @@
     },
     ", a potem wybierz Odśwież."
   ],
+  "6fa695d3a822bb9e": "Zaloguj się do T3 Connect",
   "e6c774f715d65012": "Data powiązania niedostępna",
   "94faa9bf76c95da8": ["Powiązano ", ["date"]],
   "d72c13c30407b66f": "Zarządzany tunel",
@@ -12683,6 +12629,14 @@
   "4875506ed308b0d1": "Łączenie Twojego terminala",
   "1bde34f41322fad2": "Przekierowanie, aby autoryzować T3 Connect dla Twojego CLI…",
   "b46b0a7d4c171cdd": "Zaloguj się, aby kontynuować autoryzację T3 Connect dla Twojego CLI.",
+  "550072068803281e": "To środowisko jest dostępne dla Twoich pozostałych urządzeń przez T3 Connect.",
+  "383fb443fa6bb964": "To środowisko publikuje aktywność agenta do Twoich klientów mobilnych.",
+  "087be4f220cd9c0d": "Włączanie…",
+  "f2b1b2f5a90c10f5": "Udostępnij to środowisko pozostałym urządzeniom przez T3 Connect.",
+  "33a5b339776a29de": "Publikuj aktywność agenta",
+  "597e777d938cc3f1": "Wymagaj zatwierdzenia nowych urządzeń",
+  "24cb12984b89efcc": "Urządzenia, które logują się na Twoje konto T3 Connect, czekają, aż ktoś już połączony tutaj je zatwierdzi.",
+  "fb4516dffeebe159": "Gotowe",
   "1a8f76b3aee18b3c": "Sprawdzanie bieżącej instalacji",
   "eff1b91c43c2b398": "Oczekiwanie na instalator",
   "5e9af86ca862bfd6": "Pobieranie klienta relay",
@@ -12691,21 +12645,9 @@
   "cc1b93a186ef9ecd": "Walidowanie pliku wykonywalnego",
   "3d8d39f959fa89d0": "Aktywowanie instalacji",
   "3b60fb128c3c1e17": "Zainstalować klienta relay?",
-  "25ff62bcec60cdb5": "forkT przygotowuje to środowisko do bezpiecznego dostępu przez T3 Connect.",
-  "af431cd6ce17d354": "forkT potrzebuje klienta relay, aby udostępnić to środowisko przez T3 Connect.",
   "6ea64dac7a097177": [["step"], " z ", ["total"]],
   "8ad71d41ce8a808e": "Postęp instalacji klienta relay",
-  "59feb5e9d0b717fe": "Trzymaj forkT otwarte podczas instalacji klienta relay.",
   "0932e0330e2f409d": "Zarządzany klient relay",
-  "2baaf12bda802552": [
-    "forkT pobierze i zainstaluje wersję",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " lokalnie."
-  ],
   "f042fc0f38af7e57": "Pobierz i zainstaluj",
   "07aba5247a9f1d38": [
     "Powiąż T3 Chat Pro, aby mieć do ",
@@ -12750,19 +12692,6 @@
   "be40f211fbbc30c2": "Monit weryfikacji SSH nie powiódł się.",
   "525b4957642458df": "Ten monit weryfikacji SSH wygasł. Spróbuj połączyć się ponownie.",
   "f76ea65218a25f9f": "Wymagana weryfikacja SSH",
-  "b8f3660377958b01": [
-    "Wpisz hasło lub kod weryfikacyjny wymagany przez",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    ". forkT przekazuje Twoją odpowiedź do lokalnego procesu SSH i trzyma ją w pamięci, aby ponownie użyć dla tego hosta. forkT nie zapisuje jej na dysk."
-  ],
   "1c26f62937f27d39": "Klucze SSH mogą zastąpić hasło, ale Twój serwer może nadal wymagać kodu weryfikacyjnego.",
   "542ef10ed251b050": "Polecenie składania przekroczyło czas oczekiwania.",
   "f3e4e502366e1243": "Nie udało się zmienić pozycji składania.",
@@ -13024,6 +12953,7 @@
   "f3722f25e8b86480": "Usuń komentarz",
   "af7899e312a4e8a6": "Dodaj komentarz…",
   "2460963f1dc69e20": ["Skomentuj wiersze ", ["rangeLabel"]],
+  "be7ff035ead03fdb": [["shortcut"], ", aby wysłać"],
   "e0148ba13fb4142d": "Komentarz",
   "fb7f161a96a63695": "Wczytywanie różnic…",
   "b69b7d542a6b90d3": "Ponów wczytywanie różnic",
@@ -13419,6 +13349,14 @@
   "46cff07dcff340b3": "To archiwum nie ma czytelnych wpisów.",
   "2880df3937daae2b": "Ten wpis archiwum jest niedostępny.",
   "a94654682a3c939c": "Podglądy wpisów są ograniczone do 10 MB.",
+  "ce02217e83bceb77": "Ten obraz dysku jest uszkodzony.",
+  "e18015e452847023": "Podgląd obsługuje obrazy dysków z woluminem HFS+.",
+  "9e9790c111ff47b6": "Ten obraz dysku używa systemu APFS, którego nie można jeszcze wyświetlić w podglądzie.",
+  "77d412cf9a4857cc": "Ten obraz dysku jest zaszyfrowany.",
+  "08ec49219b8af68b": "Wyświetlenie zawartości tego obrazu dysku wymaga ponad 128 MB danych.",
+  "4759a926847895e6": "Ten obraz dysku zawiera ponad 100 000 pozycji.",
+  "329513aa4f6f5551": "Ten obraz dysku używa formatu kompresji, którego nie można wyświetlić w podglądzie. Obsługiwane są obrazy zlib i ADC.",
+  "9f09c8b236bb151d": "Ten plik jest zapisany w postaci skompresowanej i nie można go wyświetlić w podglądzie.",
   "64c08ade8fee2cbe": "Ta tabela jest niedostępna.",
   "c721b2d1d3a71b6e": "Podglądy baz danych są ograniczone do 100 tabel.",
   "1dee3d6aebe912dd": "Podglądy tekstu obsługują pliki do 256 MB.",
@@ -13514,115 +13452,6 @@
   "ba30c99f384b47e2": ["'", ["path"], "' nie istnieje."],
   "889dc706634b035f": "Nie udało się wczytać folderu.",
   "5b1c5de444b1e917": "Nie udało się pobrać pliku",
-  "8436a342ac84ad62": "Zapisano odpowiedź dotyczącą planu",
-  "29eac2887fdb40b7": "Nie udało się wysłać odpowiedzi dotyczącej planu.",
-  "93323724083559a8": "Zmiany w planie",
-  "00b2a0f192deea6a": "Wyślij zmiany",
-  "0521b5748d7f17ca": "Zażądaj zmian",
-  "d1bbaca52705e885": "Zapisano decyzję",
-  "e6c2cc64249cd908": "Zapisano odpowiedź",
-  "a7a134dc8f88fe27": "Wpisz odpowiedź",
-  "c5fe18909514cb76": "Nie ma decyzji, które wymagają Twojej uwagi.",
-  "1c2ea845d5cef071": [
-    "Wczytywanie prośby od ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "…"
-  ],
-  "75814e75a6cc6350": "Otwórz wątek, aby odpowiedzieć na tę prośbę.",
-  "b0a7a1902e8c29fe": "Zrealizuj plan",
-  "3554fbab5a8480ce": "Wymagane zatwierdzenie",
-  "6bf21baf07ab5778": "Nie można już tutaj odpowiedzieć na tę prośbę.",
-  "5536b6ffc0e02e95": "Wyślij odpowiedź",
-  "6e306a548d85a78f": "Wróć do przeglądu Dream",
-  "f97325258e52c3db": "Wiadomość źródłowa jest niedostępna. W przeglądzie nadal znajduje się jej fragment.",
-  "a57739b79686a716": "Szczegóły przeglądu są niedostępne. Zobacz rozmowę.",
-  "68b6f1587d456670": "Wczytywanie przeglądu…",
-  "3d43339a7e63ffcd": "Otwórz przegląd Dream",
-  "5662a053fdfe56e7": "Przegląd Dream",
-  "3c666277c908e986": "Zobacz rozmowę",
-  "5247b8fd711426dc": "Propozycja archiwizacji",
-  "7756a4a054ab4936": ["Oryginał · wersja ", ["revision"]],
-  "18ae0a6363f87650": "Proponowany nowy wpis w pamięci",
-  "3c85e6051478b17c": ["Proponowana wersja ", ["revision"]],
-  "69a36916f8f58f1c": "Otwórz wiadomość źródłową",
-  "512c0fd8ae5f4b68": "Zarchiwizowano",
-  "3da73251e71a30f9": "Archiwizuj",
-  "727ac32a020068ba": "Zapisz",
-  "839e3d6568d76f4d": "Pozostaw bez zmian",
-  "92e1a99c04d971e5": "Pyta przed ważnymi lub trudnymi do cofnięcia działaniami. Drobne decyzje podejmuje samodzielnie i Cię o nich informuje.",
-  "72703e302ba70e0e": "Pyta tylko wtedy, gdy decyzja zmienia zakres pracy lub koszty.",
-  "f8a2dd62268adf43": "Podejmuje decyzje bez pytania, uzasadnia je i przedstawia wyniki.",
-  "d95855c349d15cb6": [
-    [
-      "count",
-      "plural",
-      {
-        "few": [["count"], " wątki"],
-        "many": [["count"], " wątków"],
-        "one": [["count"], " wątek"],
-        "other": [["count"], " wątku"]
-      }
-    ]
-  ],
-  "bb27617401a29463": [
-    "Domyślnie wybrano repozytoria Git z co najmniej ",
-    ["count"],
-    " wątkami z ostatnich ",
-    ["days"],
-    " dni."
-  ],
-  "99371d98c236ca12": "Główny koordynator",
-  "00c70cca91282195": "Przeszukaj pamięć",
-  "e3b4dad61e4853f9": "Przywróć wpis pamięci",
-  "5b60a5794e7d70d3": "Zapisz wpis pamięci",
-  "cd3709902eeef8af": "Dodaj wpis do pamięci",
-  "2ddab0f9eae830d0": "Połącz się ze środowiskiem, aby zobaczyć wpisy w jego pamięci.",
-  "35461bba3e031ddd": "Wybierz wpis z pamięci.",
-  "61562c1d613d6717": "Podsumuj, co się dzieje w tym projekcie",
-  "fc2f9343e708737b": "Znajdź kolejną rzecz do naprawienia",
-  "3e47a4465b7db1b4": "Zaplanuj ze mną następną zmianę",
-  "dd4f334092c964f6": "Jestem koordynatorem tego projektu. Powiedz mi, co mam zrobić. Rozdzielę pracę między wątki zadań i przedstawię wyniki.",
-  "120998dd998bdba7": [
-    "Koordynuję projekt ",
-    ["project"],
-    ". Powiedz mi, co mam zrobić. Rozdzielę pracę między wątki zadań i przedstawię wyniki."
-  ],
-  "4b4347a583a51a97": "Potrzebuje Ciebie",
-  "22e18a62399d020f": "Koordynator",
-  "164173673db1f9de": [
-    [
-      "action",
-      "select",
-      {
-        "other": "Usunięto wpis z pamięci",
-        "saved": "Zapisano wpis w pamięci",
-        "updated": "Zaktualizowano wpis w pamięci"
-      }
-    ]
-  ],
-  "7e9b22d52786d97e": [
-    [
-      "action",
-      "select",
-      {
-        "other": ["Usunięto wpis z pamięci · ", ["title"]],
-        "saved": ["Zapisano wpis w pamięci · ", ["title"]],
-        "updated": ["Zaktualizowano wpis w pamięci · ", ["title"]]
-      }
-    ]
-  ],
-  "ccd56e7e68ef9aac": "Szukaj folderów",
-  "ddb203113c9511eb": ["Importuj wybrane (", ["count"], ")"],
-  "516d7b82d1b587a9": "Importuj z T3 Code",
-  "a1abf93b661203c8": "Wybierz istniejące projekty lub drzewa robocze. forkT otworzy każde z nich jako projekt, korzystając z plików i gałęzi na dysku. Rozmowy pozostaną w T3 Code.",
-  "f9c6ef990ecc28ee": "Zaktualizuj forkT na tym komputerze, aby importować z T3 Code.",
-  "fccc186b960ae162": "Na tym komputerze nie znaleziono nowych projektów ani drzew roboczych T3 Code.",
-  "97049f2ae858e2ea": "Brak pasujących folderów.",
-  "58a56cb3f0905132": "Pokaż więcej",
-  "bb3d45845cb2f870": "Osobiste",
   "d498e8e9a32fe62b": "Nie udało się połączyć z serwerem.",
   "0f6d03b1323bca27": "Coś poszło nie tak. Spróbuj ponownie.",
   "7227c80299491e90": "Wysłano",
@@ -13871,10 +13700,8 @@
   "dc6557ee6c13281b": ["Wygasa ", ["time"], " · jednorazowe użycie"],
   "a25aa3b0fd78e5ae": ["Kopiuj ", ["label"]],
   "af036929f69c9eca": ["Powiązane: ", ["environments"]],
-  "fb4516dffeebe159": "Gotowe",
   "9ec433045537acfc": "Sprawdź ponownie",
   "88f60e3d23ebcdd8": "Sprawdzanie T3 Connect…",
-  "6fa695d3a822bb9e": "Zaloguj się do T3 Connect",
   "5492129175e04f8d": "Konto T3 Connect wykorzystało już wszystkie tunele.",
   "303d2bfe3f92dfd1": [
     "Zrestartuj T3 Code w ",
@@ -13971,7 +13798,6 @@
   "4c55f95d7bf70897": "Nie udało się odczytać ustawień",
   "a88b5d1676f9a308": "Nadal trwa łączenie",
   "a57764994115b134": "Nie udało się wczytać zapisanych ustawień.",
-  "846ae251477ce842": "forkT nie mógł potwierdzić tego obszaru roboczego.",
   "cc423ba542c74378": "Przeładuj",
   "d3552539c76d387a": "Osiągnięto limit skanowania. Niektóre projekty lub rozmowy mogą nie zostać uwzględnione.",
   "27e2c59b9e59f246": "To połączenie nie może importować projektów ani historii wątków.",
@@ -13994,7 +13820,6 @@
   "b56e9401514cd4dd": "Nie udało się ukończyć konfiguracji",
   "33d42c9d59f5feb3": "Nie udało się zapisać ustawień. Spróbuj ponownie.",
   "271368293f28803c": "Witamy",
-  "2ba82ae12fa39ae1": "Foldery projektów i drzewa robocze",
   "20ef7845b99603bb": "Importowanie…",
   "e15b25bd53fb80a4": [
     [
@@ -14137,7 +13962,6 @@
     ]
   ],
   "e91952ce5869d80c": "teraz",
-  "bebc8be5d2771511": "Witamy w forkT",
   "85e54785ad23f0a9": [
     "Konfigurowanie",
     " ",
@@ -14153,26 +13977,6 @@
   ],
   "216ab7514aea1d61": "Rozpocznij bez agenta",
   "501ce2d99da8bfd1": "Aby rozpocząć, skonfiguruj jednego agenta.",
-  "54edb80fed65f315": [
-    "Informacje o usługach T3 Code używanych przez forkT znajdziesz w",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "polityce prywatności T3 Code"
-    },
-    "."
-  ],
-  "51a87ad19b18e871": [
-    "Zobacz",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "politykę prywatności T3 Code"
-    },
-    "."
-  ],
   "f77d000c0710f066": "Włącz",
   "4ed27bf946e504db": "Skonfiguruj",
   "d45aa3e45e1f98e3": [
@@ -14214,7 +14018,6 @@
   ],
   "0070a15f6b693068": "Korzystaj z T3 Code na telefonie",
   "37c66042ce1906da": "Zeskanuj telefonem, aby pobrać aplikację.",
-  "25415cc0bf291cfb": "Udostępnianie i dostęp",
   "2eb756ce7da7d95d": "Gotowe",
   "fc05a3512bf05489": "Sprawdzanie…",
   "8ea6b18a95b11d41": [
@@ -14314,7 +14117,6 @@
   ],
   "ea8745cfdf25286d": "Wyczyść pliki cookie",
   "2f7b5572591cd41e": "Wyczyść pamięć podręczną",
-  "1b323dae9025e803": "Podgląd jest dostępny tylko w aplikacji komputerowej forkT.",
   "4c3c081c81a78125": "Sparuj tego klienta ponownie z dostępem do podglądu, aby sterować podglądami przeglądarki.",
   "62b5ae473fdf126c": ["Usuń ", ["url"], " z historii"],
   "88520f583bd9918c": "Ukryj szczegóły",
@@ -14383,7 +14185,6 @@
   "b0a1af4e89b4e8f3": "Nie udało się przechwycić wybranego elementu",
   "41ac21fdaa637d6d": "Adnotacja została zachowana bez zrzutu ekranu.",
   "9549a160004549ab": "Strona się nie wczytała. Wybieranie jest niedostępne do czasu wyrenderowania strony",
-  "2fec741a8411a70c": "Ta karta jest otwarta w aplikacji komputerowej forkT.",
   "f106196e1bc1a00a": "Nie udało się odpiąć podglądu",
   "0e3e43dd1a4b9723": "Pływający podgląd przeglądarki",
   "8e68e7854bab1b9f": "Zamknij odpięty podgląd",
@@ -14414,31 +14215,10 @@
   "38227f5b6b4c543f": "Otwórz ten prompt",
   "167cf684e9d85641": "Otwiera się jako wersja robocza. Nic nie zostanie uruchomione, dopóki nie naciśniesz Wyślij.",
   "7c0f0bd5e505a698": "Otwórz ten wątek",
-  "c6b091bfc5835f9d": "Otwiera się w forkT, jeśli jesteś połączony z komputerem, na którym działa.",
   "cbc73ea0c2e9b6cb": "Otwiera jeden z Twoich wątków.",
   "368639f5fb5b6e49": ["Pull request ", ["pullRequest"]],
   "b70691c3397cbb6f": ["Repozytorium ", ["repository"]],
   "cd186c9e57ca07aa": ["Model ", ["model"]],
-  "66fbb56e1569d2ef": [
-    [
-      "count",
-      "plural",
-      {
-        "few": ["forkT usunęło ", ["count"], " ukryte znaki. Przeczytaj prompt przed wysłaniem."],
-        "many": [
-          "forkT usunęło ",
-          ["count"],
-          " ukrytych znaków. Przeczytaj prompt przed wysłaniem."
-        ],
-        "one": ["forkT usunęło ", ["count"], " ukryty znak. Przeczytaj prompt przed wysłaniem."],
-        "other": [
-          "forkT usunęło ",
-          ["count"],
-          " ukrytych znaków. Przeczytaj prompt przed wysłaniem."
-        ]
-      }
-    ]
-  ],
   "0dbc4480080a386e": "Otwórz w aplikacji",
   "60abb7032bfcfda5": "Otwórz w aplikacji komputerowej",
   "74da45ffb53c3ab1": "Ten prompt zawierał ukryte znaki, może być złośliwy",
@@ -14457,7 +14237,6 @@
     " tutaj nie oferuje, więc użyto jego domyślnego modelu."
   ],
   "4b20f4873b1cf837": "Żaden z Twoich komputerów nie może teraz rozpocząć wątku bez projektu.",
-  "e3b68e89b29efc60": "Ten komputer nie może klonować z linku. Zaktualizuj na nim forkT lub sklonuj repozytorium z palety poleceń.",
   "d15324f768b3e25e": "Klonowanie rozpoczęło się, ale projekt się nie pojawił.",
   "59be9c259fa76f57": ["Klonowanie ", ["repository"]],
   "1fe57bd1a1dcff23": "Otwórz ten link ponownie po zakończeniu klonowania.",
@@ -15600,6 +15379,7 @@
     ],
     " zatwierdzony"
   ],
+  "0521b5748d7f17ca": "Zażądaj zmian",
   "3b15f9504d621ef8": "Nie udało się przesłać przeglądu",
   "796008d45d7ae861": "Host odrzucił przegląd. Twoja wersja robocza jest nadal tutaj, aby spróbować ponownie.",
   "58b486c702e22919": "Podsumuj swój przegląd (opcjonalne)",
@@ -16656,6 +16436,50 @@
   "461ee89588d5a7df": "Dopasuj całe słowo",
   "d4e4b2126eba7df0": "Użyj wyrażenia regularnego",
   "fdf7427f8ae3ab9f": ["Szukaj w ", ["project"]],
+  "b22081731a91c44d": [
+    ["results"],
+    "+ wyników",
+    " w ",
+    ["files"],
+    " ",
+    [
+      "fileCount",
+      "plural",
+      {
+        "one": "pliku",
+        "few": "plikach",
+        "many": "plikach",
+        "other": "pliku"
+      }
+    ]
+  ],
+  "3a11ba8042e776cd": [
+    ["results"],
+    " ",
+    [
+      "resultCount",
+      "plural",
+      {
+        "one": "wynik",
+        "few": "wyniki",
+        "many": "wyników",
+        "other": "wyniku"
+      }
+    ],
+    " w ",
+    ["files"],
+    " ",
+    [
+      "fileCount",
+      "plural",
+      {
+        "one": "pliku",
+        "few": "plikach",
+        "many": "plikach",
+        "other": "pliku"
+      }
+    ]
+  ],
   "3f7cc599f76d9a2b": "Sprawdzanie dostępu do plików…",
   "1dba319be363366f": "Brak wyników.",
   "c1e21a2592faaa88": "Pisz, aby przeszukać cały projekt.",
@@ -17098,8 +16922,6 @@
     ["browser"],
     " na potrzeby tego importu."
   ],
-  "732604ca1cf6b0d7": "Dostęp jest nadal wymagany. Zamknij i otwórz ponownie forkT, jeśli właśnie na to zezwoliłeś, a następnie ponów import.",
-  "734fab501f8dd155": "Jeśli dostęp nie zaktualizuje się po zezwoleniu, zamknij i otwórz ponownie forkT, a następnie ponów import.",
   "e4955b221bd7c8ed": "Osiągnięto limit profili. Wybierz istniejący profil, do którego chcesz zaimportować.",
   "85ad4f28189b521f": "Z",
   "d61bde17529b8cf1": "Do",
@@ -17198,22 +17020,6 @@
     " jest otwarta, więc jej pliki cookie nie mogą być jeszcze odczytane. Zamknij ją, a następnie kontynuuj."
   ],
   "33e46d95a6e43975": "Zamknąłem ją",
-  "8aa37a6de5658e01": [
-    "Pozwól forkT odczytać pliki cookie ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ""
-  ],
-  "6330fcd9bfd89e71": [
-    "Aby zaimportować pliki cookie z ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ", forkT potrzebuje pełnego dostępu do dysku. Włącz go w ustawieniach systemowych, a potem wróć, aby dokończyć import. Możesz cofnąć dostęp po zakończeniu importu."
-  ],
   "defcbc970d66a405": [
     "Importuj z ",
     {
@@ -17263,7 +17069,6 @@
   "23c1cb8450787fa4": "Przygotowywanie zmian…",
   "e5303c69b96c06dc": "Przejrzyj zmiany",
   "c2ab637b0bf64772": "Łączenie z Twoim pulpitem…",
-  "a53fbd7b7453d2c5": "Uruchom ponownie forkT, aby dokończyć podłączanie skrótu.",
   "85474a0da7454f91": "Użyj pliku ustawień skrótów Twojego pulpitu. Niestandardowy parametr --config albo NIRI_CONFIG może zmienić jego położenie.",
   "b62fb1454a000d47": "Użyj pliku ustawień skrótów Twojego pulpitu. W Omarchy użyj własnego pliku powiązań, nie jego domyślnych.",
   "1fea9b88e86bfcea": ["Kopia zapasowa: ", ["path"]],
@@ -17277,10 +17082,8 @@
   "256a718904049152": "Skrót",
   "8e69f303e7e62311": "Naciśnij swój skrót. Esc anuluje.",
   "8ab8ef3dc5c9ccbe": "Tylko te zmiany zostaną zapisane. Zachowamy kopię zapasową.",
-  "4fbb16b5f658fa40": "Pozwól forkT odczytać ustawienia Twojego pulpitu. Przejrzysz tutaj wszystkie zmiany przed zapisaniem.",
   "0f3ce8b38a3b806f": "Rozwiązywanie problemów",
   "b472a7b2482b54bf": "Plik ustawień",
-  "663dbe586c8e9484": "forkT odczytuje też wszystkie pliki dołączone przez ten plik.",
   "527020f2ae8b43af": [
     "Powiązane z ",
     {
@@ -17293,14 +17096,6 @@
   "e1fcc4b74faaae02": "Usuń skrót…",
   "efa55bbb1d3aa45e": "Przejrzyj zmiany",
   "3e02b74615e20d82": "Konfiguracja ręczna",
-  "36886c7d2e4f871b": [
-    "Aby zatrzymać przechwytywanie, wyłącz je w forkT. Usuń skrót z ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ", aby zwolnić tę kombinację klawiszy."
-  ],
   "4bf700ad94c0c486": "Dodałem skrót",
   "cfbbe439fd61d6dd": "Konto ChatGPT do połączenia",
   "b0f535667fb1e651": "Połącz ponownie z ChatGPT",
@@ -17324,12 +17119,6 @@
   "e2965944edd98775": "Nie udało się zainstalować t3",
   "53d25c6a8148e181": "Nie udało się usunąć t3",
   "c5e4d388ae5d901d": "Nie udało się dodać t3 do PATH",
-  "d83cd4fb17295f6e": [
-    "Inne t3 w ",
-    ["path"],
-    " uruchamia się pierwsze w nowym terminalu. Usuń je, aby korzystać z wersji forkT."
-  ],
-  "54b72f751b45b1b1": "Uruchamiaj CLI forkT jako `t3` z dowolnego terminala.",
   "497204e7b2dfae2d": [
     "Zainstalowano w ",
     ["path"],
@@ -17459,10 +17248,7 @@
   "73e395d4cb08ad28": "Instalowanie Codex.",
   "2d911c334e9f2a0d": "Sprawdzanie Codex.",
   "cbbe7293960a5d6f": ["Twój zainstalowany Codex · v", ["version"], "."],
-  "62802e3d89eff808": ["Zarządzany przez forkT · v", ["version"], "."],
   "ce84e0c74d921247": "Używa zainstalowanego przez Ciebie Codex.",
-  "5a228774dec1162d": "Zarządzany przez forkT.",
-  "0c23e9d62d3f59de": "forkT pobiera Codex i zarządza nim za Ciebie.",
   "66f98835467ce801": "Kończenie logowania...",
   "222f13f4adfb81ed": ["Kontynuuj jako ", ["email"], " na OpenAI."],
   "ba40572040ee5f0f": "Dokończ logowanie w przeglądarce.",
@@ -17482,7 +17268,6 @@
   "9556324c52e143d4": "Konfiguracja Codex",
   "564d9e9e3de4ea8d": "Nie udało się odczytać stanu konfiguracji Codex. Połącz ponownie i spróbuj jeszcze raz.",
   "9a12ec418f919ea5": "Ścieżka pliku binarnego",
-  "c11ce0c2d6209a01": "Wybrany przez forkT.",
   "5154ad8f04662671": "Ścieżka pliku binarnego Codex",
   "3dade534f028d632": "Nie udało się odczytać ścieżki środowiska uruchomieniowego",
   "9fe8ab688d5a67b8": "Ścieżka CODEX_HOME",
@@ -17508,7 +17293,6 @@
   "71adc93e24141120": "Sprawdzanie...",
   "adb02e7b08c65a4a": "Kontynuuj z ChatGPT",
   "ad6392ce4488c5dc": "Użyj istniejącego CLI",
-  "2945bd523e453187": "Jeśli logowanie nie wraca do forkT, wklej adres URL z końcowej strony localhost.",
   "90f46dbf8782cfde": "Połącz",
   "2c2103f711ffceb5": "Wypróbuj logowanie w przeglądarce",
   "f2400365e53495c3": "Inne sposoby połączenia",
@@ -17655,7 +17439,6 @@
   "4b3ae2362abf9fda": "Backend WSL",
   "40054beb65cb31c5": "(domyślnie)",
   "d239ed7c6e542da6": "Tylko WSL",
-  "410ba273dbced586": "Uruchamia tylko backend WSL. forkT uruchamia się ponownie po zmianie.",
   "ba3bf51fa2a6ae22": "Uruchamiaj tylko WSL",
   "6a8d63ab52d247dd": "Użyj Tailscale Serve, aby udostępnić ten backend przez adres URL HTTPS MagicDNS.",
   "98d6a6eacdf5ff2b": "Włącz Tailscale HTTPS",
@@ -17682,8 +17465,6 @@
   "a353886ba6693ab7": "Autoryzowani klienci",
   "320abbac2c297ca3": "Włączyć dostęp do sieci?",
   "e3f8e8aa11137a18": "Wyłączyć dostęp do sieci?",
-  "8311c09e5ceee3a9": "Pozwól swoim innym urządzeniom łączyć się z forkT przez sieć. Sparuj urządzenia, aby nadać im dostęp. forkT uruchomi się ponownie.",
-  "81f44126d0166db4": "Urządzenia połączone przez sieć lokalną zostaną rozłączone. Istniejące tunele, takie jak T3 Connect czy Tailscale HTTPS, będą nadal działać. forkT uruchomi się ponownie.",
   "cbe80eca0e698d0a": "Uruchom ponownie i włącz",
   "2628614d596fcd69": "Uruchom ponownie i wyłącz",
   "a2d5eb6f5a1d67ea": "Wyłączyć WSL i przełączyć z powrotem na Windows?",
@@ -17692,12 +17473,7 @@
   "25514bc3306419ab": "Uruchom backend WSL",
   "05274816cd0b8669": "Uruchamiać tylko backend WSL?",
   "c3e67c8230a47a12": "Włączyć ponownie backend Windows?",
-  "93f80b7ae4347efb": "forkT uruchomi się ponownie na backendzie Windows. Wątki i projekty otwarte na WSL pozostają bezpieczne w dystrybucji i będą znów dostępne po ponownym włączeniu WSL.",
-  "1b4624d5797a2e11": "Backend WSL zatrzyma się. Wątki i projekty otwarte na WSL pozostają bezpieczne w dystrybucji, ale będą niedostępne w forkT do czasu ponownego włączenia WSL.",
-  "0806b5a85bdff684": "forkT uruchomi ponownie backend WSL na nowej dystrybucji. Sesje działające na obecnej dystrybucji zostaną przerwane.",
   "bf5ef5a44a36a059": "Uruchomić backend WSL obok Windows, czy zatrzymać backend Windows i używać tylko WSL? Możesz to później zmienić w Ustawieniach.",
-  "8b356ed2574bd96b": "forkT uruchomi się ponownie i wystartuje tylko backend WSL. Twoje projekty po stronie Windows będą niedostępne, dopóki tego nie wyłączysz.",
-  "1c75071a9f44e2b6": "forkT uruchomi się ponownie i przywróci backend Windows obok WSL.",
   "033c5775e5fb5b00": "Używaj tylko WSL",
   "c920939b5c6dd8af": "Uruchom oba backendy",
   "81c78109f4ae0e38": "Przełącz na Windows",
@@ -17726,10 +17502,8 @@
   "5efa21c55ba2ac54": "To połączenie może tworzyć linki dostępu, ale nie może wyświetlać autoryzowanych klientów.",
   "40335d08877bc746": "Zastosowywanie…",
   "84fc63fcbcce915e": "Wyłączyć Tailscale HTTPS?",
-  "1d31000b64cb3053": "forkT uruchomi ponownie lokalny backend bez Tailscale Serve.",
   "336b538d6e55ed78": "Ponowne uruchamianie…",
   "cd7ad8d91a063d09": "Skonfigurować Tailscale HTTPS?",
-  "b2dbdeae3e47f4d4": "forkT uruchomi ponownie lokalny backend z włączonym Tailscale Serve i poprosi Tailscale o proxyfikację ruchu HTTPS do tego backendu.",
   "2a0148ea9068a814": "Port HTTPS",
   "7f4f2ba57d3d1c76": "Podaj port z zakresu od 1 do 65535.",
   "82af9c66caf2f40c": "Punkt końcowy HTTPS",
@@ -18382,20 +18156,6 @@
   "6a328224de0502b9": "domyślna",
   "3a6db4ed8fb7bb53": "Szukaj czcionek…",
   "ea08337bcadd35b4": "Nie znaleziono czcionek.",
-  "88d2d4e1bb0de10d": "Konta koordynatorów",
-  "89fe89621404ce75": "Automatyczny wybór subskrypcji jest wyłączony.",
-  "8b6804c920f3e3a9": "Brak dozwolonych subskrypcji.",
-  "3b83ac2c1d6ca9ae": "Limity użycia",
-  "ea222b75c145ef48": "Wszystkie konta Claude są wykluczone, także te dodane później.",
-  "b821d0c9a16ecd3d": "Automatyczne przeglądy Dream",
-  "46ca7c3903892534": "Po 30 minutach bezczynności w tym środowisku model koordynatora przegląda pamięć.",
-  "d894cde1498c46ea": "Koordynatorzy",
-  "3eed5f22e5cb32ee": "Dodaj projekt, aby korzystać z koordynatorów i funkcji Dream.",
-  "80d58a3fd4e4212a": "Projekt",
-  "3159c4f6f80940f4": "Skrzynka odbiorcza",
-  "1840f8309499d689": "Otwórz koordynatora projektu",
-  "108f917b81c7a65d": "Otwórz głównego koordynatora",
-  "f7624725c30391e7": "Uruchom Dream dla tego projektu",
   "552e844450a93349": "Brak danych profilu przeglądarki do wyczyszczenia.",
   "80015361e96c9fa9": "System",
   "a5e20701f9d2dcdd": "Jasny",
@@ -18434,9 +18194,6 @@
   "82af8a0e0d14fc69": "Niestandardowy adres URL wyszukiwania",
   "31d7676b713825e4": "Użyj %s tam, gdzie mają trafić szukane hasła.",
   "a34a786b38317a5a": "Podaj adres http lub https zawierający %s. Do tego czasu wyszukiwania używają DuckDuckGo.",
-  "4f7ef84bd72d3997": "Kliknięcie linku pull request otwiera go w forkT. Wyłącz, aby otwierać linki pull request jak każdy inny, na Twoim hoście gita.",
-  "9aa2d7449ed263e1": "Resetuj otwieranie pull requestów w forkT do wartości domyślnej",
-  "184ac9706240520d": "Otwieraj pull requesty w forkT",
   "62017ef7b25bf4cd": "Ustawienia urządzenia niezapisane na wszystkich środowiskach",
   "1fa14cc049b3d8bc": ["Nie udało się zaktualizować ", ["environments"], "."],
   "b54d5742ca89d371": "Aktualizuj",
@@ -18657,7 +18414,6 @@
   "0d1271defa812dae": "Otwórz keybindings.json",
   "ba861fd9cbf4595e": "Połącz środowisko, aby zmieniać skróty klawiszowe.",
   "d2579ef5c9a5da83": "To połączenie może wyświetlać skróty klawiszowe, ale nie może ich zmieniać.",
-  "e4fe406fd6853753": "forkT nie rozpoznaje jeszcze tego warunku. Da się go zapisać, ale może nie pasować, dopóki nie zapewni go środowisko uruchomieniowe.",
   "be1f3ea0fa490562": "Gdy oba warunki mogą wystąpić, wygrywa najnowszy pasujący skrót.",
   "bc73d7a0c9ccc021": "Popraw powyższe wyrażenie, aby dalej edytować wizualnie.",
   "7189314b73d9fe61": "Nieprzypisany",
@@ -18711,24 +18467,6 @@
       "c": "Połączenia"
     },
     ". Dopóki jest wyłączone, przez powiązanie nic nowego się nie uruchamia; działające zadania kończą się."
-  ],
-  "a7a4c479cb5c925c": [
-    "Pozwól panelowi urządzeń dzierżawić symulatory i emulatory z Twojej własnej",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "Simlock"
-    },
-    " ",
-    "puli, dodanej w",
-    " ",
-    {
-      "t": "Link",
-      "i": 2,
-      "c": "Urządzenia"
-    },
-    ". Wersja alfa, która może się zmienić lub zepsuć. forkT nigdy nie instaluje Simlock."
   ],
   "3836976622328d61": "Co agenci tutaj mogą robić tam",
   "b20c269e7ad96f42": "Agent nigdy nie uzyska tam więcej dostępu niż wynika z jego trybu tutaj. Poniżej pełnego dostępu może zmieniać tylko wątki rozpoczęte przez to powiązanie, a nie własne wątki, projekty ani ustawienia tamtego komputera.",
@@ -18878,13 +18616,10 @@
   "0437f14dc850d81d": ["Preferencje obciążenia: ", ["environment"]],
   "a49a651079f9664d": "Nowe wątki we współdzielonych projektach uruchamiają się na komputerze z największą ilością wolnego CPU i pamięci, ważonym zgodnie z preferencjami każdego komputera.",
   "eee9cceb562f819c": "Nie udało się zmienić tego ustawienia.",
-  "275cd7c6602ac8e5": "Uruchamiaj agentów na tym komputerze. Wyłącz, aby używać forkT tylko ze zdalnymi środowiskami.",
   "6dae9abc78e31699": "Wyłączono. Agenci uruchamiają się tylko w zdalnych środowiskach.",
   "c876a52d35e9bda6": "Środowisko lokalne",
   "98f22d2462790e6b": "Wyłączyć środowisko lokalne?",
   "b0923967c1b81c03": "Włączyć środowisko lokalne?",
-  "1100792d1ebbc0f7": "forkT uruchomi się ponownie bez serwera na tym komputerze. Wszyscy agenci i terminale działające tutaj się zatrzymają, a inne urządzenia nie będą już mogły łączyć się z tym komputerem. Twoje projekty, historia i zdalne środowiska pozostają bez zmian.",
-  "6e27882ba568679a": "forkT uruchomi się ponownie i zacznie znowu prowadzić serwer na tym komputerze.",
   "ad4c0dc7cb149010": "Uruchom ponownie i wyłącz",
   "6cf55bab5d92fa90": "Uruchom ponownie i włącz",
   "cf6dd5eb5d624b4b": "Mikrofony, preferowane najpierw",
@@ -18911,24 +18646,8 @@
   "7dbd7e8943e8931f": "Otwieranie mikrofonu…",
   "efa31f38b611e912": "Nie udało się odtworzyć tego nagrania. Spróbuj nagrać ponownie.",
   "5e863511e8af63b1": "iPhone i iPad",
-  "cce4284a2370c32c": "Połącz się z serwerem za pomocą aplikacji mobilnej T3 Code.",
   "a70037f5ab490816": ["Link ", ["store"]],
   "cdcdc54a444a3636": "Zeskanuj aparatem telefonu.",
-  "d4897fa20dc882b4": [
-    "Nie zalecamy zarządzania wieloma kontami ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " w aplikacji forkT.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "Więcej informacji"
-    }
-  ],
-  "21b9dcbf9ae20eda": "Alerty systemowe, gdy wątek się zakończy, zakończy się niepowodzeniem albo wymaga danych lub zatwierdzenia. Dotyczy tego urządzenia, gdy forkT jest otwarty.",
   "8f3543ce0f2efc8f": "Powiadomienia wymagają obsługiwanej przeglądarki przez HTTPS lub aplikacji pulpitowej. Sam dźwięk nadal jest dostępny.",
   "ef17f1556922239b": "Powiadomienia są niedostępne w tej przeglądarce. Sam dźwięk nadal jest dostępny.",
   "9ee6f063bf6f5ed6": "Zezwól na powiadomienia w ustawieniach przeglądarki lub systemu, a potem wybierz tę opcję ponownie. Sam dźwięk nadal jest dostępny.",
@@ -19100,6 +18819,7 @@
   "93e0eb836924340b": "Wybierz plik ikony projektu",
   "107ff5d9c23c6c12": "Przypnij",
   "d2c450be66287f70": "Przypięte projekty są pierwsze w selektorach projektów.",
+  "3da73251e71a30f9": "Archiwizuj",
   "cae1a7e34f4bb4f7": "Ukryte w selektorach projektów. Wątki i pliki są zachowane.",
   "ae211d5b43d0bd29": "Ukrywa projekt w selektorach projektów. Wątki i pliki są zachowane.",
   "40149cfc72f02040": "Nie udało się zarchiwizować projektu",
@@ -19384,7 +19104,6 @@
   "49c842ce00271970": "Ścieżka do pliku binarnego Kiro CLI.",
   "8c50f508a32ef536": "Ścieżka do pliku binarnego Muse Code na tym środowisku. Zaloguj się przez muse login na tym hoście.",
   "55c5e772a15a272b": "Ścieżka do pliku binarnego OpenCode.",
-  "66a12325e9b568e9": "Zostaw puste, aby forkT uruchamiało serwer w razie potrzeby.",
   "85ed7d87f9d82e97": "Przechowywane osobno na hoście.",
   "05100e67460b0231": "Ścieżka do pliku binarnego agenta kodującego Pi.",
   "0cd1d572e8d4d0de": "Dodatkowe argumenty CLI przekazywane do pi --mode rpc przy starcie sesji.",
@@ -19432,6 +19151,7 @@
   "e466d65f3252de93": ["Nie udało się zaktualizować ", ["provider"]],
   "f3d22b20bb1626fd": "Nie udało się uruchomić polecenia aktualizacji dostawcy.",
   "bf8dc75bfb03ff52": "Nie udało się zaktualizować instancji dostawcy",
+  "1e152e52e1854268": "To środowisko nie obsługuje tego ustawienia. Zaktualizuj na nim T3 Code.",
   "169deb753849aaea": ["Usunąć instancję dostawcy ", ["provider"], "?"],
   "c7cbf68c5346e288": "Nie udało się usunąć instancji dostawcy",
   "e2b388715f77b641": "Dostawca usunięty, ale zarządzane pliki pozostały",
@@ -19515,6 +19235,8 @@
   "5316e9d9a5da0eb9": [["value"], "s"],
   "0c53d0b57b217d4b": [["value"], "m"],
   "23fe7d8dce85d3f8": [["value"], "h"],
+  "2c50aed59a4f08c7": [["value"], " min"],
+  "7fd6e543b3d475d1": [["value"], " godz."],
   "f0d5a188e60dd51a": "Próbkowanie na żądanie",
   "b0e5817c14c6f615": ["Próbkowanie co ", ["ms"], " ms"],
   "bc3ae76f5d649085": [
@@ -19534,7 +19256,6 @@
   "400a0f9306c4cf67": "Renderer",
   "c087e1da0dc9378b": "Electron utility",
   "3cbac41eddac50a5": "Monitor",
-  "959e0b978c30547f": "Proces forkT",
   "addc78bb457301d6": "Bajty pamięci masowej",
   "dbcb24b060cb8669": "Bajty logiczne",
   "002cdca641ce0cb6": "Wszystkie bajty we/wy",
@@ -19676,7 +19397,6 @@
   "cd6fd6913adfa373": "Liczba",
   "4d05417a58dd4fc2": "Nie zarejestrowano jeszcze żadnego instrumentowanego we/wy aplikacji.",
   "ca04162de1fbce83": "Odśwież migawkę telemetrii",
-  "9f3a2498a031e848": "Zasoby systemowe używane przez forkT",
   "68adbf70a881158a": "Dynamiczne natywne liczniki dla serwera, dostawców, terminali, procesów aplikacji komputerowej i samego monitora.",
   "d8aa38c63052c605": "Ponów monitor",
   "1486685f8451aff4": "Stan hosta",
@@ -19749,7 +19469,6 @@
   "6268eb400821094a": "To środowisko nie jest już dostępne przez T3 Connect.",
   "5039c51daa949346": "Aktywność agenta włączona",
   "bb7518996f4e5b4a": "Aktywność agenta wyłączona",
-  "383fb443fa6bb964": "To środowisko publikuje aktywność agenta do Twoich klientów mobilnych.",
   "1dd3bbf9648270cd": "To środowisko przestanie publikować aktywność agenta.",
   "9e1e1979787e6e67": "Webhooki wstrzymywane w trybie offline",
   "2cab47bc07d1607d": "Webhooki już niewstrzymywane",
@@ -19758,10 +19477,8 @@
   "edb54d5ea6d50d9e": "Zaloguj się, aby to środowisko było dostępne dla Twoich innych urządzeń przez T3 Connect.",
   "4f96b56e5ee2e4dc": "To środowisko zostało usunięte z T3 Connect. Włącz je, aby powiązać ponownie.",
   "ab9e1df2e5b6ad0b": "T3 Connect jest włączone, ale inne urządzenia nie mogą uzyskać dostępu do tego środowiska.",
-  "550072068803281e": "To środowisko jest dostępne dla Twoich pozostałych urządzeń przez T3 Connect.",
   "62af7bbbac72b205": "T3 Connect jest włączone. Dostępność nie została jeszcze sprawdzona.",
   "fecead165d17a845": "T3 Connect jest poza synchronizacją. To środowisko jest powiązane tylko w celu publikowania aktywności agenta, więc inne urządzenia nie mogą się połączyć. Włącz T3 Connect, aby to naprawić.",
-  "f2b1b2f5a90c10f5": "Udostępnij to środowisko pozostałym urządzeniom przez T3 Connect.",
   "96c9afd98d0a44c0": "To środowisko zostało usunięte z T3 Connect. Uruchom `t3 connect link` na hoście, aby powiązać je ponownie.",
   "a34cfac991ecd766": "Uruchom `t3 connect link` na hoście, a następnie uruchom tam ponownie T3 Code.",
   "6e2e0ba1e1976ebf": "Zaloguj się, aby wysyłać aktywność do powiadomień mobilnych i Live Activities.",
@@ -19769,7 +19486,6 @@
   "d7034d415686736e": "Publikuj aktywność agenta do klientów mobilnych",
   "27a7289166eacd48": "Przechowuj żądania webhooków do 24 godzin, gdy to środowisko jest offline, a następnie je dostarczaj. Wyłączone: T3 Connect tylko przekazuje żądania i nic nie przechowuje.",
   "5f669fd5872b89f4": "Wstrzymuj żądania webhooków, gdy to środowisko jest offline",
-  "24cb12984b89efcc": "Urządzenia, które logują się na Twoje konto T3 Connect, czekają, aż ktoś już połączony tutaj je zatwierdzi.",
   "3d1d92c9a884cd2a": "Wymagaj zatwierdzenia nowych urządzeń T3 Connect",
   "3bcb3fc1a1c35db7": "Twoja sesja nie ma uprawnień do zarządzania dostępem.",
   "02e1b594e2acb6ed": "T3 Connect",
@@ -19994,6 +19710,7 @@
   "75302d75e5939d6a": "Dostawca sekretów o tej nazwie już istnieje.",
   "96f46fc6fb6f61f4": ["Edytuj ", ["label"]],
   "a6163bffd6001d73": "Dodaj dostawcę 1Password",
+  "bb3d45845cb2f870": "Osobiste",
   "bfea440b9c1f4c9d": "Zapisz zmiany",
   "8fce5b783b71ed3f": [
     "Zmienne dostawcy w ",
@@ -20184,6 +19901,7 @@
   "f6e315143348a1ff": "Przełącza tę aplikację i każdy połączony komputer, którego bazę danych obsługuje docelowe wydanie.",
   "22ebda96e6e5d30b": "Kanał aktualizacji",
   "8e331bd08e2e005e": "Przełącza kanał wydań aplikacji hostowanej.",
+  "36c7621ada1896ee": "Elementy nawigacji",
   "660d62a2c17be79f": "Motyw",
   "0acdabe0cc54abe7": "Zgodnie z systemem",
   "a0e2f0f6d62630a3": "Miks motywu",
@@ -20322,7 +20040,6 @@
   "04f0afcb696860e0": "Zresetuj proaktywne panele do domyślnych",
   "d0f59e3bd18a620a": "Kiedy kompaktować bezczynny wątek Claude o ponad 200 000 tokenów: po Twoim powrocie, tuż przed wygaśnięciem jego cache promptów albo nigdy. Każdy dostawca Claude może to nadpisać.",
   "c4187917b1a58a7f": "Zresetuj kompaktowanie bezczynnych wątków do domyślnych",
-  "6d4394a7e928c826": "Koordynatorzy i skrzynka odbiorcza",
   "e4ca6af30278cfd4": "Nowe projekty",
   "684552d8719c3a60": "Zostaw puste, aby użyć \"~/\" przy otwarciu okna dodawania projektu.",
   "45d2bd7dfbb9f73a": "Zresetuj katalog bazowy dodawania projektów do domyślnego",
@@ -20356,7 +20073,6 @@
   "a468efeb1dea3419": "Sprawdzaj procesy, użycie zasobów i logi w tym środowisku.",
   "87cd79254ab0a7e9": "Sprawdzaj procesy, użycie zasobów i logi w jednym środowisku naraz.",
   "191fbce0f977ee6b": "Aplikacja",
-  "73cb24ca125e849c": "Niezależny fork T3 Code.",
   "479399190a553894": "Organizacja",
   "515276a96c03e6f4": [
     "To środowisko jest zarządzane przez ",
@@ -20365,9 +20081,6 @@
   ],
   "f21837892a7c1322": "Zobacz swoje agenty, zaimportuj projekty i skonfiguruj telefon.",
   "4caaafb5bd6e5556": "Informacje prawne",
-  "5b567444b8c280d6": "Przeczytaj politykę prywatności dotyczącą usług T3 Code.",
-  "226eab6f779b95cb": ["Polityka prywatności dotycząca usług T3 Code. ", ["telemetryOff"]],
-  "c65876bc2c49313a": "Uwagi o zależnościach, zasobach i opcjonalnych narzędziach używanych przez forkT.",
   "e39a57514be028e9": "Przegląd",
   "7c0512387c3a42ea": "Stable",
   "3476687eaa175b32": "Nightly",
@@ -20573,6 +20286,9 @@
   "9576ed9e37ba8a78": "Wyczyść wyszukiwanie ustawień",
   "df39fd80b3b9e7e7": "Wyniki wyszukiwania ustawień",
   "be82bbfef472ab44": "Nie znaleziono ustawień",
+  "6dc60d2bf74253b3": "Pokaż wszystkie elementy nawigacji",
+  "16e1ad980b8f2122": ["Pokaż ", ["entry"], " w nawigacji"],
+  "e164e8883d084536": "Wybierz linki widoczne na pasku bocznym. Ustawienia są zawsze widoczne. Zapisano na tym urządzeniu.",
   "f9f538bd9cc68303": "Wybierz, co i gdzie pokazują karty wątków na pasku bocznym.",
   "333f3ccf5decfe2b": "Przywróć domyślny układ wierszy wątków na pasku bocznym",
   "5493cf82a84deb83": ["Usunięto: ", ["item"], "."],
@@ -20716,7 +20432,6 @@
   "7c4ba57761477cff": "Nie udało się zezwolić na przechwytywanie tekstu aplikacji",
   "f39eb68f8fe1edc6": "Nie udało się sprawdzić tego skrótu.",
   "33de3826e1268c6a": "Naciśnij swój skrót. Esc anuluje.",
-  "ac03804cdc80faf4": ["forkT używa już tego dla \"", ["command"], "\"."],
   "eb34ce091b425e55": "Sprawdzanie skrótu…",
   "8babdbdd84de9c84": "Gotowe do zapisania.",
   "3f6cbae9912730a2": "Wypróbuj skrót, np. Ctrl+Shift+2.",
@@ -20778,7 +20493,6 @@
   "0cc7fef8947a1735": "Spróbuj przeinstalować pomocnika przechwytywania, a następnie sprawdź ponownie.",
   "09b4a36d585552d2": "Zaktualizuj pomocnika przechwytywania",
   "b360e6afc4560223": "Zezwalaj na snapshoty",
-  "a5b0f09aae007105": "Pomocnik przechwytywania T3 Code pozwala przechwytywać inne aplikacje i wracać do Twojego szkicu. Jest dołączony do forkT.",
   "1c17416799e52ded": "Wybieraj okno za każdym razem",
   "83c414f0c86928ae": "Twój pulpit nie obsługuje automatycznego przechwytywania. Zamiast tego będziesz wybierać okno do przechwycenia.",
   "f23678ed61f02362": "Twój pulpit może poprosić o uprawnienie przy pierwszym przechwyceniu.",
@@ -20799,7 +20513,6 @@
   "4411516c61edff34": "Dokończ później",
   "9d6000103f37b142": "Zaktualizuj pomocnika",
   "acd359d081f9b33f": "Zainstaluj pomocnika",
-  "087be4f220cd9c0d": "Włączanie…",
   "cb1660ea32c16e1b": "Działanie…",
   "ce52da61e7bb0e7f": "Zaktualizuj rozszerzenie",
   "1a0d358aa1047145": "Zainstaluj rozszerzenie",
@@ -20810,7 +20523,6 @@
   "065d4e8c98bf7fd1": "Przeinstaluj pomocnika",
   "96f626130ea0ccc5": "Przechwytywanie wymaga uwagi. Wróć, aby sprawdzić dostęp.",
   "435b1ca4e061c17d": "Nie udało się ukończyć tego kroku. Spróbuj ponownie albo zajrzyj do sekcji Zaawansowane po pomoc.",
-  "8f741d219f0fa1c5": "Dołączone do forkT. Bez pobierania.",
   "e67452f247cc5272": "Wyłącz rozszerzenie",
   "199401965e68b97b": "Usuń pomocnika przechwytywania",
   "1da20f6040c60f86": [
@@ -21009,7 +20721,6 @@
   "795283fe03fcfac4": "Dociera do repozytoriów w kontach i organizacjach, które zainstalowały aplikację.",
   "834dced9a4651f60": "Zainstaluj w organizacji",
   "d15cc7522e8d9637": "Zarządzaj na GitHubie",
-  "ba513bd51a61d626": "Uwierzytelniono",
   "70a1cf200c5e035f": "Brak uwierzytelnienia",
   "4a9aafccd5a90045": "Status nieznany",
   "00d2c8feec6306fc": ["Przełącz szczegóły ", ["label"]],
@@ -21345,6 +21056,7 @@
   "bd4222786f070821": "Usuwaj zapisane przechwyty przeglądarki po tylu dniach. Starsze linki do przechwytów już się nie otworzą.",
   "2c7c50c2fa083703": "Usuwaj stare rotowane logi",
   "9b4cb2120752a649": "Usuwaj nieaktywne rotowane pliki logów po tylu dniach. Bieżące logi są zachowywane.",
+  "80d58a3fd4e4212a": "Projekt",
   "de770505be25f1ff": "Folder",
   "ada7b9a4d96959d2": "Wątek",
   "3c0300c97b7abfeb": [
@@ -21861,7 +21573,6 @@
   ],
   "203b0c7de6b8a59b": ["Przełączyć na ", ["label"], "?"],
   "b12bea69716ccd10": "Aktualizacje tej aplikacji są tu wyłączone, więc przeinstaluj ją sam, aby przełączyć.",
-  "334bb6f05adb6e2c": "Jeśli forkT nie otworzy się ponownie po restarcie, otwórz go jeszcze raz.",
   "af1ffbe630449b72": ["Przełącz na ", ["label"]],
   "3f2a49a89d19f97d": [
     "Przełącz na ",
@@ -21888,6 +21599,7 @@
   "c40923cf1430cbfe": "Po 10 minutach",
   "4bd1a474bd649f6f": "Po 15 minutach",
   "cbf46839bd191a3b": "Po godzinie",
+  "b04636a77e7686a9": "Zalecane",
   "2f66d69eba48ff4c": "Szybszy",
   "f354124cf85736d0": "Bardziej dokładny",
   "d6680863aecd5aad": "Zbalansowana dokładność i szybkość dla wybranych języków na benchmarkach referencyjnych Handy.",
@@ -21932,6 +21644,12 @@
   "d3b8e536205dde84": "Model do czyszczenia transkrypcji, na przykład tańszy lub szybszy. Gdy wyłączone, używany jest model generowania tekstu skonfigurowany dla tego środowiska.",
   "cb68cc443bde7c35": "Użyj osobnego modelu czyszczenia",
   "75449ad90d0c0de2": "Nie udało się wczytać modeli transkrypcji",
+  "64b7380f4187297c": "Silnik rozpoznawania mowy jest zajęty.",
+  "0f9626425493a0bf": "Żaden model rozpoznawania mowy nie jest załadowany.",
+  "2dcf064bdd98aea1": "Stan modelu w pamięci jest niedostępny.",
+  "7a04546cd84a02fd": "Model załaduje się ponownie przy następnej transkrypcji.",
+  "dc6f407ba5e69d41": "Model w pamięci",
+  "eeb001ea5e6cefc8": "Nie udało się zwolnić modelu z pamięci",
   "ab732b0fa2fbcd09": "Transkrypcja na bieżąco",
   "ee06631d954671d1": "Transkrybuje w trakcie nagrywania. Wyłącz, aby transkrybować po zatrzymaniu, co może pomóc, gdy transkrypcja na żywo nie nadąża.",
   "8fa4062d32019264": "Ten model nie obsługuje natywnego streamowania.",
@@ -22028,6 +21746,7 @@
   "f4c5cba0cd5dbb68": "Użyj modelu",
   "38b344bfa7d50343": "Alias",
   "c893707203cb6aee": "Najpierw połącz środowisko.",
+  "adbdddea9a7ee3ec": "Zwolnij teraz",
   "a4f43ec3d6dbdef6": "Auto",
   "dc4980666a27677e": "Wszystkie języki",
   "111dbc8f88feacff": "Brak pasujących języków.",
@@ -22121,7 +21840,6 @@
   "d0e96f3fe761fab8": "Niestandardowy punkt końcowy API",
   "8666717172688da8": "Sprawdzanie statusu dostawcy",
   "e855a298a345f695": "Oczekiwanie, aż serwer zgłosi szczegóły instalacji i uwierzytelnienia.",
-  "a58951b3b7879774": "Ten dostawca jest zainstalowany, ale wyłączony dla nowych sesji w forkT.",
   "0e32cc7d63961210": "Nie znaleziono",
   "f07b905ec4f8c3cb": "Nie wykryto CLI w PATH.",
   "08edaeb8f59af541": ["Brak uwierzytelnienia · ", ["method"]],
@@ -22174,7 +21892,6 @@
   "12036a935185b94f": "Połącz środowisko, aby zapisać to ustawienie.",
   "a13bf104e9658b64": "Połącz wybrane checkouty albo zaktualizuj ich środowiska, aby zresetować to nadpisanie.",
   "ccbf9b85953438d9": "Połącz środowiska, aby zresetować te nadpisania.",
-  "1e152e52e1854268": "To środowisko nie obsługuje tego ustawienia. Zaktualizuj na nim T3 Code.",
   "bb07d11abf370eed": "Szczegóły zasad w tle",
   "0a8e9faa011e7f80": ["Zresetuj ", ["title"], " do domyślnego"],
   "c0b6755ebd063022": "Zresetuj nadpisanie do domyślnego",
@@ -22200,7 +21917,6 @@
   "009cca2f3dd7fb4d": "Czat",
   "057b5e3a90013be0": "Diffy i pull requesty",
   "6cc80e231e32f6d3": "Skróty klawiszowe",
-  "883cb1fd1467ce6f": "Użycie",
   "c1d65ff684515b18": "Zaplanowane zadania",
   "d539069ef50b4453": "Kontrola wersji i zgłoszenia",
   "e3c934558953f8ae": "Udostępnianie i dostęp",
@@ -22252,6 +21968,7 @@
   "a21b972592cbd8b3": "typografia tekst skala szarości wygładzanie macos cienkie",
   "11d55d2e33a6a8b3": "długie linie bloki kodu diffy podglądy plików",
   "c545435b9a68df44": "łącz pasujące repozytoria środowiska panel boczny",
+  "39194bef4bf64ce3": "ukryj pokaż pasek boczny karty pull requesty zgłoszenia użycie",
   "097214df6550b5b2": "sortuj projekty panel boczny ręcznie utworzone ostatnie",
   "f1057208d1899124": "uśpij gotowe ustawienia czasy później dziś wieczorem jutro w przyszłym tygodniu przypomnij",
   "79cc709a153be9b7": "użycie limit limit zapytań reset obudź odzyskaj kontynuuj",
@@ -22397,11 +22114,9 @@
   "8e35418e7d8df684": "zarządzany tunel chmura inne urządzenia zdalne tunele limit t3 chat",
   "cbd886a9eb4918dc": "URL MCP",
   "7d0153532b939385": "zewnętrzni agenci chatgpt claude codex hostowany bot oauth serwer adres kopiuj",
-  "597e777d938cc3f1": "Wymagaj zatwierdzenia nowych urządzeń",
   "837fdf5088c8882a": "t3 connect urządzenia zatwierdź odrzuć zaufanie cofnij kod parowania bezpieczeństwo konto",
   "8ff171e5aaff7018": "Przechowuj webhooki w trybie offline",
   "60669bf712200346": "webhook automatyzacje offline kolejka skrzynka t3 connect",
-  "33a5b339776a29de": "Publikuj aktywność agenta",
   "2871d7ead7da3488": "mobilne powiadomienia push aktywności na żywo chmura tunel",
   "918229b38ab2c831": "Tunel podglądu",
   "f3ad6fb1c4a347e5": "localhost loopback przekazywanie portów otwórz na tym urządzeniu karty przeglądarki strumień bezpieczeństwo",
@@ -22417,14 +22132,6 @@
   "f1d6eafab620f7a8": "nowy 1password sejf op cli konto",
   "3ef2f40a87c9dfca": "Zarchiwizowane wątki",
   "bdf0ae3b21ae39bf": "przywróć otwórz ponownie usunięte historia projekty",
-  "671bbeb40c37e051": "Dodaj dynamiczne przepływy pracy do aplikacji mobilnej",
-  "2e109cbe2e177777": "Krótkie pytanie o pasek boczny",
-  "a8c4fb20a2f35c12": "Napraw niestabilny test wdrożenia",
-  "d55514f06c3526dd": "Zmień nazwy sekcji ustawień",
-  "5a71c832489d5820": "Przyspiesz pamięć podręczną kompilacji",
-  "b069ded57ef01684": "Przejrzyj teksty wprowadzenia",
-  "01f591cca48d38b4": "Przenieś edytor na nowe API",
-  "10205cfa484b5416": "Sprawdź, dlaczego pasek boczny skacze przy zmianie rozmiaru okna w widoku podzielonym",
   "848e3a957d60d93d": "Nadaj hostowi etykietę.",
   "86b5603ea9b67297": "Podaj origin bramy, na przykład https://gateway.example.ts.net:4700.",
   "95cd621651262be3": "Utrzymuj limity w podanych zakresach.",
@@ -22507,7 +22214,6 @@
   "5d79960ab601b701": "Wybierz skrót",
   "2fbd421139ce3c29": "Wstecz",
   "c4828c33d09ed09c": "Do przodu",
-  "b1b6544a2908aef6": "Zgłoszenia",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
@@ -22527,25 +22233,9 @@
   "559c03ba240f117f": "Serwer tego komputera nie jest jeszcze połączony",
   "4f9941ad8ed5c541": "Spróbuj ponownie, kiedy się połączy.",
   "9a31dcf7a4717ebd": ["Nie udało się dodać „", ["name"], "”"],
-  "29cd09a507117145": "forkT nie mógł odczytać ścieżki folderu.",
   "975137f883225ea8": "Tylko foldery można dodawać jako projekty",
   "b1334089f58d4000": "Upuść pliki na wątek, aby je załączyć.",
   "ba96aa0a018ba351": "Upuść foldery, aby dodać projekty",
-  "79ce4baf33f5271a": "Aktualizacja gotowa. Uruchom ponownie",
-  "ddac5214422ba6b4": [
-    [
-      "count",
-      "plural",
-      {
-        "few": ["Ponowne uruchomienie przerwie pracę ", ["count"], " agentów."],
-        "many": ["Ponowne uruchomienie przerwie pracę ", ["count"], " agentów."],
-        "one": "Ponowne uruchomienie przerwie pracę jednego agenta.",
-        "other": ["Ponowne uruchomienie przerwie pracę ", ["count"], " agenta."]
-      }
-    ]
-  ],
-  "3e516a6075c1cdae": "Nie udało się ponownie uruchomić aplikacji. Aby spróbować jeszcze raz, otwórz to powiadomienie.",
-  "bd90fd96c98e9c6f": "Uruchom ponownie",
   "48fd5559566d388a": "Odrzuć powiadomienie",
   "8331636ba4228be0": [["agent"], " (współdzielony)"],
   "c153f5c952ec25fd": [
@@ -22627,10 +22317,11 @@
   "47b0ec14afc8d78e": ", niepowodzenie",
   "d65c42826207b5ea": ", gotowe",
   "ed6d7d499e49f776": ", pracuje",
-  "29e3590bd428ad75": "Ukryty wątek ma nieprzeczytany wynik.",
   "e2d530b6975f1016": "Ukryj powiadomienie o aktualizacji dostawcy",
   "3cef7762c22f5fb1": "Ukryj do zmiany stanu dostawcy",
   "689aaab6a2ebc383": ["Nowy wątek (", ["shortcut"], ")"],
+  "ec7b0cdfbad3781b": "Ostatnie wyszukiwania",
+  "864ca44018ff0359": "Wyczyść historię wyszukiwania",
   "fb3e47fd490abb12": "Wyczyść wyszukiwanie wątków",
   "dc86c8aff6df73a3": ["Nowy wątek w bieżącym projekcie: Shift+klik (", ["shortcut"], ")"],
   "632c589328065f7f": "Nowy wątek w bieżącym projekcie: Shift+klik",
@@ -23217,13 +22908,6 @@
   "ef55990f7990c126": [["machine"], ": ", ["failure"]],
   "a7be9c004ebea0fa": ["Nie wróciła po ", ["minutes"], " minutach"],
   "2d7f09fb99b5c4a9": "Aktualizacja nie została zastosowana",
-  "e9dce8b5ad625e78": [
-    "forkT jest nadal na ",
-    ["current"],
-    ". Zainstaluj ",
-    ["version"],
-    " ponownie z przycisku aktualizacji."
-  ],
   "9e415f0ae5ad30e1": "Aktualizacja dostawcy przerwana",
   "aed147971ae54e39": "Nie udało się skopiować",
   "6f1987ad33d55517": ["Nasycenie i jasność: ", ["label"]],
@@ -23441,9 +23125,8 @@
       }
     ]
   ],
-  "5fce5b793c892c28": [
-    "Szacunek API wyklucza",
-    " ",
+  "735721dc1728e03f": [
+    "Szacunek API wyklucza ",
     {
       "i": 1,
       "v": "v"
@@ -23490,6 +23173,7 @@
   "8f20500901849848": "Puste stawki cache używają ceny wejścia. Wpisz 0, aby tokeny były darmowe. Użycie mapowanego modelu liczy się jako model, na który jest mapowany.",
   "e3b21669ee91d865": "Mieszane komórki zachowują stawkę każdego środowiska, dopóki ich nie edytujesz.",
   "c85fc464592e4a64": ["Niezapisane · ", ["error"]],
+  "a88a5f313dac798f": "Zapisane",
   "842d1da3568f931c": ["Zmiany mają zastosowanie do ", ["destination"]],
   "e9c2ea712df2dc1c": "Odrzuć oczekujące zmiany",
   "a96c8598ac960564": "Odrzuć zmiany",
@@ -23589,9 +23273,186 @@
   "8e97cf734b4463e7": "Utwórz",
   "2ec0d5108fd6cebe": "Nie ma jeszcze workflowów. Utwórz tu pierwszy plik albo poproś agenta, żeby napisał jeden w tym folderze.",
   "5601350626e8cfe9": "Nie wczytuje się",
-  "e9fa2a9e07bc739a": "Otwórz na osobnej stronie",
+  "4ac409f8bf70ce6e": "Inne",
+  "7d6347e616f3d1dd": "Nie udało się wczytać uruchomień workflowów",
+  "e9afc8b777d5ad22": "Tego uruchomienia tu nie ma",
   "cfb5a6c51e948b3f": "Ten link nie wskazuje, z którego uruchomienia to pochodzi.",
   "c39d3d15fe08b066": "To uruchomienie już go nie listuje.",
+  "fe37795066feca8e": "Nie ma jeszcze uruchomień workflowów",
+  "7f9ba1635ae9dda1": "Uruchomienia workflowów",
+  "7782481f5c90d8ae": "Pytania czekające na ciebie",
+  "929542200fbf35bf": "Filtruj",
+  "6ab17ee6d574224b": "Filtruj uruchomienia",
+  "d3f471b112c784d1": "Filtruj pytania",
+  "7a14fd27fb7d2023": "Workflow",
+  "1f234f546c8cb9d5": "Wszystkie workflowy",
+  "1678039af0cea7ea": "Rodzaj pytania",
+  "543a3951db444a35": "Wszystkie rodzaje",
+  "a38e1ea592180dcf": "Kolejność",
+  "ac0aa5d12ede894b": "Wczytywanie uruchomień workflowów",
+  "cbffef669b8d6c8f": "Jeszcze się nie uruchomiło.",
+  "3c5913885f50099a": "Żadne uruchomienie nie pasuje do filtra.",
+  "faddd2cd3785f761": "Nic nie czeka na Ciebie.",
+  "42db5ac20ca78625": "Żadne pytanie nie pasuje do filtra.",
+  "9df234c85ea4dd13": "Uruchomienia",
+  "cf89c8609f7d9be1": "Pytania",
+  "ddb4eff81475fcdd": "Zamknięte gdzie indziej",
+  "53df0600313b6fc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " uruchomienie"],
+        "few": [["count"], " uruchomienia"],
+        "many": [["count"], " uruchomień"],
+        "other": [["count"], " uruchomienia"]
+      }
+    ]
+  ],
+  "6e273cbecdaed47a": [["count"], " czeka na ciebie"],
+  "eea200a1bede92b3": [["count"], " oczekuje"],
+  "417e75621733422e": [["count"], " z odpowiedzią"],
+  "63b544ca065ab8d5": "Ukryj pominięte",
+  "8ee0c7ef7b01eb58": ["Pokaż ", ["count"], " pominiętych"],
+  "db71c0643c33a4eb": "Wybrane uruchomienie",
+  "1a0156884c000be7": "Wybrane pytanie",
+  "e9a2106deb26d981": "Wróć do listy",
+  "60fbd9ca94b40a70": ["Powód dla ", ["title"]],
+  "f12c220132c148da": "Powód (r). Dołączany do wybranej odpowiedzi.",
+  "df319c2f329d9589": "Uruchomienie",
+  "e9fa2a9e07bc739a": "Otwórz na osobnej stronie",
+  "43940245d18474c4": "Otwórz w przeglądarce",
+  "5b2d286c615193ef": "Powiązany element",
+  "3b1102df77761fb7": "Nic tu na ciebie nie czeka.",
+  "6abe01667275d0ab": "Kolejka pusta.",
+  "98c3e3f0f7430d74": [["count"], " z odpowiedzią w tej sesji. "],
+  "032890dd9de2a6a3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " kolejne czeka poza tym filtrem."],
+        "few": [["count"], " kolejne czekają poza tym filtrem."],
+        "many": [["count"], " kolejnych czeka poza tym filtrem."],
+        "other": [["count"], " kolejnych czeka poza tym filtrem."]
+      }
+    ]
+  ],
+  "ca238566fb4e2e4a": "Skróty klawiszowe",
+  "cae5c3205c01d062": [
+    {
+      "t": "span",
+      "i": 1,
+      "c": "Plik workflowu ma problem."
+    },
+    " ",
+    "Ostatnia wersja, która działała, nadal działa."
+  ],
+  "ed8ce6ebc73dc12d": "Otwórz plik",
+  "145e1f7503ba3b2c": [
+    "To środowisko nie ma uruchomienia z tym linkiem.",
+    " ",
+    {
+      "t": "button",
+      "i": 1,
+      "c": "Powrót do uruchomień"
+    }
+  ],
+  "7934a79b6cf5cf3e": "Wróć do listy",
+  "783e616cb0476c17": [
+    "Workflow wiąże agentów, kod, harmonogramy i pytania do Ciebie w jedno uruchomienie, które przeżywa restarty. Napisz go w",
+    " ",
+    {
+      "t": "button",
+      "i": 1,
+      "c": "Definicjach"
+    },
+    ", albo poproś agenta.",
+    " ",
+    {
+      "t": "a",
+      "i": 2,
+      "c": "Przeczytaj przewodnik"
+    }
+  ],
+  "4af0894e3bf41cce": "Wczytywanie uruchomienia…",
+  "5d8d278ff828102d": "Wszystkie workflowy",
+  "3b0f1659172107e4": "Wszystkie rodzaje",
+  "33f61ceb98a7f91d": "Od najstarszych",
+  "fafb84c35e1cd95d": "Od najnowszych",
+  "5609160185fd6322": [
+    "zadane",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "c98009be9a273b31": "Otwórz uruchomienie",
+  "92b3fd4692be3196": "To pytanie zostało zamknięte gdzie indziej, więc nie można na nie tu odpowiedzieć. Naciśnij J, aby przejść do następnego.",
+  "4533c2667c3e567d": [
+    "Odpowiedziano: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Uruchomienie trwa dalej bez ciebie."
+  ],
+  "77073122a060f708": [
+    "Wysyłanie: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "…"
+  ],
+  "04d149d37bd64a45": [
+    "Bez odpowiedzi: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Nic się nie zmieniło; spróbuj ponownie."
+  ],
+  "0dba2de5d251a13e": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " wymaga powodu. Wpisz go, a potem naciśnij"
+  ],
+  "6e6338dff630da85": [
+    "Wysłać odpowiedź ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "? Naciśnij"
+  ],
+  "5dcc608130058a91": "Możesz przeczytać to pytanie, ale nie możesz tu na nie odpowiedzieć.",
+  "5a67b54b4d3b5e88": "Wybierz numerem i zatwierdź Enterem albo kliknij opcję.",
+  "2c88228dcf68136f": "Kliknij opcję albo naciśnij Esc i wybierz numerem.",
+  "a0853e7a9b995cd3": "Wróć do decyzji",
+  "1513a15edb785f58": "Wróć do uruchomienia",
+  "a9daa49a2cea608e": "Wróć do pytania",
+  "b46c8cabe10d10dc": "Co zrobiło uruchomienie",
+  "6bc7d41e095831d3": "Pokaż wszystkie",
+  "fab2b840662befd1": "wróć do decyzji",
+  "10adc9b6e0f77f91": "wróć do uruchomienia",
+  "63b70a451c08e1aa": "wróć do listy",
+  "0bfd940ca0057c26": "przewiń",
+  "4150fabf1c2ab1e0": "jego kontrolki",
+  "80c048a9aa342fd6": "przesuń",
+  "ad54b42fb39e5444": "przechodź między kontrolkami",
+  "88e1a60a5763ae49": "naciśnij",
+  "6ae2c21c8ce9a9be": "wybierz opcję",
+  "ed21071d64e5b294": "zatwierdź",
+  "de36e8073b449873": "anuluj",
+  "de83551dc1d3e27f": "otwórz powiązany element",
+  "0f2d3267c005ee86": "powód",
+  "e5f0a740f34abf81": "otwórz uruchomienie",
+  "b64bad46b0393fcc": "czytaj uruchomienie",
+  "8779da9f65deb1b4": "filtruj",
   "115c69de3202f664": "Otwórz",
   "a7cada74ffde72c4": [
     [
@@ -23667,7 +23528,6 @@
   "00bca85ab38e38e2": "Dlaczego się wstrzymało",
   "8c4411e98c9b2ba2": ["Wstrzymano na ", ["step"]],
   "cd3a5d96dda4cc72": "Nie udało się odpowiedzieć na pytanie",
-  "60fbd9ca94b40a70": ["Powód dla ", ["title"]],
   "b309ef79a47395cb": "Dlaczego, w jednym zdaniu. Pójdzie z każdą odpowiedzią, którą wybierzesz.",
   "004c41aff9c97873": "Uruchomienia",
   "2996e0b92cb5a68f": [
@@ -23764,7 +23624,6 @@
       "v": "v"
     }
   ],
-  "c98009be9a273b31": "Otwórz uruchomienie",
   "1c8fbdd3d75ac3ae": [
     "Wątek na ",
     {
@@ -23775,6 +23634,7 @@
   "3d9761e81798fcd8": "Wznów",
   "8cebd63fc4c967d5": "Uruchamia się ponownie tylko nieudany krok; to, co zostało zakończone przed nim, jest zachowywane.",
   "bc1e0a2a0f1e9552": "Potrzebuje Ciebie",
+  "baafd874834e2074": "Przejdź do decyzji",
   "5ff658b6115e1070": [
     "zapytał",
     " ",
@@ -23794,65 +23654,22 @@
     },
     " wymaga podania powodu."
   ],
-  "7f9ba1635ae9dda1": "Uruchomienia workflowów",
-  "faddd2cd3785f761": "Nic nie czeka na Ciebie.",
-  "e9afc8b777d5ad22": "Tego uruchomienia tu nie ma",
-  "4ac409f8bf70ce6e": "Inne",
-  "7d6347e616f3d1dd": "Nie udało się wczytać uruchomień workflowów",
-  "fe37795066feca8e": "Nie ma jeszcze uruchomień workflowów",
-  "7a14fd27fb7d2023": "Workflow",
-  "543a3951db444a35": "Wszystkie rodzaje",
-  "cbffef669b8d6c8f": "Jeszcze się nie uruchomiło.",
-  "63b544ca065ab8d5": "Ukryj pominięte",
-  "8ee0c7ef7b01eb58": ["Pokaż ", ["count"], " pominiętych"],
-  "cae5c3205c01d062": [
-    {
-      "t": "span",
-      "i": 1,
-      "c": "Plik workflowu ma problem."
-    },
-    " ",
-    "Ostatnia wersja, która działała, nadal działa."
-  ],
-  "ed8ce6ebc73dc12d": "Otwórz plik",
-  "145e1f7503ba3b2c": [
-    "To środowisko nie ma uruchomienia z tym linkiem.",
-    " ",
-    {
-      "t": "button",
-      "i": 1,
-      "c": "Powrót do uruchomień"
-    }
-  ],
-  "2400254d362de84d": "Wczytywanie uruchomień workflowów…",
-  "783e616cb0476c17": [
-    "Workflow wiąże agentów, kod, harmonogramy i pytania do Ciebie w jedno uruchomienie, które przeżywa restarty. Napisz go w",
-    " ",
-    {
-      "t": "button",
-      "i": 1,
-      "c": "Definicjach"
-    },
-    ", albo poproś agenta.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "Przeczytaj przewodnik"
-    }
-  ],
-  "5d8d278ff828102d": "Wszystkie workflowy",
-  "3b0f1659172107e4": "Wszystkie rodzaje",
+  "5b89593fcd070edf": "możliwe zawieszenie",
   "16f1a3f1b6ae2035": "Ten wątek już tam nie ma.",
   "4963c6955bddfb92": "Wczytywanie wątku…",
   "11dd359b78813cb2": "Okruszek workflowów",
   "6dee991a67aeabcf": "Środowisko",
+  "1cc2901cea59419c": "Sposób wyświetlania workflowów",
+  "5a91caa9e89d9378": "Definicje",
   "97c2f81dfd3f97c7": "Workflowy są wyłączone",
   "6b3d4937bd201f1a": "Brak połączonego środowiska",
   "1f4cbbe2dbf718ea": "Połącz środowisko, aby zobaczyć jego uruchomienia workflowów.",
   "2d6107cb78382d08": "Workflowy",
   "16f7df687349b399": "Definicje",
+  "bf25ea7a59cfa33d": "Potrzebuje Ciebie",
+  "ff20ebd6cbe36638": "Wszystkie uruchomienia",
   "f0a212aadfe1257b": "Wczytywanie edytora…",
+  "2400254d362de84d": "Wczytywanie uruchomień workflowów…",
   "20f194e003885e95": [
     "Włącz je dla tego serwera w",
     " ",
@@ -24037,199 +23854,475 @@
   "6d7f7e9d1c304fbf": "Przewodnik przeglądu nie powiódł się",
   "3c0251c48f1b09b1": "Otwórz przewodnik",
   "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu",
-  "be7ff035ead03fdb": [["shortcut"], ", aby wysłać"],
-  "b22081731a91c44d": [
-    ["results"],
-    "+ wyników",
-    " w ",
-    ["files"],
-    " ",
+  "c4e175123afc377d": [["organization"], " zarządza aktualizacjami ", ["appName"], "."],
+  "f65398aba87b5993": [
+    ["organization"],
+    " zarządza aktualizacjami ",
+    ["appName"],
+    ". Instalować można tylko stabilne wydania."
+  ],
+  "317250da22a2bc02": [
+    "Nadaj ",
+    ["appName"],
+    " pełny dostęp do dysku w Ustawieniach systemowych → Poufność i bezpieczeństwo, a potem spróbuj ponownie."
+  ],
+  "2e4caa56c4efefc2": "Zmieniono odbiorców odpowiedzi",
+  "d90fc231c96726ec": "Próbowano zmienić odbiorców odpowiedzi",
+  "1ffc40ba38d466a4": [
+    "Połącz to urządzenie z internetem. ",
+    ["appName"],
+    " połączy się ponownie sam."
+  ],
+  "bdb33b2e371d903b": ["Odczekaj chwilę. ", ["appName"], " ponowi próbę sam."],
+  "752d33976f33c655": [
+    "Jeśli będzie dalej czekać, odśwież lub zrestartuj ",
+    ["appName"],
+    " na tym urządzeniu."
+  ],
+  "5910674e133ea574": ["Odczekaj minutę. ", ["appName"], " ponowi próbę sam."],
+  "1c12d774a627d1bb": ["Odczekaj kilka minut. ", ["appName"], " ponowi próbę sam."],
+  "47b53143b2afabae": ["Zrestartuj ", ["appName"], " na tym urządzeniu."],
+  "4b809238e23ca1f6": "Preferencja",
+  "e6a26e148e451b3e": "Decyzja",
+  "c76878d80e0b0727": "Wniosek",
+  "8ab5eb6aa1f4a1cf": "Fakt",
+  "525ffa3dc9a2d575": "Pozostawiono bez zmian",
+  "a7bdf7d90f66961f": "Ten wpis w pamięci zmienił się od czasu przeglądu. Nie można już zapisać tej sugestii.",
+  "731684d3e22c3d5f": "Otwórz poprzedni przegląd Dream",
+  "4074548675e00f0c": "Niedokończony przegląd Dream",
+  "c35aea94109ee62b": "Przegląd zakończony. Brak zalecanych zmian.",
+  "383c917c7022ca04": [
     [
-      "fileCount",
+      "count",
       "plural",
       {
-        "one": "pliku",
-        "few": "plikach",
-        "many": "plikach",
-        "other": "pliku"
+        "few": ["Przejrzyj ", ["count"], " sugestie"],
+        "many": ["Przejrzyj ", ["count"], " sugestii"],
+        "one": "Przejrzyj jedną sugestię",
+        "other": ["Przejrzyj ", ["count"], " sugestii"]
       }
     ]
   ],
-  "3a11ba8042e776cd": [
-    ["results"],
-    " ",
+  "11dbf564c8ab3367": "Dream przegląda ten projekt.",
+  "aa93016d09c53556": "W tym wcześniejszym przebiegu Dream zapisał podsumowanie w rozmowie. Brak zapisanych decyzji.",
+  "5d2c45aa02375ebf": "Dream zakończył działanie przed ukończeniem przeglądu. Szczegóły znajdziesz w rozmowie.",
+  "5b799af351393238": [
+    "Te wątki i wszystkie zarchiwizowane wątki zostają usunięte z ",
+    ["appName"],
+    ". Sesje dostawców są zachowane."
+  ],
+  "59e87f1ad2edfbef": [
+    "Wszystkie zarchiwizowane wątki zostają usunięte z ",
+    ["appName"],
+    ". Sesje dostawców są zachowane."
+  ],
+  "70a7eb843f8bb311": [
+    "Ta sesja środowiska nie jest już ważna (invalid_credential). Odśwież stronę albo wyjdź i otwórz ponownie ",
+    ["appName"],
+    "."
+  ],
+  "5327d411ecb2622c": [
+    "Pełny dostęp pomija zatwierdzenia, ale agent nadal zatrzymuje się na kilka własnych sprawdzeń bezpieczeństwa, których żadne ustawienie nie może pominąć, np. usunięcie, którego ścieżki nie może zweryfikować. ",
+    ["appName"],
+    " nie może ich wyłączyć, więc sprawdź żądanie i zatwierdź je, jeśli tego oczekujesz."
+  ],
+  "c3ccc1115a8f3183": [
     [
-      "resultCount",
+      "count",
       "plural",
       {
-        "one": "wynik",
-        "few": "wyniki",
-        "many": "wyników",
-        "other": "wyniku"
-      }
-    ],
-    " w ",
-    ["files"],
-    " ",
-    [
-      "fileCount",
-      "plural",
-      {
-        "one": "pliku",
-        "few": "plikach",
-        "many": "plikach",
-        "other": "pliku"
+        "few": ["Twoja odpowiedź trafi do ", ["count"], " agentów."],
+        "many": ["Twoja odpowiedź trafi do ", ["count"], " agentów."],
+        "one": "Twoja odpowiedź trafi do jednego agenta.",
+        "other": ["Twoja odpowiedź trafi do ", ["count"], " agenta."]
       }
     ]
   ],
-  "2c50aed59a4f08c7": [["value"], " min"],
-  "7fd6e543b3d475d1": [["value"], " godz."],
-  "64b7380f4187297c": "Silnik rozpoznawania mowy jest zajęty.",
-  "0f9626425493a0bf": "Żaden model rozpoznawania mowy nie jest załadowany.",
-  "2dcf064bdd98aea1": "Stan modelu w pamięci jest niedostępny.",
-  "7a04546cd84a02fd": "Model załaduje się ponownie przy następnej transkrypcji.",
-  "dc6f407ba5e69d41": "Model w pamięci",
-  "eeb001ea5e6cefc8": "Nie udało się zwolnić modelu z pamięci",
-  "adbdddea9a7ee3ec": "Zwolnij teraz",
-  "ce02217e83bceb77": "Ten obraz dysku jest uszkodzony.",
-  "e18015e452847023": "Podgląd obsługuje obrazy dysków z woluminem HFS+.",
-  "9e9790c111ff47b6": "Ten obraz dysku używa systemu APFS, którego nie można jeszcze wyświetlić w podglądzie.",
-  "77d412cf9a4857cc": "Ten obraz dysku jest zaszyfrowany.",
-  "08ec49219b8af68b": "Wyświetlenie zawartości tego obrazu dysku wymaga ponad 128 MB danych.",
-  "4759a926847895e6": "Ten obraz dysku zawiera ponad 100 000 pozycji.",
-  "329513aa4f6f5551": "Ten obraz dysku używa formatu kompresji, którego nie można wyświetlić w podglądzie. Obsługiwane są obrazy zlib i ADC.",
-  "9f09c8b236bb151d": "Ten plik jest zapisany w postaci skompresowanej i nie można go wyświetlić w podglądzie.",
-  "7782481f5c90d8ae": "Pytania czekające na ciebie",
-  "929542200fbf35bf": "Filtruj",
-  "6ab17ee6d574224b": "Filtruj uruchomienia",
-  "d3f471b112c784d1": "Filtruj pytania",
-  "1f234f546c8cb9d5": "Wszystkie workflowy",
-  "1678039af0cea7ea": "Rodzaj pytania",
-  "a38e1ea592180dcf": "Kolejność",
-  "ac0aa5d12ede894b": "Wczytywanie uruchomień workflowów",
-  "3c5913885f50099a": "Żadne uruchomienie nie pasuje do filtra.",
-  "42db5ac20ca78625": "Żadne pytanie nie pasuje do filtra.",
-  "9df234c85ea4dd13": "Uruchomienia",
-  "cf89c8609f7d9be1": "Pytania",
-  "ddb4eff81475fcdd": "Zamknięte gdzie indziej",
-  "6e273cbecdaed47a": [["count"], " czeka na ciebie"],
-  "eea200a1bede92b3": [["count"], " oczekuje"],
-  "417e75621733422e": [["count"], " z odpowiedzią"],
-  "db71c0643c33a4eb": "Wybrane uruchomienie",
-  "1a0156884c000be7": "Wybrane pytanie",
-  "e9a2106deb26d981": "Wróć do listy",
-  "f12c220132c148da": "Powód (r). Dołączany do wybranej odpowiedzi.",
-  "df319c2f329d9589": "Uruchomienie",
-  "43940245d18474c4": "Otwórz w przeglądarce",
-  "5b2d286c615193ef": "Powiązany element",
-  "3b1102df77761fb7": "Nic tu na ciebie nie czeka.",
-  "6abe01667275d0ab": "Kolejka pusta.",
-  "98c3e3f0f7430d74": [["count"], " z odpowiedzią w tej sesji. "],
-  "ca238566fb4e2e4a": "Skróty klawiszowe",
-  "4af0894e3bf41cce": "Wczytywanie uruchomienia…",
-  "33f61ceb98a7f91d": "Od najstarszych",
-  "fafb84c35e1cd95d": "Od najnowszych",
-  "7934a79b6cf5cf3e": "Wróć do listy",
-  "5609160185fd6322": [
-    "zadane",
+  "458906581ccbbfda": [
+    "Ten prompt ma więcej niż ",
+    ["maxLength"],
+    " znaków, więc ",
+    ["appName"],
+    " go nie otworzyło."
+  ],
+  "7f49cb60766a0cfc": [
+    "Ten prompt zawierał tylko ukryte znaki, więc może być złośliwy. ",
+    ["appName"],
+    " go nie otworzyło."
+  ],
+  "9c2ec6522ec0bc4d": [
+    "Ten link wskazuje pull request, którego ",
+    ["appName"],
+    " nie może odczytać."
+  ],
+  "311d5e4c6390ec10": [
+    "Ten link wskazuje repozytorium, którego ",
+    ["appName"],
+    " nie może odczytać."
+  ],
+  "e8bb2a57e3bddd5f": [
+    "forkT nie może automatycznie zainstalować klienta relay na ",
+    ["platform"],
+    "-",
+    ["arch"],
+    "."
+  ],
+  "15b7bde313357221": "Agent bada problem w oryginalnej aplikacji T3 Code i pomaga go zgłosić",
+  "60679b26eeb62bcb": "Użyj forkT w innej aplikacji (MCP)",
+  "e337050f764eaf8a": "Wpisy w pamięci",
+  "f8a375ff1394f1db": "To naprawdę pomaga forkT rosnąć.",
+  "a7fc6c6e6881b696": "Podoba Ci się forkT?",
+  "aed63de6a491bb67": "Twoi agenci działają na Twoim komputerze. Najpierw uruchom forkT tam.",
+  "b6bb4b6d41e11845": "Informacje o forkT na GitHubie",
+  "5aea23e7419adcdb": "Przeglądarka podglądu jest dostępna tylko w aplikacji desktopowej forkT.",
+  "2434d5d4afd2ae04": "Nie udało się zmienić ustawień udostępniania w Sentry",
+  "15713351a8c25743": "Ukryj wątki",
+  "e0843c4aaaf429aa": "Pokaż wątki",
+  "92f67a0fb7be7d44": "Pokaż starsze wątki",
+  "2cf285866bc481ba": "Ten Mac ma Apple Silicon, ale forkT nadal uruchamia wersję Intel pod Rosettą. Pobierz dostępną aktualizację, aby przełączyć się na natywną wersję Apple Silicon.",
+  "5264f18f0b54ad7e": "Ten Mac ma Apple Silicon, ale forkT nadal uruchamia wersję Intel pod Rosettą. Uruchom ponownie, aby zainstalować pobraną wersję Apple Silicon.",
+  "6937c8f89f9f2f09": "Ten Mac ma Apple Silicon, ale forkT nadal uruchamia wersję Intel pod Rosettą. Następna aktualizacja aplikacji zastąpi ją natywną wersją Apple Silicon.",
+  "a6b8badf8f96d173": [
+    "Zainstalować aktualizację ",
+    ["version"],
+    " i ponownie uruchomić forkT?\n\nWszelkie uruchomione zadania zostaną przerwane. Upewnij się, że jesteś gotowy, zanim kontynuujesz."
+  ],
+  "2234815665c412f2": "Zainstalować aktualizację i ponownie uruchomić forkT?\n\nWszelkie uruchomione zadania zostaną przerwane. Upewnij się, że jesteś gotowy, zanim kontynuujesz.",
+  "c0dc1ed2719f1119": "Wysyłaj nowe wiadomości i odpowiedzi do Sentry",
+  "b8d626baf20df4f3": "forkT nie mógł dodać projektu.",
+  "03a15d927991a22c": "forkT nie mógł otworzyć nowego wątku.",
+  "d7fd5405856262ab": "Skrzynka odbiorcza",
+  "f2a954acf9396664": "Wszystko załatwione.",
+  "b119d1396e6c9938": "Otwórz forkT w aplikacji desktopowej, aby korzystać z podglądu w aplikacji.",
+  "ede898b4799bf860": [
+    "Uzyskaj go w opcji Użyj forkT w innej aplikacji (MCP), w Ustawienia → Udostępnianie i dostęp albo po wykonaniu",
     " ",
     {
+      "t": "code",
       "i": 1,
-      "v": "v"
-    }
+      "c": "t3 auth pairing create"
+    },
+    " na tym komputerze."
   ],
-  "92b3fd4692be3196": "To pytanie zostało zamknięte gdzie indziej, więc nie można na nie tu odpowiedzieć. Naciśnij J, aby przejść do następnego.",
-  "4533c2667c3e567d": [
-    "Odpowiedziano: ",
+  "7bcaf284c38257d5": "Wysłane przez forkT",
+  "25ff62bcec60cdb5": "forkT przygotowuje to środowisko do bezpiecznego dostępu przez T3 Connect.",
+  "af431cd6ce17d354": "forkT potrzebuje klienta relay, aby udostępnić to środowisko przez T3 Connect.",
+  "59feb5e9d0b717fe": "Trzymaj forkT otwarte podczas instalacji klienta relay.",
+  "2baaf12bda802552": [
+    "forkT pobierze i zainstaluje wersję",
+    " ",
     {
       "i": 1,
       "v": "v"
     },
-    ". Uruchomienie trwa dalej bez ciebie."
+    " lokalnie."
   ],
-  "77073122a060f708": [
-    "Wysyłanie: ",
+  "b8f3660377958b01": [
+    "Wpisz hasło lub kod weryfikacyjny wymagany przez",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ". forkT przekazuje Twoją odpowiedź do lokalnego procesu SSH i trzyma ją w pamięci, aby ponownie użyć dla tego hosta. forkT nie zapisuje jej na dysk."
+  ],
+  "8436a342ac84ad62": "Zapisano odpowiedź dotyczącą planu",
+  "29eac2887fdb40b7": "Nie udało się wysłać odpowiedzi dotyczącej planu.",
+  "93323724083559a8": "Zmiany w planie",
+  "00b2a0f192deea6a": "Wyślij zmiany",
+  "d1bbaca52705e885": "Zapisano decyzję",
+  "e6c2cc64249cd908": "Zapisano odpowiedź",
+  "a7a134dc8f88fe27": "Wpisz odpowiedź",
+  "c5fe18909514cb76": "Nie ma decyzji, które wymagają Twojej uwagi.",
+  "1c2ea845d5cef071": [
+    "Wczytywanie prośby od ",
     {
       "i": 1,
       "v": "v"
     },
     "…"
   ],
-  "04d149d37bd64a45": [
-    "Bez odpowiedzi: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". Nic się nie zmieniło; spróbuj ponownie."
-  ],
-  "0dba2de5d251a13e": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " wymaga powodu. Wpisz go, a potem naciśnij"
-  ],
-  "6e6338dff630da85": [
-    "Wysłać odpowiedź ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "? Naciśnij"
-  ],
-  "5dcc608130058a91": "Możesz przeczytać to pytanie, ale nie możesz tu na nie odpowiedzieć.",
-  "5a67b54b4d3b5e88": "Wybierz numerem i zatwierdź Enterem albo kliknij opcję.",
-  "2c88228dcf68136f": "Kliknij opcję albo naciśnij Esc i wybierz numerem.",
-  "a0853e7a9b995cd3": "Wróć do decyzji",
-  "1513a15edb785f58": "Wróć do uruchomienia",
-  "a9daa49a2cea608e": "Wróć do pytania",
-  "b46c8cabe10d10dc": "Co zrobiło uruchomienie",
-  "6bc7d41e095831d3": "Pokaż wszystkie",
-  "fab2b840662befd1": "wróć do decyzji",
-  "10adc9b6e0f77f91": "wróć do uruchomienia",
-  "63b70a451c08e1aa": "wróć do listy",
-  "0bfd940ca0057c26": "przewiń",
-  "4150fabf1c2ab1e0": "jego kontrolki",
-  "80c048a9aa342fd6": "przesuń",
-  "ad54b42fb39e5444": "przechodź między kontrolkami",
-  "88e1a60a5763ae49": "naciśnij",
-  "6ae2c21c8ce9a9be": "wybierz opcję",
-  "ed21071d64e5b294": "zatwierdź",
-  "de36e8073b449873": "anuluj",
-  "de83551dc1d3e27f": "otwórz powiązany element",
-  "0f2d3267c005ee86": "powód",
-  "e5f0a740f34abf81": "otwórz uruchomienie",
-  "b64bad46b0393fcc": "czytaj uruchomienie",
-  "8779da9f65deb1b4": "filtruj",
-  "baafd874834e2074": "Przejdź do decyzji",
-  "5b89593fcd070edf": "możliwe zawieszenie",
-  "1cc2901cea59419c": "Sposób wyświetlania workflowów",
-  "5a91caa9e89d9378": "Definicje",
-  "bf25ea7a59cfa33d": "Potrzebuje Ciebie",
-  "ff20ebd6cbe36638": "Wszystkie uruchomienia",
-  "53df0600313b6fc3": [
+  "75814e75a6cc6350": "Otwórz wątek, aby odpowiedzieć na tę prośbę.",
+  "b0a7a1902e8c29fe": "Zrealizuj plan",
+  "3554fbab5a8480ce": "Wymagane zatwierdzenie",
+  "6bf21baf07ab5778": "Nie można już tutaj odpowiedzieć na tę prośbę.",
+  "5536b6ffc0e02e95": "Wyślij odpowiedź",
+  "6e306a548d85a78f": "Wróć do przeglądu Dream",
+  "f97325258e52c3db": "Wiadomość źródłowa jest niedostępna. W przeglądzie nadal znajduje się jej fragment.",
+  "a57739b79686a716": "Szczegóły przeglądu są niedostępne. Zobacz rozmowę.",
+  "68b6f1587d456670": "Wczytywanie przeglądu…",
+  "3d43339a7e63ffcd": "Otwórz przegląd Dream",
+  "5662a053fdfe56e7": "Przegląd Dream",
+  "3c666277c908e986": "Zobacz rozmowę",
+  "5247b8fd711426dc": "Propozycja archiwizacji",
+  "7756a4a054ab4936": ["Oryginał · wersja ", ["revision"]],
+  "18ae0a6363f87650": "Proponowany nowy wpis w pamięci",
+  "3c85e6051478b17c": ["Proponowana wersja ", ["revision"]],
+  "69a36916f8f58f1c": "Otwórz wiadomość źródłową",
+  "512c0fd8ae5f4b68": "Zarchiwizowano",
+  "727ac32a020068ba": "Zapisz",
+  "839e3d6568d76f4d": "Pozostaw bez zmian",
+  "92e1a99c04d971e5": "Pyta przed ważnymi lub trudnymi do cofnięcia działaniami. Drobne decyzje podejmuje samodzielnie i Cię o nich informuje.",
+  "72703e302ba70e0e": "Pyta tylko wtedy, gdy decyzja zmienia zakres pracy lub koszty.",
+  "f8a2dd62268adf43": "Podejmuje decyzje bez pytania, uzasadnia je i przedstawia wyniki.",
+  "d95855c349d15cb6": [
     [
       "count",
       "plural",
       {
-        "one": [["count"], " uruchomienie"],
-        "few": [["count"], " uruchomienia"],
-        "many": [["count"], " uruchomień"],
-        "other": [["count"], " uruchomienia"]
+        "few": [["count"], " wątki"],
+        "many": [["count"], " wątków"],
+        "one": [["count"], " wątek"],
+        "other": [["count"], " wątku"]
       }
     ]
   ],
-  "032890dd9de2a6a3": [
+  "bb27617401a29463": [
+    "Domyślnie wybrano repozytoria Git z co najmniej ",
+    ["count"],
+    " wątkami z ostatnich ",
+    ["days"],
+    " dni."
+  ],
+  "99371d98c236ca12": "Główny koordynator",
+  "00c70cca91282195": "Przeszukaj pamięć",
+  "e3b4dad61e4853f9": "Przywróć wpis pamięci",
+  "5b60a5794e7d70d3": "Zapisz wpis pamięci",
+  "cd3709902eeef8af": "Dodaj wpis do pamięci",
+  "2ddab0f9eae830d0": "Połącz się ze środowiskiem, aby zobaczyć wpisy w jego pamięci.",
+  "35461bba3e031ddd": "Wybierz wpis z pamięci.",
+  "61562c1d613d6717": "Podsumuj, co się dzieje w tym projekcie",
+  "fc2f9343e708737b": "Znajdź kolejną rzecz do naprawienia",
+  "3e47a4465b7db1b4": "Zaplanuj ze mną następną zmianę",
+  "dd4f334092c964f6": "Jestem koordynatorem tego projektu. Powiedz mi, co mam zrobić. Rozdzielę pracę między wątki zadań i przedstawię wyniki.",
+  "120998dd998bdba7": [
+    "Koordynuję projekt ",
+    ["project"],
+    ". Powiedz mi, co mam zrobić. Rozdzielę pracę między wątki zadań i przedstawię wyniki."
+  ],
+  "4b4347a583a51a97": "Potrzebuje Ciebie",
+  "22e18a62399d020f": "Koordynator",
+  "164173673db1f9de": [
+    [
+      "action",
+      "select",
+      {
+        "other": "Usunięto wpis z pamięci",
+        "saved": "Zapisano wpis w pamięci",
+        "updated": "Zaktualizowano wpis w pamięci"
+      }
+    ]
+  ],
+  "7e9b22d52786d97e": [
+    [
+      "action",
+      "select",
+      {
+        "other": ["Usunięto wpis z pamięci · ", ["title"]],
+        "saved": ["Zapisano wpis w pamięci · ", ["title"]],
+        "updated": ["Zaktualizowano wpis w pamięci · ", ["title"]]
+      }
+    ]
+  ],
+  "ccd56e7e68ef9aac": "Szukaj folderów",
+  "ddb203113c9511eb": ["Importuj wybrane (", ["count"], ")"],
+  "516d7b82d1b587a9": "Importuj z T3 Code",
+  "a1abf93b661203c8": "Wybierz istniejące projekty lub drzewa robocze. forkT otworzy każde z nich jako projekt, korzystając z plików i gałęzi na dysku. Rozmowy pozostaną w T3 Code.",
+  "f9c6ef990ecc28ee": "Zaktualizuj forkT na tym komputerze, aby importować z T3 Code.",
+  "fccc186b960ae162": "Na tym komputerze nie znaleziono nowych projektów ani drzew roboczych T3 Code.",
+  "97049f2ae858e2ea": "Brak pasujących folderów.",
+  "58a56cb3f0905132": "Pokaż więcej",
+  "846ae251477ce842": "forkT nie mógł potwierdzić tego obszaru roboczego.",
+  "2ba82ae12fa39ae1": "Foldery projektów i drzewa robocze",
+  "bebc8be5d2771511": "Witamy w forkT",
+  "54edb80fed65f315": [
+    "Informacje o usługach T3 Code używanych przez forkT znajdziesz w",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "polityce prywatności T3 Code"
+    },
+    "."
+  ],
+  "51a87ad19b18e871": [
+    "Zobacz",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "politykę prywatności T3 Code"
+    },
+    "."
+  ],
+  "25415cc0bf291cfb": "Udostępnianie i dostęp",
+  "1b323dae9025e803": "Podgląd jest dostępny tylko w aplikacji komputerowej forkT.",
+  "2fec741a8411a70c": "Ta karta jest otwarta w aplikacji komputerowej forkT.",
+  "c6b091bfc5835f9d": "Otwiera się w forkT, jeśli jesteś połączony z komputerem, na którym działa.",
+  "66fbb56e1569d2ef": [
     [
       "count",
       "plural",
       {
-        "one": [["count"], " kolejne czeka poza tym filtrem."],
-        "few": [["count"], " kolejne czekają poza tym filtrem."],
-        "many": [["count"], " kolejnych czeka poza tym filtrem."],
-        "other": [["count"], " kolejnych czeka poza tym filtrem."]
+        "few": ["forkT usunęło ", ["count"], " ukryte znaki. Przeczytaj prompt przed wysłaniem."],
+        "many": [
+          "forkT usunęło ",
+          ["count"],
+          " ukrytych znaków. Przeczytaj prompt przed wysłaniem."
+        ],
+        "one": ["forkT usunęło ", ["count"], " ukryty znak. Przeczytaj prompt przed wysłaniem."],
+        "other": [
+          "forkT usunęło ",
+          ["count"],
+          " ukrytych znaków. Przeczytaj prompt przed wysłaniem."
+        ]
       }
     ]
+  ],
+  "e3b68e89b29efc60": "Ten komputer nie może klonować z linku. Zaktualizuj na nim forkT lub sklonuj repozytorium z palety poleceń.",
+  "732604ca1cf6b0d7": "Dostęp jest nadal wymagany. Zamknij i otwórz ponownie forkT, jeśli właśnie na to zezwoliłeś, a następnie ponów import.",
+  "734fab501f8dd155": "Jeśli dostęp nie zaktualizuje się po zezwoleniu, zamknij i otwórz ponownie forkT, a następnie ponów import.",
+  "8aa37a6de5658e01": [
+    "Pozwól forkT odczytać pliki cookie ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ""
+  ],
+  "6330fcd9bfd89e71": [
+    "Aby zaimportować pliki cookie z ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", forkT potrzebuje pełnego dostępu do dysku. Włącz go w ustawieniach systemowych, a potem wróć, aby dokończyć import. Możesz cofnąć dostęp po zakończeniu importu."
+  ],
+  "a53fbd7b7453d2c5": "Uruchom ponownie forkT, aby dokończyć podłączanie skrótu.",
+  "4fbb16b5f658fa40": "Pozwól forkT odczytać ustawienia Twojego pulpitu. Przejrzysz tutaj wszystkie zmiany przed zapisaniem.",
+  "663dbe586c8e9484": "forkT odczytuje też wszystkie pliki dołączone przez ten plik.",
+  "36886c7d2e4f871b": [
+    "Aby zatrzymać przechwytywanie, wyłącz je w forkT. Usuń skrót z ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", aby zwolnić tę kombinację klawiszy."
+  ],
+  "d83cd4fb17295f6e": [
+    "Inne t3 w ",
+    ["path"],
+    " uruchamia się pierwsze w nowym terminalu. Usuń je, aby korzystać z wersji forkT."
+  ],
+  "54b72f751b45b1b1": "Uruchamiaj CLI forkT jako `t3` z dowolnego terminala.",
+  "62802e3d89eff808": ["Zarządzany przez forkT · v", ["version"], "."],
+  "5a228774dec1162d": "Zarządzany przez forkT.",
+  "0c23e9d62d3f59de": "forkT pobiera Codex i zarządza nim za Ciebie.",
+  "c11ce0c2d6209a01": "Wybrany przez forkT.",
+  "2945bd523e453187": "Jeśli logowanie nie wraca do forkT, wklej adres URL z końcowej strony localhost.",
+  "410ba273dbced586": "Uruchamia tylko backend WSL. forkT uruchamia się ponownie po zmianie.",
+  "8311c09e5ceee3a9": "Pozwól swoim innym urządzeniom łączyć się z forkT przez sieć. Sparuj urządzenia, aby nadać im dostęp. forkT uruchomi się ponownie.",
+  "81f44126d0166db4": "Urządzenia połączone przez sieć lokalną zostaną rozłączone. Istniejące tunele, takie jak T3 Connect czy Tailscale HTTPS, będą nadal działać. forkT uruchomi się ponownie.",
+  "93f80b7ae4347efb": "forkT uruchomi się ponownie na backendzie Windows. Wątki i projekty otwarte na WSL pozostają bezpieczne w dystrybucji i będą znów dostępne po ponownym włączeniu WSL.",
+  "1b4624d5797a2e11": "Backend WSL zatrzyma się. Wątki i projekty otwarte na WSL pozostają bezpieczne w dystrybucji, ale będą niedostępne w forkT do czasu ponownego włączenia WSL.",
+  "0806b5a85bdff684": "forkT uruchomi ponownie backend WSL na nowej dystrybucji. Sesje działające na obecnej dystrybucji zostaną przerwane.",
+  "8b356ed2574bd96b": "forkT uruchomi się ponownie i wystartuje tylko backend WSL. Twoje projekty po stronie Windows będą niedostępne, dopóki tego nie wyłączysz.",
+  "1c75071a9f44e2b6": "forkT uruchomi się ponownie i przywróci backend Windows obok WSL.",
+  "1d31000b64cb3053": "forkT uruchomi ponownie lokalny backend bez Tailscale Serve.",
+  "b2dbdeae3e47f4d4": "forkT uruchomi ponownie lokalny backend z włączonym Tailscale Serve i poprosi Tailscale o proxyfikację ruchu HTTPS do tego backendu.",
+  "88d2d4e1bb0de10d": "Konta koordynatorów",
+  "89fe89621404ce75": "Automatyczny wybór subskrypcji jest wyłączony.",
+  "8b6804c920f3e3a9": "Brak dozwolonych subskrypcji.",
+  "3b83ac2c1d6ca9ae": "Limity użycia",
+  "ea222b75c145ef48": "Wszystkie konta Claude są wykluczone, także te dodane później.",
+  "b821d0c9a16ecd3d": "Automatyczne przeglądy Dream",
+  "46ca7c3903892534": "Po 30 minutach bezczynności w tym środowisku model koordynatora przegląda pamięć.",
+  "d894cde1498c46ea": "Koordynatorzy",
+  "3eed5f22e5cb32ee": "Dodaj projekt, aby korzystać z koordynatorów i funkcji Dream.",
+  "3159c4f6f80940f4": "Skrzynka odbiorcza",
+  "1840f8309499d689": "Otwórz koordynatora projektu",
+  "108f917b81c7a65d": "Otwórz głównego koordynatora",
+  "f7624725c30391e7": "Uruchom Dream dla tego projektu",
+  "4f7ef84bd72d3997": "Kliknięcie linku pull request otwiera go w forkT. Wyłącz, aby otwierać linki pull request jak każdy inny, na Twoim hoście gita.",
+  "9aa2d7449ed263e1": "Resetuj otwieranie pull requestów w forkT do wartości domyślnej",
+  "184ac9706240520d": "Otwieraj pull requesty w forkT",
+  "e4fe406fd6853753": "forkT nie rozpoznaje jeszcze tego warunku. Da się go zapisać, ale może nie pasować, dopóki nie zapewni go środowisko uruchomieniowe.",
+  "a7a4c479cb5c925c": [
+    "Pozwól panelowi urządzeń dzierżawić symulatory i emulatory z Twojej własnej",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "Simlock"
+    },
+    " ",
+    "puli, dodanej w",
+    " ",
+    {
+      "t": "Link",
+      "i": 2,
+      "c": "Urządzenia"
+    },
+    ". Wersja alfa, która może się zmienić lub zepsuć. forkT nigdy nie instaluje Simlock."
+  ],
+  "275cd7c6602ac8e5": "Uruchamiaj agentów na tym komputerze. Wyłącz, aby używać forkT tylko ze zdalnymi środowiskami.",
+  "1100792d1ebbc0f7": "forkT uruchomi się ponownie bez serwera na tym komputerze. Wszyscy agenci i terminale działające tutaj się zatrzymają, a inne urządzenia nie będą już mogły łączyć się z tym komputerem. Twoje projekty, historia i zdalne środowiska pozostają bez zmian.",
+  "6e27882ba568679a": "forkT uruchomi się ponownie i zacznie znowu prowadzić serwer na tym komputerze.",
+  "cce4284a2370c32c": "Połącz się z serwerem za pomocą aplikacji mobilnej T3 Code.",
+  "d4897fa20dc882b4": [
+    "Nie zalecamy zarządzania wieloma kontami ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " w aplikacji forkT.",
+    " ",
+    {
+      "t": "a",
+      "i": 2,
+      "c": "Więcej informacji"
+    }
+  ],
+  "21b9dcbf9ae20eda": "Alerty systemowe, gdy wątek się zakończy, zakończy się niepowodzeniem albo wymaga danych lub zatwierdzenia. Dotyczy tego urządzenia, gdy forkT jest otwarty.",
+  "66a12325e9b568e9": "Zostaw puste, aby forkT uruchamiało serwer w razie potrzeby.",
+  "959e0b978c30547f": "Proces forkT",
+  "9f3a2498a031e848": "Zasoby systemowe używane przez forkT",
+  "6d4394a7e928c826": "Koordynatorzy i skrzynka odbiorcza",
+  "73cb24ca125e849c": "Niezależny fork T3 Code.",
+  "5b567444b8c280d6": "Przeczytaj politykę prywatności dotyczącą usług T3 Code.",
+  "226eab6f779b95cb": ["Polityka prywatności dotycząca usług T3 Code. ", ["telemetryOff"]],
+  "c65876bc2c49313a": "Uwagi o zależnościach, zasobach i opcjonalnych narzędziach używanych przez forkT.",
+  "ac03804cdc80faf4": ["forkT używa już tego dla \"", ["command"], "\"."],
+  "a5b0f09aae007105": "Pomocnik przechwytywania T3 Code pozwala przechwytywać inne aplikacje i wracać do Twojego szkicu. Jest dołączony do forkT.",
+  "8f741d219f0fa1c5": "Dołączone do forkT. Bez pobierania.",
+  "334bb6f05adb6e2c": "Jeśli forkT nie otworzy się ponownie po restarcie, otwórz go jeszcze raz.",
+  "a58951b3b7879774": "Ten dostawca jest zainstalowany, ale wyłączony dla nowych sesji w forkT.",
+  "29cd09a507117145": "forkT nie mógł odczytać ścieżki folderu.",
+  "79ce4baf33f5271a": "Aktualizacja gotowa. Uruchom ponownie",
+  "ddac5214422ba6b4": [
+    [
+      "count",
+      "plural",
+      {
+        "few": ["Ponowne uruchomienie przerwie pracę ", ["count"], " agentów."],
+        "many": ["Ponowne uruchomienie przerwie pracę ", ["count"], " agentów."],
+        "one": "Ponowne uruchomienie przerwie pracę jednego agenta.",
+        "other": ["Ponowne uruchomienie przerwie pracę ", ["count"], " agenta."]
+      }
+    ]
+  ],
+  "3e516a6075c1cdae": "Nie udało się ponownie uruchomić aplikacji. Aby spróbować jeszcze raz, otwórz to powiadomienie.",
+  "bd90fd96c98e9c6f": "Uruchom ponownie",
+  "29e3590bd428ad75": "Ukryty wątek ma nieprzeczytany wynik.",
+  "e9dce8b5ad625e78": [
+    "forkT jest nadal na ",
+    ["current"],
+    ". Zainstaluj ",
+    ["version"],
+    " ponownie z przycisku aktualizacji."
   ]
 }

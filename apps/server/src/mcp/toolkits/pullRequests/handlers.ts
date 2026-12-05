@@ -22,11 +22,12 @@ import { PullRequestProviderError } from "@t3tools/source-control-core/server/Pu
 import * as Cause from "effect/Cause";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Base64Url from "effect/encoding/Base64Url";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
-import * as TaskFolders from "../../../workspace/TaskFolders.ts";
 import * as GitManager from "../../../git/GitManager.ts";
 import * as Orchestrator from "../../../orchestration-v2/Orchestrator.ts";
 import { isForkRoutingThread } from "../../../project/forkCoordinatorRouting.ts";
@@ -50,6 +51,8 @@ import {
   threadPullRequestsOf,
   visibleThreadPullRequests,
 } from "../../../sourceControl/threadPullRequests.ts";
+import * as TaskFolders from "../../../workspace/TaskFolders.ts";
+import * as WorkspaceFolders from "../../../workspace/WorkspaceFolders.ts";
 import * as McpClientInput from "../../McpClientInput.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
@@ -378,6 +381,9 @@ const make = Effect.gen(function* () {
   const pullRequests = yield* PullRequestService.PullRequestService;
   const git = yield* GitManager.GitManager;
   const taskFolders = yield* TaskFolders.TaskFolders;
+  const workspaceFolders = yield* WorkspaceFolders.WorkspaceFolders;
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
 
   const projects = yield* ProjectService.ProjectService;
   const random = yield* SecureRandom.SecureRandom;
@@ -550,13 +556,27 @@ const make = Effect.gen(function* () {
           .pipe(Effect.mapError(forgeFailure));
     }
     const cwd = thread.worktreePath ?? project.workspaceRoot;
-    if (
-      repositoryPath !== undefined &&
-      repositoryPath !== cwd &&
-      repositoryPath !== project.workspaceRoot
-    )
-      return yield* new PullRequestForgeError({ detail: `This thread's checkout is ${cwd}.` });
-    return cwd;
+    if (repositoryPath !== undefined) {
+      if (repositoryPath !== cwd && repositoryPath !== project.workspaceRoot)
+        return yield* new PullRequestForgeError({ detail: `This thread's checkout is ${cwd}.` });
+      return cwd;
+    }
+    if (project.repositoryIdentity != null) return cwd;
+    // A repository with no remote also has no identity; its PR must not go to a nested one.
+    const ownIsRepository = yield* fileSystem
+      .exists(path.join(cwd, ".git"))
+      .pipe(Effect.orElseSucceed(() => false));
+    if (ownIsRepository) return cwd;
+    const { folders } = yield* workspaceFolders
+      .forThread({ projectId: thread.projectId, worktreePath: thread.worktreePath })
+      .pipe(Effect.mapError(forgeFailure));
+    const repositories = folders.filter((folder) => folder.isGitRepository);
+    if (repositories.length <= 1) return repositories[0]?.path ?? cwd;
+    return yield* new PullRequestForgeError({
+      detail: `This project's folder is not a repository and holds several (${repositories
+        .map((folder) => folder.name)
+        .join(", ")}), so pull_request_create cannot tell which one to open a PR from.`,
+    });
   });
 
   // Layers below the target are pinned to the heads read here; the host refuses if any moved.

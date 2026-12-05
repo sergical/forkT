@@ -88,6 +88,7 @@ import * as EffectOutbox from "./EffectOutbox.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as TaskFolders from "../workspace/TaskFolders.ts";
+import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
 import {
   approveLayoutCommands,
   layerTaskFoldersWithGit,
@@ -3964,6 +3965,7 @@ it.live.each(["member repositories", "single repository", "no repositories"])(
             Layer.mock(RemoteDelegation.RemoteDelegation)({}),
             Layer.mock(PullRequestWatch.PullRequestWatchService)({}),
             Layer.mock(ReviewGuides.PullRequestReviewGuideService)({}),
+            Layer.mock(WorkspaceFolders.WorkspaceFolders)({}),
             manager,
             pullRequests,
           ),
