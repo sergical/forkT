@@ -95,7 +95,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from "react";
-import { type AnyRouter, useRouter } from "@tanstack/react-router";
+import { type AnyRouter, type HistoryState, useMatches, useRouter } from "@tanstack/react-router";
 
 import {
   isAtomCommandInterrupted,
@@ -118,7 +118,9 @@ import { configuredHostedAppUrl } from "../hostedPairing";
 import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
 import { SidebarFolderDrop } from "./sidebar/SidebarFolderDrop";
 import {
+  buildProjectGroups,
   groupIconFallbacks,
+  memberIconFallbacks,
   pickableProjectGroups,
   selectProjectGroupingSettings,
 } from "@t3tools/client-runtime/state/project-grouping";
@@ -281,6 +283,8 @@ import {
 } from "./ui/combobox";
 import { SidebarContent, SidebarGroup, useSidebarMobile } from "./ui/sidebar";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
+import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
+import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { SidebarHeaderIconButton, SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
 import { TooltipScrollDismissArea } from "./ui/tooltip";
 import {
@@ -311,6 +315,14 @@ import {
   SidebarSectionHeader,
   SidebarSectionPlaceholder,
 } from "./sidebar/SidebarListMarkers";
+
+declare module "@tanstack/react-router" {
+  interface HistoryState {
+    sidebarFileDropId?: string;
+  }
+}
+
+let nextFileDropNavigationId = 0;
 
 function sameSidebarProviderEntries(
   left: ReadonlyMap<string, SidebarProviderEntry>,
@@ -924,6 +936,8 @@ function useSidebarLookups() {
   const serverConfigs = useServerConfigs();
   const providerEntriesByEnvironment = useAtomValue(sidebarProviderEntriesAtom);
   const projectGroups = useSidebarProjectGroups();
+  const groupingSettings = useClientSettings(selectProjectGroupingSettings);
+  const primaryEnvironmentId = usePrimaryEnvironmentId();
   const environmentLabelById = new Map(
     environments.map((environment) => [environment.environmentId, environment.label] as const),
   );
@@ -939,6 +953,24 @@ function useSidebarLookups() {
   );
   const projectGroupByScopeKey = new Map(
     projectGroups.map((project) => [project.projectKey, project] as const),
+  );
+  // Built from projects alone, not the sidebar's groups, which are rebuilt on every thread update
+  // and would hand every row new arrays.
+  const projectIconFallbacksByKey = new Map(
+    buildProjectGroups({
+      projects,
+      settings: groupingSettings,
+      preferredEnvironmentId: primaryEnvironmentId,
+      groupScratchProjects: true,
+    }).flatMap((group) => {
+      const members = group.members.map((member) => member.project);
+      return members.flatMap((member) => {
+        const fallbacks = memberIconFallbacks(members, group.representative, member);
+        return fallbacks.length > 0
+          ? [[`${member.environmentId}:${member.id}`, fallbacks] as const]
+          : [];
+      });
+    }),
   );
   const projectScopeItems = [
     { value: ADD_PROJECT_SCOPE_ITEM_VALUE, label: gt`Add project` },
@@ -957,6 +989,7 @@ function useSidebarLookups() {
     projectByKey,
     projectDisplayNameByKey,
     projectGroupByScopeKey,
+    projectIconFallbacksByKey,
     projectScopeItems,
   };
 }
@@ -1030,6 +1063,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     projectByKey,
     projectDisplayNameByKey,
     projectGroupByScopeKey,
+    projectIconFallbacksByKey,
     projectScopeItems: lookupProjectScopeItems,
   } = useSidebarLookups();
   const delegatedUnderParent = useDelegatedUnderParent();
@@ -1113,6 +1147,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const acknowledgeWoke = useAcknowledgeThreadWoke();
   // A Settings or Usage modal keeps the thread behind it current.
   const routeTarget = useShownThreadRouteTarget().shownTarget;
+  // Read matches, not location, so this agrees with the params routeTarget reads.
+  const routeUtilityPathname = useMatches({
+    select: (matches) =>
+      matches.find((match) => isSidebarUtilityPage(match.pathname))?.pathname ?? null,
+  });
   const routeDraftThread = useComposerDraftStore((store) =>
     routeTarget?.kind === "draft" ? store.getDraftSession(routeTarget.draftId) : null,
   );
@@ -1262,12 +1301,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // The open draft's first send names its thread in place; a finalized draft reached by
   // navigation resolves through its redirect instead, and still reveals.
   const routeKeyInPlace = routeDraftThread?.promotedTo != null;
-  // An unsent draft lists no row but is still a route, so returning to the
-  // previous thread counts as a new route; null is left for Settings' gap.
+  // An unsent draft or a utility page such as Pull Requests lists no row but is
+  // still a route, so returning to the previous thread counts as a new route;
+  // null is left for Settings' gap.
   const routeRevealKey =
-    routeRowThreadKey === null && routeTarget?.kind === "draft"
+    routeRowThreadKey ??
+    (routeTarget?.kind === "draft"
       ? `draft:${routeTarget.draftId}`
-      : routeRowThreadKey;
+      : routeUtilityPathname === null
+        ? null
+        : `page:${routeUtilityPathname}`);
 
   // History, the palette and links can open a thread the scope hides or the list
   // scrolled away; a remount starts at the top, so each mount scrolls to the open
@@ -1660,7 +1703,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     return mapping;
   })();
 
-  const navigateToThread = (threadRef: ScopedThreadRef) => {
+  const navigateToThread = (threadRef: ScopedThreadRef, state?: HistoryState) => {
     if (useThreadSelectionStore.getState().selectedThreadKeys.size > 0) {
       clearSelection();
     }
@@ -1670,29 +1713,42 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     return router.navigate({
       to: "/$environmentId/$threadId",
       params: buildThreadRouteParams(threadRef),
+      ...(state ? { state } : {}),
     });
   };
 
   const handleThreadFileDrop = async (threadRef: ScopedThreadRef, files: File[]) => {
-    const dropId = queuePendingFileDrop({ threadRef, files });
     const landedBefore =
       router.buildLocation({
         to: "/$environmentId/$threadId",
         params: buildThreadRouteParams(threadRef),
       }).pathname === router.state.location.pathname;
-    if (landedBefore) return;
-
-    try {
-      await navigateToThread(threadRef);
-      const landed =
-        router.buildLocation({
-          to: "/$environmentId/$threadId",
-          params: buildThreadRouteParams(threadRef),
-        }).pathname === router.state.location.pathname;
-      if (!landed) clearPendingFileDrop(dropId);
-    } catch {
-      clearPendingFileDrop(dropId);
+    if (landedBefore) {
+      queuePendingFileDrop({ threadRef, files });
+      return;
     }
+
+    // Hand files to the composer only once this drop's own history entry commits. Wait on that
+    // entry, not navigate: TanStack leaves navigate pending when a blocker declines the push,
+    // and settles it early when a later navigation starts.
+    const navigationId = `sidebar-file-drop-${(nextFileDropNavigationId += 1)}`;
+    const settled = Promise.withResolvers<void>();
+    let queuedId: string | null = null;
+    const unsubscribeCommit = router.history.subscribe(({ location }) => {
+      if (location.state.sidebarFileDropId !== navigationId) return;
+      if (queuedId === null) queuedId = queuePendingFileDrop({ threadRef, files });
+      settled.resolve();
+    });
+    const unsubscribeBlocked = onNavigationBlocked(router.history, (state) => {
+      if (state.sidebarFileDropId === navigationId) settled.resolve();
+    });
+    navigateToThread(threadRef, { sidebarFileDropId: navigationId }).catch(() => {
+      if (queuedId !== null) clearPendingFileDrop(queuedId);
+      settled.resolve();
+    });
+    await settled.promise;
+    unsubscribeCommit();
+    unsubscribeBlocked();
   };
 
   const navigateToDraft = (draftId: DraftId) => {
@@ -3750,6 +3806,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         project={
                           projectByKey.get(`${thread.environmentId}:${thread.projectId}`) ?? null
                         }
+                        projectIconFallbacks={projectIconFallbacksByKey.get(
+                          `${thread.environmentId}:${thread.projectId}`,
+                        )}
                         projectDisplayName={
                           projectDisplayNameByKey.get(
                             `${thread.environmentId}:${thread.projectId}`,
@@ -3924,6 +3983,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           settlementSupported={supportsRowActions}
                           snoozeSupported={supportsRowActions}
                           pinningSupported={supportsRowActions}
+                          multiplePullRequestsSupported={serverConfigs.has(thread.environmentId)}
                           isPinned={forkSidebarThreadRole(thread) === "pinned"}
                           dropVerb={
                             dragState?.activeKey === threadKey
@@ -3956,6 +4016,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           project={
                             projectByKey.get(`${thread.environmentId}:${thread.projectId}`) ?? null
                           }
+                          projectIconFallbacks={projectIconFallbacksByKey.get(
+                            `${thread.environmentId}:${thread.projectId}`,
+                          )}
                           projectDisplayName={
                             projectDisplayNameByKey.get(
                               `${thread.environmentId}:${thread.projectId}`,
@@ -3995,6 +4058,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         terminalLabels={draftTerminalLabels}
                         jumpLabelByDraftId={draftJumpLabelById}
                         projectByKey={projectByKey}
+                        projectIconFallbacksByKey={projectIconFallbacksByKey}
                         projectDisplayNameByKey={projectDisplayNameByKey}
                         routeDraftId={routeDraftIdForRows}
                         layout={rowLayout}
