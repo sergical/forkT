@@ -59,6 +59,9 @@ it.each([
     const router = getRouter(createMemoryHistory({ initialEntries: ["/"] }));
     await router.load();
     await using _app = await render(<AppRoot router={router} />, { router: false });
+    if (boringSidebarEnabled) {
+      await userEvent.click(page.getByRole("button", { name: "Show threads", exact: true }));
+    }
     const row = page.getByTestId(rowTestId).filter({ hasText: thread.title });
     await expect.element(row.getByText("Woke")).toBeInTheDocument();
 
