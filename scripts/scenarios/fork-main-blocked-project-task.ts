@@ -1,7 +1,6 @@
 // @effect-diagnostics nodeBuiltinImport:off -- The scenario provisions the isolated Codex home and warehouse files.
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
-import * as NodeSqlite from "node:sqlite";
 import * as NodeURL from "node:url";
 import { CommandId, ProviderInstanceId, ThreadId, type RuntimeMode } from "@t3tools/contracts";
 import { expect } from "e2e";
@@ -13,9 +12,9 @@ import * as Stream from "effect/Stream";
 import { T3_HOME } from "../e2e.config.ts";
 import { rpcClient, runPromise, test, WEB } from "./t3.ts";
 
-export const blockedProjectReturn = () =>
+export const blockedProjectTask = () =>
   test(
-    "Main keeps the project result when its subscription runs out and retries the next message once",
+    "Main keeps a project task's result when its subscription runs out and retries the next message once",
     WEB,
     async ({ t3, app, browser, screen }) => {
       const project = await t3.project("Warehouse");
@@ -54,7 +53,7 @@ export const blockedProjectReturn = () =>
           displayName: "Warehouse subscription",
           config: {
             binaryPath: NodeURL.fileURLToPath(
-              new URL("./handoff-codex-recording.mjs", import.meta.url),
+              new URL("./project-task-codex-recording.mjs", import.meta.url),
             ),
             homePath: home,
           },
@@ -136,7 +135,7 @@ export const blockedProjectReturn = () =>
           });
         }
         const send = async (text: string) => {
-          const composer = screen.getByRole("textbox", /^Message /);
+          const composer = screen.getByRole("textbox", /^Message .*Main coordinator$/);
           await composer.fill(text);
           await composer.press("Enter");
         };
@@ -146,15 +145,22 @@ export const blockedProjectReturn = () =>
         await t3.open("/");
         await expect(browser).toHaveURL(/fork%3Aglobal%3A/);
         await send(dispatch);
-        await expect(screen.getByText(/Warehouse is checking the shipment/)).toBeVisible({
+        await expect(screen.getByText("Warehouse is checking the shipment.")).toBeVisible({
           timeout: 40_000,
         });
         const receipt = JSON.parse(
           await NodeFSP.readFile(NodePath.join(home, "dispatch.json"), "utf8"),
         );
-        expect(receipt.routing?.limitingWindow?.remainingPercent).toBe(95);
-        const projectThread = ThreadId.make(receipt.threadId);
-        await t3.open({ threadId: projectThread });
+        const projectThread = ThreadId.make(receipt.childThreadId);
+        const task = await read(projectThread);
+        expect([task.thread.worktreePath, task.thread.lineage.parentThreadId]).toEqual([
+          null,
+          main.threadId,
+        ]);
+        await screen
+          .getByRole("list", "Related threads")
+          .getByRole("button", /^Packing list/)
+          .tap();
         await expect(screen.getByText("Waiting for the packing list.")).toBeVisible();
         await setWindow(100);
         await refresh(100);
@@ -163,7 +169,9 @@ export const blockedProjectReturn = () =>
           NodePath.join(project, "incoming"),
           NodePath.join(project, "packing-list.json"),
         );
-        await expect(screen.getByText(report, { exact: true })).toBeVisible();
+        // Main shows the result once, on the task's card, while its own turn is blocked.
+        const card = screen.getByRole("region", "Activity").getByText(report, { exact: true });
+        await expect(card).toBeVisible();
         const sent = await read(main.threadId);
         const dispatched = sent.messages.find((m) => m.role === "user" && m.text === dispatch);
         const firstRun = sent.runs.find((r) => r.userMessageId === dispatched?.id)!;
@@ -173,20 +181,6 @@ export const blockedProjectReturn = () =>
         await expect(browser).toHaveURL(/fork%3Aglobal%3A/);
         await browser.reload();
         await expect(screen.getByText(dispatch, { exact: true })).toBeVisible();
-        using db = new NodeSqlite.DatabaseSync(NodePath.join(T3_HOME, "userdata/statev2.sqlite"), {
-          readOnly: true,
-        });
-        const reports = () =>
-          db
-            .prepare(`
-          SELECT message_id, json_extract(payload_json, '$.text') AS text
-          FROM orchestration_v2_projection_messages
-          WHERE thread_id = ? AND json_extract(payload_json, '$.senderThreadId') = ?
-        `)
-            .all(main.threadId, projectThread);
-        const callbacks = reports();
-        expect(callbacks).toHaveLength(1);
-        expect(callbacks[0]?.text).toContain(report);
         const expectBlockedStart = async (ordinal: number) => {
           const blocked = await read(main.threadId);
           const run = blocked.runs.find((r) => r.ordinal === ordinal);
@@ -206,19 +200,10 @@ export const blockedProjectReturn = () =>
             .split("\n")
             .map((line) => JSON.parse(line) as { prompt: string });
         try {
-          await expect(screen.getByText(report, { exact: true })).toBeVisible();
+          await expectBlockedStart(firstRun.ordinal + 1);
         } finally {
-          await app.screenshot("blocked-project-return");
+          await app.screenshot("blocked-project-task");
         }
-        await expectBlockedStart(firstRun.ordinal + 1);
-        await screen
-          .getByText(/Project handoff completed from/)
-          .getByRole("link", /Project coordinator/)
-          .tap();
-        await expect(browser).toHaveURL(new RegExp(encodeURIComponent(projectThread) + "$"));
-        await expect(screen.getByText(report, { exact: true })).toBeVisible();
-        await screen.getByRole("button", "Main coordinator").tap();
-        await expect(browser).toHaveURL(/fork%3Aglobal%3A/);
         await send(ordinary);
         await waitForRun(firstRun.ordinal + 2, "failed");
         await browser.reload();
@@ -231,15 +216,12 @@ export const blockedProjectReturn = () =>
         await waitForRun(firstRun.ordinal + 3, "completed");
         await browser.reload();
         await expect(screen.getByText("Main is available again.", { exact: true })).toBeVisible();
-        await expect(screen.getByText(report, { exact: true })).toHaveCount(1);
+        await expect(card).toHaveCount(1);
         const recovered = await read(main.threadId);
-        expect(reports()).toEqual(callbacks);
         expect(
           recovered.runs.filter((r) => r.ordinal > firstRun.ordinal).map((r) => r.status),
         ).toEqual(["failed", "failed", "completed"]);
-        expect((await read(projectThread)).runs.map((r) => [r.id, r.status])).toEqual([
-          [receipt.runId, "completed"],
-        ]);
+        expect((await read(projectThread)).runs.map((r) => r.status)).toEqual(["completed"]);
         const started = await turns();
         expect(started).toHaveLength(3);
         expect(started[2]?.prompt.trim()).toBe(ordinary);
@@ -250,7 +232,7 @@ export const blockedProjectReturn = () =>
         const afterNext = await turns();
         expect(afterNext).toHaveLength(4);
         expect(afterNext[3]?.prompt.trim()).toBe(nextMessage);
-        expect(reports()).toEqual(callbacks);
+        await expect(card).toHaveCount(1);
         await app.screenshot("recovered-main");
       } finally {
         await NodeFSP.writeFile(settingsPath, original);

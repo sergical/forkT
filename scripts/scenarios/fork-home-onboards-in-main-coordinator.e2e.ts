@@ -1,6 +1,6 @@
 import { expect } from "e2e";
 
-import { blockedProjectReturn } from "./fork-main-blocked-project-return.ts";
+import { blockedProjectTask } from "./fork-main-blocked-project-task.ts";
 import { test, WEB } from "./t3.ts";
 
 test(
@@ -23,4 +23,4 @@ test(
   },
 );
 
-blockedProjectReturn();
+blockedProjectTask();

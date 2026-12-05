@@ -90,25 +90,21 @@ async function reply(params, turn) {
       const project = projects.find((p) => p.title === "Warehouse");
       if (!project) throw Error("Warehouse is missing from Main's list of projects.");
       const receipt = await tool(
-        "t3_coordinator_open",
+        "delegate_task",
         {
-          global: false,
-          handoff: {
-            projectId: project.id,
-            source: "Weigh the parcels in the incoming packing list.",
-            requestId: "packing-list",
-          },
+          task: "Weigh the parcels in the incoming packing list.",
+          title: "Packing list",
+          target: { projectId: project.id },
         },
         3,
       );
       NodeFS.writeFileSync(NodePath.join(home, "dispatch.json"), JSON.stringify(receipt));
-      publish(
-        "Warehouse is checking the shipment. " +
-          receipt.link.replace("Project coordinator", "Warehouse dispatch"),
-      );
+      publish("Warehouse is checking the shipment.");
     } else if (prompt.includes("Weigh the parcels in the incoming packing list.")) {
       publish("Waiting for the packing list.", "commentary");
       publish(await manifest(params.cwd ?? connection.thread.cwd));
+    } else if (prompt.includes("3 parcels weigh 17 kg.") && !prompt.includes("Record shipment")) {
+      publish("Request: Packing list. Warehouse weighed the shipment.");
     } else if (prompt.trim() === "Confirm that Main is available again.") {
       publish("Main is available again.");
     } else if (prompt.trim().startsWith("Record shipment reference ")) {

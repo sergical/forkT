@@ -594,7 +594,6 @@ export const refreshForkRoutingProviders = Effect.fn("ForkCoordinatorRouting.ref
       return { providers: input.providers, refreshTimedOut: false };
     const refreshed = yield* Effect.gen(function* () {
       yield* refreshRound(input.providers);
-      // One follow-up at most: each kind of refresh runs once per instance.
       yield* refreshRound(yield* registry.getProviders);
     }).pipe(Effect.timeoutOption("20 seconds"));
     return { providers: yield* registry.getProviders, refreshTimedOut: Option.isNone(refreshed) };

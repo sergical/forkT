@@ -34,7 +34,7 @@ import {
   type OrchestratorMcpCreateThreadsInput,
   type OrchestratorMcpCreateThreadsResult,
   type OrchestratorMcpCreatedThread,
-  type OrchestratorMcpDelegateTaskInput,
+  OrchestratorMcpDelegateTaskInput,
   type OrchestratorMcpDelegateTaskResult,
   type OrchestratorMcpDeleteScheduledTaskInput,
   type OrchestratorMcpRequestSecretInput,
@@ -135,6 +135,7 @@ import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import { isSnoozed } from "../orchestration-v2/ThreadSettlementService.ts";
 import { userFacingDispatchErrorMessage } from "../orchestration-v2/UserFacingErrors.ts";
+import * as ForkCoordinatorService from "../project/ForkCoordinatorService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as T3ProjectFileLoader from "../project/T3ProjectFileLoader.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
@@ -290,6 +291,14 @@ export const isThreadManagementError = Schema.is(ThreadManagementService.ThreadM
 function failure(code: OrchestratorMcpFailure["code"], message: string): OrchestratorMcpFailure {
   return new OrchestratorMcpFailure({ code, message });
 }
+
+const encodeDelegateTaskJson = Schema.encodeEffect(
+  Schema.fromJsonString(OrchestratorMcpDelegateTaskInput),
+);
+const encodeDelegateTaskInput = (input: OrchestratorMcpDelegateTaskInput) =>
+  encodeDelegateTaskJson(input).pipe(
+    Effect.mapError(() => failure("invalid_request", "Unable to read the task request.")),
+  );
 
 export function threadManagementFailure(error: unknown): OrchestratorMcpFailure {
   if (!isThreadManagementError(error)) return failure("orchestration_error", errorMessage(error));
@@ -1486,6 +1495,9 @@ const make = Effect.gen(function* () {
   const gitDriver = yield* GitVcsDriver.GitVcsDriver;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const remoteDelegation = yield* RemoteDelegation.RemoteDelegation;
+  // Optional so upstream's test layers stay unchanged. The MCP server provides it alongside the
+  // memory tools, which require it.
+  const coordinators = yield* Effect.serviceOption(ForkCoordinatorService.ForkCoordinatorService);
 
   const requireProject = (projectId: ProjectId) =>
     projects.getById(projectId).pipe(
@@ -1781,10 +1793,10 @@ const make = Effect.gen(function* () {
     thread: OrchestrationV2ThreadProjection["thread"],
   ) {
     if (forkCoordinatorProjectId(thread.id) === thread.projectId) return true;
-    const main = thread.lineage.parentThreadId;
+    const main = thread.lineage?.parentThreadId;
     if (
-      thread.lineage.relationshipToParent !== "subagent" ||
-      main === null ||
+      thread.lineage?.relationshipToParent !== "subagent" ||
+      main == null ||
       !isForkMainCoordinatorThreadId(main)
     )
       return false;
@@ -1792,6 +1804,30 @@ const make = Effect.gen(function* () {
       .getThreadShell(main)
       .pipe(Effect.orElseSucceed(() => null));
     return shell !== null && shell.projectId !== thread.projectId;
+  });
+
+  const projectTaskParent = Effect.fn("OrchestratorMcpService.projectTaskParent")(function* <
+    Main extends Pick<OrchestrationV2ThreadProjection, "thread">,
+  >(main: Main, projectId: ProjectId) {
+    const project = yield* requireProject(projectId);
+    const settings = yield* serverSettings.getSettings.pipe(
+      Effect.mapError(() => failure("orchestration_error", "Unable to read server settings.")),
+    );
+    const defaults = resolveProjectSettings(settings, project.id, project).settings;
+    return {
+      ...main,
+      thread: {
+        ...main.thread,
+        projectId: project.id,
+        branch: null,
+        worktreePath: null,
+        modelSelection: defaults.defaultModelSelection ?? main.thread.modelSelection,
+        runtimeMode:
+          runtimeModeRank(defaults.defaultRuntimeMode) < runtimeModeRank(main.thread.runtimeMode)
+            ? defaults.defaultRuntimeMode
+            : main.thread.runtimeMode,
+      },
+    };
   });
 
   /** The folder the composer's model picker scans for this thread. */
@@ -3256,20 +3292,10 @@ const make = Effect.gen(function* () {
           "A project task runs at the project's root and chooses checkouts for its own workers. Omit isolation and repositories.",
         );
       }
-      // forkT: Main's project task runs in that project, so routing, checkouts and the
-      // child thread all read the target project instead of Main's scratch folder.
+      // forkT: Main's project task acts as that project's coordinator: it runs at the project's
+      // root with the project's default model and mode, never broader than Main's.
       const parent =
-        taskProjectId === undefined
-          ? caller
-          : {
-              ...caller,
-              thread: {
-                ...caller.thread,
-                projectId: (yield* requireProject(taskProjectId)).id,
-                branch: null,
-                worktreePath: null,
-              },
-            };
+        taskProjectId === undefined ? caller : yield* projectTaskParent(caller, taskProjectId);
       const parentRun =
         ThreadManagementService.latestActiveRun(parent) ??
         (yield* backgroundSubagentRun(scope, parent.thread.id));
@@ -3287,7 +3313,7 @@ const make = Effect.gen(function* () {
       // Main's retry of a project task without a clientRequestId replays the first one.
       const key =
         input.clientRequestId === undefined && taskProjectId !== undefined
-          ? `project-task:${parentRun.id}:${hashTelemetryId(`${taskProjectId}\n${input.task}`)}`
+          ? `project-task:${parentRun.id}:${hashTelemetryId(yield* encodeDelegateTaskInput(input))}`
           : yield* requestKey(input.clientRequestId);
       const commandId = stableCommandId({
         scope,
@@ -3463,6 +3489,12 @@ const make = Effect.gen(function* () {
           }
           const taskId = taskEvent.event.payload.id;
           const childThreadId = taskEvent.event.payload.childThreadId;
+          // Automatic memory reviews run on the project's coordinator, so a project used only
+          // through Main still needs one. A failure here never fails the delegation.
+          if (taskProjectId !== undefined && Option.isSome(coordinators))
+            yield* coordinators.value
+              .open({ projectId: taskProjectId, global: false })
+              .pipe(Effect.ignore({ log: "Warn" }));
           const childRunEvent = result.storedEvents.find(
             (stored) =>
               stored.event.type === "run.created" && stored.event.threadId === childThreadId,

@@ -30,6 +30,8 @@ import {
   type OrchestrationV2StoredEvent,
   type OrchestrationV2ThreadProjection,
   type ServerProvider,
+  ForkCoordinatorError,
+  type ForkCoordinatorOpenInput,
 } from "@t3tools/contracts";
 import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
 import { formatThreadLink, hostedThreadLink } from "@t3tools/shared/threadLinks";
@@ -82,6 +84,8 @@ import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
 import type { McpInvocationScope } from "./McpInvocationContext.ts";
 import { idleThreadProjection, liveThreadShell } from "./McpToolAccess.testkit.ts";
+import * as ForkCoordinatorService from "../project/ForkCoordinatorService.ts";
+import * as ForkCoordinatorStore from "../project/ForkCoordinatorStore.ts";
 import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
 import { resolveRuntimeMode } from "./delegatedTaskModes.ts";
 import type { ProjectionRecordFilter } from "../orchestration-v2/ProjectionStore.ts";
@@ -6805,6 +6809,7 @@ describe("OrchestratorMcpService thread stop", () => {
         { databaseLayer: db, runEffectWorker: false },
       );
       const settings = ServerSettings.layerTest({
+        defaultRuntimeMode: "auto",
         forkCoordinatorRouting: { excludedInstances: [], excludedDrivers: [] },
       });
       const threads = ThreadManagementService.layer.pipe(
@@ -6812,8 +6817,19 @@ describe("OrchestratorMcpService thread stop", () => {
         Layer.provide(settings),
         Layer.provide(CommandReceiptStore.layer.pipe(Layer.provide(db))),
       );
-      const services = layerOrchestratorService.pipe(
+      const coordinatorOpens: ForkCoordinatorOpenInput[] = [];
+      const services = OrchestratorMcpService.layer.pipe(
+        Layer.provide(
+          Layer.mock(ForkCoordinatorService.ForkCoordinatorService)({
+            open: (input) => {
+              coordinatorOpens.push(input);
+              return Effect.fail(new ForkCoordinatorError({ message: "No provider" }));
+            },
+          }),
+        ),
+        Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
         Layer.provideMerge(threads),
+        Layer.provideMerge(ForkCoordinatorStore.layer.pipe(Layer.provide(db))),
         Layer.provide(
           Layer.mergeAll(
             NodeServices.layer,
@@ -6841,6 +6857,14 @@ describe("OrchestratorMcpService thread stop", () => {
         const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
         const threadManagement = yield* ThreadManagementService.ThreadManagementService;
         const mcp = yield* OrchestratorMcpService.OrchestratorMcpService;
+        const roles = yield* ForkCoordinatorStore.ForkCoordinatorStore;
+        const main = yield* roles.claim({
+          projectId: ProjectId.make("main"),
+          global: true,
+          modelSelection: { instanceId, model: models[0]! },
+          runtimeMode: "full-access",
+        });
+        assert.strictEqual(main.threadId, mainId);
         yield* orchestrator.dispatch({
           type: "thread.create",
           commandId: CommandId.make("create-main"),
@@ -6892,12 +6916,22 @@ describe("OrchestratorMcpService thread stop", () => {
           target: { projectId },
         });
         assert.strictEqual(retry.childThreadId, task.childThreadId);
+        assert.deepEqual(
+          [...new Set(coordinatorOpens.map((input) => [input.projectId, input.global].join()))],
+          ["routing,false"],
+        );
         yield* worker.drain();
         const child = (yield* orchestrator.getThreadProjection(task.childThreadId!)).thread;
         assert.deepEqual(
-          [child.projectId, child.worktreePath, child.lineage.parentThreadId],
-          [projectId, null, mainId],
+          [child.projectId, child.worktreePath, child.lineage.parentThreadId, child.runtimeMode],
+          [projectId, null, mainId, "auto"],
         );
+        assert.deepEqual(yield* roles.forThread(child.id), {
+          scope: "project:routing",
+          projectId,
+          threadId: child.id,
+          task: true,
+        });
         const childTurn = received.find((turn) => turn.threadId === child.id)!;
         yield* mcp.delegateTask(asCaller(childTurn), { task: "Implement a part", ...request });
         yield* worker.drain();
