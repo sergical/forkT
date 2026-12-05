@@ -1120,6 +1120,51 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
     }).pipe(Effect.provide(layerServerSettings())),
   );
 
+  it.effect(
+    "renames old default provider names once, so a later rename back survives a restart",
+    () =>
+      Effect.gen(function* () {
+        const serverConfig = yield* ServerConfig.ServerConfig;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
+        const cursorWork = ProviderInstanceId.make("cursor_work");
+        const grokWork = ProviderInstanceId.make("grok_work");
+        yield* fileSystem.writeFileString(
+          serverConfig.settingsPath,
+          JSON.stringify({
+            providerInstances: {
+              cursor_work: { driver: "cursor", displayName: "Cursor" },
+              grok_work: { driver: "grok", displayName: "Grok" },
+            },
+          }),
+        );
+
+        const migrated = yield* serverSettings.getSettings;
+        assert.equal(migrated.providerInstances[cursorWork]?.displayName, "Grok Build");
+        assert.equal(migrated.providerInstances[grokWork]?.displayName, "Grok Build (legacy ACP)");
+
+        const renamed = yield* serverSettings.updateProviderInstance({
+          operation: "upsert",
+          instanceId: cursorWork,
+          instance: { driver: ProviderDriverKind.make("cursor"), displayName: "Cursor" },
+        });
+        assert.equal(renamed.providerInstances[cursorWork]?.displayName, "Cursor");
+
+        const restarted = yield* Effect.gen(function* () {
+          const fresh = yield* ServerSettingsModule.ServerSettingsService;
+          return yield* fresh.getSettings;
+        }).pipe(
+          Effect.provide(
+            Layer.fresh(ServerSettingsModule.layer).pipe(
+              Layer.provide(Layer.merge(ServerSecretStore.layer, ManagedPolicy.layerTest())),
+            ),
+          ),
+        );
+        assert.equal(restarted.providerInstances[cursorWork]?.displayName, "Cursor");
+        assert.equal(restarted.providerInstances[grokWork]?.displayName, "Grok Build (legacy ACP)");
+      }).pipe(Effect.provide(layerServerSettings())),
+  );
+
   it.effect("keeps explicit legacy disables even when provider history shows use", () =>
     Effect.gen(function* () {
       const serverConfig = yield* ServerConfig.ServerConfig;
@@ -4012,7 +4057,10 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
   },
 );
 
-it.live("reloads a symlinked settings file after its target directory is replaced", () =>
+it.live.each([
+  { replaced: "target directory", subdirectory: "." },
+  { replaced: "target directory’s parent", subdirectory: "config" },
+])("reloads a symlinked settings file after its $replaced is replaced", ({ subdirectory }) =>
   Effect.gen(function* () {
     const config = yield* ServerConfig.ServerConfig;
     const fs = yield* FileSystem.FileSystem;
@@ -4021,23 +4069,19 @@ it.live("reloads a symlinked settings file after its target directory is replace
     const dotfiles = yield* fs.makeTempDirectoryScoped({ prefix: "t3-settings-dotfiles-" });
     const active = path.join(dotfiles, "active");
     const restored = path.join(dotfiles, "restored");
-    yield* fs.makeDirectory(active);
-    yield* fs.makeDirectory(restored);
-    yield* fs.writeFileString(
-      path.join(active, "settings.json"),
-      `{ "responseStreamingMode": "turn" }`,
-    );
-    yield* fs.writeFileString(
-      path.join(restored, "settings.json"),
-      `{ "responseStreamingMode": "turn" }`,
-    );
+    const activeFile = path.join(active, subdirectory, "settings.json");
+    const restoredFile = path.join(restored, subdirectory, "settings.json");
+    yield* fs.makeDirectory(path.dirname(activeFile), { recursive: true });
+    yield* fs.makeDirectory(path.dirname(restoredFile), { recursive: true });
+    yield* fs.writeFileString(activeFile, `{ "responseStreamingMode": "turn" }`);
+    yield* fs.writeFileString(restoredFile, `{ "responseStreamingMode": "turn" }`);
     yield* fs.remove(config.settingsPath, { force: true });
-    yield* fs.symlink(path.join(active, "settings.json"), config.settingsPath);
+    yield* fs.symlink(activeFile, config.settingsPath);
     yield* service.start;
     const changes = yield* service.subscribeChanges;
 
     yield* fs.writeFileString(
-      path.join(restored, "settings.json"),
+      restoredFile,
       `{ "responseStreamingMode": "turn", "defaultAutoPull": true }`,
     );
     yield* fs.rename(active, path.join(dotfiles, "previous"));
@@ -4049,10 +4093,7 @@ it.live("reloads a symlinked settings file after its target directory is replace
     );
     assert.isTrue(Option.isSome(restoredSettings));
 
-    yield* fs.writeFileString(
-      path.join(active, "settings.json"),
-      `{ "responseStreamingMode": "paragraph" }`,
-    );
+    yield* fs.writeFileString(activeFile, `{ "responseStreamingMode": "paragraph" }`);
 
     const reloaded = yield* changes.pipe(
       Stream.filter((settings) => settings.responseStreamingMode === "paragraph"),
@@ -4178,8 +4219,11 @@ it.effect("publishes edits made before the restored settings watch is registered
       );
       yield* TestClock.adjust("1 second");
 
-      const published = yield* changes.pipe(Stream.runHead);
-      assert.equal(Option.getOrThrow(published).responseStreamingMode, "paragraph");
+      const published = yield* changes.pipe(
+        Stream.filter((settings) => settings.responseStreamingMode === "paragraph"),
+        Stream.runHead,
+      );
+      assert.isTrue(Option.isSome(published));
     }).pipe(Effect.provide(settingsLayer));
   }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );

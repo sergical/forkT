@@ -50,22 +50,27 @@ vi.mock("node:fs", async (importOriginal) => {
   return { ...actual, watch, realpath: Object.assign(actual.realpath.bind(undefined), { native }) };
 });
 
-it.live.each(["linked", "plain"] as const)(
+it.effect.each(["linked", "plain"] as const)(
   "backs off stopped watches for an unchanged %s directory",
   (kind) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const base = yield* fs.makeTempDirectoryScoped();
-      const entry = path.join(base, "linked");
-      const first = path.join(base, "first", "themes");
-      const second = path.join(base, "second", "themes");
-      yield* fs.makeDirectory(first, { recursive: true });
-      yield* fs.makeDirectory(second, { recursive: true });
+      const staged = path.join(base, "staged");
+      const tree = path.join(base, "tree");
+      yield* fs.makeDirectory(path.join(staged, "first", "themes"), { recursive: true });
+      yield* fs.makeDirectory(path.join(staged, "second", "themes"), { recursive: true });
       if (kind === "linked" && !symlinksSupported) return;
-      yield* kind === "linked" ? fs.symlink(first, entry) : fs.makeDirectory(entry);
-      const firstIdentity = yield* fs.stat(first);
-      const secondIdentity = yield* fs.stat(second);
+      const stagedEntry = path.join(staged, "linked");
+      yield* kind === "linked"
+        ? fs.symlink(path.join("first", "themes"), stagedEntry)
+        : fs.makeDirectory(stagedEntry);
+      // macOS may deliver setup events after registration. Publish the unchanged tree in one rename.
+      yield* fs.rename(staged, tree);
+      const entry = path.join(tree, "linked");
+      const firstIdentity = yield* fs.stat(path.join(tree, "first", "themes"));
+      const secondIdentity = yield* fs.stat(path.join(tree, "second", "themes"));
       let identity = firstIdentity;
       const events = yield* Queue.unbounded<"probe" | "refresh">();
 
@@ -84,25 +89,18 @@ it.live.each(["linked", "plain"] as const)(
         ),
         Effect.forkScoped,
       );
-      assert.deepEqual(
-        yield* Queue.takeN(events, 10),
-        // Each acquire stats too: the first, a retry after 1 tick, then after 2 more.
-        [
-          "probe",
-          "probe",
-          "refresh",
-          "probe",
-          "probe",
-          "refresh",
-          "probe",
-          "probe",
-          "probe",
-          "refresh",
-        ],
-      );
-
-      identity = secondIdentity;
       assert.deepEqual(yield* Queue.takeN(events, 3), ["probe", "probe", "refresh"]);
+      const tick = (expected: ReadonlyArray<"probe" | "refresh">) =>
+        Effect.gen(function* () {
+          yield* TestClock.adjust("1 second");
+          assert.deepEqual(yield* Queue.takeN(events, expected.length), expected);
+        });
+
+      yield* tick(["probe", "probe", "refresh"]);
+      yield* tick(["probe"]);
+      yield* tick(["probe", "probe", "refresh"]);
+      identity = secondIdentity;
+      yield* tick(["probe", "probe", "refresh"]);
     }).pipe(Effect.provide(NodeServices.layer)),
 );
 

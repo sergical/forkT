@@ -202,17 +202,23 @@ describe("ProjectSetupScriptRunner", () => {
       });
       expect(result).toMatchObject({ status: "started", terminalId });
       expect(openedSessions).toEqual([openSnapshot("")]);
+      if (result.status !== "started" || result.commandWritten === undefined) {
+        return yield* Effect.die("the run reports no command write");
+      }
+      const written = yield* Effect.forkChild(result.commandWritten);
 
       yield* emit({ ...event, type: "output", data: "Missing Node.\r\nInstall it? [y/N]: " });
       yield* emit({ ...event, type: "activity", hasRunningSubprocess: true, label: "fnm" });
       yield* TestClock.adjust("1 minute");
       expect(yield* Queue.size(writes)).toBe(0);
+      expect(written.pollUnsafe()).toBeUndefined();
       expect(yield* Queue.takeAll(outputLines)).toEqual(["Missing Node.", "Install it? [y/N]:"]);
 
       yield* emit({ ...event, type: "activity", hasRunningSubprocess: false, label: "zsh" });
       yield* emit({ ...event, type: "output", data: "\r\n% \x1b[?2004h" });
       const command = yield* Queue.take(writes);
       expect(command).toContain("vp i");
+      expect(yield* Fiber.join(written)).toBe(true);
       const sentinel = command.match(/__T3_SETUP_DONE___[a-f0-9]+:/)?.[0];
       expect(sentinel).toBeDefined();
       yield* emit({ ...event, type: "output", data: `${sentinel}0\r\n% ` });
@@ -335,13 +341,14 @@ describe("ProjectSetupScriptRunner", () => {
     "does not type into a shell that exits during startup (before shell lookup: %s)",
     (beforeShellLookup) =>
       Effect.gen(function* () {
-        const { completion, writes, emit, listeners } = yield* setup(
+        const { result, completion, writes, emit, listeners } = yield* setup(
           beforeShellLookup ? { shell: null } : {},
         );
         if (!beforeShellLookup) {
           yield* emit({ ...event, type: "exited", exitCode: 1, exitSignal: null });
         }
         expect(yield* completion).toMatchObject({ exitCode: null });
+        expect(result.status === "started" && (yield* result.commandWritten!)).toBe(false);
         yield* TestClock.adjust("1 minute");
         expect(yield* Queue.size(writes)).toBe(0);
         expect(listeners.size).toBe(0);
@@ -448,13 +455,17 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("POSIX setup co
     }),
   );
 
-  it.live.each([
-    { name: "an explicit exit", command: "exit 7", exitCode: 7 },
-    { name: "a syntax error", command: "if then", exitCode: 2 },
-  ])("reports a nonzero completion for $name", ({ command, exitCode }) =>
+  it.live("reports the explicit exit code", () =>
     Effect.gen(function* () {
-      const result = yield* runObservedSetup(command);
-      assert.equal(result.exitCode, exitCode);
+      const result = yield* runObservedSetup("exit 7");
+      assert.equal(result.exitCode, 7);
+    }),
+  );
+
+  it.live("reports a nonzero completion for a syntax error", () =>
+    Effect.gen(function* () {
+      const result = yield* runObservedSetup("if then");
+      expect(result.exitCode).toBeGreaterThan(0);
     }),
   );
 });

@@ -61,7 +61,7 @@ import {
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
 import { secretProviderDefinitions } from "./secrets/secretProviderDefinitions.ts";
-import { watchDirectoryReplacements } from "./watchDirectoryReplacements.ts";
+import { watchDirectoryPath } from "./watchDirectoryReplacements.ts";
 import {
   readSecretFieldValues,
   sourceControlHostSecretName,
@@ -99,14 +99,7 @@ const textDecoder = new TextDecoder();
 const normalizeProviderInstances = (settings: ServerSettings): ServerSettings => {
   let changed = false;
   const providerInstances: Record<string, ProviderInstanceConfig> = {};
-  for (const [instanceId, stored] of Object.entries(settings.providerInstances)) {
-    const hasOldDefaultName =
-      (stored.driver === "cursor" && stored.displayName === "Cursor") ||
-      (stored.driver === "grok" && stored.displayName === "Grok");
-    const instance = hasOldDefaultName
-      ? { ...stored, displayName: PROVIDER_DISPLAY_NAMES[stored.driver] ?? stored.displayName }
-      : stored;
-    changed ||= instance !== stored;
+  for (const [instanceId, instance] of Object.entries(settings.providerInstances)) {
     const config = instance.config;
     // Leave malformed flags for driver schema validation rather than silently repairing them.
     if (
@@ -140,6 +133,25 @@ const normalizeProviderInstances = (settings: ServerSettings): ServerSettings =>
     providerInstances: providerInstances as ServerSettings["providerInstances"],
   };
 };
+
+// Older builds named these providers "Cursor" and "Grok". The flag is saved with the next write,
+// so the rename happens once and users can pick those names again.
+function migrateProviderDisplayNames(settings: ServerSettings): ServerSettings {
+  if (settings.providerDisplayNamesMigrated) return settings;
+  const providerInstances = Object.fromEntries(
+    Object.entries(settings.providerInstances).map(([instanceId, instance]) => [
+      instanceId,
+      (instance.driver === "cursor" && instance.displayName === "Cursor") ||
+      (instance.driver === "grok" && instance.displayName === "Grok")
+        ? {
+            ...instance,
+            displayName: PROVIDER_DISPLAY_NAMES[instance.driver] ?? instance.displayName,
+          }
+        : instance,
+    ]),
+  );
+  return { ...settings, providerInstances, providerDisplayNamesMigrated: true };
+}
 
 const normalizeServerSettings = (
   settings: ServerSettings,
@@ -1096,10 +1108,12 @@ const make = Effect.gen(function* () {
             ),
           );
 
-    const loaded = normalizeProviderInstances(
-      legacyProviders === undefined
-        ? settings
-        : migrateLegacyProviderSettings(settings, legacyProviders, providerHistory),
+    const loaded = migrateProviderDisplayNames(
+      normalizeProviderInstances(
+        legacyProviders === undefined
+          ? settings
+          : migrateLegacyProviderSettings(settings, legacyProviders, providerHistory),
+      ),
     );
     const folded = settingsFileTrusted
       ? foldLegacyProjectSettings(loaded, legacyProjectRows)
@@ -1568,8 +1582,8 @@ const make = Effect.gen(function* () {
   // A directory watch follows the directory's inode, so when the target's
   // directory is renamed away and another takes its path, watch the new one.
   const watchLinkTargetChanges = (linkTargetPath: string, ready: Deferred.Deferred<void>) =>
-    watchDirectoryReplacements(
-      (parentReady) => watchFileChanges(pathService.dirname(linkTargetPath), parentReady),
+    watchDirectoryPath(
+      pathService.dirname(linkTargetPath),
       Stream.unwrap(
         Effect.gen(function* () {
           const registered = yield* Deferred.make<void>();
@@ -1585,6 +1599,10 @@ const make = Effect.gen(function* () {
           );
         }),
       ),
+      Effect.succeed(false),
+    ).pipe(
+      Stream.provideService(FileSystem.FileSystem, fs),
+      Stream.provideService(Path.Path, pathService),
     );
 
   const startWatcher = Effect.gen(function* () {

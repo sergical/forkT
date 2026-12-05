@@ -1,6 +1,6 @@
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { Button } from "../../components/ui/Button";
-import { ThreadResumeContext } from "./resume-thread";
+import { ThreadResumeContext } from "./thread-resume-context";
 import { isRetryableForkStartFailure } from "@t3tools/shared/orchestrationV2ThreadError";
 import { ThreadSubagentGroup } from "./thread-subagent-group";
 import { ProposedPlanCard } from "./ProposedPlanCard";
@@ -85,7 +85,7 @@ import {
   formatItemFullDetail,
   type ThreadFeedActivity,
   workEntryRowLabel,
-} from "../../lib/threadActivity";
+} from "@t3tools/client-runtime/work-log/thread-feed";
 import {
   isJsonToolText,
   threadReadTarget,

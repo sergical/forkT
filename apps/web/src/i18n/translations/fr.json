@@ -16,13 +16,6 @@
   "ece7c59acc26a52f": "Résolution des deltas",
   "72ff7998c0bc5796": "Extraction des fichiers",
   "f999afca00c8768e": "Bloqué",
-  "c4e175123afc377d": [["organization"], " gère les mises à jour de ", ["appName"], "."],
-  "f65398aba87b5993": [
-    ["organization"],
-    " gère les mises à jour de ",
-    ["appName"],
-    ". Seules les versions stables peuvent être installées."
-  ],
   "78f24f0bffc911e5": [["organization"], " limite les fils au mode Supervisé."],
   "3d01047596ba4f86": [
     ["organization"],
@@ -63,11 +56,6 @@
   "173fdc5b4643db9d": "Non installé sur cette machine.",
   "844111bf06abda7b": "Nécessite l’accès au Trousseau pour lire ses cookies.",
   "5200d1e06ba2b6af": "Aucune clé de chiffrement dans votre Trousseau. Connectez-vous une fois à ce navigateur, puis réessayez.",
-  "317250da22a2bc02": [
-    "Accordez à ",
-    ["appName"],
-    " l’accès complet au disque dans Réglages Système → Confidentialité et sécurité, puis réessayez."
-  ],
   "0014fd338f658c7e": "Quittez d’abord le navigateur pour que sa base de cookies puisse être lue.",
   "a9c9b92f663fa340": "L’import depuis ce navigateur n’est pas possible sur cette plateforme.",
   "d8429a8868b599d8": "Impossible d’accéder au trousseau du système. Vérifiez que le trousseau de votre bureau est lancé et déverrouillé, puis réessayez.",
@@ -314,6 +302,9 @@
   "ecc6d3027eee509d": "Normal",
   "4d4fa2e9cff279f9": [["label"], " activé"],
   "c3ebf54d06929c29": [["label"], " désactivé"],
+  "b6bcd5a674924f68": "Pull requests",
+  "b1b6544a2908aef6": "Tickets",
+  "883cb1fd1467ce6f": "Utilisation",
   "a4656c0da1840e7b": [
     ["names"],
     " nécessite ",
@@ -427,6 +418,16 @@
   "3b19d691f2c79ea8": [["names"], " a réagi avec l’emoji fusée"],
   "b54f5b24c2e54e66": [["names"], " a réagi avec l’emoji yeux"],
   "282ea8ade30077e7": "Vous",
+  "f9365a94ba556723": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["label"], ", ", ["count"], " couche de pile jusqu’à #", ["number"]],
+        "other": [["label"], ", ", ["count"], " couches de pile jusqu’à #", ["number"]]
+      }
+    ]
+  ],
   "fdd298e5952bda51": "Répondez à la question pour modifier les messages en file d’attente",
   "84207cfdd492fd97": "Contexte, sans code",
   "79ffc779b271fe0b": [
@@ -469,6 +470,19 @@
   "a5d0450a81e31cfa": "Collez le secret",
   "5b9acf8a434c232e": "Enregistré de façon sécurisée et gardé privé",
   "383ec0d25615ca90": ["Utilisez une référence 1Password comme ", ["example"], "."],
+  "6e0ac92f285866e9": ["Indisponible sur ce serveur : ", ["hint"]],
+  "a033a865a7861bfe": ["Authentifié en tant que ", ["account"], " · ", ["detail"]],
+  "c0012a8eed24d513": ["Authentifié en tant que ", ["account"]],
+  "2dd1b3ac133792fd": ["Authentifié · ", ["detail"]],
+  "ba513bd51a61d626": "Authentifié",
+  "c00323370f90cbca": ["Disponible. ", ["hint"]],
+  "42ea98e35c9634c1": ["Tous les hôtes ", ["provider"], " sont désactivés."],
+  "b614bcadc63db44f": [
+    "Non authentifié sur ce serveur. Connectez-vous avec l’outil ",
+    ["tool"],
+    " sur l’hôte du serveur ou enregistrez un jeton ici."
+  ],
+  "98ab3de98919a4ea": ["Impossible de vérifier ", ["provider"], ". ", ["detail"]],
   "449bdf8b5897d197": [
     [
       "count",
@@ -809,8 +823,6 @@
       }
     ]
   ],
-  "2e4caa56c4efefc2": "Destinataires de la réponse mis à jour",
-  "d90fc231c96726ec": "Tentative de mise à jour des destinataires de la réponse",
   "62d95a59cfbd7766": [
     [
       "count",
@@ -2576,6 +2588,14 @@
   "bbb06b41a032f146": "Sous-agents en cours",
   "62d0b7045746d0a3": "Heure et statut",
   "064952735a6b1186": "Espace",
+  "671bbeb40c37e051": "Ajouter des workflows dynamiques à l’app mobile",
+  "2e109cbe2e177777": "Petite question sur la barre latérale",
+  "a8c4fb20a2f35c12": "Corriger la vérification de déploiement instable",
+  "d55514f06c3526dd": "Renommer les sections des réglages",
+  "5a71c832489d5820": "Accélérer le cache de build",
+  "b069ded57ef01684": "Relire les textes d'accueil",
+  "01f591cca48d38b4": "Passer l'éditeur à la nouvelle API",
+  "10205cfa484b5416": "Comprendre pourquoi la barre latérale saute quand on redimensionne la fenêtre en vue partagée",
   "df4fdf30955a7955": "Compactage avant l’expiration du cache…",
   "01072a167f10eb08": "Compactage…",
   "cd7b04b6cf312a8e": "Compacté automatiquement avant l’expiration du cache",
@@ -2662,17 +2682,6 @@
     ["host"],
     ", vérifiez Paramètres > Partage et accès ou exécutez `t3 connect status`."
   ],
-  "1ffc40ba38d466a4": [
-    "Connectez cet appareil à Internet. ",
-    ["appName"],
-    " se reconnecte tout seul."
-  ],
-  "bdb33b2e371d903b": ["Patientez un instant. ", ["appName"], " réessaie tout seul."],
-  "752d33976f33c655": [
-    "Si l’attente se prolonge, rechargez ou redémarrez ",
-    ["appName"],
-    " sur cet appareil."
-  ],
   "d8acbd125d2486c5": [
     "Sur un appareil déjà connecté à ",
     ["host"],
@@ -2704,8 +2713,6 @@
     ["host"],
     ", ouvrez Paramètres > Partage et accès et activez T3 Connect."
   ],
-  "5910674e133ea574": ["Patientez une minute. ", ["appName"], " réessaie tout seul."],
-  "1c12d774a627d1bb": ["Patientez quelques minutes. ", ["appName"], " réessaie tout seul."],
   "e3f82d69d5f4af68": "Si l’échec persiste, copiez les diagnostics et signalez-le.",
   "22c061bbf746d551": ["Vérifiez que ", ["host"], " est allumé et que T3 Code y est lancé."],
   "39eb7a38b5f05efa": [
@@ -2715,7 +2722,6 @@
   ],
   "3819e28f9f4791d8": ["Ouvrez ou redémarrez T3 Code sur ", ["host"], "."],
   "9bf7e48e6694d2cf": ["Vérifiez que ", ["host"], " est allumé et en ligne."],
-  "47b53143b2afabae": ["Redémarrez ", ["appName"], " sur cet appareil."],
   "a06bdd94d9a766d7": [
     "Si l’échec persiste, retirez ",
     ["host"],
@@ -3101,29 +3107,6 @@
   "4e2c7d3a46bfc1a4": "Impossible d’autoriser la requête vers l’environnement.",
   "a38602a0ece3f34d": "L’environnement a rejeté l’autorisation de session renouvelée.",
   "83297c79d5753217": "Cet environnement n’est pas connecté.",
-  "4b809238e23ca1f6": "Préférence",
-  "e6a26e148e451b3e": "Décision",
-  "c76878d80e0b0727": "Leçon",
-  "8ab5eb6aa1f4a1cf": "Fait",
-  "a88a5f313dac798f": "Enregistré",
-  "525ffa3dc9a2d575": "Conservé en l’état",
-  "a7bdf7d90f66961f": "Ce souvenir a changé depuis l’examen. Cette suggestion ne peut plus être enregistrée.",
-  "731684d3e22c3d5f": "Lire le précédent bilan Dream",
-  "4074548675e00f0c": "Bilan Dream incomplet",
-  "c35aea94109ee62b": "Examen terminé. Aucun changement recommandé.",
-  "383c917c7022ca04": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Examiner ", ["count"], " suggestion"],
-        "other": ["Examiner ", ["count"], " suggestions"]
-      }
-    ]
-  ],
-  "11dbf564c8ab3367": "Dream examine ce projet.",
-  "aa93016d09c53556": "Ce précédent bilan Dream figure dans la conversation. Aucune décision n’y a été enregistrée.",
-  "5d2c45aa02375ebf": "Dream s’est arrêté avant la fin du bilan. Consultez la conversation pour plus de détails.",
   "e97081b544864b59": "Commiter",
   "e7b903477a595cf7": "Pousser",
   "f6a09d428343a9b9": ["Voir ", ["shortLabel"]],
@@ -3372,24 +3355,9 @@
   "94e485621988ab44": ["Chemin : ", ["path"]],
   "ff56417bdb195448": ["Environnement : ", ["environment"]],
   "d4c2ae84e841347e": ["Cela retire ", ["count"], " entrées de projet regroupées."],
-  "5b799af351393238": [
-    "Ces fils et tous les fils archivés sont supprimés de ",
-    ["appName"],
-    ". Les sessions du fournisseur sont conservées."
-  ],
-  "59e87f1ad2edfbef": [
-    "Tous les fils archivés sont supprimés de ",
-    ["appName"],
-    ". Les sessions du fournisseur sont conservées."
-  ],
   "bebcd316dae945d9": "Cela retire uniquement les entrées de projet, pas les fichiers sur le disque.",
   "35dbd4fa0d95b57e": "Les autres entrées de ce projet regroupé ne sont pas affectées.",
   "0e54bead1984a4c7": "Cette action est irréversible.",
-  "70a7eb843f8bb311": [
-    "Cette session d’environnement n’est plus valide (invalid_credential). Actualisez la page ou quittez et rouvrez ",
-    ["appName"],
-    "."
-  ],
   "f35ed412353e4761": "L’environnement n’a pas répondu à la requête de PR.",
   "fbd8f6c6e68baa18": "L’environnement a été supprimé.",
   "d08ccb18ce9f350f": "La connexion HTTP de l’environnement n’est pas prête.",
@@ -3609,6 +3577,18 @@
   "b194c0c461e28712": ["Commentaires envoyés à OpenAI.\n\nID du fil : `", ["feedbackId"], "`"],
   "a1dbcb6bfbe48af8": ["Impossible d’envoyer les commentaires à OpenAI.\n\n", ["errorMessage"]],
   "4f6f8b15315d1da7": "Une erreur s’est produite.",
+  "7c3356f5c9b20257": "<1 min",
+  "be0b1613de92e6ea": [["count"], " min"],
+  "2623428ac6566efa": [["count"], " h"],
+  "0494da6b334ce1dc": [["count"], " j"],
+  "99176868269d7231": "Plus",
+  "d45dc451f6f567a2": "Organiser",
+  "768276567a03861e": "Clore",
+  "9d8419ae066f8832": "Réordonner",
+  "a0e3354bdf2fe7d5": "Épingler",
+  "08a29ac62ed7b44d": "Désépingler",
+  "912fa18b4e5bb780": "Rouvrir",
+  "1fd83569bffef27c": "Annuler le report",
   "0311ad49db915a1c": "Dépôts",
   "ffb70d35dc17a8fa": "Choisir les dépôts",
   "3b547051bce84063": "Aucun dépôt",
@@ -3629,12 +3609,6 @@
   "86fd5e56fce46f08": "Hook configuré",
   "983f531acc51c3c2": "Pourquoi cette question ?",
   "2f74dfe54d8347e3": "L’accès complet ignore les approbations, mais une règle « ask » dans les paramètres de l’agent correspond à cette action ; il demande donc quand même. Supprimez ou restreignez cette règle pour ne plus voir ces demandes.",
-  "5327d411ecb2622c": [
-    "L’accès complet ignore les approbations, mais l’agent s’arrête quand même pour quelques contrôles de sécurité qui lui sont propres et qu’aucun paramètre ne peut ignorer, comme une suppression dont il ne peut pas vérifier le chemin. ",
-    ["appName"],
-    " ne peut pas les désactiver ; vérifiez donc la demande et approuvez-la si elle correspond à ce que vous attendez."
-  ],
-  "c3ccc1115a8f3183": ["Votre réponse sera transmise à ", ["count"], " agents."],
   "1c7d050a23500052": [
     [
       "count",
@@ -3822,6 +3796,34 @@
   "db435cff553147fd": "Exécution de l’action de gestion de versions",
   "958ec4f90d68fdc9": "Échec de l’action de gestion de versions.",
   "826ca2fdfddfd546": ["Exécution de ", ["hook"], "..."],
+  "710b4429b8e77959": "Vous êtes hors ligne",
+  "73ae933280f91012": "Synchronisation des fils...",
+  "4b1d10bc052bf149": "Chargement des fils...",
+  "b657e8b493467eb8": ["Reconnexion à ", ["environment"]],
+  "d4efac8239be04b7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Reconnexion de ", ["count"], " environnement"],
+        "other": ["Reconnexion de ", ["count"], " environnements"]
+      }
+    ]
+  ],
+  "db330a304b3c7a17": "Non connecté",
+  "5bd53cc3c8ecec50": "Chargement des environnements",
+  "06a6837ef2355d03": "Vérification des environnements enregistrés sur cet appareil.",
+  "476fd625ccf17b09": "Aucun environnement connecté",
+  "e5739bec88e46560": "Ajoutez un environnement pour charger des projets et démarrer des sessions de code.",
+  "b0a2aea74890dbd9": "Environnement indisponible",
+  "a1b1ad7638c27b05": "L’environnement enregistré est hors ligne. Vérifiez l’URL ou démarrez l’environnement, puis réessayez.",
+  "4232ec1946495fe2": "Chargement des fils",
+  "45309e4e87cd56db": "Connexion à l’environnement",
+  "552e6bb504844616": "Chargement des projets et des fils depuis l’environnement enregistré.",
+  "78ae0b1006dcefe8": "Aucun projet trouvé",
+  "f5fc4bc69775b43d": "L’environnement connecté n’a signalé aucun projet.",
+  "2451a27fb2dd15e8": "Aucun fil pour l’instant",
+  "7c2012f984145017": "Créez une tâche pour démarrer un nouvel environnement de code dans l’un de vos projets connectés.",
   "693b52d94887fcc3": "L’accès au micro est nécessaire pour la saisie vocale. Autorisez-le dans les paramètres de votre navigateur ou de votre système, puis réessayez.",
   "32797e6594b78e39": "La transcription vocale n’est pas encore terminée. Réessayez dans un instant.",
   "e0296e22375fb2af": "La transcription vocale n’est pas disponible pour cette langue.",
@@ -5503,6 +5505,60 @@
       }
     ]
   ],
+  "946012c2d263ccd3": "Réflexion",
+  "e9425ec49c42b470": "Réflexion",
+  "547f96861c267f10": "Fichier lu",
+  "7e2c9d593ebbeb07": [["path"], " et ", ["count"], " de plus"],
+  "571efb12978c1c17": ["Contexte compacté après ", ["age"], " d’inactivité"],
+  "c2c58c0234355f79": "Sous-agent",
+  "812f4df4864ba0f4": "Commande",
+  "2f7cc468e7ae06d8": [["fileName"], " modifié"],
+  "d4471bc42477dbff": "Recherche web effectuée",
+  "9e804a6f336ca577": "Approbation demandée",
+  "07f0df035a3cea89": "Réponse demandée",
+  "8ddb4a77c3d05bb4": "Point de contrôle enregistré",
+  "e2927f34730718d0": "Interruption demandée",
+  "bd4f319919f61b8c": "Exécution interrompue",
+  "499d4cb718be8538": "Limite d’utilisation atteinte",
+  "257edec5a125ff6e": "Erreur du fournisseur",
+  "dd4c9171aa1932db": "Contexte transféré",
+  "93518930036bf744": "Fil dupliqué",
+  "680804065f42e3a9": "Fil créé",
+  "40a7e6fe2f6fce24": "Retour pour l'équipe T3",
+  "fd895c390f33d87d": "Déplacer ce fil",
+  "804788512db53b4b": ["Associer ", ["target"]],
+  "3731506899160dae": "Appel d’outil",
+  "16f96e4020f1904a": "Plan proposé",
+  "91fd96002f12aebc": "Plan mis à jour",
+  "dcd6d2153897f9d9": "Message de l’utilisateur",
+  "f43267cdde770d6a": "Message de l’assistant",
+  "9e04b82c3fc2dbe5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fichier modifié"],
+        "other": [["count"], " fichiers modifiés"]
+      }
+    ]
+  ],
+  "1b8bff3c6b607a41": [["completed"], "/", ["total"], " terminées"],
+  "765df8cc0e8f9ddd": "Modification de fichier",
+  "91c3bfc16eff1f65": "Recherche de fichiers",
+  "eb3d2650a8b6632a": "Recherche web",
+  "1f04bb13e0cc55da": "Outil",
+  "58f82f7100dc158f": ["Vous avez arrêté après ", ["duration"]],
+  "78c7ab410041fdc3": "Vous avez arrêté cette réponse",
+  "5adf4a9b90f2f182": ["A travaillé pendant ", ["duration"]],
+  "29b81a372276b911": "A travaillé",
+  "dcfb78b72269e855": ["A continué pendant ", ["duration"]],
+  "01d648b9b0fedad7": "A continué",
+  "5ede12d8455e7071": "Travail antérieur",
+  "01a5a4203bb508e0": ["Exécution de ", ["program"]],
+  "d0afd5296ea5b685": ["Échec de ", ["program"]],
+  "fa8fc2599c4baea4": [["program"], " refusé"],
+  "9381c8db61c7b0d4": [["program"], " arrêté"],
+  "2916e741be39d31d": [["program"], " exécuté"],
   "49b406b255637447": "Aperçu limité aux fichiers de moins de 50 Mo.",
   "ad271893f311ae30": "Cette archive contient plus de 2 048 entrées.",
   "81cddad25a0e45f4": "Un chemin de l’archive est trop long pour l’aperçu.",
@@ -5573,21 +5629,7 @@
   "b6696b946a92478c": [["name"], " (configuration, à la clôture)"],
   "28876a1af0f91aaf": [["name"], " (configuration)"],
   "88cabe9d3d76aa3c": [["name"], " (à la clôture)"],
-  "458906581ccbbfda": [
-    "Ce prompt dépasse ",
-    ["maxLength"],
-    " caractères, ",
-    ["appName"],
-    " ne l’a donc pas ouvert."
-  ],
-  "7f49cb60766a0cfc": [
-    "Ce prompt ne contenait que des caractères masqués, il est peut-être malveillant. ",
-    ["appName"],
-    " ne l’a pas ouvert."
-  ],
-  "9c2ec6522ec0bc4d": ["Ce lien désigne une pull request que ", ["appName"], " ne peut pas lire."],
   "7e2a2a42f64ae9aa": "Ce lien ne contient aucun prompt.",
-  "311d5e4c6390ec10": ["Ce lien désigne un dépôt que ", ["appName"], " ne peut pas lire."],
   "f6dd82054d2c8b75": [
     "Une fois l’enregistrement arrêté, ",
     ["environment"],
@@ -5740,7 +5782,6 @@
   "2decd7b55c7e3ff2": ["Recherche de ", ["query"]],
   "e5019e8ccbb2fe6d": ["Recherche dans ", ["target"]],
   "68a6002c522ab033": ["Lecture d’un fichier +", ["count"], " autres"],
-  "547f96861c267f10": "Fichier lu",
   "27b24e3e8eaada60": ["Lecture de ", ["path"], " +", ["count"], " autres"],
   "1eda8f0046341481": ["Lecture de ", ["path"]],
   "730cbd27813906fc": [
@@ -5955,8 +5996,6 @@
   "6e4e458bf87aab2f": "Revenez chez le fournisseur et réessayez.",
   "6201064c845571c1": "Reconnectez-vous à l’environnement et réessayez.",
   "973ddef4f49f2163": "Appareil",
-  "499d4cb718be8538": "Limite d’utilisation atteinte",
-  "257edec5a125ff6e": "Erreur du fournisseur",
   "8d7d4c2cb1e435e6": ["Nouvelle tentative auprès du fournisseur (", ["progress"], ")"],
   "bbcaa620cee86923": [
     [
@@ -5994,19 +6033,14 @@
   "47f95f4de9ad6ad4": "Fil créé",
   "087a8b438583ce99": "Réflexion",
   "506b8c7398c3eba8": "Commande",
-  "2f7cc468e7ae06d8": [["fileName"], " modifié"],
   "3e46100a6e6ab6cf": "Modification de fichier",
   "6e56a289346003a5": "Recherche de fichiers",
-  "d4471bc42477dbff": "Recherche web effectuée",
   "c88c197f21703ff3": "Recherche web",
-  "8ddb4a77c3d05bb4": "Point de contrôle enregistré",
   "35856b73c20c09cc": "Appel d’outil",
   "2f0365a92862cf13": "Outil",
   "9d13b8d79d337e93": ["Tâches ", ["done"], "/", ["total"], " · ", ["current"]],
   "3eea9d71e49b0c3f": ["Tâches ", ["done"], "/", ["total"]],
-  "9e804a6f336ca577": "Approbation demandée",
   "2f4fd2c1c3dd6a80": "Questions répondues",
-  "07f0df035a3cea89": "Réponse demandée",
   "e3da1d6d6694b748": "Regrouper par dépôt",
   "36831bc0db6942ef": "Regrouper par chemin du dépôt",
   "8d8e2265dc1a2795": "Garder séparés",
@@ -6154,13 +6188,6 @@
   "71ef516a6e88d519": "Impossible de charger la clé de preuve DPoP.",
   "3f9563182b529c14": "Impossible de signer la preuve DPoP.",
   "ff1dd4ea3170126c": "Impossible de vérifier la disponibilité du client relais.",
-  "e8bb2a57e3bddd5f": [
-    "forkT ne peut pas installer automatiquement le client relais sur ",
-    ["platform"],
-    "-",
-    ["arch"],
-    "."
-  ],
   "d65253205c9f4a93": "Impossible de confirmer l’installation du client relais.",
   "4a5bb477d80642f2": "L’installation du client relais a été annulée.",
   "a5f4d16e788288fe": "Impossible d’installer le client relais.",
@@ -6533,7 +6560,6 @@
   "65c0e1f3e7dcdb5e": ["Cloner ", ["source"], " ", ["hint"]],
   "7de91e99c8908488": "Ouvrez Paramètres -> Gestion de versions et tickets pour configurer ce fournisseur.",
   "98192642bb3e48bc": "Sources",
-  "b0a2aea74890dbd9": "Environnement indisponible",
   "caa7eab3d2b45bf3": [["environment"], " n’est pas connecté."],
   "8f9283941fb0dbdb": "L’environnement sélectionné n’est pas connecté.",
   "5fc39e81d8249875": "Environnements",
@@ -6543,7 +6569,6 @@
   "7ad1ff3a368cfe88": "Nouveau fil dans...",
   "571ffaa4bc0b1432": "Nouveau fil sans projet",
   "9a9813c9ac981d18": "Trier un ticket",
-  "15b7bde313357221": "Un agent examine un problème du projet d’origine T3 Code et vous aide à le signaler.",
   "f6386ab1adfc0f0a": "Rechercher dans le fil actuel",
   "0a11016604287688": "Rechercher dans la page du navigateur",
   "1e4799a24780496c": "Copier le lien du prompt",
@@ -6561,9 +6586,7 @@
   "5e80a98bcdfca4b7": "Ouvrir un dossier WSL",
   "62b66356b58cb841": "Ouvrir les pull requests",
   "6e63446be265174c": "Ouvrir les tickets",
-  "60679b26eeb62bcb": "Utiliser forkT dans une autre app (MCP)",
   "c4a57796810f295b": "Ouvrir les workflows",
-  "e337050f764eaf8a": "Souvenirs",
   "cb786d50180baabf": "Ouvrir l’utilisation",
   "43bf8f748f083289": "Activer la zone de travail suivante",
   "b67bb846c01caafa": "Activer la zone de travail précédente",
@@ -6756,7 +6779,6 @@
   "dd2bf8db8f44ab76": "Locales",
   "bdad1a43dd00bd8f": "Modifications",
   "47e42af053fd291e": ["Tour ", ["count"]],
-  "3731506899160dae": "Appel d’outil",
   "08ee131f304c3cfa": "Commit",
   "7a5d1c9379d91c1d": "Dernier tour",
   "44ef16f15cee8fc2": "Dossier du projet",
@@ -7199,9 +7221,7 @@
   "809d74fd98dd8b0f": "Basculer sur une branche de fonctionnalité et continuer",
   "cfb1a85746fe42a4": "Ajout de l’étoile…",
   "567b7f461cf778d0": "Merci pour l’étoile !",
-  "f8a375ff1394f1db": "Ça aide vraiment forkT à grandir.",
   "3c5be802ccc64b05": "Ouvrir GitHub",
-  "a7fc6c6e6881b696": "Vous aimez forkT ?",
   "99020a2649fd8ba8": "Donnez-nous une étoile sur GitHub pour nous le faire savoir !",
   "0bd1b8f50cb4b363": "Mettre une étoile sur GitHub",
   "a9c009ddc444e832": "Ignorer",
@@ -7209,11 +7229,12 @@
   "ae659281075cedc6": "Aucun ordinateur connecté",
   "3ad17519c118edf8": "Rallumez-le ou connectez un autre ordinateur.",
   "1fa714c0c7855545": "Vos agents tournent sur votre ordinateur.",
-  "aed63de6a491bb67": "Vos agents tournent sur votre ordinateur. Lancez d’abord forkT dessus.",
   "0e2f68b7c6915c72": "Ouvrir Environnements",
+  "6b4bbecf3df324fa": "Réessayer la connexion",
+  "83be7aade7ff6360": "Connecté",
+  "ec21b232e0eacd4a": "Se connecter",
   "c65de112b48a66ed": "Ajouter un lien d’appairage",
   "bc8ab792af1d656f": "Exécutez sur votre ordinateur :",
-  "b6bb4b6d41e11845": "À propos de forkT sur GitHub",
   "ba27e7c4e7a7e907": "Impossible d’ouvrir le fichier des raccourcis clavier",
   "36c667ef3056f8c7": "Erreur inconnue à l’ouverture du fichier.",
   "72a2da9567734e5e": [
@@ -7536,7 +7557,6 @@
   "d71dae2d1974f886": ["Appuyez à nouveau sur ", ["shortcut"], " pour quitter"],
   "95edd468c7119d8f": "Impossible de rouvrir la vue",
   "158a785cabe10dda": "Panneau de l’espace de travail",
-  "5aea23e7419adcdb": "Les aperçus du navigateur ne sont disponibles que dans l’app desktop forkT.",
   "0391227db64b87f9": "Les terminaux ne sont disponibles que depuis un fil de projet.",
   "102c7f0fb471514a": "Les fichiers ne sont disponibles que lorsqu’un projet est ouvert.",
   "f50dec606ae09c8d": "Le diff n’est disponible que pour les fils de serveur dans des dépôts Git.",
@@ -7744,7 +7764,6 @@
   "d83ad0e030e11756": "Projet créé",
   "34a59f5a86403a52": "Impossible de transformer le fil en projet",
   "47ceb9578c6420dc": "Échec de la mise à jour de la clôture automatique",
-  "2434d5d4afd2ae04": "Impossible de modifier le partage avec Sentry",
   "d496164500ab1b6d": "Chemin indisponible",
   "aed3c03f29d8a756": "Ce fil n’a pas de chemin d’espace de travail à copier.",
   "4bc62b1c19ddcfc8": ["Archiver le fil « ", ["title"], " » ?"],
@@ -7764,8 +7783,6 @@
   "90ed733a01d81862": ["Aucun fil actif dans ", ["project"]],
   "88ebc386a522f422": "Pas encore de fil dans ces projets",
   "cbe7b2d6bc34a814": ["Pas encore de fil dans ", ["project"]],
-  "15713351a8c25743": "Masquer les fils",
-  "e0843c4aaaf429aa": "Afficher les fils",
   "9d9449dceadb1b2c": [
     [
       "count",
@@ -7777,14 +7794,13 @@
     ]
   ],
   "a23adc330fb9a3a3": "Afficher moins",
-  "3fa8f2db539948b2": "Chargement",
-  "b655b62eded46c1a": "Impossible de charger les fils plus anciens. Réessayer",
-  "92f67a0fb7be7d44": "Afficher les fils plus anciens",
   "1c8202dc72ed807c": "Épinglés",
   "3b9253caa570fffe": "Actifs",
   "abfca5724188e907": "En cours",
   "738ac7479292dfc6": "Reportés",
   "663f4b255cfd45d7": "Clos",
+  "3fa8f2db539948b2": "Chargement",
+  "b655b62eded46c1a": "Impossible de charger les fils plus anciens. Réessayer",
   "08ff4b5e32bc46b8": "Aucun projet correspondant.",
   "6392f9e0f61ae70c": "Pas encore de projet",
   "19df05d390e2c3ae": "Afficher tous les projets",
@@ -8342,9 +8358,6 @@
   "d8b012879dd4aea8": ["Image jointe, ", ["name"], ", ", ["size"]],
   "c8cd74c7315ff2e9": ["Contexte indisponible, ", ["label"]],
   "37f1cbba3275d771": "Cette installation utilise la bonne architecture.",
-  "2cf285866bc481ba": "Ce Mac est équipé d’Apple Silicon, mais forkT exécute encore la version Intel sous Rosetta. Téléchargez la mise à jour disponible pour passer à la version native Apple Silicon.",
-  "5264f18f0b54ad7e": "Ce Mac est équipé d’Apple Silicon, mais forkT exécute encore la version Intel sous Rosetta. Redémarrez pour installer la version Apple Silicon téléchargée.",
-  "6937c8f89f9f2f09": "Ce Mac est équipé d’Apple Silicon, mais forkT exécute encore la version Intel sous Rosetta. La prochaine mise à jour de l’app la remplacera par la version native Apple Silicon.",
   "58403ab5a809153d": [
     "La mise à jour ",
     ["version"],
@@ -8373,12 +8386,6 @@
   "da7dbb06eb0521bc": "À jour",
   "1d45e88138b4a837": "Mise à jour prête à être téléchargée",
   "f44a122983fb1952": "Mise à jour prête à être installée",
-  "a6b8badf8f96d173": [
-    "Installer la mise à jour ",
-    ["version"],
-    " et redémarrer forkT ?\n\nToutes les tâches en cours seront interrompues. Assurez-vous d’être prêt avant de continuer."
-  ],
-  "2234815665c412f2": "Installer la mise à jour et redémarrer forkT ?\n\nToutes les tâches en cours seront interrompues. Assurez-vous d’être prêt avant de continuer.",
   "592fa6b64e637926": "Les mises à jour automatiques ne sont pas disponibles dans cette version.",
   "21f3082feec7a4a3": "Mises à jour indisponibles",
   "785d723afe13e35d": "Rechercher des mises à jour",
@@ -8459,7 +8466,6 @@
   "3c857a9759c68dc6": "Régénération…",
   "a63790d180d14271": "Régénérer le titre",
   "9d28d58651b90271": "Marquer comme non lu",
-  "c0dc1ed2719f1119": "Envoyer les nouveaux messages et réponses à Sentry",
   "37217296b2d03faf": "Déplacer vers un projet…",
   "73b1134b02efda15": "Continuer sur une autre machine…",
   "c3f232dde5df8094": "Afficher tous les projets",
@@ -8689,7 +8695,6 @@
     ["error"],
     " Il apparaîtra dans la barre latérale une fois ce client synchronisé."
   ],
-  "b8d626baf20df4f3": "forkT n’a pas pu ajouter le projet.",
   "fb68ae7ea4686b5e": "Connectez l’environnement sélectionné et réessayez.",
   "12c17fc60b42a941": ["Connectez ", ["environment"], " et réessayez."],
   "03a98c96b3759e56": [["title"], " sur l’environnement actuel"],
@@ -8732,7 +8737,6 @@
     ["command"],
     " dans un terminal sur cette machine."
   ],
-  "03a15d927991a22c": "forkT n’a pas pu ouvrir de nouveau fil.",
   "6e01e12de3f3f856": "Cette machine ne peut pas démarrer de fils sans projet.",
   "2154e532c4f5d9e7": "Lancement du tri…",
   "73a5d7d37a9886ae": "Actions sur le fil indisponibles",
@@ -8787,7 +8791,6 @@
   "a00152beb1dfb9b0": "Type d’image non pris en charge",
   "945fc37af717d8d2": "Le fichier d’origine n’est plus disponible",
   "9b2c37550a7641c3": "L’envoi n’a pas pu démarrer",
-  "db330a304b3c7a17": "Non connecté",
   "387850e113c7c8fc": [["reason"]],
   "aa7388bbde62cd14": "La pièce jointe envoyée n’a pas pu être vérifiée. Joignez à nouveau le fichier.",
   "62fa1bcd43970758": "La pièce jointe envoyée a expiré. Retirez-la et joignez-la à nouveau.",
@@ -8935,8 +8938,6 @@
   "a76e3ae104cb075e": "Revenir à l’accueil",
   "32f0bf2767460473": "Recharger l’app",
   "e1ee7933d7e81c9e": "Rapport d’erreur",
-  "d7fd5405856262ab": "Boîte de réception",
-  "f2a954acf9396664": "Tout est à jour.",
   "b3036052b23a9f21": "Impossible d’ouvrir le lien",
   "967eb96bfc72256f": ["Reconnectez ", ["label"], " pour configurer ses fournisseurs."],
   "e005ab50ede7a5e6": "Connectez un environnement pour configurer ses fournisseurs.",
@@ -8963,7 +8964,6 @@
     " pour modifier ses paramètres."
   ],
   "886648d451e3a22e": "L’aperçu est réservé à l’app desktop",
-  "b119d1396e6c9938": "Ouvrez forkT dans l’app desktop pour utiliser l’aperçu intégré.",
   "ea57f4b5a0a6b25f": [
     [
       "mode",
@@ -9048,8 +9048,6 @@
   "c676da8becd21c5a": "Un instant, le temps de charger votre compte.",
   "d6c43dfe20214413": "Connectez-vous pour approuver",
   "28febb238a1a8954": "Connectez-vous à T3 Connect avec le compte auquel cet environnement est associé.",
-  "6b4bbecf3df324fa": "Réessayer la connexion",
-  "ec21b232e0eacd4a": "Se connecter",
   "f1002e7e5d33605c": "Utiliser plutôt un code de connexion",
   "5913b58cf86d9b58": "Utiliser un autre compte",
   "cbb0ab0547a749c5": "Lecture seule",
@@ -9136,16 +9134,6 @@
   ],
   "c54cc9c75db9dc58": "N’approuvez qu’une connexion que vous venez de lancer.",
   "e9f4b93c4ec30453": "Code de connexion",
-  "ede898b4799bf860": [
-    "Obtenez-en un via Utiliser forkT dans une autre app (MCP), Paramètres → Partage et accès, ou",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": "t3 auth pairing create"
-    },
-    " sur cette machine."
-  ],
   "49e3cf16b3ac3e5f": "Accès",
   "9699d255b374e215": "Ce qu’il peut faire",
   "86f5769278f5fa4d": "Au-delà de la lecture seule, il peut démarrer, arrêter des fils et leur envoyer des messages, et aucun ne peut s’exécuter avec plus que le mode que vous choisissez.",
@@ -9247,6 +9235,7 @@
   "2188eee8f81b0f51": "Ouvrir le sous-agent",
   "b90e87f4b7125237": "Détails",
   "16dc67f5429d8bae": "Travail en arrière-plan",
+  "cd4d7b3556bc9fdf": "L’image collée n’a pas fini d’être copiée. Collez-la à nouveau dans un instant.",
   "3a630343c380cc91": "La sortie du terminal ne peut pas être ajoutée à la réponse à une question.",
   "f18898795b277134": "Répondez à la question ou ignorez-la d’abord, puis ajoutez-la à la discussion.",
   "8178a60ae9696668": "Mettez à jour ce serveur pour envoyer des fichiers avec les réponses aux questions",
@@ -9416,7 +9405,6 @@
   "62e73a0258ffec13": "Rechercher un langage",
   "71d8b593668d2106": "Aucun langage correspondant.",
   "f7801b67d901b54d": "Fichiers et dossiers",
-  "b6bcd5a674924f68": "Pull requests",
   "a1959ad320a84f28": "Commandes",
   "3625049ca3119da9": "Skills",
   "8f8e68974908693e": "App",
@@ -9474,11 +9462,9 @@
   "bf587ec07350b1ba": "Toujours autoriser pour cette session",
   "a33947f17a81a235": "Approuver",
   "a8175464e9a87042": "Plus d’options d’approbation",
-  "7bae8ad099c8ab34": "Plus",
   "6c11f1262e9345cf": "Afficher la question et ses options",
   "8d81f55316b149aa": "Masquer la question et ses options",
   "2b5e43938bc6c7cf": "Ignorer la question sans répondre",
-  "b04636a77e7686a9": "Recommandé",
   "22fd06b218d9da8a": "Envoi...",
   "90fb00d7799dd2a1": "Envoyer",
   "41f80cd5e5ee9ff2": "Suivante",
@@ -9657,7 +9643,6 @@
   "2b36dc7c5be8ad4e": "Média suivant",
   "49e543f73bb88d18": "Reconnectez-vous à cet environnement et ouvrez à nouveau le média.",
   "d6b607cda6d4b09c": "L’environnement a renvoyé une URL de média non valide.",
-  "40a7e6fe2f6fce24": "Retour pour l'équipe T3",
   "4e0710d19dfc2e7e": "Envoyer ce rapport à l'équipe T3 ?",
   "87d0ae0723ba75d1": "Voici tout ce qui quitte votre machine. Rien n'est envoyé tant que vous ne cliquez pas sur Envoyer.",
   "bf19826f81484328": "Inclure la conversation",
@@ -9703,7 +9688,6 @@
   "abd89e9eefedf11b": "Terminé",
   "18d166056c1ab6ff": "Arrêter le partage",
   "7a2d510eac9e4587": "Lien invité expiré",
-  "fd895c390f33d87d": "Déplacer ce fil",
   "a43197fc01c3931b": "Le fil n’a pas pu être déplacé.",
   "f8aff030f772cdeb": "Machine sur laquelle continuer",
   "95aa1ee493ef0d9d": "Interrogation des machines liées…",
@@ -9895,7 +9879,6 @@
   ],
   "03266c0790a8be16": ["Connecté à ", ["server"]],
   "247271111f0b1553": ["Se connecter à ", ["server"]],
-  "83be7aade7ff6360": "Connecté",
   "8aecbd38f1facf71": "Autorisez l’accès dans votre navigateur. Il ouvre ensuite une page qui peut ne pas se charger : copiez l’adresse de cette page et collez-la ici.",
   "2281dc87b05d4a4c": "Démarrage de la connexion…",
   "f91296e641fed934": "Ouvrir la page de connexion",
@@ -9914,8 +9897,6 @@
   ],
   "9bbecec926c3b695": "Réessayer",
   "de5331276861cb54": "Copier le message",
-  "e9425ec49c42b470": "Réflexion",
-  "eb3d2650a8b6632a": "Recherche web",
   "4e61e6a74e395adc": [
     [
       "count",
@@ -9926,19 +9907,6 @@
       }
     ]
   ],
-  "946012c2d263ccd3": "Réflexion",
-  "01a5a4203bb508e0": ["Exécution de ", ["program"]],
-  "d0afd5296ea5b685": ["Échec de ", ["program"]],
-  "fa8fc2599c4baea4": [["program"], " refusé"],
-  "9381c8db61c7b0d4": [["program"], " arrêté"],
-  "2916e741be39d31d": [["program"], " exécuté"],
-  "58f82f7100dc158f": ["Vous avez arrêté après ", ["duration"]],
-  "78c7ab410041fdc3": "Vous avez arrêté cette réponse",
-  "5adf4a9b90f2f182": ["A travaillé pendant ", ["duration"]],
-  "29b81a372276b911": "A travaillé",
-  "dcfb78b72269e855": ["A continué pendant ", ["duration"]],
-  "01d648b9b0fedad7": "A continué",
-  "571efb12978c1c17": ["Contexte compacté après ", ["age"], " d’inactivité"],
   "42b5d2e261922d73": "Tentative remplacée",
   "c2cd1abeed1da46d": "Compactage du contexte",
   "b155a9a21242207e": "Contexte de",
@@ -10030,7 +9998,6 @@
   "c4c0a9a5a182aa6b": [["label"], " : pas prêt."],
   "c77fb2068a5a56ec": "Fournisseurs",
   "3b205a1c17c06fbd": "Favoris",
-  "c2c58c0234355f79": "Sous-agent",
   "d567966a45ff32be": "Travail des sous-agents",
   "4740c38b2edd194d": "Lecture seule. Ces sous-agents ne peuvent pas recevoir de messages.",
   "5a0125dd9241cdec": "Chargement…",
@@ -10075,7 +10042,6 @@
   "b2087513c8c98673": "Impossible de copier le plan dans le presse-papiers.",
   "4ec45d8f95fdcfe2": "Impossible de copier le plan",
   "80a67966e7dfb289": "Une erreur s’est produite lors de la copie.",
-  "16f96e4020f1904a": "Plan proposé",
   "6daa4fed550a9d8e": "Le chemin de l’espace de travail est indisponible",
   "59b1319c8aabaa79": "Ce fil n’a pas de chemin d’espace de travail où enregistrer.",
   "6000c9d9d237a5f1": "Saisissez un chemin d’espace de travail",
@@ -10204,7 +10170,6 @@
   "0a390286be34ef82": "Enregistrement",
   "aa48b4d278b7fae5": "Modification dans la zone de saisie",
   "49414ffb9aed57ab": "Retirer de la file d’attente",
-  "7bcaf284c38257d5": "Envoyé par forkT",
   "ded43a280aed9f20": "Ouvrir le fil",
   "7635dd64bbbe10ec": "Ouvrir l’automatisation",
   "6f0e108a57a89d78": "Pull requests indisponibles",
@@ -10752,7 +10717,6 @@
   "f6958f38dc87c712": "Créer un fork depuis cette réponse",
   "72f8e14b1246d224": "Répondre à cette réponse",
   "b4d65967585aebbc": ["Aller au message : ", ["text"]],
-  "dcd6d2153897f9d9": "Message de l’utilisateur",
   "2e428efbedf8ca48": "Tour précédent",
   "97997b64983b4f64": "Tour suivant",
   "570979af44ad1b2d": "Message de l’utilisateur",
@@ -10761,7 +10725,6 @@
   "c9abb1f1d73b02f5": "Approbation de commande",
   "7b3d8a0f4282aa0f": "Commande",
   "477d148a74f0ac47": "Approbation de modification de fichier",
-  "765df8cc0e8f9ddd": "Modification de fichier",
   "869abeccaab20e89": "Approbation de lecture de fichier",
   "4c02201b4a55b4e9": "Fichier à lire",
   "aeb4576691e3b4e5": "Approbation d’autorisation d’app",
@@ -11000,7 +10963,6 @@
   "3bbfb30862ee6508": "Échec",
   "d4eb1f779523e500": "Arrêtée",
   "d7df88d3f5e7494c": "Mise à jour",
-  "bd4f319919f61b8c": "Exécution interrompue",
   "cceac3a5f47e5ff0": "Fork d’une conversation",
   "8a30892cbcdde512": "Fork de conversation",
   "d62145682f19ece0": "Ouvrir la conversation source",
@@ -11253,6 +11215,7 @@
   "0a58171324dc365f": "Impossible d’ouvrir l’aperçu",
   "d20f79d41609a48e": "Bloc de code de la discussion",
   "31b60d3150b19482": "Cette question n’accepte pas de pièces jointes.",
+  "ae7c801438d57a3c": ["« ", ["name"], " » n’a pas pu être lu comme une image."],
   "422734bb99eac85f": ["Vous pouvez joindre jusqu’à ", ["max"], " fichiers par message."],
   "e6fe89c225496515": [
     "'",
@@ -11267,7 +11230,6 @@
     ["shortcut"],
     " pour garder un long collage dans le texte."
   ],
-  "ae7c801438d57a3c": ["« ", ["name"], " » n’a pas pu être lu comme une image."],
   "019717b4c58809c6": [
     "« ",
     ["name"],
@@ -11649,6 +11611,7 @@
     },
     ", puis sélectionnez Actualiser."
   ],
+  "6fa695d3a822bb9e": "Se connecter à T3 Connect",
   "e6c774f715d65012": "Date d’association indisponible",
   "94faa9bf76c95da8": ["Associé le ", ["date"]],
   "d72c13c30407b66f": "Tunnel géré",
@@ -11709,6 +11672,14 @@
   "4875506ed308b0d1": "Connexion de votre terminal",
   "1bde34f41322fad2": "Redirection pour autoriser T3 Connect pour votre CLI…",
   "b46b0a7d4c171cdd": "Connectez-vous pour continuer à autoriser T3 Connect pour votre CLI.",
+  "550072068803281e": "Cet environnement est disponible pour vos autres appareils via T3 Connect.",
+  "383fb443fa6bb964": "Cet environnement publie l’activité des agents vers vos clients mobiles.",
+  "087be4f220cd9c0d": "Activation…",
+  "f2b1b2f5a90c10f5": "Rendez cet environnement disponible pour vos autres appareils via T3 Connect.",
+  "33a5b339776a29de": "Publier l’activité des agents",
+  "597e777d938cc3f1": "Exiger l’approbation des nouveaux appareils",
+  "24cb12984b89efcc": "Les appareils qui se connectent à votre compte T3 Connect attendent qu’un appareil déjà connecté ici les approuve.",
+  "fb4516dffeebe159": "Terminé",
   "1a8f76b3aee18b3c": "Vérification de l’installation actuelle",
   "eff1b91c43c2b398": "En attente de l’installateur",
   "5e9af86ca862bfd6": "Téléchargement du client relais",
@@ -11717,21 +11688,9 @@
   "cc1b93a186ef9ecd": "Validation de l’exécutable",
   "3d8d39f959fa89d0": "Activation de l’installation",
   "3b60fb128c3c1e17": "Installer le client relais ?",
-  "25ff62bcec60cdb5": "forkT prépare cet environnement pour un accès sécurisé via T3 Connect.",
-  "af431cd6ce17d354": "forkT a besoin du client relais pour rendre cet environnement disponible via T3 Connect.",
   "6ea64dac7a097177": [["step"], " sur ", ["total"]],
   "8ad71d41ce8a808e": "Progression de l’installation du client relais",
-  "59feb5e9d0b717fe": "Gardez forkT ouvert pendant l’installation du client relais.",
   "0932e0330e2f409d": "Client relais géré",
-  "2baaf12bda802552": [
-    "forkT va télécharger et installer la version",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " en local."
-  ],
   "f042fc0f38af7e57": "Télécharger et installer",
   "07aba5247a9f1d38": [
     "Associez T3 Chat Pro pour jusqu’à ",
@@ -11776,19 +11735,6 @@
   "be40f211fbbc30c2": "Échec de la demande de vérification SSH.",
   "525b4957642458df": "Cette demande de vérification SSH a expiré. Essayez de vous reconnecter.",
   "f76ea65218a25f9f": "Vérification SSH requise",
-  "b8f3660377958b01": [
-    "Saisissez le mot de passe ou le code de vérification demandé par",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    ". forkT transmet votre réponse au processus SSH local et la garde en mémoire pour la réutiliser avec cet hôte. forkT ne l’écrit pas sur le disque."
-  ],
   "1c26f62937f27d39": "Des clés SSH peuvent remplacer un mot de passe, mais votre serveur peut toujours exiger un code de vérification.",
   "542ef10ed251b050": "Délai dépassé pour la commande de pliage.",
   "f3e4e502366e1243": "Impossible de changer la position de pliage.",
@@ -12053,8 +11999,8 @@
   "f3722f25e8b86480": "Supprimer le commentaire",
   "af7899e312a4e8a6": "Ajouter un commentaire…",
   "2460963f1dc69e20": ["Commenter les lignes ", ["rangeLabel"]],
+  "be7ff035ead03fdb": [["shortcut"], " pour envoyer"],
   "e0148ba13fb4142d": "Commenter",
-  "40ef11933aa35e8e": "⌘/Ctrl Enter pour envoyer",
   "fb7f161a96a63695": "Chargement du diff…",
   "b69b7d542a6b90d3": "Réessayer de charger le diff",
   "77b6eadd6d957a32": "Aperçu partiel du diff",
@@ -12413,6 +12359,14 @@
   "46cff07dcff340b3": "Cette archive ne contient aucune entrée lisible.",
   "2880df3937daae2b": "Cette entrée de l’archive n’est pas disponible.",
   "a94654682a3c939c": "Les aperçus des entrées sont limités à 10 Mo.",
+  "ce02217e83bceb77": "Cette image disque est endommagée.",
+  "e18015e452847023": "L’aperçu prend en charge les images disque contenant un volume HFS+.",
+  "9e9790c111ff47b6": "Cette image disque utilise APFS, qui ne peut pas encore être prévisualisé.",
+  "77d412cf9a4857cc": "Cette image disque est chiffrée.",
+  "08ec49219b8af68b": "Lister cette image disque nécessite plus de 128 Mo de données.",
+  "4759a926847895e6": "Cette image disque contient plus de 100 000 entrées.",
+  "329513aa4f6f5551": "Cette image disque utilise un format de compression impossible à prévisualiser. Les images zlib et ADC sont prises en charge.",
+  "9f09c8b236bb151d": "Ce fichier est stocké compressé et ne peut pas être prévisualisé.",
   "64c08ade8fee2cbe": "Cette table n’est pas disponible.",
   "c721b2d1d3a71b6e": "Les aperçus de bases de données sont limités à 100 tables.",
   "1dee3d6aebe912dd": "Les aperçus de texte prennent en charge les fichiers jusqu’à 256 Mo.",
@@ -12508,113 +12462,6 @@
   "ba30c99f384b47e2": ["'", ["path"], "' n’existe pas."],
   "889dc706634b035f": "Impossible de charger le dossier.",
   "5b1c5de444b1e917": "Impossible de télécharger le fichier",
-  "8436a342ac84ad62": "Réponse au plan enregistrée",
-  "29eac2887fdb40b7": "Impossible d’envoyer la réponse au plan.",
-  "93323724083559a8": "Modifications du plan",
-  "00b2a0f192deea6a": "Envoyer les modifications",
-  "0521b5748d7f17ca": "Demander des modifications",
-  "d1bbaca52705e885": "Décision enregistrée",
-  "e6c2cc64249cd908": "Réponse enregistrée",
-  "a7a134dc8f88fe27": "Saisir une réponse",
-  "c5fe18909514cb76": "Aucune décision ne requiert votre attention.",
-  "1c2ea845d5cef071": [
-    "Chargement de la demande de ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "…"
-  ],
-  "75814e75a6cc6350": "Ouvrez le fil pour répondre à cette demande.",
-  "b0a7a1902e8c29fe": "Mettre en œuvre le plan",
-  "3554fbab5a8480ce": "Approbation requise",
-  "6bf21baf07ab5778": "Cette demande ne peut plus être traitée ici.",
-  "5536b6ffc0e02e95": "Envoyer la réponse",
-  "6e306a548d85a78f": "Revenir au bilan Dream",
-  "f97325258e52c3db": "Le message d’origine est indisponible. Son extrait figure toujours dans le bilan.",
-  "a57739b79686a716": "Le bilan est indisponible. Consultez la conversation.",
-  "68b6f1587d456670": "Chargement du bilan…",
-  "3d43339a7e63ffcd": "Ouvrir le bilan Dream",
-  "5662a053fdfe56e7": "Bilan Dream",
-  "3c666277c908e986": "Voir la conversation",
-  "5247b8fd711426dc": "Archivage proposé",
-  "7756a4a054ab4936": ["Original · révision ", ["revision"]],
-  "18ae0a6363f87650": "Nouveau souvenir proposé",
-  "3c85e6051478b17c": ["Révision ", ["revision"], " proposée"],
-  "69a36916f8f58f1c": "Ouvrir le message source",
-  "512c0fd8ae5f4b68": "Archivé",
-  "3da73251e71a30f9": "Archives",
-  "727ac32a020068ba": "Enregistrer",
-  "839e3d6568d76f4d": "Conserver en l’état",
-  "92e1a99c04d971e5": "Demande avant tout ce qui est important ou difficile à annuler. Tranche les petites décisions et te prévient.",
-  "72703e302ba70e0e": "Ne demande que si une décision change le périmètre ou le coût.",
-  "f8a2dd62268adf43": "Ne s'arrête jamais pour demander. Décide, note pourquoi et fait un compte rendu.",
-  "d95855c349d15cb6": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " fil"],
-        "other": [["count"], " fils"]
-      }
-    ]
-  ],
-  "bb27617401a29463": [
-    "Cochés par défaut : dépôts Git avec ",
-    ["count"],
-    "+ fils ces ",
-    ["days"],
-    " derniers jours."
-  ],
-  "99371d98c236ca12": "Coordinateur principal",
-  "00c70cca91282195": "Rechercher des souvenirs",
-  "e3b4dad61e4853f9": "Restaurer la mémoire",
-  "5b60a5794e7d70d3": "Enregistrer la mémoire",
-  "cd3709902eeef8af": "Enregistrer un souvenir",
-  "2ddab0f9eae830d0": "Connectez un environnement pour voir ses souvenirs.",
-  "35461bba3e031ddd": "Sélectionnez un souvenir.",
-  "61562c1d613d6717": "Fais-moi le point sur ce projet",
-  "fc2f9343e708737b": "Trouve ce qu'il faut corriger ensuite",
-  "3e47a4465b7db1b4": "Planifie avec moi le prochain changement",
-  "dd4f334092c964f6": "Je suis le coordinateur de ce projet. Dis-moi ce que tu veux faire, je le mène dans des fils de tâches et je te fais un compte rendu.",
-  "120998dd998bdba7": [
-    "Je suis le coordinateur de ",
-    ["project"],
-    ". Dis-moi ce que tu veux faire, je le mène dans des fils de tâches et je te fais un compte rendu."
-  ],
-  "4b4347a583a51a97": "Requiert votre attention",
-  "22e18a62399d020f": "Coordinateur",
-  "164173673db1f9de": [
-    [
-      "action",
-      "select",
-      {
-        "other": "Souvenir supprimé",
-        "saved": "Souvenir enregistré",
-        "updated": "Souvenir mis à jour"
-      }
-    ]
-  ],
-  "7e9b22d52786d97e": [
-    [
-      "action",
-      "select",
-      {
-        "other": ["Souvenir supprimé · ", ["title"]],
-        "saved": ["Souvenir enregistré · ", ["title"]],
-        "updated": ["Souvenir mis à jour · ", ["title"]]
-      }
-    ]
-  ],
-  "ccd56e7e68ef9aac": "Rechercher des dossiers",
-  "ddb203113c9511eb": ["Importer la sélection (", ["count"], ")"],
-  "516d7b82d1b587a9": "Importer depuis T3 Code",
-  "a1abf93b661203c8": "Choisissez des projets ou des arbres de travail existants. forkT ouvre chacun comme projet avec les fichiers et la branche déjà sur le disque. Les conversations restent dans T3 Code.",
-  "f9c6ef990ecc28ee": "Mettez forkT à jour sur cet ordinateur pour importer depuis T3 Code.",
-  "fccc186b960ae162": "Aucun nouveau projet ou arbre de travail T3 Code sur cet ordinateur.",
-  "97049f2ae858e2ea": "Aucun dossier correspondant.",
-  "58a56cb3f0905132": "Afficher plus",
-  "bb3d45845cb2f870": "Personnel",
   "d498e8e9a32fe62b": "Impossible de joindre le serveur.",
   "0f6d03b1323bca27": "Une erreur s’est produite. Réessayez.",
   "7227c80299491e90": "Envoyé",
@@ -12861,10 +12708,8 @@
   "dc6557ee6c13281b": ["Expire ", ["time"], " · usage unique"],
   "a25aa3b0fd78e5ae": ["Copier ", ["label"]],
   "af036929f69c9eca": ["Associé : ", ["environments"]],
-  "fb4516dffeebe159": "Terminé",
   "9ec433045537acfc": "Vérifier à nouveau",
   "88f60e3d23ebcdd8": "Vérification de T3 Connect…",
-  "6fa695d3a822bb9e": "Se connecter à T3 Connect",
   "5492129175e04f8d": "Votre compte T3 Connect n’a plus de tunnels.",
   "303d2bfe3f92dfd1": [
     "Redémarrez T3 Code sur ",
@@ -12961,7 +12806,6 @@
   "4c55f95d7bf70897": "Impossible de lire les paramètres",
   "a88b5d1676f9a308": "Connexion en cours",
   "a57764994115b134": "Impossible de charger vos paramètres enregistrés.",
-  "846ae251477ce842": "forkT n’a pas pu confirmer cet espace de travail.",
   "cc423ba542c74378": "Recharger",
   "d3552539c76d387a": "Limite d’analyse atteinte. Certains projets ou certaines conversations peuvent manquer.",
   "27e2c59b9e59f246": "Cette connexion ne peut pas importer de projets ni d’historique de fils.",
@@ -12982,7 +12826,6 @@
   "b56e9401514cd4dd": "Impossible de terminer la configuration",
   "33d42c9d59f5feb3": "Impossible d’enregistrer vos paramètres. Réessayez.",
   "271368293f28803c": "Bienvenue",
-  "2ba82ae12fa39ae1": "Dossiers de projets et arbres de travail",
   "20ef7845b99603bb": "Import…",
   "e15b25bd53fb80a4": [
     [
@@ -13093,7 +12936,6 @@
     ]
   ],
   "e91952ce5869d80c": "maintenant",
-  "bebc8be5d2771511": "Bienvenue dans forkT",
   "85e54785ad23f0a9": [
     "Configuration de",
     " ",
@@ -13109,24 +12951,6 @@
   ],
   "216ab7514aea1d61": "Commencer sans agent",
   "501ce2d99da8bfd1": "Configurez un agent pour commencer.",
-  "54edb80fed65f315": [
-    "Pour les services du projet d’origine utilisés par forkT, consultez la ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "politique de confidentialité de T3 Code"
-    },
-    "."
-  ],
-  "51a87ad19b18e871": [
-    "Consultez la ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "politique de confidentialité de T3 Code"
-    },
-    "."
-  ],
   "f77d000c0710f066": "Activer",
   "4ed27bf946e504db": "Configurer",
   "d45aa3e45e1f98e3": [
@@ -13167,7 +12991,6 @@
   ],
   "0070a15f6b693068": "Utilisez T3 Code sur votre téléphone",
   "37c66042ce1906da": "Scannez avec votre téléphone pour obtenir l’app.",
-  "25415cc0bf291cfb": "Partage et accès",
   "2eb756ce7da7d95d": "Prêt",
   "fc05a3512bf05489": "Vérification…",
   "8ea6b18a95b11d41": [
@@ -13267,7 +13090,6 @@
   ],
   "ea8745cfdf25286d": "Effacer les cookies",
   "2f7b5572591cd41e": "Vider le cache",
-  "1b323dae9025e803": "L’aperçu n’est disponible que dans l’app desktop forkT.",
   "4c3c081c81a78125": "Appairez à nouveau ce client avec l’accès à l’aperçu pour contrôler les aperçus du navigateur.",
   "62b5ae473fdf126c": ["Retirer ", ["url"], " de l’historique"],
   "88520f583bd9918c": "Masquer les détails",
@@ -13336,7 +13158,6 @@
   "b0a1af4e89b4e8f3": "Impossible de capturer l’élément sélectionné",
   "41ac21fdaa637d6d": "L’annotation a été conservée sans la capture d’écran.",
   "9549a160004549ab": "La page ne s’est pas chargée. La sélection est indisponible tant que la page n’est pas affichée",
-  "2fec741a8411a70c": "Cet onglet est ouvert dans l’app desktop forkT.",
   "f106196e1bc1a00a": "Impossible de détacher l’aperçu",
   "0e3e43dd1a4b9723": "Aperçu flottant du navigateur",
   "8e68e7854bab1b9f": "Fermer l’aperçu détaché",
@@ -13367,29 +13188,10 @@
   "38227f5b6b4c543f": "Ouvrir ce prompt",
   "167cf684e9d85641": "Il s’ouvre en brouillon. Rien ne s’exécute tant que vous n’appuyez pas sur Envoyer.",
   "7c0f0bd5e505a698": "Ouvrir ce fil",
-  "c6b091bfc5835f9d": "Il s’ouvre dans forkT si vous êtes connecté à la machine sur laquelle il tourne.",
   "cbc73ea0c2e9b6cb": "Ouvre l’un de vos fils.",
   "368639f5fb5b6e49": ["Pull request ", ["pullRequest"]],
   "b70691c3397cbb6f": ["Dépôt ", ["repository"]],
   "cd186c9e57ca07aa": ["Modèle ", ["model"]],
-  "66fbb56e1569d2ef": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [
-          "forkT a supprimé ",
-          ["count"],
-          " caractère caché. Lisez le prompt avant de l’envoyer."
-        ],
-        "other": [
-          "forkT a supprimé ",
-          ["count"],
-          " caractères cachés. Lisez le prompt avant de l’envoyer."
-        ]
-      }
-    ]
-  ],
   "0dbc4480080a386e": "Ouvrir dans l’app",
   "60abb7032bfcfda5": "Ouvrir dans l’app desktop",
   "74da45ffb53c3ab1": "Ce prompt contenait des caractères cachés, il est peut-être malveillant",
@@ -13408,7 +13210,6 @@
     " ne propose pas ici ; son modèle par défaut est donc utilisé."
   ],
   "4b20f4873b1cf837": "Aucune de vos machines ne peut démarrer de fil sans projet pour le moment.",
-  "e3b68e89b29efc60": "Cette machine ne peut pas cloner depuis un lien. Mettez-y forkT à jour, ou clonez le dépôt depuis la palette de commandes.",
   "d15324f768b3e25e": "Le clonage a démarré, mais son projet n’est pas apparu.",
   "59be9c259fa76f57": ["Clonage de ", ["repository"]],
   "1fe57bd1a1dcff23": "Ouvrez à nouveau ce lien une fois le clonage terminé.",
@@ -14472,6 +14273,7 @@
       }
     ]
   ],
+  "0521b5748d7f17ca": "Demander des modifications",
   "3b15f9504d621ef8": "Impossible de soumettre la revue",
   "796008d45d7ae861": "L’hôte a refusé la revue. Votre brouillon est toujours là pour réessayer.",
   "58b486c702e22919": "Résumez votre revue (facultatif)",
@@ -15393,8 +15195,45 @@
   "461ee89588d5a7df": "Mot entier",
   "d4e4b2126eba7df0": "Utiliser une expression régulière",
   "fdf7427f8ae3ab9f": ["Rechercher dans ", ["project"]],
-  "a2a27acd6d1908e1": ["Plus de ", ["results"], " résultats dans ", ["files"], " fichiers"],
-  "bf85cd584645f3df": [["results"], " résultats dans ", ["files"], " fichiers"],
+  "b22081731a91c44d": [
+    "Plus de ",
+    ["results"],
+    " résultats",
+    " dans ",
+    ["files"],
+    " ",
+    [
+      "fileCount",
+      "plural",
+      {
+        "one": "fichier",
+        "other": "fichiers"
+      }
+    ]
+  ],
+  "3a11ba8042e776cd": [
+    ["results"],
+    " ",
+    [
+      "resultCount",
+      "plural",
+      {
+        "one": "résultat",
+        "other": "résultats"
+      }
+    ],
+    " dans ",
+    ["files"],
+    " ",
+    [
+      "fileCount",
+      "plural",
+      {
+        "one": "fichier",
+        "other": "fichiers"
+      }
+    ]
+  ],
   "3f7cc599f76d9a2b": "Vérification de l’accès aux fichiers…",
   "1dba319be363366f": "Aucun résultat trouvé.",
   "c1e21a2592faaa88": "Tapez pour rechercher dans tout votre projet.",
@@ -15826,8 +15665,6 @@
   "cd5e05a529847cb4": "Impossible d’ouvrir les Réglages Système. Réessayez Autoriser.",
   "47fc369e9a4a7dd4": "Accès complet au disque",
   "a7d90441942c4c42": ["Lire les cookies de ", ["browser"], " pour cet import."],
-  "732604ca1cf6b0d7": "L’accès est toujours requis. Quittez et rouvrez forkT si vous venez de l’autoriser, puis relancez l’import.",
-  "734fab501f8dd155": "Si l’accès ne se met pas à jour après l’avoir autorisé, quittez et rouvrez forkT, puis relancez l’import.",
   "e4955b221bd7c8ed": "Vous avez atteint la limite de profils. Choisissez un profil existant dans lequel importer.",
   "85ad4f28189b521f": "Depuis",
   "d61bde17529b8cf1": "Vers",
@@ -15904,21 +15741,6 @@
     " est ouvert, ses cookies ne peuvent donc pas encore être lus. Quittez-le, puis continuez."
   ],
   "33e46d95a6e43975": "Je l’ai quitté",
-  "8aa37a6de5658e01": [
-    "Autoriser forkT à lire les cookies de ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "6330fcd9bfd89e71": [
-    "Pour importer les cookies de ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ", forkT a besoin de l’accès complet au disque. Activez-le dans les Réglages Système, puis revenez terminer l’import. Vous pourrez le révoquer une fois l’import terminé."
-  ],
   "defcbc970d66a405": [
     "Importer depuis ",
     {
@@ -15972,7 +15794,6 @@
   "23c1cb8450787fa4": "Préparation des modifications…",
   "e5303c69b96c06dc": "Vérifier les modifications",
   "c2ab637b0bf64772": "Connexion à votre bureau…",
-  "a53fbd7b7453d2c5": "Redémarrez forkT pour terminer la connexion de votre raccourci.",
   "85474a0da7454f91": "Utilisez le fichier de paramètres des raccourcis de votre bureau. Un --config personnalisé ou NIRI_CONFIG peut changer son emplacement.",
   "b62fb1454a000d47": "Utilisez le fichier de paramètres des raccourcis de votre bureau. Sous Omarchy, utilisez votre propre fichier de raccourcis, pas celui par défaut.",
   "1fea9b88e86bfcea": ["Sauvegarde : ", ["path"]],
@@ -15986,10 +15807,8 @@
   "256a718904049152": "Raccourci",
   "8e69f303e7e62311": "Appuyez sur votre raccourci. Esc pour annuler.",
   "8ab8ef3dc5c9ccbe": "Seules ces modifications seront enregistrées. Nous conserverons une sauvegarde.",
-  "4fbb16b5f658fa40": "Autorisez forkT à lire les paramètres de votre bureau. Vous vérifierez ici toute modification avant de l’enregistrer.",
   "0f3ce8b38a3b806f": "Dépannage",
   "b472a7b2482b54bf": "Fichier de paramètres",
-  "663dbe586c8e9484": "forkT lit aussi tous les fichiers inclus par ce fichier.",
   "527020f2ae8b43af": [
     "Lié à ",
     {
@@ -16002,14 +15821,6 @@
   "e1fcc4b74faaae02": "Supprimer le raccourci…",
   "efa55bbb1d3aa45e": "Vérifier les modifications",
   "3e02b74615e20d82": "Configuration manuelle",
-  "36886c7d2e4f871b": [
-    "Turn capture off in forkT to stop it. Remove the shortcut from ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " to free up the keys."
-  ],
   "4bf700ad94c0c486": "J’ai ajouté le raccourci",
   "cfbbe439fd61d6dd": "Compte ChatGPT à connecter",
   "b0f535667fb1e651": "Reconnecter ChatGPT",
@@ -16033,12 +15844,6 @@
   "e2965944edd98775": "Impossible d’installer t3",
   "53d25c6a8148e181": "Impossible de supprimer t3",
   "c5e4d388ae5d901d": "Impossible d’ajouter t3 au PATH",
-  "d83cd4fb17295f6e": [
-    "Un autre t3 situé à ",
-    ["path"],
-    " passe en premier dans un nouveau terminal. Supprimez-le pour utiliser celui de forkT."
-  ],
-  "54b72f751b45b1b1": "Exécutez la CLI de forkT sous le nom `t3` depuis n’importe quel terminal.",
   "497204e7b2dfae2d": ["Installé dans ", ["path"], ". Ouvrez un nouveau terminal pour l’utiliser."],
   "08a21c563e58a6e1": [
     "Installé dans ",
@@ -16160,10 +15965,7 @@
   "73e395d4cb08ad28": "Installation de Codex.",
   "2d911c334e9f2a0d": "Vérification de Codex.",
   "cbbe7293960a5d6f": ["Utilise votre Codex installé · v", ["version"], "."],
-  "62802e3d89eff808": ["Géré par forkT · v", ["version"], "."],
   "ce84e0c74d921247": "Utilise votre Codex installé.",
-  "5a228774dec1162d": "Géré par forkT.",
-  "0c23e9d62d3f59de": "forkT télécharge et gère Codex pour vous.",
   "66f98835467ce801": "Finalisation de la connexion...",
   "222f13f4adfb81ed": ["Continuez en tant que ", ["email"], " sur OpenAI."],
   "ba40572040ee5f0f": "Terminez la connexion dans votre navigateur.",
@@ -16183,7 +15985,6 @@
   "9556324c52e143d4": "Configuration de Codex",
   "564d9e9e3de4ea8d": "Impossible de lire l’état de la configuration de Codex. Reconnectez-vous et réessayez.",
   "9a12ec418f919ea5": "Chemin du binaire",
-  "c11ce0c2d6209a01": "Sélectionné par forkT.",
   "5154ad8f04662671": "Chemin du binaire Codex",
   "3dade534f028d632": "Impossible de lire le chemin du runtime",
   "9fe8ab688d5a67b8": "Chemin CODEX_HOME",
@@ -16209,7 +16010,6 @@
   "71adc93e24141120": "Vérification...",
   "adb02e7b08c65a4a": "Continuer avec ChatGPT",
   "ad6392ce4488c5dc": "Utiliser la CLI existante",
-  "2945bd523e453187": "Si la connexion ne revient pas à forkT, collez l’URL de la dernière page localhost.",
   "90f46dbf8782cfde": "Se connecter",
   "2c2103f711ffceb5": "Essayer la connexion dans votre navigateur",
   "f2400365e53495c3": "Autres moyens de connexion",
@@ -16353,7 +16153,6 @@
   "4b3ae2362abf9fda": "Backend WSL",
   "40054beb65cb31c5": "(par défaut)",
   "d239ed7c6e542da6": "WSL uniquement",
-  "410ba273dbced586": "Exécuter uniquement le backend WSL. forkT redémarre quand ce paramètre change.",
   "ba3bf51fa2a6ae22": "Exécuter uniquement WSL",
   "6a8d63ab52d247dd": "Utiliser Tailscale Serve pour exposer ce backend via une URL HTTPS MagicDNS.",
   "98d6a6eacdf5ff2b": "Activer Tailscale HTTPS",
@@ -16380,8 +16179,6 @@
   "a353886ba6693ab7": "Clients autorisés",
   "320abbac2c297ca3": "Activer l’accès réseau ?",
   "e3f8e8aa11137a18": "Désactiver l’accès réseau ?",
-  "8311c09e5ceee3a9": "Permettez à vos autres appareils de se connecter à forkT via le réseau. Appairez des appareils pour leur donner accès. forkT va redémarrer.",
-  "81f44126d0166db4": "Les appareils connectés via votre réseau local seront déconnectés. Les tunnels existants, comme T3 Connect ou Tailscale HTTPS, continuent de fonctionner. forkT va redémarrer.",
   "cbe80eca0e698d0a": "Redémarrer et activer",
   "2628614d596fcd69": "Redémarrer et désactiver",
   "a2d5eb6f5a1d67ea": "Désactiver WSL et revenir à Windows ?",
@@ -16390,12 +16187,7 @@
   "25514bc3306419ab": "Démarrer le backend WSL",
   "05274816cd0b8669": "Exécuter uniquement le backend WSL ?",
   "c3e67c8230a47a12": "Réactiver le backend Windows ?",
-  "93f80b7ae4347efb": "forkT va redémarrer sur le backend Windows. Les fils et projets ouverts dans WSL restent en sécurité dans la distribution et redeviennent disponibles quand vous réactivez WSL.",
-  "1b4624d5797a2e11": "Le backend WSL va s’arrêter. Les fils et projets ouverts dans WSL restent en sécurité dans la distribution, mais ils seront indisponibles dans forkT jusqu’à ce que vous réactiviez WSL.",
-  "0806b5a85bdff684": "forkT va redémarrer le backend WSL sur la nouvelle distribution. Les sessions encore en cours sur la distribution actuelle seront interrompues.",
   "bf5ef5a44a36a059": "Exécuter le backend WSL en parallèle du backend Windows, ou arrêter le backend Windows et utiliser uniquement WSL ? Vous pourrez changer cela plus tard dans les Paramètres.",
-  "8b356ed2574bd96b": "forkT va redémarrer et lancer uniquement le backend WSL. Vos projets côté Windows ne seront pas accessibles tant que vous n’aurez pas désactivé cette option.",
-  "1c75071a9f44e2b6": "forkT va redémarrer et relancer le backend Windows en parallèle de WSL.",
   "033c5775e5fb5b00": "Utiliser uniquement WSL",
   "c920939b5c6dd8af": "Exécuter les deux backends",
   "81c78109f4ae0e38": "Passer à Windows",
@@ -16424,10 +16216,8 @@
   "5efa21c55ba2ac54": "Cette connexion peut créer des liens d’accès, mais ne peut pas voir les clients autorisés.",
   "40335d08877bc746": "Application…",
   "84fc63fcbcce915e": "Désactiver Tailscale HTTPS ?",
-  "1d31000b64cb3053": "forkT va redémarrer le backend local sans Tailscale Serve.",
   "336b538d6e55ed78": "Redémarrage…",
   "cd7ad8d91a063d09": "Configurer Tailscale HTTPS ?",
-  "b2dbdeae3e47f4d4": "forkT va redémarrer le backend local avec Tailscale Serve activé et demander à Tailscale de relayer le trafic HTTPS vers ce backend.",
   "2a0148ea9068a814": "Port HTTPS",
   "7f4f2ba57d3d1c76": "Saisissez un port entre 1 et 65535.",
   "82af9c66caf2f40c": "Point de terminaison HTTPS",
@@ -17050,20 +16840,6 @@
   "6a328224de0502b9": "par défaut",
   "3a6db4ed8fb7bb53": "Rechercher des polices…",
   "ea08337bcadd35b4": "Aucune police trouvée.",
-  "88d2d4e1bb0de10d": "Comptes du coordinateur",
-  "89fe89621404ce75": "La sélection par abonnement est désactivée.",
-  "8b6804c920f3e3a9": "Aucun abonnement autorisé.",
-  "3b83ac2c1d6ca9ae": "Limites d’utilisation",
-  "ea222b75c145ef48": "Tous les comptes Claude sont exclus, y compris ceux ajoutés ultérieurement.",
-  "b821d0c9a16ecd3d": "Révisions Dream automatiques",
-  "46ca7c3903892534": "Utiliser le modèle du coordinateur pour réviser la mémoire après 30 minutes d’inactivité dans cet environnement.",
-  "d894cde1498c46ea": "Coordinateurs",
-  "3eed5f22e5cb32ee": "Ajoutez un projet pour utiliser les coordinateurs et Dream.",
-  "80d58a3fd4e4212a": "Projet",
-  "3159c4f6f80940f4": "Boîte de réception",
-  "1840f8309499d689": "Ouvrir le coordinateur du projet",
-  "108f917b81c7a65d": "Ouvrir le coordinateur principal",
-  "f7624725c30391e7": "Lancer Dream pour ce projet",
   "552e844450a93349": "Aucune donnée de profil de navigateur à effacer.",
   "80015361e96c9fa9": "Système",
   "a5e20701f9d2dcdd": "Clair",
@@ -17102,9 +16878,6 @@
   "82af8a0e0d14fc69": "URL de recherche personnalisée",
   "31d7676b713825e4": "Utilisez %s à l’emplacement des termes de recherche.",
   "a34a786b38317a5a": "Saisissez une URL http ou https contenant %s. En attendant, les recherches utilisent DuckDuckGo.",
-  "4f7ef84bd72d3997": "Un clic sur un lien de pull request l’ouvre dans forkT. Désactivez cette option pour ouvrir ces liens comme les autres, sur votre hébergeur git.",
-  "9aa2d7449ed263e1": "Réinitialiser l’ouverture des pull requests dans forkT à la valeur par défaut",
-  "184ac9706240520d": "Ouvrir les pull requests dans forkT",
   "62017ef7b25bf4cd": "Paramètres des appareils non enregistrés dans tous les environnements",
   "1fa14cc049b3d8bc": ["Impossible de mettre à jour ", ["environments"], "."],
   "b54d5742ca89d371": "Mettre à jour",
@@ -17325,7 +17098,6 @@
   "0d1271defa812dae": "Ouvrir keybindings.json",
   "ba861fd9cbf4595e": "Connectez un environnement pour modifier les raccourcis clavier.",
   "d2579ef5c9a5da83": "Cette connexion peut afficher les raccourcis clavier mais pas les modifier.",
-  "e4fe406fd6853753": "forkT ne reconnaît pas encore cette condition. Vous pouvez l’enregistrer, mais elle ne correspondra peut-être pas, sauf si l’environnement d’exécution la fournit.",
   "be1f3ea0fa490562": "Le raccourci correspondant le plus récent l’emporte quand les deux conditions peuvent s’appliquer.",
   "bc73d7a0c9ccc021": "Corrigez l’expression ci-dessus pour continuer l’édition visuelle.",
   "7189314b73d9fe61": "Non attribué",
@@ -17379,25 +17151,6 @@
       "c": "Connexions"
     },
     ". Tant qu’elle est désactivée, rien de nouveau ne démarre via une association ; les tâches en cours se terminent."
-  ],
-  "a7a4c479cb5c925c": [
-    "Permet au panneau Appareils de louer des simulateurs et des émulateurs depuis votre propre pool",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "Simlock"
-    },
-    ",",
-    " ",
-    "ajouté dans",
-    " ",
-    {
-      "t": "Link",
-      "i": 2,
-      "c": "Appareils"
-    },
-    ". Une version alpha susceptible de changer ou de casser. forkT n’installe jamais Simlock."
   ],
   "3836976622328d61": "Ce que les agents d’ici peuvent faire là-bas",
   "b20c269e7ad96f42": "Un agent n’a jamais plus d’accès là-bas que son propre mode ici. Sans accès complet, il ne peut modifier que les fils lancés par cette association, pas les fils, projets ou paramètres propres à cette machine.",
@@ -17540,13 +17293,10 @@
   "0437f14dc850d81d": ["Préférence de charge de ", ["environment"]],
   "a49a651079f9664d": "Les nouveaux fils des projets partagés démarrent sur la machine qui a le plus de CPU et de mémoire libres, pondéré par la préférence de chaque machine.",
   "eee9cceb562f819c": "Impossible de modifier ce paramètre.",
-  "275cd7c6602ac8e5": "Exécute des agents sur cet ordinateur. Désactivez l’option pour utiliser forkT uniquement avec des environnements distants.",
   "6dae9abc78e31699": "Désactivé. Les agents ne s’exécutent que dans des environnements distants.",
   "c876a52d35e9bda6": "Environnement local",
   "98f22d2462790e6b": "Désactiver l’environnement local ?",
   "b0923967c1b81c03": "Activer l’environnement local ?",
-  "1100792d1ebbc0f7": "forkT va redémarrer sans exécuter de serveur sur cet ordinateur. Les agents et terminaux en cours ici s’arrêteront, et les autres appareils ne pourront plus se connecter à cet ordinateur. Vos projets, votre historique et vos environnements distants ne sont pas affectés.",
-  "6e27882ba568679a": "forkT va redémarrer et exécuter à nouveau un serveur sur cet ordinateur.",
   "ad4c0dc7cb149010": "Redémarrer et désactiver",
   "6cf55bab5d92fa90": "Redémarrer et activer",
   "cf6dd5eb5d624b4b": "Microphones, par ordre de préférence",
@@ -17573,24 +17323,8 @@
   "7dbd7e8943e8931f": "Ouverture du microphone…",
   "efa31f38b611e912": "Impossible de lire cet enregistrement. Essayez de réenregistrer.",
   "5e863511e8af63b1": "iPhone et iPad",
-  "cce4284a2370c32c": "Connectez-vous à votre serveur avec l’application mobile T3 Code.",
   "a70037f5ab490816": ["Lien ", ["store"]],
   "cdcdc54a444a3636": "Scannez avec l’appareil photo de votre téléphone.",
-  "d4897fa20dc882b4": [
-    "Nous déconseillons de gérer plusieurs comptes ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " dans forkT.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "En savoir plus"
-    }
-  ],
-  "21b9dcbf9ae20eda": "Alertes système quand un fil se termine, échoue ou attend une réponse ou une approbation. S’applique à cet appareil tant que forkT est ouvert.",
   "8f3543ce0f2efc8f": "Les notifications nécessitent un navigateur compatible via HTTPS, ou l’app de bureau. Le son seul reste disponible.",
   "ef17f1556922239b": "Les notifications ne sont pas disponibles dans ce navigateur. Le son seul reste disponible.",
   "9ee6f063bf6f5ed6": "Autorisez les notifications dans les paramètres de votre navigateur ou de votre système, puis choisissez à nouveau cette option. Le son seul reste disponible.",
@@ -17764,6 +17498,7 @@
   "93e0eb836924340b": "Choisir un fichier d’icône de projet",
   "107ff5d9c23c6c12": "Épingler",
   "d2c450be66287f70": "Les projets épinglés apparaissent en premier dans les sélecteurs de projet.",
+  "3da73251e71a30f9": "Archives",
   "cae1a7e34f4bb4f7": "Masqué dans les sélecteurs de projet. Les fils et les fichiers sont conservés.",
   "ae211d5b43d0bd29": "Masque le projet dans les sélecteurs de projet. Les fils et les fichiers sont conservés.",
   "40149cfc72f02040": "Échec de l’archivage du projet",
@@ -18050,7 +17785,6 @@
   "49c842ce00271970": "Chemin du binaire de la CLI Kiro.",
   "8c50f508a32ef536": "Chemin du binaire Muse Code sur cet environnement. Connectez-vous avec muse login sur cet hôte.",
   "55c5e772a15a272b": "Chemin du binaire OpenCode.",
-  "66a12325e9b568e9": "Laissez vide pour que forkT lance le serveur quand nécessaire.",
   "85ed7d87f9d82e97": "Stocké séparément sur l’hôte.",
   "05100e67460b0231": "Chemin du binaire de l’agent de code Pi.",
   "0cd1d572e8d4d0de": "Arguments CLI supplémentaires passés à pi --mode rpc au démarrage de la session.",
@@ -18098,6 +17832,7 @@
   "e466d65f3252de93": ["Impossible de mettre à jour ", ["provider"]],
   "f3d22b20bb1626fd": "La commande de mise à jour du fournisseur n’a pas pu démarrer.",
   "bf8dc75bfb03ff52": "Impossible de mettre à jour l’instance du fournisseur",
+  "1e152e52e1854268": "Cet environnement ne prend pas en charge ce paramètre. Mettez-y T3 Code à jour.",
   "169deb753849aaea": ["Supprimer l’instance du fournisseur ", ["provider"], " ?"],
   "c7cbf68c5346e288": "Impossible de supprimer l’instance du fournisseur",
   "e2b388715f77b641": "Fournisseur supprimé, mais des fichiers gérés restent",
@@ -18189,6 +17924,8 @@
   "5316e9d9a5da0eb9": [["value"], " s"],
   "0c53d0b57b217d4b": [["value"], " min"],
   "23fe7d8dce85d3f8": [["value"], " h"],
+  "2c50aed59a4f08c7": [["value"], " min"],
+  "7fd6e543b3d475d1": [["value"], " h"],
   "f0d5a188e60dd51a": "Échantillonnage à la demande",
   "b0e5817c14c6f615": ["Échantillonnage toutes les ", ["ms"], " ms"],
   "bc3ae76f5d649085": [
@@ -18206,7 +17943,6 @@
   "400a0f9306c4cf67": "Renderer",
   "c087e1da0dc9378b": "Utilitaire Electron",
   "3cbac41eddac50a5": "Moniteur",
-  "959e0b978c30547f": "Processus forkT",
   "addc78bb457301d6": "Octets de stockage",
   "dbcb24b060cb8669": "Octets logiques",
   "002cdca641ce0cb6": "Tous les octets d’E/S",
@@ -18340,7 +18076,6 @@
   "cd6fd6913adfa373": "Nombre",
   "4d05417a58dd4fc2": "Aucune E/S applicative instrumentée n’a encore été enregistrée.",
   "ca04162de1fbce83": "Actualiser l’instantané de télémétrie",
-  "9f3a2498a031e848": "Empreinte système de forkT",
   "68adbf70a881158a": "Compteurs natifs en direct pour le serveur, les fournisseurs, les terminaux, les processus de bureau et le moniteur lui-même.",
   "d8aa38c63052c605": "Relancer le moniteur",
   "1486685f8451aff4": "État de l’hôte",
@@ -18417,7 +18152,6 @@
   "6268eb400821094a": "Cet environnement n’est plus disponible via T3 Connect.",
   "5039c51daa949346": "Activité des agents activée",
   "bb7518996f4e5b4a": "Activité des agents désactivée",
-  "383fb443fa6bb964": "Cet environnement publie l’activité des agents vers vos clients mobiles.",
   "1dd3bbf9648270cd": "Cet environnement va cesser de publier l’activité des agents.",
   "9e1e1979787e6e67": "Webhooks conservés hors ligne",
   "2cab47bc07d1607d": "Webhooks plus conservés",
@@ -18426,10 +18160,8 @@
   "edb54d5ea6d50d9e": "Connectez-vous pour rendre cet environnement disponible sur vos autres appareils via T3 Connect.",
   "4f96b56e5ee2e4dc": "Cet environnement a été retiré de T3 Connect. Activez-le pour l’associer à nouveau.",
   "ab9e1df2e5b6ad0b": "T3 Connect est activé, mais les autres appareils ne peuvent pas joindre cet environnement.",
-  "550072068803281e": "Cet environnement est disponible pour vos autres appareils via T3 Connect.",
   "62af7bbbac72b205": "T3 Connect est activé. L’accessibilité n’a pas encore été vérifiée.",
   "fecead165d17a845": "T3 Connect est désynchronisé. Cet environnement est associé uniquement pour publier l’activité des agents, les autres appareils ne peuvent donc pas se connecter. Activez T3 Connect pour le réparer.",
-  "f2b1b2f5a90c10f5": "Rendez cet environnement disponible pour vos autres appareils via T3 Connect.",
   "96c9afd98d0a44c0": "Cet environnement a été retiré de T3 Connect. Lancez `t3 connect link` sur l’hôte pour l’associer à nouveau.",
   "a34cfac991ecd766": "Lancez `t3 connect link` sur l’hôte, puis redémarrez T3 Code sur cette machine.",
   "6e2e0ba1e1976ebf": "Connectez-vous pour envoyer l’activité vers les notifications mobiles et les Live Activities.",
@@ -18437,7 +18169,6 @@
   "d7034d415686736e": "Publier l’activité des agents sur les clients mobiles",
   "27a7289166eacd48": "Conserve les requêtes webhook jusqu’à 24 heures pendant que cet environnement est hors ligne, puis les livre. Désactivé : T3 Connect se contente de transférer les requêtes et ne stocke rien.",
   "5f669fd5872b89f4": "Conserver les requêtes webhook pendant que cet environnement est hors ligne",
-  "24cb12984b89efcc": "Les appareils qui se connectent à votre compte T3 Connect attendent qu’un appareil déjà connecté ici les approuve.",
   "3d1d92c9a884cd2a": "Exiger l’approbation des nouveaux appareils T3 Connect",
   "3bcb3fc1a1c35db7": "Votre session n’est pas autorisée à gérer l’accès.",
   "02e1b594e2acb6ed": "T3 Connect",
@@ -18658,6 +18389,7 @@
   "75302d75e5939d6a": "Un fournisseur de secrets porte déjà ce nom.",
   "96f46fc6fb6f61f4": ["Modifier ", ["label"]],
   "a6163bffd6001d73": "Ajouter un fournisseur 1Password",
+  "bb3d45845cb2f870": "Personnel",
   "bfea440b9c1f4c9d": "Enregistrer les modifications",
   "8fce5b783b71ed3f": [
     "Les variables de fournisseur sur ",
@@ -18840,6 +18572,7 @@
   "f6e315143348a1ff": "Bascule cette app et chaque machine connectée dont la base de données est prise en charge par la version cible.",
   "22ebda96e6e5d30b": "Canal de mise à jour",
   "8e331bd08e2e005e": "Change le canal de version de l’app hébergée.",
+  "36c7621ada1896ee": "Éléments de navigation",
   "660d62a2c17be79f": "Thème",
   "0acdabe0cc54abe7": "Suivre le système",
   "a0e2f0f6d62630a3": "Mélange du thème",
@@ -18978,7 +18711,6 @@
   "04f0afcb696860e0": "Réinitialiser les panneaux proactifs à la valeur par défaut",
   "d0f59e3bd18a620a": "Quand compacter un fil Claude inactif de plus de 200 000 tokens : à votre retour, juste avant l’expiration de son cache de prompt, ou jamais. Chaque fournisseur Claude peut remplacer ce paramètre.",
   "c4187917b1a58a7f": "Réinitialiser le compactage des fils inactifs à la valeur par défaut",
-  "6d4394a7e928c826": "Coordinateurs et boîte de réception",
   "e4ca6af30278cfd4": "Nouveaux projets",
   "684552d8719c3a60": "Laissez vide pour utiliser « ~/ » à l’ouverture du navigateur Ajouter un projet.",
   "45d2bd7dfbb9f73a": "Réinitialiser le répertoire de base pour l’ajout de projets à la valeur par défaut",
@@ -19012,7 +18744,6 @@
   "a468efeb1dea3419": "Inspectez les processus, l’utilisation des ressources et les journaux de cet environnement.",
   "87cd79254ab0a7e9": "Inspectez les processus, l’utilisation des ressources et les journaux d’un environnement à la fois.",
   "191fbce0f977ee6b": "App",
-  "73cb24ca125e849c": "Un fork indépendant de T3 Code.",
   "479399190a553894": "Organisation",
   "515276a96c03e6f4": [
     "Cet environnement est géré par ",
@@ -19021,12 +18752,6 @@
   ],
   "f21837892a7c1322": "Voyez vos agents, importez des projets et configurez votre téléphone.",
   "4caaafb5bd6e5556": "Mentions légales",
-  "5b567444b8c280d6": "Consultez la politique de confidentialité de T3 Code pour les services du projet d’origine.",
-  "226eab6f779b95cb": [
-    "Politique de confidentialité de T3 Code pour les services du projet d’origine. ",
-    ["telemetryOff"]
-  ],
-  "c65876bc2c49313a": "Mentions relatives aux dépendances, ressources et outils facultatifs utilisés par forkT.",
   "e39a57514be028e9": "Consulter",
   "7c0512387c3a42ea": "Stable",
   "3476687eaa175b32": "Nightly",
@@ -19232,6 +18957,9 @@
   "9576ed9e37ba8a78": "Effacer la recherche dans les paramètres",
   "df39fd80b3b9e7e7": "Résultats de la recherche dans les paramètres",
   "be82bbfef472ab44": "Aucun paramètre trouvé",
+  "6dc60d2bf74253b3": "Afficher tous les éléments de navigation",
+  "16e1ad980b8f2122": ["Afficher ", ["entry"], " dans la navigation"],
+  "e164e8883d084536": "Choisissez les liens de la barre latérale. Les paramètres restent toujours visibles. Enregistré sur cet appareil.",
   "f9f538bd9cc68303": "Choisissez ce qu’affichent les cartes de fil de la barre latérale, et où.",
   "333f3ccf5decfe2b": "Réinitialiser les lignes de fil de la barre latérale",
   "5493cf82a84deb83": [["item"], " retiré."],
@@ -19374,7 +19102,6 @@
   "7c4ba57761477cff": "Impossible d’autoriser la capture du texte des apps",
   "f39eb68f8fe1edc6": "Impossible de vérifier ce raccourci.",
   "33de3826e1268c6a": "Appuyez sur votre raccourci. Esc pour annuler.",
-  "ac03804cdc80faf4": ["forkT utilise déjà ce raccourci pour « ", ["command"], " »."],
   "eb34ce091b425e55": "Vérification du raccourci…",
   "8babdbdd84de9c84": "Prêt à enregistrer.",
   "3f6cbae9912730a2": "Essayez un raccourci comme Ctrl+Shift+2.",
@@ -19436,7 +19163,6 @@
   "0cc7fef8947a1735": "Essayez de réinstaller l’assistant de capture, puis vérifiez à nouveau.",
   "09b4a36d585552d2": "Mettre à jour l’assistant de capture",
   "b360e6afc4560223": "Autoriser les captures",
-  "a5b0f09aae007105": "L’assistant de capture de T3 Code vous permet de capturer d’autres apps et de revenir à votre brouillon. Il est inclus avec forkT.",
   "1c17416799e52ded": "Choisir une fenêtre à chaque fois",
   "83c414f0c86928ae": "Votre bureau ne prend pas en charge la capture automatique. Vous choisirez plutôt la fenêtre à capturer.",
   "f23678ed61f02362": "Votre bureau peut demander une autorisation lors de votre première capture.",
@@ -19457,7 +19183,6 @@
   "4411516c61edff34": "Terminer plus tard",
   "9d6000103f37b142": "Mettre à jour l’assistant",
   "acd359d081f9b33f": "Installer l’assistant",
-  "087be4f220cd9c0d": "Activation…",
   "cb1660ea32c16e1b": "En cours…",
   "ce52da61e7bb0e7f": "Mettre à jour l’extension",
   "1a0d358aa1047145": "Installer l’extension",
@@ -19468,7 +19193,6 @@
   "065d4e8c98bf7fd1": "Réinstaller l’assistant",
   "96f626130ea0ccc5": "La capture requiert votre attention. Revenez en arrière pour vérifier l’accès.",
   "435b1ca4e061c17d": "Impossible de terminer cette étape. Réessayez ou consultez Avancé pour obtenir de l’aide.",
-  "8f741d219f0fa1c5": "Inclus avec forkT. Aucun téléchargement nécessaire.",
   "e67452f247cc5272": "Désactiver l’extension",
   "199401965e68b97b": "Supprimer l’assistant de capture",
   "1da20f6040c60f86": [
@@ -19663,7 +19387,6 @@
   "795283fe03fcfac4": "Accède aux dépôts des comptes et organisations qui ont installé l’app.",
   "834dced9a4651f60": "Installer sur une organisation",
   "d15cc7522e8d9637": "Gérer sur GitHub",
-  "ba513bd51a61d626": "Authentifié",
   "70a1cf200c5e035f": "Non authentifié",
   "4a9aafccd5a90045": "Statut inconnu",
   "00d2c8feec6306fc": ["Afficher ou masquer les détails de ", ["label"]],
@@ -19979,6 +19702,7 @@
   "bd4222786f070821": "Supprime les captures du navigateur enregistrées après ce nombre de jours. Les liens vers les anciennes captures ne s’ouvriront plus.",
   "2c7c50c2fa083703": "Supprimer les anciens journaux archivés",
   "9b4cb2120752a649": "Supprime les fichiers journaux archivés inactifs après ce nombre de jours. Les journaux actuels sont conservés.",
+  "80d58a3fd4e4212a": "Projet",
   "de770505be25f1ff": "Dossier",
   "ada7b9a4d96959d2": "Fil",
   "3c0300c97b7abfeb": [
@@ -20485,7 +20209,6 @@
   ],
   "203b0c7de6b8a59b": ["Passer à ", ["label"], " ?"],
   "b12bea69716ccd10": "Les mises à jour de cette app sont désactivées ici, réinstallez-la vous-même pour changer.",
-  "334bb6f05adb6e2c": "Si forkT ne se rouvre pas après le redémarrage, ouvrez-le à nouveau.",
   "af1ffbe630449b72": ["Passer à ", ["label"]],
   "3f2a49a89d19f97d": [
     "Passer à ",
@@ -20512,6 +20235,7 @@
   "c40923cf1430cbfe": "Après 10 minutes",
   "4bd1a474bd649f6f": "Après 15 minutes",
   "cbf46839bd191a3b": "Après 1 heure",
+  "b04636a77e7686a9": "Recommandé",
   "2f66d69eba48ff4c": "Plus rapide",
   "f354124cf85736d0": "Plus précis",
   "d6680863aecd5aad": "Bon équilibre entre précision et vitesse pour les langues sélectionnées, d’après les benchmarks de référence de Handy.",
@@ -20558,6 +20282,12 @@
   "d3b8e536205dde84": "Modèle pour le nettoyage des transcriptions, par exemple un modèle moins cher ou plus rapide. Désactivé, le modèle de génération de texte configuré pour cet environnement est utilisé.",
   "cb68cc443bde7c35": "Utiliser un modèle de nettoyage distinct",
   "75449ad90d0c0de2": "Impossible de charger les modèles de transcription",
+  "64b7380f4187297c": "Le moteur de reconnaissance vocale est occupé.",
+  "0f9626425493a0bf": "Aucun modèle vocal n’est chargé.",
+  "2dcf064bdd98aea1": "L’état du modèle en mémoire est indisponible.",
+  "7a04546cd84a02fd": "Le modèle se rechargera lors de la prochaine transcription.",
+  "dc6f407ba5e69d41": "Modèle en mémoire",
+  "eeb001ea5e6cefc8": "Impossible de décharger le modèle",
   "ab732b0fa2fbcd09": "Transcription en continu",
   "ee06631d954671d1": "Transcrit pendant l’enregistrement. Désactivez pour transcrire après l’arrêt, ce qui peut aider quand la transcription en direct prend du retard.",
   "8fa4062d32019264": "Ce modèle ne prend pas en charge le streaming natif.",
@@ -20654,6 +20384,7 @@
   "f4c5cba0cd5dbb68": "Utiliser le modèle",
   "38b344bfa7d50343": "Alias",
   "c893707203cb6aee": "Connectez d’abord un environnement.",
+  "adbdddea9a7ee3ec": "Décharger maintenant",
   "a4f43ec3d6dbdef6": "Auto",
   "dc4980666a27677e": "Toutes les langues",
   "111dbc8f88feacff": "Aucune langue ne correspond.",
@@ -20737,7 +20468,6 @@
   "d0e96f3fe761fab8": "API personnalisée",
   "8666717172688da8": "Vérification du statut du fournisseur",
   "e855a298a345f695": "En attente des détails d’installation et d’authentification du serveur.",
-  "a58951b3b7879774": "Ce fournisseur est installé mais désactivé pour les nouvelles sessions dans forkT.",
   "0e32cc7d63961210": "Introuvable",
   "f07b905ec4f8c3cb": "CLI non détectée dans le PATH.",
   "08edaeb8f59af541": ["Non authentifié · ", ["method"]],
@@ -20794,7 +20524,6 @@
   "12036a935185b94f": "Connectez un environnement pour enregistrer ce paramètre.",
   "a13bf104e9658b64": "Connectez les checkouts sélectionnés, ou mettez à jour leurs environnements, pour réinitialiser ce remplacement.",
   "ccbf9b85953438d9": "Connectez les environnements pour réinitialiser ces remplacements.",
-  "1e152e52e1854268": "Cet environnement ne prend pas en charge ce paramètre. Mettez-y T3 Code à jour.",
   "bb07d11abf370eed": "Détails de la règle d’arrière-plan",
   "0a8e9faa011e7f80": ["Réinitialiser ", ["title"], " à la valeur par défaut"],
   "c0b6755ebd063022": "Réinitialiser le remplacement à la valeur par défaut",
@@ -20820,7 +20549,6 @@
   "009cca2f3dd7fb4d": "Discussion",
   "057b5e3a90013be0": "Diffs et pull requests",
   "6cc80e231e32f6d3": "Raccourcis clavier",
-  "883cb1fd1467ce6f": "Utilisation",
   "c1d65ff684515b18": "Tâches planifiées",
   "d539069ef50b4453": "Gestion de versions et tickets",
   "e3c934558953f8ae": "Partage et accès",
@@ -20872,6 +20600,7 @@
   "a21b972592cbd8b3": "typographie texte niveaux de gris anticrénelage macos fin",
   "11d55d2e33a6a8b3": "lignes longues blocs de code diffs aperçus de fichiers",
   "c545435b9a68df44": "combiner dépôts correspondants environnements barre latérale",
+  "39194bef4bf64ce3": "masquer afficher barre latérale onglets pull requests tickets utilisation",
   "097214df6550b5b2": "trier projets barre latérale manuel créés récents",
   "f1057208d1899124": "reporter préréglages heures plus tard ce soir demain semaine prochaine rappel",
   "79cc709a153be9b7": "utilisation quota limite de débit réinitialisation réveil récupérer continuer",
@@ -21017,11 +20746,9 @@
   "8e35418e7d8df684": "tunnel géré cloud autres appareils tunnels distants limite t3 chat",
   "cbd886a9eb4918dc": "URL MCP",
   "7d0153532b939385": "agents externes chatgpt claude codex hébergé bot oauth serveur adresse copier",
-  "597e777d938cc3f1": "Exiger l’approbation des nouveaux appareils",
   "837fdf5088c8882a": "t3 connect appareils approuver refuser confiance révoquer code d’appairage sécurité compte",
   "8ff171e5aaff7018": "Conserver les webhooks hors ligne",
   "60669bf712200346": "webhook automatisations file d’attente hors ligne boîte aux lettres t3 connect",
-  "33a5b339776a29de": "Publier l’activité des agents",
   "2871d7ead7da3488": "mobile notifications push live activities tunnel cloud",
   "918229b38ab2c831": "Tunnel d’aperçu",
   "f3ad6fb1c4a347e5": "localhost loopback redirection de ports ouvrir sur cet appareil onglets navigateur diffusion sécurité port forwarding",
@@ -21037,14 +20764,6 @@
   "f1d6eafab620f7a8": "nouveau coffre 1password op cli compte",
   "3ef2f40a87c9dfca": "Fils archivés",
   "bdf0ae3b21ae39bf": "restaurer rouvrir supprimés historique projets",
-  "671bbeb40c37e051": "Ajouter des workflows dynamiques à l’app mobile",
-  "2e109cbe2e177777": "Petite question sur la barre latérale",
-  "a8c4fb20a2f35c12": "Corriger la vérification de déploiement instable",
-  "d55514f06c3526dd": "Renommer les sections des réglages",
-  "5a71c832489d5820": "Accélérer le cache de build",
-  "b069ded57ef01684": "Relire les textes d'accueil",
-  "01f591cca48d38b4": "Passer l'éditeur à la nouvelle API",
-  "10205cfa484b5416": "Comprendre pourquoi la barre latérale saute quand on redimensionne la fenêtre en vue partagée",
   "848e3a957d60d93d": "Donnez un libellé à l’hôte.",
   "86b5603ea9b67297": "Saisissez l’origine de la passerelle, comme https://gateway.example.ts.net:4700.",
   "95cd621651262be3": "Gardez les limites dans les plages indiquées.",
@@ -21107,7 +20826,6 @@
   "5d79960ab601b701": "Choisir un raccourci",
   "2fbd421139ce3c29": "Revenir en arrière",
   "c4828c33d09ed09c": "Avancer",
-  "b1b6544a2908aef6": "Tickets",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
@@ -21125,23 +20843,9 @@
   "559c03ba240f117f": "Le serveur de cet ordinateur n’est pas encore connecté",
   "4f9941ad8ed5c541": "Réessayez quand il sera connecté.",
   "9a31dcf7a4717ebd": ["Impossible d’ajouter « ", ["name"], " »"],
-  "29cd09a507117145": "forkT n’a pas pu lire le chemin du dossier.",
   "975137f883225ea8": "Seuls des dossiers peuvent être ajoutés comme projets",
   "b1334089f58d4000": "Déposez des fichiers sur un fil pour les joindre.",
   "ba96aa0a018ba351": "Déposez des dossiers pour ajouter des projets",
-  "79ce4baf33f5271a": "Mise à jour prête, redémarrer",
-  "ddac5214422ba6b4": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Le redémarrage arrêtera ", ["count"], " exécution d’agent."],
-        "other": ["Le redémarrage arrêtera ", ["count"], " exécutions d’agent."]
-      }
-    ]
-  ],
-  "3e516a6075c1cdae": "L’application n’a pas pu redémarrer. Rouvre cet avis pour réessayer.",
-  "bd90fd96c98e9c6f": "Redémarrer",
   "48fd5559566d388a": "Masquer l’avis",
   "8331636ba4228be0": [["agent"], " (partagé)"],
   "c153f5c952ec25fd": [["count"], " machines demandent votre attention"],
@@ -21181,10 +20885,11 @@
   "47b0ec14afc8d78e": ", en échec",
   "d65c42826207b5ea": ", terminé",
   "ed6d7d499e49f776": ", en cours",
-  "29e3590bd428ad75": "Un fil masqué contient un résultat non lu.",
   "e2d530b6975f1016": "Ignorer l’avis de mise à jour du fournisseur",
   "3cef7762c22f5fb1": "Ignorer jusqu’au prochain changement de statut du fournisseur",
   "689aaab6a2ebc383": ["Nouveau fil (", ["shortcut"], ")"],
+  "ec7b0cdfbad3781b": "Recherches récentes",
+  "864ca44018ff0359": "Effacer l'historique de recherche",
   "fb3e47fd490abb12": "Effacer la recherche de fils",
   "dc86c8aff6df73a3": ["Nouveau fil dans le projet actuel : Shift+clic (", ["shortcut"], ")"],
   "632c589328065f7f": "Nouveau fil dans le projet actuel : Shift+clic",
@@ -21701,13 +21406,6 @@
   "ef55990f7990c126": [["machine"], " : ", ["failure"]],
   "a7be9c004ebea0fa": ["Pas revenu après ", ["minutes"], " minutes"],
   "2d7f09fb99b5c4a9": "La mise à jour ne s’est pas appliquée",
-  "e9dce8b5ad625e78": [
-    "forkT est toujours en ",
-    ["current"],
-    ". Installez à nouveau ",
-    ["version"],
-    " depuis le bouton de mise à jour."
-  ],
   "9e415f0ae5ad30e1": "Mise à jour du fournisseur interrompue",
   "aed147971ae54e39": "Échec de la copie",
   "6f1987ad33d55517": ["Saturation et luminosité de ", ["label"]],
@@ -21926,9 +21624,8 @@
       }
     ]
   ],
-  "5fce5b793c892c28": [
-    "L’estimation API exclut",
-    " ",
+  "735721dc1728e03f": [
+    "L’estimation API exclut ",
     {
       "i": 1,
       "v": "v"
@@ -21975,6 +21672,7 @@
   "8f20500901849848": "Les tarifs de cache vides utilisent le prix d’entrée. Saisissez 0 pour des tokens gratuits. L’utilisation d’un modèle mis en correspondance est comptée comme celle du modèle cible.",
   "e3b21669ee91d865": "Les cellules mixtes gardent le tarif de chaque environnement jusqu’à ce que vous les modifiiez.",
   "c85fc464592e4a64": ["Non enregistré · ", ["error"]],
+  "a88a5f313dac798f": "Enregistré",
   "842d1da3568f931c": ["Les modifications s’appliquent à ", ["destination"]],
   "e9c2ea712df2dc1c": "Abandonner les modifications en attente",
   "a96c8598ac960564": "Abandonner les modifications",
@@ -22078,13 +21776,184 @@
   "8e97cf734b4463e7": "Créer",
   "2ec0d5108fd6cebe": "Aucun workflow pour l’instant. Créez le premier fichier ici ou demandez à un agent d’en écrire un dans ce dossier.",
   "5601350626e8cfe9": "Ne se charge pas",
-  "eea8f9ab48458d90": "Ouvert à côté de l’exécution",
-  "fde4e843d123ffe2": "Fermer l’onglet",
-  "4d5b104acfa26dae": "Ouvrir comme fil complet",
-  "e9fa2a9e07bc739a": "Ouvrir sur sa propre page",
-  "8d190462c2dd9550": "Fermer le panneau",
+  "4ac409f8bf70ce6e": "Autres",
+  "7d6347e616f3d1dd": "Impossible de charger les exécutions de workflow",
+  "e9afc8b777d5ad22": "Cette exécution n’est pas ici",
   "cfb5a6c51e948b3f": "Ce lien n’indique pas de quelle exécution cela provient.",
   "c39d3d15fe08b066": "Cette exécution ne le mentionne plus.",
+  "fe37795066feca8e": "Aucune exécution de workflow pour l’instant",
+  "7f9ba1635ae9dda1": "Exécutions de workflow",
+  "7782481f5c90d8ae": "Questions en attente de votre réponse",
+  "929542200fbf35bf": "Filtrer",
+  "6ab17ee6d574224b": "Filtrer les exécutions",
+  "d3f471b112c784d1": "Filtrer les questions",
+  "7a14fd27fb7d2023": "Workflow",
+  "1f234f546c8cb9d5": "Tous les workflows",
+  "1678039af0cea7ea": "Type de question",
+  "543a3951db444a35": "Tous les types",
+  "a38e1ea592180dcf": "Ordre",
+  "ac0aa5d12ede894b": "Chargement des exécutions de workflows",
+  "cbffef669b8d6c8f": "Pas encore exécuté.",
+  "3c5913885f50099a": "Aucune exécution ne correspond au filtre.",
+  "faddd2cd3785f761": "Rien n’attend votre réponse.",
+  "42db5ac20ca78625": "Aucune question ne correspond au filtre.",
+  "9df234c85ea4dd13": "Exécutions",
+  "cf89c8609f7d9be1": "Questions",
+  "ddb4eff81475fcdd": "Fermée ailleurs",
+  "53df0600313b6fc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " exécution"],
+        "many": [["count"], " exécutions"],
+        "other": [["count"], " exécutions"]
+      }
+    ]
+  ],
+  "6e273cbecdaed47a": [["count"], " en attente de votre réponse"],
+  "eea200a1bede92b3": [["count"], " en attente"],
+  "417e75621733422e": [["count"], " répondues"],
+  "63b544ca065ab8d5": "Masquer les éléments ignorés",
+  "8ee0c7ef7b01eb58": ["Afficher ", ["count"], " ignorés"],
+  "db71c0643c33a4eb": "L'exécution sélectionnée",
+  "1a0156884c000be7": "La question sélectionnée",
+  "e9a2106deb26d981": "Retour à la liste",
+  "60fbd9ca94b40a70": ["Raison pour ", ["title"]],
+  "f12c220132c148da": "Motif (r). Joint à la réponse que vous choisissez.",
+  "df319c2f329d9589": "L'exécution",
+  "e9fa2a9e07bc739a": "Ouvrir sur sa propre page",
+  "43940245d18474c4": "Ouvrir sur le web",
+  "5b2d286c615193ef": "Élément lié",
+  "3b1102df77761fb7": "Rien ici n'attend votre réponse.",
+  "6abe01667275d0ab": "File d'attente vide.",
+  "98c3e3f0f7430d74": [["count"], " répondues dans cette session. "],
+  "032890dd9de2a6a3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " autre attend hors de ce filtre."],
+        "many": [["count"], " autres attendent hors de ce filtre."],
+        "other": [["count"], " autres attendent hors de ce filtre."]
+      }
+    ]
+  ],
+  "ca238566fb4e2e4a": "Raccourcis clavier",
+  "cae5c3205c01d062": [
+    {
+      "t": "span",
+      "i": 1,
+      "c": "Un fichier de workflow présente un problème."
+    },
+    " ",
+    "La dernière version valide continue de s’exécuter."
+  ],
+  "ed8ce6ebc73dc12d": "Ouvrir le fichier",
+  "145e1f7503ba3b2c": [
+    "Cet environnement n’a aucune exécution avec ce lien.",
+    " ",
+    {
+      "t": "button",
+      "i": 1,
+      "c": "Retour aux exécutions"
+    }
+  ],
+  "7934a79b6cf5cf3e": "Retour à la liste",
+  "783e616cb0476c17": [
+    "Un workflow réunit agents, code, planifications et questions qui vous sont posées en une seule exécution qui survit aux redémarrages. Écrivez-en un dans",
+    " ",
+    {
+      "t": "button",
+      "i": 1,
+      "c": "Définitions"
+    },
+    ", ou demandez-le à un agent.",
+    " ",
+    {
+      "t": "a",
+      "i": 2,
+      "c": "Lire le guide"
+    }
+  ],
+  "4af0894e3bf41cce": "Chargement de l'exécution…",
+  "5d8d278ff828102d": "Tous les workflows",
+  "3b0f1659172107e4": "Tous les types",
+  "33f61ceb98a7f91d": "Plus anciennes d’abord",
+  "fafb84c35e1cd95d": "Plus récentes d’abord",
+  "5609160185fd6322": [
+    "posée",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "c98009be9a273b31": "Ouvrir l’exécution",
+  "92b3fd4692be3196": "Cette question a été fermée ailleurs ; impossible d'y répondre ici. Appuyez sur J pour passer à la suivante.",
+  "4533c2667c3e567d": [
+    "Répondu : ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". L'exécution continue sans vous."
+  ],
+  "77073122a060f708": [
+    "Envoi de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "…"
+  ],
+  "04d149d37bd64a45": [
+    "Non répondu : ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Rien n'a changé ; réessayez."
+  ],
+  "0dba2de5d251a13e": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " nécessite un motif. Saisissez-le, puis appuyez sur"
+  ],
+  "6e6338dff630da85": [
+    "Répondre ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ? Appuyez sur"
+  ],
+  "5dcc608130058a91": "Vous pouvez lire cette question, mais pas y répondre ici.",
+  "5a67b54b4d3b5e88": "Choisissez avec un chiffre puis confirmez avec Entrée, ou cliquez sur un choix.",
+  "2c88228dcf68136f": "Cliquez sur un choix, ou appuyez sur Esc et choisissez avec un chiffre.",
+  "a0853e7a9b995cd3": "Retour à la décision",
+  "1513a15edb785f58": "Retour à l'exécution",
+  "a9daa49a2cea608e": "Retour à la question",
+  "b46c8cabe10d10dc": "Ce qu'a fait l'exécution",
+  "6bc7d41e095831d3": "Tout afficher",
+  "fab2b840662befd1": "retour à la décision",
+  "10adc9b6e0f77f91": "retour à l'exécution",
+  "63b70a451c08e1aa": "retour à la liste",
+  "0bfd940ca0057c26": "défiler",
+  "4150fabf1c2ab1e0": "ses commandes",
+  "80c048a9aa342fd6": "déplacer",
+  "ad54b42fb39e5444": "passer d'une commande à l'autre",
+  "88e1a60a5763ae49": "appuyer",
+  "6ae2c21c8ce9a9be": "choisir une option",
+  "ed21071d64e5b294": "confirmer",
+  "de36e8073b449873": "annuler",
+  "de83551dc1d3e27f": "ouvrir l'élément lié",
+  "0f2d3267c005ee86": "motif",
+  "e5f0a740f34abf81": "ouvrir l'exécution",
+  "b64bad46b0393fcc": "lire l'exécution",
+  "8779da9f65deb1b4": "filtrer",
   "115c69de3202f664": "Ouvrir",
   "a7cada74ffde72c4": [
     [
@@ -22160,7 +22029,6 @@
   "00bca85ab38e38e2": "Raison de la pause",
   "8c4411e98c9b2ba2": ["En pause à ", ["step"]],
   "cd3a5d96dda4cc72": "Impossible de répondre à la question",
-  "60fbd9ca94b40a70": ["Raison pour ", ["title"]],
   "b309ef79a47395cb": "Pourquoi, en une phrase. Elle accompagne la réponse que vous choisissez.",
   "004c41aff9c97873": "Exécutions",
   "2996e0b92cb5a68f": [
@@ -22257,7 +22125,6 @@
       "v": "v"
     }
   ],
-  "c98009be9a273b31": "Ouvrir l’exécution",
   "1c8fbdd3d75ac3ae": [
     "Fil sur ",
     {
@@ -22268,6 +22135,7 @@
   "3d9761e81798fcd8": "Reprendre",
   "8cebd63fc4c967d5": "Seule l’étape en échec est relancée ; ce qui s’est terminé avant est conservé.",
   "bc1e0a2a0f1e9552": "Vous attendent",
+  "baafd874834e2074": "Aller à la décision",
   "5ff658b6115e1070": [
     "question posée",
     " ",
@@ -22287,79 +22155,22 @@
     },
     " nécessite une raison."
   ],
-  "7f9ba1635ae9dda1": "Exécutions de workflow",
-  "695341c69ea20097": "Vous attendent",
-  "e26f7c696cf86423": "En cours",
-  "f50d5677e8133490": "Toutes",
-  "faddd2cd3785f761": "Rien n’attend votre réponse.",
-  "d7f98b25055ea418": "Rien n’est en cours.",
-  "bda714d03cbf0785": "Aucune exécution pour l’instant.",
-  "e9afc8b777d5ad22": "Cette exécution n’est pas ici",
-  "4ac409f8bf70ce6e": "Autres",
-  "f299f44b785e5853": "Exécution du workflow",
-  "7d6347e616f3d1dd": "Impossible de charger les exécutions de workflow",
-  "fe37795066feca8e": "Aucune exécution de workflow pour l’instant",
-  "dad7e61158a4075a": "Quelles exécutions",
-  "7a14fd27fb7d2023": "Workflow",
-  "a6db5719ad269d1a": ["Les ", ["count"], " workflows"],
-  "6502b0bb43939849": "Type de question",
-  "543a3951db444a35": "Tous les types",
-  "cbffef669b8d6c8f": "Pas encore exécuté.",
-  "343254bd9478dcea": "Aucune question de ce type ne vous attend.",
-  "63b544ca065ab8d5": "Masquer les éléments ignorés",
-  "8ee0c7ef7b01eb58": ["Afficher ", ["count"], " ignorés"],
-  "cae5c3205c01d062": [
-    {
-      "t": "span",
-      "i": 1,
-      "c": "Un fichier de workflow présente un problème."
-    },
-    " ",
-    "La dernière version valide continue de s’exécuter."
-  ],
-  "ed8ce6ebc73dc12d": "Ouvrir le fichier",
-  "145e1f7503ba3b2c": [
-    "Cet environnement n’a aucune exécution avec ce lien.",
-    " ",
-    {
-      "t": "button",
-      "i": 1,
-      "c": "Retour aux exécutions"
-    }
-  ],
-  "2400254d362de84d": "Chargement des exécutions de workflow…",
-  "783e616cb0476c17": [
-    "Un workflow réunit agents, code, planifications et questions qui vous sont posées en une seule exécution qui survit aux redémarrages. Écrivez-en un dans",
-    " ",
-    {
-      "t": "button",
-      "i": 1,
-      "c": "Définitions"
-    },
-    ", ou demandez-le à un agent.",
-    " ",
-    {
-      "t": "a",
-      "i": 2,
-      "c": "Lire le guide"
-    }
-  ],
-  "5d8d278ff828102d": "Tous les workflows",
-  "3b0f1659172107e4": "Tous les types",
-  "9dfd96ff959515b2": "Agent",
-  "994e0d1af89fc587": [["step"], " · transcription"],
+  "5b89593fcd070edf": "peut-être bloquée",
   "16f1a3f1b6ae2035": "Ce fil n’existe plus.",
   "4963c6955bddfb92": "Chargement du fil…",
   "11dd359b78813cb2": "Fil d’Ariane des workflows",
   "6dee991a67aeabcf": "Environnement",
-  "aef880ea5764d8c4": "Sélectionnez d’abord une exécution",
+  "1cc2901cea59419c": "Affichage des workflows",
+  "5a91caa9e89d9378": "Définitions",
   "97c2f81dfd3f97c7": "Les workflows sont désactivés",
   "6b3d4937bd201f1a": "Aucun environnement connecté",
   "1f4cbbe2dbf718ea": "Connectez un environnement pour voir ses exécutions de workflow.",
-  "f88774b9dfd9adb3": "À côté de l’exécution",
   "2d6107cb78382d08": "Workflows",
   "16f7df687349b399": "Définitions",
+  "bf25ea7a59cfa33d": "Vous attendent",
+  "ff20ebd6cbe36638": "Toutes les exécutions",
   "f0a212aadfe1257b": "Chargement de l’éditeur…",
+  "2400254d362de84d": "Chargement des exécutions de workflow…",
   "20f194e003885e95": [
     "Activez-les pour ce serveur dans",
     " ",
@@ -22534,5 +22345,450 @@
   "8a7fde7c3ead39fc": "Guide de revue prêt",
   "6d7f7e9d1c304fbf": "Échec du guide de revue",
   "3c0251c48f1b09b1": "Ouvrir le guide",
-  "f105ebba00bd4f07": "Impossible de démarrer un guide de revue"
+  "f105ebba00bd4f07": "Impossible de démarrer un guide de revue",
+  "c4e175123afc377d": [["organization"], " gère les mises à jour de ", ["appName"], "."],
+  "f65398aba87b5993": [
+    ["organization"],
+    " gère les mises à jour de ",
+    ["appName"],
+    ". Seules les versions stables peuvent être installées."
+  ],
+  "317250da22a2bc02": [
+    "Accordez à ",
+    ["appName"],
+    " l’accès complet au disque dans Réglages Système → Confidentialité et sécurité, puis réessayez."
+  ],
+  "2e4caa56c4efefc2": "Destinataires de la réponse mis à jour",
+  "d90fc231c96726ec": "Tentative de mise à jour des destinataires de la réponse",
+  "1ffc40ba38d466a4": [
+    "Connectez cet appareil à Internet. ",
+    ["appName"],
+    " se reconnecte tout seul."
+  ],
+  "bdb33b2e371d903b": ["Patientez un instant. ", ["appName"], " réessaie tout seul."],
+  "752d33976f33c655": [
+    "Si l’attente se prolonge, rechargez ou redémarrez ",
+    ["appName"],
+    " sur cet appareil."
+  ],
+  "5910674e133ea574": ["Patientez une minute. ", ["appName"], " réessaie tout seul."],
+  "1c12d774a627d1bb": ["Patientez quelques minutes. ", ["appName"], " réessaie tout seul."],
+  "47b53143b2afabae": ["Redémarrez ", ["appName"], " sur cet appareil."],
+  "4b809238e23ca1f6": "Préférence",
+  "e6a26e148e451b3e": "Décision",
+  "c76878d80e0b0727": "Leçon",
+  "8ab5eb6aa1f4a1cf": "Fait",
+  "525ffa3dc9a2d575": "Conservé en l’état",
+  "a7bdf7d90f66961f": "Ce souvenir a changé depuis l’examen. Cette suggestion ne peut plus être enregistrée.",
+  "731684d3e22c3d5f": "Lire le précédent bilan Dream",
+  "4074548675e00f0c": "Bilan Dream incomplet",
+  "c35aea94109ee62b": "Examen terminé. Aucun changement recommandé.",
+  "383c917c7022ca04": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Examiner ", ["count"], " suggestion"],
+        "other": ["Examiner ", ["count"], " suggestions"]
+      }
+    ]
+  ],
+  "11dbf564c8ab3367": "Dream examine ce projet.",
+  "aa93016d09c53556": "Ce précédent bilan Dream figure dans la conversation. Aucune décision n’y a été enregistrée.",
+  "5d2c45aa02375ebf": "Dream s’est arrêté avant la fin du bilan. Consultez la conversation pour plus de détails.",
+  "5b799af351393238": [
+    "Ces fils et tous les fils archivés sont supprimés de ",
+    ["appName"],
+    ". Les sessions du fournisseur sont conservées."
+  ],
+  "59e87f1ad2edfbef": [
+    "Tous les fils archivés sont supprimés de ",
+    ["appName"],
+    ". Les sessions du fournisseur sont conservées."
+  ],
+  "70a7eb843f8bb311": [
+    "Cette session d’environnement n’est plus valide (invalid_credential). Actualisez la page ou quittez et rouvrez ",
+    ["appName"],
+    "."
+  ],
+  "5327d411ecb2622c": [
+    "L’accès complet ignore les approbations, mais l’agent s’arrête quand même pour quelques contrôles de sécurité qui lui sont propres et qu’aucun paramètre ne peut ignorer, comme une suppression dont il ne peut pas vérifier le chemin. ",
+    ["appName"],
+    " ne peut pas les désactiver ; vérifiez donc la demande et approuvez-la si elle correspond à ce que vous attendez."
+  ],
+  "c3ccc1115a8f3183": ["Votre réponse sera transmise à ", ["count"], " agents."],
+  "458906581ccbbfda": [
+    "Ce prompt dépasse ",
+    ["maxLength"],
+    " caractères, ",
+    ["appName"],
+    " ne l’a donc pas ouvert."
+  ],
+  "7f49cb60766a0cfc": [
+    "Ce prompt ne contenait que des caractères masqués, il est peut-être malveillant. ",
+    ["appName"],
+    " ne l’a pas ouvert."
+  ],
+  "9c2ec6522ec0bc4d": ["Ce lien désigne une pull request que ", ["appName"], " ne peut pas lire."],
+  "311d5e4c6390ec10": ["Ce lien désigne un dépôt que ", ["appName"], " ne peut pas lire."],
+  "e8bb2a57e3bddd5f": [
+    "forkT ne peut pas installer automatiquement le client relais sur ",
+    ["platform"],
+    "-",
+    ["arch"],
+    "."
+  ],
+  "15b7bde313357221": "Un agent examine un problème du projet d’origine T3 Code et vous aide à le signaler.",
+  "60679b26eeb62bcb": "Utiliser forkT dans une autre app (MCP)",
+  "e337050f764eaf8a": "Souvenirs",
+  "f8a375ff1394f1db": "Ça aide vraiment forkT à grandir.",
+  "a7fc6c6e6881b696": "Vous aimez forkT ?",
+  "aed63de6a491bb67": "Vos agents tournent sur votre ordinateur. Lancez d’abord forkT dessus.",
+  "b6bb4b6d41e11845": "À propos de forkT sur GitHub",
+  "5aea23e7419adcdb": "Les aperçus du navigateur ne sont disponibles que dans l’app desktop forkT.",
+  "2434d5d4afd2ae04": "Impossible de modifier le partage avec Sentry",
+  "15713351a8c25743": "Masquer les fils",
+  "e0843c4aaaf429aa": "Afficher les fils",
+  "92f67a0fb7be7d44": "Afficher les fils plus anciens",
+  "2cf285866bc481ba": "Ce Mac est équipé d’Apple Silicon, mais forkT exécute encore la version Intel sous Rosetta. Téléchargez la mise à jour disponible pour passer à la version native Apple Silicon.",
+  "5264f18f0b54ad7e": "Ce Mac est équipé d’Apple Silicon, mais forkT exécute encore la version Intel sous Rosetta. Redémarrez pour installer la version Apple Silicon téléchargée.",
+  "6937c8f89f9f2f09": "Ce Mac est équipé d’Apple Silicon, mais forkT exécute encore la version Intel sous Rosetta. La prochaine mise à jour de l’app la remplacera par la version native Apple Silicon.",
+  "a6b8badf8f96d173": [
+    "Installer la mise à jour ",
+    ["version"],
+    " et redémarrer forkT ?\n\nToutes les tâches en cours seront interrompues. Assurez-vous d’être prêt avant de continuer."
+  ],
+  "2234815665c412f2": "Installer la mise à jour et redémarrer forkT ?\n\nToutes les tâches en cours seront interrompues. Assurez-vous d’être prêt avant de continuer.",
+  "c0dc1ed2719f1119": "Envoyer les nouveaux messages et réponses à Sentry",
+  "b8d626baf20df4f3": "forkT n’a pas pu ajouter le projet.",
+  "03a15d927991a22c": "forkT n’a pas pu ouvrir de nouveau fil.",
+  "d7fd5405856262ab": "Boîte de réception",
+  "f2a954acf9396664": "Tout est à jour.",
+  "b119d1396e6c9938": "Ouvrez forkT dans l’app desktop pour utiliser l’aperçu intégré.",
+  "ede898b4799bf860": [
+    "Obtenez-en un via Utiliser forkT dans une autre app (MCP), Paramètres → Partage et accès, ou",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "t3 auth pairing create"
+    },
+    " sur cette machine."
+  ],
+  "7bcaf284c38257d5": "Envoyé par forkT",
+  "25ff62bcec60cdb5": "forkT prépare cet environnement pour un accès sécurisé via T3 Connect.",
+  "af431cd6ce17d354": "forkT a besoin du client relais pour rendre cet environnement disponible via T3 Connect.",
+  "59feb5e9d0b717fe": "Gardez forkT ouvert pendant l’installation du client relais.",
+  "2baaf12bda802552": [
+    "forkT va télécharger et installer la version",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " en local."
+  ],
+  "b8f3660377958b01": [
+    "Saisissez le mot de passe ou le code de vérification demandé par",
+    " ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    ". forkT transmet votre réponse au processus SSH local et la garde en mémoire pour la réutiliser avec cet hôte. forkT ne l’écrit pas sur le disque."
+  ],
+  "8436a342ac84ad62": "Réponse au plan enregistrée",
+  "29eac2887fdb40b7": "Impossible d’envoyer la réponse au plan.",
+  "93323724083559a8": "Modifications du plan",
+  "00b2a0f192deea6a": "Envoyer les modifications",
+  "d1bbaca52705e885": "Décision enregistrée",
+  "e6c2cc64249cd908": "Réponse enregistrée",
+  "a7a134dc8f88fe27": "Saisir une réponse",
+  "c5fe18909514cb76": "Aucune décision ne requiert votre attention.",
+  "1c2ea845d5cef071": [
+    "Chargement de la demande de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "…"
+  ],
+  "75814e75a6cc6350": "Ouvrez le fil pour répondre à cette demande.",
+  "b0a7a1902e8c29fe": "Mettre en œuvre le plan",
+  "3554fbab5a8480ce": "Approbation requise",
+  "6bf21baf07ab5778": "Cette demande ne peut plus être traitée ici.",
+  "5536b6ffc0e02e95": "Envoyer la réponse",
+  "6e306a548d85a78f": "Revenir au bilan Dream",
+  "f97325258e52c3db": "Le message d’origine est indisponible. Son extrait figure toujours dans le bilan.",
+  "a57739b79686a716": "Le bilan est indisponible. Consultez la conversation.",
+  "68b6f1587d456670": "Chargement du bilan…",
+  "3d43339a7e63ffcd": "Ouvrir le bilan Dream",
+  "5662a053fdfe56e7": "Bilan Dream",
+  "3c666277c908e986": "Voir la conversation",
+  "5247b8fd711426dc": "Archivage proposé",
+  "7756a4a054ab4936": ["Original · révision ", ["revision"]],
+  "18ae0a6363f87650": "Nouveau souvenir proposé",
+  "3c85e6051478b17c": ["Révision ", ["revision"], " proposée"],
+  "69a36916f8f58f1c": "Ouvrir le message source",
+  "512c0fd8ae5f4b68": "Archivé",
+  "727ac32a020068ba": "Enregistrer",
+  "839e3d6568d76f4d": "Conserver en l’état",
+  "92e1a99c04d971e5": "Demande avant tout ce qui est important ou difficile à annuler. Tranche les petites décisions et te prévient.",
+  "72703e302ba70e0e": "Ne demande que si une décision change le périmètre ou le coût.",
+  "f8a2dd62268adf43": "Ne s'arrête jamais pour demander. Décide, note pourquoi et fait un compte rendu.",
+  "d95855c349d15cb6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil"],
+        "other": [["count"], " fils"]
+      }
+    ]
+  ],
+  "bb27617401a29463": [
+    "Cochés par défaut : dépôts Git avec ",
+    ["count"],
+    "+ fils ces ",
+    ["days"],
+    " derniers jours."
+  ],
+  "99371d98c236ca12": "Coordinateur principal",
+  "00c70cca91282195": "Rechercher des souvenirs",
+  "e3b4dad61e4853f9": "Restaurer la mémoire",
+  "5b60a5794e7d70d3": "Enregistrer la mémoire",
+  "cd3709902eeef8af": "Enregistrer un souvenir",
+  "2ddab0f9eae830d0": "Connectez un environnement pour voir ses souvenirs.",
+  "35461bba3e031ddd": "Sélectionnez un souvenir.",
+  "61562c1d613d6717": "Fais-moi le point sur ce projet",
+  "fc2f9343e708737b": "Trouve ce qu'il faut corriger ensuite",
+  "3e47a4465b7db1b4": "Planifie avec moi le prochain changement",
+  "dd4f334092c964f6": "Je suis le coordinateur de ce projet. Dis-moi ce que tu veux faire, je le mène dans des fils de tâches et je te fais un compte rendu.",
+  "120998dd998bdba7": [
+    "Je suis le coordinateur de ",
+    ["project"],
+    ". Dis-moi ce que tu veux faire, je le mène dans des fils de tâches et je te fais un compte rendu."
+  ],
+  "4b4347a583a51a97": "Requiert votre attention",
+  "22e18a62399d020f": "Coordinateur",
+  "164173673db1f9de": [
+    [
+      "action",
+      "select",
+      {
+        "other": "Souvenir supprimé",
+        "saved": "Souvenir enregistré",
+        "updated": "Souvenir mis à jour"
+      }
+    ]
+  ],
+  "7e9b22d52786d97e": [
+    [
+      "action",
+      "select",
+      {
+        "other": ["Souvenir supprimé · ", ["title"]],
+        "saved": ["Souvenir enregistré · ", ["title"]],
+        "updated": ["Souvenir mis à jour · ", ["title"]]
+      }
+    ]
+  ],
+  "ccd56e7e68ef9aac": "Rechercher des dossiers",
+  "ddb203113c9511eb": ["Importer la sélection (", ["count"], ")"],
+  "516d7b82d1b587a9": "Importer depuis T3 Code",
+  "a1abf93b661203c8": "Choisissez des projets ou des arbres de travail existants. forkT ouvre chacun comme projet avec les fichiers et la branche déjà sur le disque. Les conversations restent dans T3 Code.",
+  "f9c6ef990ecc28ee": "Mettez forkT à jour sur cet ordinateur pour importer depuis T3 Code.",
+  "fccc186b960ae162": "Aucun nouveau projet ou arbre de travail T3 Code sur cet ordinateur.",
+  "97049f2ae858e2ea": "Aucun dossier correspondant.",
+  "58a56cb3f0905132": "Afficher plus",
+  "846ae251477ce842": "forkT n’a pas pu confirmer cet espace de travail.",
+  "2ba82ae12fa39ae1": "Dossiers de projets et arbres de travail",
+  "bebc8be5d2771511": "Bienvenue dans forkT",
+  "54edb80fed65f315": [
+    "Pour les services du projet d’origine utilisés par forkT, consultez la ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "politique de confidentialité de T3 Code"
+    },
+    "."
+  ],
+  "51a87ad19b18e871": [
+    "Consultez la ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "politique de confidentialité de T3 Code"
+    },
+    "."
+  ],
+  "25415cc0bf291cfb": "Partage et accès",
+  "1b323dae9025e803": "L’aperçu n’est disponible que dans l’app desktop forkT.",
+  "2fec741a8411a70c": "Cet onglet est ouvert dans l’app desktop forkT.",
+  "c6b091bfc5835f9d": "Il s’ouvre dans forkT si vous êtes connecté à la machine sur laquelle il tourne.",
+  "66fbb56e1569d2ef": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "forkT a supprimé ",
+          ["count"],
+          " caractère caché. Lisez le prompt avant de l’envoyer."
+        ],
+        "other": [
+          "forkT a supprimé ",
+          ["count"],
+          " caractères cachés. Lisez le prompt avant de l’envoyer."
+        ]
+      }
+    ]
+  ],
+  "e3b68e89b29efc60": "Cette machine ne peut pas cloner depuis un lien. Mettez-y forkT à jour, ou clonez le dépôt depuis la palette de commandes.",
+  "732604ca1cf6b0d7": "L’accès est toujours requis. Quittez et rouvrez forkT si vous venez de l’autoriser, puis relancez l’import.",
+  "734fab501f8dd155": "Si l’accès ne se met pas à jour après l’avoir autorisé, quittez et rouvrez forkT, puis relancez l’import.",
+  "8aa37a6de5658e01": [
+    "Autoriser forkT à lire les cookies de ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "6330fcd9bfd89e71": [
+    "Pour importer les cookies de ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ", forkT a besoin de l’accès complet au disque. Activez-le dans les Réglages Système, puis revenez terminer l’import. Vous pourrez le révoquer une fois l’import terminé."
+  ],
+  "a53fbd7b7453d2c5": "Redémarrez forkT pour terminer la connexion de votre raccourci.",
+  "4fbb16b5f658fa40": "Autorisez forkT à lire les paramètres de votre bureau. Vous vérifierez ici toute modification avant de l’enregistrer.",
+  "663dbe586c8e9484": "forkT lit aussi tous les fichiers inclus par ce fichier.",
+  "36886c7d2e4f871b": [
+    "Turn capture off in forkT to stop it. Remove the shortcut from ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " to free up the keys."
+  ],
+  "d83cd4fb17295f6e": [
+    "Un autre t3 situé à ",
+    ["path"],
+    " passe en premier dans un nouveau terminal. Supprimez-le pour utiliser celui de forkT."
+  ],
+  "54b72f751b45b1b1": "Exécutez la CLI de forkT sous le nom `t3` depuis n’importe quel terminal.",
+  "62802e3d89eff808": ["Géré par forkT · v", ["version"], "."],
+  "5a228774dec1162d": "Géré par forkT.",
+  "0c23e9d62d3f59de": "forkT télécharge et gère Codex pour vous.",
+  "c11ce0c2d6209a01": "Sélectionné par forkT.",
+  "2945bd523e453187": "Si la connexion ne revient pas à forkT, collez l’URL de la dernière page localhost.",
+  "410ba273dbced586": "Exécuter uniquement le backend WSL. forkT redémarre quand ce paramètre change.",
+  "8311c09e5ceee3a9": "Permettez à vos autres appareils de se connecter à forkT via le réseau. Appairez des appareils pour leur donner accès. forkT va redémarrer.",
+  "81f44126d0166db4": "Les appareils connectés via votre réseau local seront déconnectés. Les tunnels existants, comme T3 Connect ou Tailscale HTTPS, continuent de fonctionner. forkT va redémarrer.",
+  "93f80b7ae4347efb": "forkT va redémarrer sur le backend Windows. Les fils et projets ouverts dans WSL restent en sécurité dans la distribution et redeviennent disponibles quand vous réactivez WSL.",
+  "1b4624d5797a2e11": "Le backend WSL va s’arrêter. Les fils et projets ouverts dans WSL restent en sécurité dans la distribution, mais ils seront indisponibles dans forkT jusqu’à ce que vous réactiviez WSL.",
+  "0806b5a85bdff684": "forkT va redémarrer le backend WSL sur la nouvelle distribution. Les sessions encore en cours sur la distribution actuelle seront interrompues.",
+  "8b356ed2574bd96b": "forkT va redémarrer et lancer uniquement le backend WSL. Vos projets côté Windows ne seront pas accessibles tant que vous n’aurez pas désactivé cette option.",
+  "1c75071a9f44e2b6": "forkT va redémarrer et relancer le backend Windows en parallèle de WSL.",
+  "1d31000b64cb3053": "forkT va redémarrer le backend local sans Tailscale Serve.",
+  "b2dbdeae3e47f4d4": "forkT va redémarrer le backend local avec Tailscale Serve activé et demander à Tailscale de relayer le trafic HTTPS vers ce backend.",
+  "88d2d4e1bb0de10d": "Comptes du coordinateur",
+  "89fe89621404ce75": "La sélection par abonnement est désactivée.",
+  "8b6804c920f3e3a9": "Aucun abonnement autorisé.",
+  "3b83ac2c1d6ca9ae": "Limites d’utilisation",
+  "ea222b75c145ef48": "Tous les comptes Claude sont exclus, y compris ceux ajoutés ultérieurement.",
+  "b821d0c9a16ecd3d": "Révisions Dream automatiques",
+  "46ca7c3903892534": "Utiliser le modèle du coordinateur pour réviser la mémoire après 30 minutes d’inactivité dans cet environnement.",
+  "d894cde1498c46ea": "Coordinateurs",
+  "3eed5f22e5cb32ee": "Ajoutez un projet pour utiliser les coordinateurs et Dream.",
+  "3159c4f6f80940f4": "Boîte de réception",
+  "1840f8309499d689": "Ouvrir le coordinateur du projet",
+  "108f917b81c7a65d": "Ouvrir le coordinateur principal",
+  "f7624725c30391e7": "Lancer Dream pour ce projet",
+  "4f7ef84bd72d3997": "Un clic sur un lien de pull request l’ouvre dans forkT. Désactivez cette option pour ouvrir ces liens comme les autres, sur votre hébergeur git.",
+  "9aa2d7449ed263e1": "Réinitialiser l’ouverture des pull requests dans forkT à la valeur par défaut",
+  "184ac9706240520d": "Ouvrir les pull requests dans forkT",
+  "e4fe406fd6853753": "forkT ne reconnaît pas encore cette condition. Vous pouvez l’enregistrer, mais elle ne correspondra peut-être pas, sauf si l’environnement d’exécution la fournit.",
+  "a7a4c479cb5c925c": [
+    "Permet au panneau Appareils de louer des simulateurs et des émulateurs depuis votre propre pool",
+    " ",
+    {
+      "t": "a",
+      "i": 1,
+      "c": "Simlock"
+    },
+    ",",
+    " ",
+    "ajouté dans",
+    " ",
+    {
+      "t": "Link",
+      "i": 2,
+      "c": "Appareils"
+    },
+    ". Une version alpha susceptible de changer ou de casser. forkT n’installe jamais Simlock."
+  ],
+  "275cd7c6602ac8e5": "Exécute des agents sur cet ordinateur. Désactivez l’option pour utiliser forkT uniquement avec des environnements distants.",
+  "1100792d1ebbc0f7": "forkT va redémarrer sans exécuter de serveur sur cet ordinateur. Les agents et terminaux en cours ici s’arrêteront, et les autres appareils ne pourront plus se connecter à cet ordinateur. Vos projets, votre historique et vos environnements distants ne sont pas affectés.",
+  "6e27882ba568679a": "forkT va redémarrer et exécuter à nouveau un serveur sur cet ordinateur.",
+  "cce4284a2370c32c": "Connectez-vous à votre serveur avec l’application mobile T3 Code.",
+  "d4897fa20dc882b4": [
+    "Nous déconseillons de gérer plusieurs comptes ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " dans forkT.",
+    " ",
+    {
+      "t": "a",
+      "i": 2,
+      "c": "En savoir plus"
+    }
+  ],
+  "21b9dcbf9ae20eda": "Alertes système quand un fil se termine, échoue ou attend une réponse ou une approbation. S’applique à cet appareil tant que forkT est ouvert.",
+  "66a12325e9b568e9": "Laissez vide pour que forkT lance le serveur quand nécessaire.",
+  "959e0b978c30547f": "Processus forkT",
+  "9f3a2498a031e848": "Empreinte système de forkT",
+  "6d4394a7e928c826": "Coordinateurs et boîte de réception",
+  "73cb24ca125e849c": "Un fork indépendant de T3 Code.",
+  "5b567444b8c280d6": "Consultez la politique de confidentialité de T3 Code pour les services du projet d’origine.",
+  "226eab6f779b95cb": [
+    "Politique de confidentialité de T3 Code pour les services du projet d’origine. ",
+    ["telemetryOff"]
+  ],
+  "c65876bc2c49313a": "Mentions relatives aux dépendances, ressources et outils facultatifs utilisés par forkT.",
+  "ac03804cdc80faf4": ["forkT utilise déjà ce raccourci pour « ", ["command"], " »."],
+  "a5b0f09aae007105": "L’assistant de capture de T3 Code vous permet de capturer d’autres apps et de revenir à votre brouillon. Il est inclus avec forkT.",
+  "8f741d219f0fa1c5": "Inclus avec forkT. Aucun téléchargement nécessaire.",
+  "334bb6f05adb6e2c": "Si forkT ne se rouvre pas après le redémarrage, ouvrez-le à nouveau.",
+  "a58951b3b7879774": "Ce fournisseur est installé mais désactivé pour les nouvelles sessions dans forkT.",
+  "29cd09a507117145": "forkT n’a pas pu lire le chemin du dossier.",
+  "79ce4baf33f5271a": "Mise à jour prête, redémarrer",
+  "ddac5214422ba6b4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Le redémarrage arrêtera ", ["count"], " exécution d’agent."],
+        "other": ["Le redémarrage arrêtera ", ["count"], " exécutions d’agent."]
+      }
+    ]
+  ],
+  "3e516a6075c1cdae": "L’application n’a pas pu redémarrer. Rouvre cet avis pour réessayer.",
+  "bd90fd96c98e9c6f": "Redémarrer",
+  "29e3590bd428ad75": "Un fil masqué contient un résultat non lu.",
+  "e9dce8b5ad625e78": [
+    "forkT est toujours en ",
+    ["current"],
+    ". Installez à nouveau ",
+    ["version"],
+    " depuis le bouton de mise à jour."
+  ]
 }
