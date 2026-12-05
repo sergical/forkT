@@ -6885,6 +6885,13 @@ describe("OrchestratorMcpService thread stop", () => {
           ...request,
           target: { projectId },
         });
+        const retry = yield* mcp.delegateTask(asCaller(received[0]!), {
+          task: "Fix the login bug",
+          title: "Login bug",
+          ...request,
+          target: { projectId },
+        });
+        assert.strictEqual(retry.childThreadId, task.childThreadId);
         yield* worker.drain();
         const child = (yield* orchestrator.getThreadProjection(task.childThreadId!)).thread;
         assert.deepEqual(

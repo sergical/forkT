@@ -26,6 +26,7 @@ import { MemoryToolkit } from "./tools.ts";
 const projectId = ProjectId.make("project-memory");
 const projectCoordinator = ThreadId.make("fork:project:project-memory:1");
 const mainCoordinator = ThreadId.make("fork:global:1");
+const projectTask = ThreadId.make("main-project-task");
 const auto = {
   runtimeMode: "auto",
   interactionMode: "default",
@@ -42,6 +43,7 @@ it.effect.each([
   { ...auto, threadId: ThreadId.make("ordinary-worker") },
   { ...auto, interactionMode: "plan" },
   { ...auto, subagent: true },
+  { ...auto, threadId: projectTask, subagent: true, allowed: true },
   { ...auto, active: false },
   { runtimeMode: "full-access", interactionMode: "default", active: true, allowed: true },
   { runtimeMode: "approval-required", interactionMode: "default", active: true, allowed: false },
@@ -70,14 +72,12 @@ it.effect.each([
       Layer.mock(ForkCoordinatorStore)({
         forThread: (id) =>
           Effect.succeed(
-            id === mainCoordinator || id === projectCoordinator
+            id === mainCoordinator || id === projectCoordinator || id === projectTask
               ? {
                   scope: id === mainCoordinator ? "global" : `project:${projectId}`,
                   projectId,
                   threadId: id,
-                  generation: 1,
-                  modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "test" },
-                  runtimeMode: "auto",
+                  task: id === projectTask,
                 }
               : null,
           ),

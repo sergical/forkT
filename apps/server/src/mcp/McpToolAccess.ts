@@ -358,7 +358,10 @@ const changesEnvironment = "change projects or environment settings";
 
 const environmentWriteCaller = <R = never>(
   allowLinked = false,
-  localAutoScope?: (threadId: ThreadId) => Effect.Effect<boolean, OrchestratorMcpFailure, R>,
+  localAutoScope?: (
+    threadId: ThreadId,
+    subagent: boolean,
+  ) => Effect.Effect<boolean, OrchestratorMcpFailure, R>,
 ) =>
   orchestratingCaller.pipe(
     Effect.tap((caller) =>
@@ -370,11 +373,10 @@ const environmentWriteCaller = <R = never>(
         localAutoScope === undefined ||
         caller.limits.runtimeMode !== "auto" ||
         caller.limits.interactionMode !== "default" ||
-        !caller.caller?.activeRunId ||
-        caller.scope.thread?.subagent
+        !caller.caller?.activeRunId
       )
         return full;
-      return localAutoScope(caller.caller.id).pipe(
+      return localAutoScope(caller.caller.id, caller.scope.thread?.subagent === true).pipe(
         Effect.flatMap((allowed) => (allowed ? Effect.void : full)),
       );
     }),
@@ -392,9 +394,11 @@ export const writesEnvironment = <P, A, E, R, LocalR = never>(
      * everything already here as it was.
      */
     readonly linkedCallers?: "allowed";
+    /** `subagent`: a delegated child, or a provider-native helper on the caller's session. */
     readonly localAutoScope?: (
       params: P,
       threadId: ThreadId,
+      subagent: boolean,
     ) => Effect.Effect<boolean, OrchestratorMcpFailure, LocalR>;
   },
 ) => {
@@ -403,7 +407,7 @@ export const writesEnvironment = <P, A, E, R, LocalR = never>(
     (params: P) => {
       const check = environmentWriteCaller(
         options?.linkedCallers === "allowed",
-        localAutoScope && ((threadId) => localAutoScope(params, threadId)),
+        localAutoScope && ((threadId, subagent) => localAutoScope(params, threadId, subagent)),
       );
       return check.pipe(Effect.flatMap(() => handle(params, check)));
     },

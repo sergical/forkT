@@ -3284,7 +3284,11 @@ const make = Effect.gen(function* () {
         );
       }
       const providers = yield* loadProviders;
-      const key = yield* requestKey(input.clientRequestId);
+      // Main's retry of a project task without a clientRequestId replays the first one.
+      const key =
+        input.clientRequestId === undefined && taskProjectId !== undefined
+          ? `project-task:${parentRun.id}:${hashTelemetryId(`${taskProjectId}\n${input.task}`)}`
+          : yield* requestKey(input.clientRequestId);
       const commandId = stableCommandId({
         scope,
         requestKey: key,

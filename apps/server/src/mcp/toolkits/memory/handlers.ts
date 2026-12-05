@@ -135,15 +135,21 @@ export const layer = McpToolAccess.toLayer(MemoryToolkit, {
         return yield* memory.save(input).pipe(Effect.mapError(failure));
       }),
     {
-      localAutoScope: Effect.fn("ForkMemoryTool.localAutoScope")(function* (input, threadId) {
-        const store = yield* ForkCoordinatorStore.ForkCoordinatorStore;
-        const coordinator = yield* store.forThread(threadId).pipe(Effect.mapError(unavailable));
-        return (
-          coordinator !== null &&
-          input.projectId ===
-            (coordinator.scope === "global" ? MAIN_COORDINATOR_MEMORY_SCOPE : coordinator.projectId)
-        );
-      }),
+      localAutoScope: Effect.fn("ForkMemoryTool.localAutoScope")(
+        function* (input, threadId, subagent) {
+          const store = yield* ForkCoordinatorStore.ForkCoordinatorStore;
+          const coordinator = yield* store.forThread(threadId).pipe(Effect.mapError(unavailable));
+          // Of the subagents, only Main's project task acts as its project's coordinator.
+          return (
+            coordinator !== null &&
+            (!subagent || coordinator.task) &&
+            input.projectId ===
+              (coordinator.scope === "global"
+                ? MAIN_COORDINATOR_MEMORY_SCOPE
+                : coordinator.projectId)
+          );
+        },
+      ),
     },
   ),
   t3_memory_forget: McpToolAccess.writesEnvironment((input) =>
