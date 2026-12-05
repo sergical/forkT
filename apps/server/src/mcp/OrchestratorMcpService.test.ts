@@ -6684,6 +6684,13 @@ describe("OrchestratorMcpService thread stop", () => {
             label: "Effort",
             options: ["low", "xhigh"].map((id) => ({ id, label: id })),
           },
+          {
+            type: "select",
+            id: "approvals",
+            label: "Approvals",
+            role: "mode",
+            options: ["ask", "never"].map((id) => ({ id, label: id })),
+          },
         ],
       },
     })),
@@ -6799,7 +6806,8 @@ describe("OrchestratorMcpService thread stop", () => {
       const projectId = ProjectId.make("routing");
       const mainId = ThreadId.make("fork:global:1");
       const cwd = yield* checkpointWorkspace("fork-routing");
-      const agentMode = { id: "_t3/session-mode", value: "yolo" };
+      const agentMode = { id: "approvals", value: "never" };
+      let catalog = provider;
       const received: ProviderAdapter.ProviderAdapterV2TurnInput[] = [];
       const adapters = ProviderAdapterRegistry.layerSingle(liveAdapter(cwd, received));
       const db = SqlitePersistence.layerMemory;
@@ -6818,14 +6826,20 @@ describe("OrchestratorMcpService thread stop", () => {
         Layer.provide(settings),
         Layer.provide(CommandReceiptStore.layer.pipe(Layer.provide(db))),
       );
-      const registered: ProjectId[] = [];
+      const registrations: Array<{ model: string; runtimeMode: string; tasksBefore: number }> = [];
+      let mainTaskCount: Effect.Effect<number> = Effect.succeed(-1);
       const services = OrchestratorMcpService.layer.pipe(
         Layer.provide(
           Layer.mock(ForkCoordinatorService.ForkCoordinatorService)({
-            register: (input) => {
-              registered.push(input.projectId);
-              return Effect.fail(new ForkCoordinatorError({ message: "No provider" }));
-            },
+            register: (input) =>
+              Effect.gen(function* () {
+                registrations.push({
+                  model: input.modelSelection.model,
+                  runtimeMode: input.runtimeMode,
+                  tasksBefore: yield* mainTaskCount,
+                });
+                return yield* new ForkCoordinatorError({ message: "No provider" });
+              }),
           }),
         ),
         Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
@@ -6842,7 +6856,7 @@ describe("OrchestratorMcpService thread stop", () => {
             }),
             Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: cwd }),
             Layer.mock(ProviderRegistry.ProviderRegistry)({
-              getProviders: Effect.succeed([provider]),
+              getProviders: Effect.sync(() => [catalog]),
             }),
             Layer.mock(ProjectService.ProjectService)({
               getById: (id) => Effect.succeedSome({ id, workspaceRoot: cwd } as never),
@@ -6858,6 +6872,10 @@ describe("OrchestratorMcpService thread stop", () => {
         const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
         const threadManagement = yield* ThreadManagementService.ThreadManagementService;
         const mcp = yield* OrchestratorMcpService.OrchestratorMcpService;
+        mainTaskCount = orchestrator.getThreadProjection(mainId).pipe(
+          Effect.map((main) => main.subagents.length),
+          Effect.orDie,
+        );
         const roles = yield* ForkCoordinatorStore.ForkCoordinatorStore;
         const main = yield* roles.claim({
           projectId: ProjectId.make("main"),
@@ -6917,7 +6935,12 @@ describe("OrchestratorMcpService thread stop", () => {
           target: { projectId },
         });
         assert.strictEqual(retry.childThreadId, task.childThreadId);
-        assert.deepEqual([...new Set(registered)], [projectId]);
+        // Registered with the routed model before the task exists, so even a short task counts.
+        assert.deepEqual(registrations[0], {
+          model: models[1],
+          runtimeMode: "auto-accept-edits",
+          tasksBefore: 0,
+        });
         yield* worker.drain();
         const child = (yield* orchestrator.getThreadProjection(task.childThreadId!)).thread;
         assert.deepEqual(
@@ -6951,15 +6974,28 @@ describe("OrchestratorMcpService thread stop", () => {
         const followUp = yield* mcp.delegateTask(asCaller(received[0]!), {
           task: "Fix the login bug",
           title: "Login bug on mobile",
+          ...request,
           target: { projectId },
         });
         assert.notEqual(followUp.childThreadId, task.childThreadId);
-        const followUpThread = (yield* orchestrator.getThreadProjection(followUp.childThreadId!))
-          .thread;
-        assert.deepEqual(
-          [followUpThread.modelSelection.model, followUpThread.modelSelection.options ?? []],
-          [models[0], []],
-        );
+        // As after a restart, before the catalog says which saved options are modes.
+        for (const [task, models_] of [
+          ["Check the login page", provider.models],
+          [
+            "Check the signup page",
+            provider.models.map((model) => ({ ...model, capabilities: null })),
+          ],
+        ] as const) {
+          catalog = { ...provider, models: models_ };
+          const unrouted = yield* mcp.delegateTask(asCaller(received[0]!), {
+            task,
+            target: { projectId },
+          });
+          const { modelSelection } = (yield* orchestrator.getThreadProjection(
+            unrouted.childThreadId!,
+          )).thread;
+          assert.deepEqual([modelSelection.model, modelSelection.options ?? []], [models[0], []]);
+        }
         const refusal = yield* mcp
           .delegateTask(asCaller(childTurn), {
             task: "Elsewhere",

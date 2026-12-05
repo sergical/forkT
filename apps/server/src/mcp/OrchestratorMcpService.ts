@@ -1816,19 +1816,6 @@ const make = Effect.gen(function* () {
       Effect.mapError(() => failure("orchestration_error", "Unable to read server settings.")),
     );
     const defaults = resolveProjectSettings(settings, project.id, project).settings;
-    const preferred = defaults.defaultModelSelection ?? main.thread.modelSelection;
-    // Only full access may hand on an agent's own mode, which can skip T3's approvals.
-    const options =
-      main.thread.runtimeMode === "full-access"
-        ? preferred.options
-        : withoutAgentModePicks(
-            preferred.options,
-            providerOptionDescriptors(
-              (yield* providerRegistry.getProviders).find(
-                (provider) => provider.instanceId === preferred.instanceId,
-              ),
-            ),
-          );
     return {
       ...main,
       thread: {
@@ -1836,11 +1823,7 @@ const make = Effect.gen(function* () {
         projectId: project.id,
         branch: null,
         worktreePath: null,
-        modelSelection: {
-          instanceId: preferred.instanceId,
-          model: preferred.model,
-          ...(options === undefined ? {} : { options }),
-        },
+        modelSelection: defaults.defaultModelSelection ?? main.thread.modelSelection,
         runtimeMode:
           runtimeModeRank(defaults.defaultRuntimeMode) < runtimeModeRank(main.thread.runtimeMode)
             ? defaults.defaultRuntimeMode
@@ -1925,7 +1908,13 @@ const make = Effect.gen(function* () {
     readonly skipProjectEnablementFilter?: boolean;
     /** A retry replays its accepted command; refusing it here would lose that replay. */
     readonly skipAgentModeRefusal?: boolean;
+    /**
+     * Main, when `parent` is Main's project task carrying the project's defaults. Main's own
+     * selection and mode bound the agent's own mode, which can skip T3's approvals.
+     */
+    readonly main?: Pick<OrchestrationV2ThreadProjection, "thread"> | undefined;
   }): Effect.fn.Return<ResolvedTarget, OrchestratorMcpFailure> {
+    const caller = input.main ?? input.parent;
     const requestedInstanceId = input.target?.providerInstanceId;
     const requestedDriver = input.target?.driverKind;
     const orchestrationCapableInstanceIds = yield* loadOrchestrationCapableInstanceIds();
@@ -2033,12 +2022,12 @@ const make = Effect.gen(function* () {
     );
     if (input.skipAgentModeRefusal !== true) {
       yield* refuseAgentModePick({
-        callerRuntimeMode: input.parent.thread.runtimeMode,
+        callerRuntimeMode: caller.thread.runtimeMode,
         picked: requestedOptions,
         descriptors: descriptors ?? [],
         held:
-          instanceId === input.parent.thread.modelSelection.instanceId
-            ? input.parent.thread.modelSelection.options
+          instanceId === caller.thread.modelSelection.instanceId
+            ? caller.thread.modelSelection.options
             : undefined,
       });
     }
@@ -2068,6 +2057,10 @@ const make = Effect.gen(function* () {
       }
       options = [...selections.values()];
     }
+    // Main holds none of the project's default options, so a supervised Main hands on no agent's
+    // own mode, and none at all while the catalog cannot say which options are modes.
+    if (input.main !== undefined && input.main.thread.runtimeMode !== "full-access")
+      options = descriptors === undefined ? undefined : withoutAgentModePicks(options, descriptors);
     return {
       modelSelection: { instanceId, model, ...(options === undefined ? {} : { options }) },
       supportedRuntimeModes: provider.supportedRuntimeModes,
@@ -2132,15 +2125,26 @@ const make = Effect.gen(function* () {
     if (recommendation.selection === null)
       return yield* failure("provider_unavailable", recommendation.reason);
     const { driverKind: _driverKind, ...pinnedTarget } = target ?? {};
+    const { selection } = recommendation;
+    // The recommendation can carry the project default's options, which Main does not hold.
+    const recommended =
+      input.main === undefined || input.main.thread.runtimeMode === "full-access"
+        ? selection.options
+        : withoutAgentModePicks(
+            selection.options,
+            providerOptionDescriptors(
+              providers.find((provider) => provider.instanceId === selection.instanceId),
+            ),
+          );
     const resolved = yield* resolveTarget({
       ...input,
       providers,
       target: {
         ...pinnedTarget,
-        providerInstanceId: recommendation.selection.instanceId,
-        model: recommendation.selection.model,
-        ...(target?.options === undefined && recommendation.selection.options !== undefined
-          ? { options: recommendation.selection.options }
+        providerInstanceId: selection.instanceId,
+        model: selection.model,
+        ...(target?.options === undefined && recommended !== undefined
+          ? { options: recommended }
           : {}),
       },
     });
@@ -3342,6 +3346,7 @@ const make = Effect.gen(function* () {
       const isRetryOfAcceptedDelegation = yield* threadManagement.hasReceipt(commandId);
       const target = yield* resolveForkDispatch({
         parent,
+        ...(taskProjectId === undefined ? {} : { main: caller }),
         target: input.target,
         role: input.role,
         highJudgment: input.highJudgment,
@@ -3465,8 +3470,8 @@ const make = Effect.gen(function* () {
         yield* coordinators.value
           .register({
             projectId: taskProjectId,
-            modelSelection: parent.thread.modelSelection,
-            runtimeMode: parent.thread.runtimeMode,
+            modelSelection: target.modelSelection,
+            runtimeMode,
           })
           .pipe(Effect.ignore({ log: "Warn" }));
       return yield* Effect.uninterruptibleMask((restore) =>
