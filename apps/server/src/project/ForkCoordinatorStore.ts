@@ -20,6 +20,7 @@ const CoordinatorRecord = Schema.Struct({
   modelSelection: Schema.fromJsonString(ModelSelection),
   runtimeMode: RuntimeMode,
 });
+const ProjectTask = Schema.Struct({ projectId: ProjectId });
 type CoordinatorRecord = typeof CoordinatorRecord.Type;
 const decode = Schema.decodeUnknownEffect(Schema.Array(CoordinatorRecord));
 const encodeModel = Schema.encodeEffect(Schema.fromJsonString(ModelSelection));
@@ -41,9 +42,17 @@ export class ForkCoordinatorStore extends Context.Service<
       ReadonlyArray<{ readonly threadId: ThreadId; readonly scope: string }>,
       ForkCoordinatorError
     >;
-    readonly forThread: (
-      threadId: ThreadId,
-    ) => Effect.Effect<CoordinatorRecord | null, ForkCoordinatorError>;
+    /**
+     * The coordinator role a thread runs with. Main's task in another project acts for that
+     * project, so it gets the project scope with `task: true`.
+     */
+    readonly forThread: (threadId: ThreadId) => Effect.Effect<
+      | (Pick<CoordinatorRecord, "scope" | "projectId" | "threadId"> & {
+          readonly task: boolean;
+        })
+      | null,
+      ForkCoordinatorError
+    >;
     readonly claim: (
       input: ForkCoordinatorOpenInput & {
         readonly projectId: ProjectId;
@@ -69,12 +78,24 @@ export const layer = Layer.effect(
       );
     }, Effect.mapError(failure));
     const forThread = Effect.fn("ForkCoordinatorStore.forThread")(function* (threadId: ThreadId) {
-      return (
-        (yield* sql`
+      const coordinator = (yield* sql`
       SELECT scope, project_id AS projectId, generation, thread_id AS threadId, model_json AS modelSelection, runtime_mode AS runtimeMode
       FROM fork_coordinators WHERE thread_id = ${threadId}
-    `.pipe(Effect.flatMap(decode)))[0] ?? null
-      );
+    `.pipe(Effect.flatMap(decode)))[0];
+      if (coordinator !== undefined) {
+        const { scope, projectId, threadId: id } = coordinator;
+        return { scope, projectId, threadId: id, task: false };
+      }
+      const [task] = yield* sql`
+      SELECT t.project_id AS projectId FROM orchestration_v2_projection_threads t
+      JOIN fork_coordinators main ON main.scope = 'global'
+        AND main.thread_id = json_extract(t.payload_json, '$.lineage.parentThreadId')
+      WHERE t.thread_id = ${threadId} AND t.project_id <> main.project_id
+        AND json_extract(t.payload_json, '$.lineage.relationshipToParent') = 'subagent'
+    `.pipe(Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(ProjectTask))));
+      return task === undefined
+        ? null
+        : { scope: `project:${task.projectId}`, projectId: task.projectId, threadId, task: true };
     }, Effect.mapError(failure));
     const claim = Effect.fn("ForkCoordinatorStore.claim")(function* (
       input: ForkCoordinatorOpenInput & {

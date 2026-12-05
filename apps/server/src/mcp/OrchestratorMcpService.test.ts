@@ -1,5 +1,3 @@
-import * as ForkCoordinatorService from "../project/ForkCoordinatorService.ts";
-import * as ForkCoordinatorStore from "../project/ForkCoordinatorStore.ts";
 import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -6793,10 +6791,10 @@ describe("OrchestratorMcpService thread stop", () => {
     }),
   );
 
-  it.effect("routes the project handoff and its workers through the receiving runtime", () =>
+  it.effect("runs Main's project task at that project's root with routed workers", () =>
     Effect.gen(function* () {
       const projectId = ProjectId.make("routing");
-      const coordinatorId = ThreadId.make("fork:project:routing:1");
+      const mainId = ThreadId.make("fork:global:1");
       const cwd = yield* checkpointWorkspace("fork-routing");
       const received: ProviderAdapter.ProviderAdapterV2TurnInput[] = [];
       const adapters = ProviderAdapterRegistry.layerSingle(liveAdapter(cwd, received));
@@ -6814,7 +6812,7 @@ describe("OrchestratorMcpService thread stop", () => {
         Layer.provide(settings),
         Layer.provide(CommandReceiptStore.layer.pipe(Layer.provide(db))),
       );
-      const services = Layer.mergeAll(ForkCoordinatorService.layer, layerOrchestratorService).pipe(
+      const services = layerOrchestratorService.pipe(
         Layer.provideMerge(threads),
         Layer.provide(
           Layer.mergeAll(
@@ -6822,16 +6820,15 @@ describe("OrchestratorMcpService thread stop", () => {
             NodeCrypto.layer,
             adapters,
             settings,
-            Layer.mock(ForkCoordinatorStore.ForkCoordinatorStore)({
-              get: () => Effect.succeed({ threadId: coordinatorId, projectId } as never),
+            Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+              isNonGitProject: () => Effect.succeed(false),
             }),
-            Layer.mock(ThreadLaunchService.ThreadLaunchService)({}),
             Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: cwd }),
             Layer.mock(ProviderRegistry.ProviderRegistry)({
               getProviders: Effect.succeed([provider]),
             }),
             Layer.mock(ProjectService.ProjectService)({
-              getById: () => Effect.succeedSome({ id: projectId, workspaceRoot: cwd } as never),
+              getById: (id) => Effect.succeedSome({ id, workspaceRoot: cwd } as never),
             }),
             Layer.mock(SecretRequests.SecretRequests)({}),
             Layer.mock(RemoteDelegation.RemoteDelegation)({}),
@@ -6842,14 +6839,14 @@ describe("OrchestratorMcpService thread stop", () => {
       yield* Effect.gen(function* () {
         const orchestrator = yield* Orchestrator.OrchestratorV2;
         const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
-        const coordinators = yield* ForkCoordinatorService.ForkCoordinatorService;
+        const threadManagement = yield* ThreadManagementService.ThreadManagementService;
         const mcp = yield* OrchestratorMcpService.OrchestratorMcpService;
         yield* orchestrator.dispatch({
           type: "thread.create",
-          commandId: CommandId.make("create"),
-          threadId: coordinatorId,
-          projectId,
-          title: "Existing",
+          commandId: CommandId.make("create-main"),
+          threadId: mainId,
+          projectId: ProjectId.make("main"),
+          title: "Main",
           modelSelection: { instanceId, model: models[0]! },
           runtimeMode: "full-access",
           interactionMode: "default",
@@ -6858,60 +6855,46 @@ describe("OrchestratorMcpService thread stop", () => {
           createdBy: "user",
           creationSource: "web",
         });
-        const request = { role: "implementation" as const, highJudgment: true };
-        yield* coordinators.open(
-          {
-            global: false,
-            projectId,
-            message: { commandId: CommandId.make("handoff"), text: "Implement the change" },
-          },
-          { senderThreadId: ThreadId.make("fork:global:1"), ...request },
-        );
+        yield* threadManagement.sendToThread({
+          projectId: ProjectId.make("main"),
+          commandId: CommandId.make("ask-main"),
+          threadId: mainId,
+          messageId: MessageId.make("ask-main"),
+          text: "Fix the routing project's login bug",
+          attachments: [],
+          mode: "queue",
+          createdBy: "user",
+          creationSource: "web",
+        });
         yield* worker.drain();
-        assert.strictEqual(received[0]?.threadId, coordinatorId);
-        const caller: McpInvocationScope = {
+        const asCaller = (
+          turn: ProviderAdapter.ProviderAdapterV2TurnInput,
+        ): McpInvocationScope => ({
           ...client,
           client: undefined,
           thread: {
-            threadId: coordinatorId,
-            providerSessionId: received[0]!.providerThread.providerSessionId!,
+            threadId: turn.threadId,
+            providerSessionId: turn.providerThread.providerSessionId!,
             providerInstanceId: instanceId,
           },
-        };
-        for (const target of [
-          undefined,
-          { model: models[0]!, options: [{ id: "reasoningEffort", value: "low" }] },
-        ]) {
-          yield* mcp.delegateTask(caller, {
-            task: "Implement a part",
-            ...request,
-            ...(target && { target }),
-          });
-          yield* worker.drain();
-        }
-        const pin = {
-          instanceId,
-          model: models[0],
-          options: [{ id: "reasoningEffort", value: "low" }],
-        };
-        yield* coordinators.open(
-          {
-            global: false,
-            projectId,
-            modelSelection: pin,
-            message: { commandId: CommandId.make("next-handoff"), text: "Next change" },
-          },
-          { senderThreadId: ThreadId.make("fork:global:1"), ...request },
-        );
-        const projection = yield* orchestrator.getThreadProjection(coordinatorId);
+        });
+        const request = { role: "implementation" as const, highJudgment: true };
+        const task = yield* mcp.delegateTask(asCaller(received[0]!), {
+          task: "Fix the login bug",
+          title: "Login bug",
+          ...request,
+          target: { projectId },
+        });
+        yield* worker.drain();
+        const child = (yield* orchestrator.getThreadProjection(task.childThreadId!)).thread;
         assert.deepEqual(
-          projection.runs.map((run) => [run.status, run.modelSelection]),
-          [
-            ["running", received[0]!.modelSelection],
-            ["queued", pin],
-          ],
+          [child.projectId, child.worktreePath, child.lineage.parentThreadId],
+          [projectId, null, mainId],
         );
-        const starts = yield* Effect.forEach(received, (turn) =>
+        const childTurn = received.find((turn) => turn.threadId === child.id)!;
+        yield* mcp.delegateTask(asCaller(childTurn), { task: "Implement a part", ...request });
+        yield* worker.drain();
+        const starts = yield* Effect.forEach(received.slice(1), (turn) =>
           buildCodexTurnStartParams({
             nativeThreadId: turn.providerThread.id,
             codexInput: [],
@@ -6924,9 +6907,15 @@ describe("OrchestratorMcpService thread stop", () => {
           [
             [models[1], "xhigh"],
             [models[1], "xhigh"],
-            [models[0], "low"],
           ],
         );
+        const refusal = yield* mcp
+          .delegateTask(asCaller(childTurn), {
+            task: "Elsewhere",
+            target: { projectId: ProjectId.make("other") },
+          })
+          .pipe(Effect.flip);
+        assert.include(refusal.message, "A local task runs in this thread's project");
       }).pipe(Effect.provide(services));
     }),
   );

@@ -12,7 +12,6 @@ import * as ForkCoordinatorService from "../../../project/ForkCoordinatorService
 import * as ForkMemoryService from "../../../project/ForkMemoryService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
-import { handoffProjectDeliverable } from "../../handoffProjectDeliverable.ts";
 import { readCaller, unavailable } from "../../threadAccess.ts";
 import { MemoryToolkit } from "./tools.ts";
 
@@ -81,28 +80,13 @@ export const layer = McpToolAccess.toLayer(MemoryToolkit, {
   ),
   t3_coordinator_open: McpToolAccess.writesEnvironment((input) =>
     Effect.gen(function* () {
-      if (input.handoff !== undefined) {
-        if (
-          input.global ||
-          input.projectId !== undefined ||
-          input.message !== undefined ||
-          input.modelSelection !== undefined
-        ) {
-          return yield* new OrchestratorMcpFailure({
-            code: "invalid_request",
-            message:
-              "For a project handoff, pass global:false and put the project ID and source only in handoff.",
-          });
-        }
-        return yield* handoffProjectDeliverable(input.handoff);
-      }
       if (!input.global && input.message !== undefined) {
         const { thread } = yield* McpInvocationContext.McpInvocationContext;
         if (thread !== undefined && isForkMainCoordinatorThreadId(thread.threadId)) {
           return yield* new OrchestratorMcpFailure({
             code: "invalid_request",
             message:
-              "From Main, dispatch project work with global:false and handoff containing projectId, source and a stable requestId. This returns the project receipt.",
+              "From Main, hand project work to the project with delegate_task and target.projectId. Each request gets its own task, and its result returns here.",
           });
         }
       }

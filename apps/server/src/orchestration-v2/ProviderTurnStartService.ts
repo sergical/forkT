@@ -2634,7 +2634,11 @@ export const layer: Layer.Layer<
             coordinator === null
               ? ""
               : forkCoordinatorInstructions(
-                  coordinator.scope === "global",
+                  coordinator.scope === "global"
+                    ? "main"
+                    : coordinator.task
+                      ? "projectTask"
+                      : "project",
                   forkRoutingEnabled,
                   providerMessage.createdBy === "user"
                     ? { threadId: providerMessage.threadId, messageId: providerMessage.id }

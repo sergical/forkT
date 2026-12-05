@@ -126,7 +126,7 @@ export const OrchestratorMcpTarget = Schema.Struct({
   projectId: Schema.optional(
     ProjectId.annotate({
       description:
-        "With `environmentId`: its project to run in. Default: the one with this project's repository.",
+        "With `environmentId`: its project to run in. Default: the one with this project's repository. From the main coordinator without `environmentId`: the registered project that owns the request; the task runs at that project's root.",
     }),
   ),
 });

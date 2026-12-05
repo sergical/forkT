@@ -523,52 +523,80 @@ export function recommendForkRoute(
   };
 }
 
-/** Refresh only eligible subscription candidates whose cached data cannot authorize a launch. */
+type RoutingRefresh = {
+  readonly instanceId: ProviderInstanceId;
+  readonly refresh: "provider" | "usage";
+};
+
+function routingRefreshes(input: Omit<ForkRoutingInput, "now">, now: number) {
+  const requests: Array<RoutingRefresh> = input.providers.flatMap((provider) => {
+    if (!subscriptionDriver(provider.driver) || !matchesRoutingTarget(provider, input.target))
+      return [];
+    const scoped = { ...input, now };
+    const models = routingModels(scoped, provider);
+    const check = (model?: string) =>
+      forkRoutingEligibility({
+        ...scoped,
+        provider,
+        ...(model !== undefined && { model }),
+      });
+    const checks = models.length
+      ? models.map(({ slug }) => check(slug))
+      : [check(input.target?.model)];
+    if (checks.some(({ state }) => state === "available")) return [];
+    const refresh = checks.find((result) => result.refresh)?.refresh;
+    return refresh ? [{ instanceId: provider.instanceId, refresh }] : [];
+  });
+  const id = input.target?.providerInstanceId;
+  if (id && !input.providers.some((provider) => provider.instanceId === id)) {
+    const driver = configuredRoutingDriver(input, id);
+    if (
+      driver &&
+      !accountRestriction(input.settings, input.projectId, id, driver) &&
+      (input.target?.driverKind === undefined ||
+        forkRoutingDriverKind(input.target.driverKind) === forkRoutingDriverKind(driver))
+    ) {
+      requests.push({ instanceId: id, refresh: "provider" });
+    }
+  }
+  return requests;
+}
+
+/**
+ * Refresh only eligible subscription candidates whose cached data cannot authorize a launch.
+ * A usage refresh can return the startup placeholder (CLI "not installed") while the first
+ * provider check is still running, so a candidate that then asks for a provider check gets one.
+ */
 export const refreshForkRoutingProviders = Effect.fn("ForkCoordinatorRouting.refreshProviders")(
   function* (
     registry: ProviderRegistry.ProviderRegistry["Service"],
     input: Omit<ForkRoutingInput, "now">,
   ) {
-    const now = yield* Clock.currentTimeMillis;
-    const requests = input.providers.flatMap((provider) => {
-      if (!subscriptionDriver(provider.driver) || !matchesRoutingTarget(provider, input.target))
-        return [];
-      const scoped = { ...input, now };
-      const models = routingModels(scoped, provider);
-      const check = (model?: string) =>
-        forkRoutingEligibility({
-          ...scoped,
-          provider,
-          ...(model !== undefined && { model }),
-        });
-      const checks = models.length
-        ? models.map(({ slug }) => check(slug))
-        : [check(input.target?.model)];
-      if (checks.some(({ state }) => state === "available")) return [];
-      const refresh = checks.find((result) => result.refresh)?.refresh;
-      return refresh ? [{ instanceId: provider.instanceId, refresh }] : [];
+    const tried = new Set<string>();
+    const refreshRound = Effect.fn("ForkCoordinatorRouting.refreshRound")(function* (
+      providers: ReadonlyArray<ServerProvider>,
+    ) {
+      const requests = routingRefreshes(
+        { ...input, providers },
+        yield* Clock.currentTimeMillis,
+      ).filter(({ instanceId, refresh }) => !tried.has(`${refresh}:${instanceId}`));
+      for (const { instanceId, refresh } of requests) tried.add(`${refresh}:${instanceId}`);
+      return yield* Effect.forEach(
+        requests,
+        ({ instanceId, refresh }) =>
+          refresh === "provider"
+            ? registry.refreshInstance(instanceId).pipe(Effect.asVoid)
+            : registry.refreshUsageLimits(instanceId),
+        { concurrency: 3, discard: true },
+      );
     });
-    const id = input.target?.providerInstanceId;
-    if (id && !input.providers.some((provider) => provider.instanceId === id)) {
-      const driver = configuredRoutingDriver(input, id);
-      if (
-        driver &&
-        !accountRestriction(input.settings, input.projectId, id, driver) &&
-        (input.target?.driverKind === undefined ||
-          forkRoutingDriverKind(input.target.driverKind) === forkRoutingDriverKind(driver))
-      ) {
-        requests.push({ instanceId: id, refresh: "provider" });
-      }
-    }
-    if (requests.length === 0) return { providers: input.providers, refreshTimedOut: false };
-    const refreshed = yield* Effect.forEach(
-      requests,
-      ({ instanceId, refresh }) =>
-        refresh === "provider"
-          ? registry.refreshInstance(instanceId).pipe(Effect.asVoid)
-          : registry.refreshUsageLimits(instanceId),
-      { concurrency: 3, discard: true },
-    ).pipe(Effect.timeoutOption("20 seconds"));
+    if (routingRefreshes(input, yield* Clock.currentTimeMillis).length === 0)
+      return { providers: input.providers, refreshTimedOut: false };
+    const refreshed = yield* Effect.gen(function* () {
+      yield* refreshRound(input.providers);
+      // One follow-up at most: each kind of refresh runs once per instance.
+      yield* refreshRound(yield* registry.getProviders);
+    }).pipe(Effect.timeoutOption("20 seconds"));
     return { providers: yield* registry.getProviders, refreshTimedOut: Option.isNone(refreshed) };
   },
 );

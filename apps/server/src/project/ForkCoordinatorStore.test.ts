@@ -24,7 +24,12 @@ it.effect(
         concurrency: "unbounded",
       });
       assert.deepStrictEqual(first, retry);
-      assert.deepStrictEqual(yield* store.forThread(first.threadId), first);
+      assert.deepStrictEqual(yield* store.forThread(first.threadId), {
+        scope: first.scope,
+        projectId: first.projectId,
+        threadId: first.threadId,
+        task: false,
+      });
       const recovered = yield* store.claim({
         ...input,
         modelSelection: { ...input.modelSelection, model: "replacement" },

@@ -11,7 +11,6 @@ import {
   ForkMemorySearchInput,
   OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
-  RunId,
 } from "@t3tools/contracts";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
 import * as Schema from "effect/Schema";
@@ -21,8 +20,6 @@ import * as ForkCoordinatorService from "../../../project/ForkCoordinatorService
 import * as ForkMemoryService from "../../../project/ForkMemoryService.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
-
-import { ProjectDeliverableHandoff } from "../../handoffProjectDeliverable.ts";
 
 const shared = {
   failure: OrchestratorMcpFailure,
@@ -103,19 +100,12 @@ const Forget = Tool.make("t3_memory_forget", {
 const Coordinator = Tool.make("t3_coordinator_open", {
   ...shared,
   description:
-    "Open a persistent T3 fork coordinator. global:false selects the project's coordinator; global:true selects this environment's main coordinator. Reuses its conversation, or creates an idle one. From main, pass global:false and handoff to queue work for a known project, including investigations with its source and get an openable receipt in one call. Needs full-access/default mode.",
+    "Open a persistent T3 fork coordinator. global:false selects the project's coordinator; global:true selects this environment's main coordinator. Reuses its conversation, or creates an idle one. Main hands project work to the project with delegate_task, not here. Needs full-access/default mode.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     ...ForkCoordinatorOpenInput.fields,
-    handoff: Schema.optional(ProjectDeliverableHandoff),
   }),
-  success: Schema.Struct({
-    ...ForkCoordinator.fields,
-    link: Schema.optional(Schema.String),
-    next: Schema.optional(Schema.String),
-    runId: Schema.optional(RunId),
-    message: Schema.optional(Schema.String),
-  }),
+  success: ForkCoordinator,
   dependencies: [...shared.dependencies, ForkCoordinatorService.ForkCoordinatorService],
 })
   .annotate(Tool.Destructive, false)

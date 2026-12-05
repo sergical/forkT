@@ -21,8 +21,6 @@ import {
   OrchestrationV2ForceStopThreadError,
   type OrchestrationV2ForceStopThreadInput,
   type OrchestrationV2ForceStopThreadResult,
-  forkProjectReturnMessageId,
-  forkProjectReturnRunId,
   type ModelSelection,
   type OrchestrationV2Actor,
   type OrchestrationV2Command,
@@ -514,7 +512,6 @@ export interface ThreadManagementServiceShape {
     readonly projectId: ProjectId;
     readonly instanceId: ProviderInstanceId;
   }) => Effect.Effect<boolean>;
-  readonly projectHandoffSource: Orchestrator.OrchestratorV2Shape["projectHandoffSource"];
   /** Receipt replays start no work; skip enablement checks with the same command id so settings cannot reject accepted retries. */
   readonly hasReceipt: (commandId: CommandId) => Effect.Effect<boolean>;
   readonly waitForThread: (
@@ -814,7 +811,7 @@ const make = Effect.gen(function* () {
         return orchestrator.getThreadRecords(command.parentThreadId, []).pipe(
           Effect.flatMap((parent) =>
             assertProviderInstanceEnabled({
-              projectId: parent.thread.projectId,
+              projectId: command.projectId ?? parent.thread.projectId,
               commandId: command.commandId,
               instanceId: command.modelSelection.instanceId,
             }),
@@ -1997,28 +1994,6 @@ const make = Effect.gen(function* () {
     getTurnItem: Effect.fn("ThreadManagementService.getTurnItem")(function* (input) {
       yield* ensureProjectionTranscript(input.threadId);
       const item = yield* orchestrator.getTurnItem(input);
-      const projectRunId = item && forkProjectReturnRunId(item);
-      if (item?.type === "notification" && projectRunId !== null) {
-        const id = forkProjectReturnMessageId(projectRunId);
-        const message = (yield* orchestrator.getMessagesById(input.threadId, [id])).get(id);
-        if (
-          message?.createdBy === "agent" &&
-          message.creationSource === "server" &&
-          message.senderThreadId !== undefined &&
-          message.runId === item.runId &&
-          (yield* orchestrator
-            .projectHandoffSource(message.senderThreadId, projectRunId)
-            .pipe(
-              Effect.mapError(
-                (cause) =>
-                  new Orchestrator.OrchestratorProjectionError({ threadId: input.threadId, cause }),
-              ),
-            )) === input.threadId
-        ) {
-          return { item: { ...item, detail: message.text } };
-        }
-        return { item: null };
-      }
       return { item: item === null ? null : projectTurnItemForDetail(item) };
     }),
     getThreadRecords: Effect.fn("ThreadManagementService.getThreadRecords")(
@@ -2059,7 +2034,6 @@ const make = Effect.gen(function* () {
     assertProviderInstanceEnabled,
     isProviderInstanceEnabledForProject,
     hasReceipt,
-    projectHandoffSource: orchestrator.projectHandoffSource,
     waitForThread,
     settleAfterRun,
     settleThread,

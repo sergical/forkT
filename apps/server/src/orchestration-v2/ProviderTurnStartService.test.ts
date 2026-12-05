@@ -1613,10 +1613,8 @@ function makeLocalCommandHarness(input: {
               ? {
                   scope: "project:test",
                   projectId: ProjectId.make("test"),
-                  generation: 1,
                   threadId,
-                  modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "test" },
-                  runtimeMode: "full-access" as const,
+                  task: false,
                 }
               : null,
           ),
@@ -3155,7 +3153,7 @@ effectIt.effect.each([
               context,
               ...(resendsOriginal
                 ? [
-                    forkCoordinatorInstructions(false, false, {
+                    forkCoordinatorInstructions("project", false, {
                       threadId: original!.threadId,
                       messageId: original!.id,
                     }),

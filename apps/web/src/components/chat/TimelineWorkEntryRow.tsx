@@ -9,8 +9,6 @@ import {
 } from "@t3tools/client-runtime/work-log/user-input";
 import {
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
-  forkProjectReturnRunId,
-  type OrchestrationV2ProjectedTurnItem,
   type EnvironmentId,
   type ThreadId,
 } from "@t3tools/contracts";
@@ -27,7 +25,6 @@ import {
 import { t3ToolResultIndicatesFailure } from "@t3tools/client-runtime/t3ToolSummary";
 import {
   threadReadTarget,
-  turnItemDetailRevision,
   turnItemNeedsDetailFetch,
 } from "@t3tools/client-runtime/work-log/item-detail";
 import { claudeSkillInvocation } from "@t3tools/shared/toolActivity";
@@ -54,7 +51,6 @@ import {
 import { Button, InlineButton } from "../ui/button";
 import { useAssetUrls } from "../../assets/assetUrls";
 import { observeResize } from "../../lib/observeResize";
-import { useTurnItemDetail } from "../../state/queries";
 import { isRetryableForkStartFailure } from "@t3tools/shared/orchestrationV2ThreadError";
 import { useThreadShell } from "../../state/entities";
 import { useAtomValue } from "@effect/atom-react";
@@ -304,46 +300,8 @@ type WorkEntryRowProps = {
   groupAnchorKey?: string;
 };
 
-function ProjectReturnRow({
-  row,
-  fallback,
-}: {
-  row: OrchestrationV2ProjectedTurnItem;
-  fallback: React.ReactNode;
-}) {
-  const ctx = use(TimelineRowCtx);
-  const result = useTurnItemDetail(
-    {
-      environmentId: ctx.activeThreadEnvironmentId,
-      threadId: row.sourceThreadId,
-      itemId: row.sourceItemId,
-      revision: turnItemDetailRevision(row.item),
-    },
-    ctx.turnItemSource?.detail,
-  );
-  const item = result.data?.item;
-  if (item?.type !== "notification" || !item.detail) return fallback;
-  return (
-    <ChatMarkdown
-      text={item.detail}
-      cwd={ctx.markdownCwd}
-      threadRef={ctx.threadRef ?? undefined}
-      headingLevelOffset={MESSAGE_HEADING_LEVEL}
-      onImageExpand={ctx.onImageExpand}
-    />
-  );
-}
-
 export const SimpleWorkEntryRow = memo(function SimpleWorkEntryRow(props: WorkEntryRowProps) {
-  const row = props.workEntry.projectedItem;
-  const item = row?.item;
-  if (
-    row?.visibility === "local" &&
-    forkProjectReturnRunId(row.item) !== null &&
-    use(TimelineRowCtx).turnItemSource === undefined
-  ) {
-    return <ProjectReturnRow row={row} fallback={<WorkEntryLogRow {...props} />} />;
-  }
+  const item = props.workEntry.projectedItem?.item;
   const childThreadId =
     item?.type === "notification" ? notificationChildThreadId(item.source) : undefined;
   if (item?.type !== "notification" || childThreadId === undefined) {

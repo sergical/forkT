@@ -1,4 +1,3 @@
-import { PROJECT_HANDOFF_NEXT } from "../project/projectHandoffReturn.ts";
 import { hashTelemetryId } from "@t3tools/shared/telemetryId";
 import { privateForkTraces } from "../observability/forkAgentMetadata.ts";
 import {
@@ -1777,6 +1776,24 @@ const make = Effect.gen(function* () {
 
   const loadProviders = providerRegistry.getProviders;
 
+  /** A project's coordinator, or Main's task in that project, hands workers the Workspace setting. */
+  const ownsProjectWork = Effect.fn("OrchestratorMcpService.ownsProjectWork")(function* (
+    thread: OrchestrationV2ThreadProjection["thread"],
+  ) {
+    if (forkCoordinatorProjectId(thread.id) === thread.projectId) return true;
+    const main = thread.lineage.parentThreadId;
+    if (
+      thread.lineage.relationshipToParent !== "subagent" ||
+      main === null ||
+      !isForkMainCoordinatorThreadId(main)
+    )
+      return false;
+    const shell = yield* threadManagement
+      .getThreadShell(main)
+      .pipe(Effect.orElseSucceed(() => null));
+    return shell !== null && shell.projectId !== thread.projectId;
+  });
+
   /** The folder the composer's model picker scans for this thread. */
   const parentWorkspaceCwd = (parent: Pick<OrchestrationV2ThreadProjection, "thread">) =>
     parent.thread.worktreePath
@@ -3219,18 +3236,40 @@ const make = Effect.gen(function* () {
           ? awaitTask(scope, taskId, taskId, input.timeoutMs)
           : readTask(scope, taskId, false, true);
       }
-      const { scope, parent } = yield* loadThreadCaller(callerScope, "delegate_task");
+      const { scope, parent: caller } = yield* loadThreadCaller(callerScope, "delegate_task");
+      const taskProjectId =
+        input.target?.projectId !== undefined && input.target.projectId !== caller.thread.projectId
+          ? input.target.projectId
+          : undefined;
+      if (taskProjectId !== undefined && !isForkMainCoordinatorThreadId(caller.thread.id)) {
+        return yield* failure(
+          "invalid_request",
+          "A local task runs in this thread's project. Omit target.projectId, or pass target.environmentId to run it in that environment's project.",
+        );
+      }
       if (
-        input.target?.projectId !== undefined &&
-        input.target.projectId !== parent.thread.projectId
+        taskProjectId !== undefined &&
+        (input.isolation !== undefined || input.repositories !== undefined)
       ) {
         return yield* failure(
           "invalid_request",
-          isForkMainCoordinatorThreadId(parent.thread.id)
-            ? "Pass the target project ID, original request and stable requestId in a t3_coordinator_open handoff with global:false."
-            : "A local task runs in this thread's project. Omit target.projectId, or pass target.environmentId to run it in that environment's project.",
+          "A project task runs at the project's root and chooses checkouts for its own workers. Omit isolation and repositories.",
         );
       }
+      // forkT: Main's project task runs in that project, so routing, checkouts and the
+      // child thread all read the target project instead of Main's scratch folder.
+      const parent =
+        taskProjectId === undefined
+          ? caller
+          : {
+              ...caller,
+              thread: {
+                ...caller.thread,
+                projectId: (yield* requireProject(taskProjectId)).id,
+                branch: null,
+                worktreePath: null,
+              },
+            };
       const parentRun =
         ThreadManagementService.latestActiveRun(parent) ??
         (yield* backgroundSubagentRun(scope, parent.thread.id));
@@ -3277,7 +3316,7 @@ const make = Effect.gen(function* () {
       const useWorktree =
         !isRetryOfAcceptedDelegation &&
         (input.isolation === undefined
-          ? forkCoordinatorProjectId(parent.thread.id) === parent.thread.projectId &&
+          ? (yield* ownsProjectWork(parent.thread)) &&
             (yield* projectUsesWorktree(parent.thread.projectId))
           : input.isolation === "worktree");
       if (useWorktree && (yield* threadLaunch.isNonGitProject(parent.thread.projectId))) {
@@ -3385,6 +3424,7 @@ const make = Effect.gen(function* () {
               parentThreadId: scope.thread.threadId,
               parentRunId: parentRun.id,
               parentNodeId,
+              ...(taskProjectId === undefined ? {} : { projectId: parent.thread.projectId }),
               task: taskPrompt(input),
               ...(title === undefined ? {} : { title }),
               modelSelection: target.modelSelection,
@@ -4254,29 +4294,12 @@ const make = Effect.gen(function* () {
         !childRequests.some(
           (request) => request.status === "pending" && request.responseCapability.type === "live",
         );
-      const handoffSource =
-        parent &&
-        isForkMainCoordinatorThreadId(parent.thread.id) &&
-        result.run &&
-        forkCoordinatorProjectId(input.threadId) !== null
-          ? yield* threadManagement
-              .projectHandoffSource(input.threadId, input.runId ?? result.run.id)
-              .pipe(
-                Effect.mapError(() =>
-                  failure("orchestration_error", "Could not read the project handoff receipt."),
-                ),
-              )
-          : undefined;
       return {
         threadId: input.threadId,
         runId: result.run?.id ?? null,
         status,
         timedOut: result.timedOut,
-        ...(handoffSource !== undefined && handoffSource === parent?.thread.id
-          ? { next: PROJECT_HANDOFF_NEXT }
-          : wakesCaller
-            ? { next: ORCHESTRATOR_MCP_RUNNING_TASK_NEXT }
-            : {}),
+        ...(wakesCaller ? { next: ORCHESTRATOR_MCP_RUNNING_TASK_NEXT } : {}),
         ...(result.resultRun === undefined
           ? {}
           : {

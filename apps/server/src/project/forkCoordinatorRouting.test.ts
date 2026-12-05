@@ -1,4 +1,7 @@
+import { it as effectIt } from "@effect/vitest";
 import { describe, expect, it } from "vite-plus/test";
+import * as Effect from "effect/Effect";
+import type * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import {
   DEFAULT_SERVER_SETTINGS,
   ProjectId,
@@ -7,7 +10,11 @@ import {
   type ServerProvider,
   type ServerProviderUsageWindow,
 } from "@t3tools/contracts";
-import { forkRoutingUsageSnapshot, recommendForkRoute } from "./forkCoordinatorRouting.ts";
+import {
+  forkRoutingUsageSnapshot,
+  recommendForkRoute,
+  refreshForkRoutingProviders,
+} from "./forkCoordinatorRouting.ts";
 
 const projectId = ProjectId.make("routing-project");
 const now = Date.parse("2026-11-22T12:00:00Z");
@@ -180,4 +187,27 @@ describe("fork subscription routing", () => {
       }).selection,
     ).toBeNull();
   });
+
+  effectIt.effect(
+    "checks the provider when the usage refresh returns the startup placeholder",
+    () =>
+      Effect.gen(function* () {
+        let stored: ServerProvider = provider(sol);
+        const registry = {
+          getProviders: Effect.sync(() => [stored]),
+          refreshUsageLimits: () =>
+            Effect.sync(() => {
+              stored = { ...stored, installed: false, status: "warning" };
+            }),
+          refreshInstance: () =>
+            Effect.sync(() => {
+              stored = provider(sol, [weekly("secondary", 46)]);
+              return [stored];
+            }),
+        } as unknown as ProviderRegistry.ProviderRegistry["Service"];
+        const input = { settings, projectId, providers: [stored], defaultSelection: sol };
+        const refreshed = yield* refreshForkRoutingProviders(registry, input);
+        expect(recommendForkRoute({ ...input, ...refreshed, now }).selection).toEqual(sol);
+      }),
+  );
 });

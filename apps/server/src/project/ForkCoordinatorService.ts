@@ -1,14 +1,8 @@
-import { hashTelemetryId } from "@t3tools/shared/telemetryId";
-import { privateForkTraces } from "../observability/forkAgentMetadata.ts";
 import {
   CommandId,
   ForkCoordinatorError,
   MessageId,
   type ProjectId,
-  type OrchestratorMcpTaskRole,
-  type ModelSelection,
-  type ThreadId,
-  type RunId,
   type ForkCoordinator,
   type ForkCoordinatorOpenInput,
 } from "@t3tools/contracts";
@@ -30,20 +24,12 @@ import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as Clock from "effect/Clock";
 import { recommendForkRoute, refreshForkRoutingProviders } from "./forkCoordinatorRouting.ts";
 
-type Handoff = {
-  readonly senderThreadId: ThreadId;
-  readonly senderRunId?: RunId | undefined;
-  readonly role?: OrchestratorMcpTaskRole | undefined;
-  readonly highJudgment?: boolean | undefined;
-};
-
 export class ForkCoordinatorService extends Context.Service<
   ForkCoordinatorService,
   {
     readonly open: (
       input: ForkCoordinatorOpenInput,
-      handoff?: Handoff,
-    ) => Effect.Effect<ForkCoordinator & { readonly runId?: RunId }, ForkCoordinatorError>;
+    ) => Effect.Effect<ForkCoordinator, ForkCoordinatorError>;
   }
 >()("t3/project/ForkCoordinatorService") {}
 
@@ -51,7 +37,6 @@ const isCoordinatorError = Schema.is(ForkCoordinatorError);
 export const layer = Layer.effect(
   ForkCoordinatorService,
   Effect.gen(function* () {
-    const traceFork = yield* privateForkTraces;
     const store = yield* ForkCoordinatorStore.ForkCoordinatorStore;
     const projects = yield* ProjectService.ProjectService;
     const settingsService = yield* ServerSettings.ServerSettingsService;
@@ -187,7 +172,7 @@ export const layer = Layer.effect(
       };
     });
     const open = Effect.fn("ForkCoordinatorService.open")(
-      function* (input: ForkCoordinatorOpenInput, handoff?: Handoff) {
+      function* (input: ForkCoordinatorOpenInput) {
         const projectId =
           input.projectId ??
           (input.global
@@ -211,48 +196,10 @@ export const layer = Layer.effect(
             message: "Choose a project for its coordinator.",
           });
         const coordinator = yield* ensure({ ...input, projectId });
-        let runId: RunId | undefined;
-        let routing: ForkCoordinator["routing"] = coordinator.routing;
         // Delivered under its own command, never the launch's, so a retry replays it and
         // concurrent first sends each land.
         if (input.message !== undefined) {
-          let selection: ModelSelection | undefined = handoff && input.modelSelection;
-          if (handoff !== undefined && !(yield* threads.hasReceipt(input.message.commandId))) {
-            const settings = yield* settingsService.getSettings;
-            if (settings.forkCoordinatorRouting !== undefined) {
-              const destination = yield* threads.getThreadShell(coordinator.threadId);
-              if (destination === null) {
-                return yield* new ForkCoordinatorError({
-                  message: "The project coordinator was not found.",
-                });
-              }
-              const projectSettings = resolveProjectSettings(
-                settings,
-                coordinator.projectId,
-              ).settings;
-              const pin = input.modelSelection;
-              const routingInput = {
-                providers: yield* providers.getProviders,
-                projectId: coordinator.projectId,
-                settings,
-                role: handoff.role,
-                highJudgment: handoff.highJudgment,
-                defaultSelection: pin ?? destination.modelSelection,
-                fallbackSelection: projectSettings.fallbackModelSelection,
-                target: pin && { providerInstanceId: pin.instanceId, model: pin.model },
-              };
-              const route = recommendForkRoute({
-                ...routingInput,
-                ...(yield* refreshForkRoutingProviders(providers, routingInput)),
-                now: yield* Clock.currentTimeMillis,
-              });
-              if (route.selection === null)
-                return yield* new ForkCoordinatorError({ message: route.reason });
-              routing = route;
-              selection = route.selection;
-            }
-          }
-          const sent = yield* threads.sendToThread({
+          yield* threads.sendToThread({
             projectId: coordinator.projectId,
             commandId: input.message.commandId,
             threadId: coordinator.threadId,
@@ -260,42 +207,11 @@ export const layer = Layer.effect(
             text: input.message.text,
             attachments: [],
             mode: "queue",
-            createdBy: handoff === undefined ? "user" : "agent",
-            creationSource: handoff === undefined ? "web" : "mcp",
-            ...(handoff && { senderThreadId: handoff.senderThreadId }),
-            ...(selection && { modelSelection: selection }),
+            createdBy: "user",
+            creationSource: "web",
           });
-          if (
-            handoff !== undefined &&
-            (!sent.dispatch.replayed ||
-              (yield* threads.projectHandoffSource(coordinator.threadId, sent.run.id)) ===
-                handoff.senderThreadId)
-          ) {
-            runId = sent.run.id;
-          }
-          if (traceFork && handoff !== undefined) {
-            yield* Effect.annotateCurrentSpan({
-              "sentry.op": "fork.handoff_receipt",
-              "fork.thread.ref": hashTelemetryId(coordinator.threadId),
-              "fork.run.ref": hashTelemetryId(sent.run.id),
-              "fork.message.ref": hashTelemetryId(sent.message.id),
-              "fork.project.ref": hashTelemetryId(coordinator.projectId),
-              "fork.parent.thread_ref": hashTelemetryId(handoff.senderThreadId),
-              ...(handoff.senderRunId && {
-                "fork.parent.run_ref": hashTelemetryId(handoff.senderRunId),
-              }),
-              "fork.dispatch.delivery": sent.delivery,
-              "fork.dispatch.replayed": sent.dispatch.replayed === true,
-              ...(sent.dispatch.replayed
-                ? {}
-                : {
-                    "fork.selection.targeted": input.modelSelection !== undefined,
-                    "fork.selection.routed": routing !== undefined,
-                  }),
-            });
-          }
         }
-        return { ...coordinator, ...(routing && { routing }), ...(runId && { runId }) };
+        return coordinator;
       },
       Effect.mapError((error) =>
         isCoordinatorError(error)

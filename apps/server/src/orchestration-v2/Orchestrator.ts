@@ -466,7 +466,6 @@ export interface OrchestratorV2Shape {
       dispatch: OrchestratorV2Shape["dispatch"],
     ) => Effect.Effect<void, E, R>;
   }) => Effect.Effect<void, E | OrchestratorV2Error, R>;
-  readonly projectHandoffSource: ProjectionStoreV2["Service"]["projectHandoffSource"];
   readonly delegatedTaskResultPending: (
     childThreadId: ThreadId,
     taskId?: NodeId,
@@ -10621,7 +10620,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       });
       const childThread: OrchestrationV2AppThread = {
         ...makeSubagentChildThread({
-          parentThread: parentProjection.thread,
+          parentThread:
+            command.projectId === undefined ||
+            command.projectId === parentProjection.thread.projectId
+              ? parentProjection.thread
+              : {
+                  ...parentProjection.thread,
+                  projectId: command.projectId,
+                  branch: null,
+                  worktreePath: null,
+                },
           childThreadId,
           parentNodeId: taskNodeId,
           activeProviderThreadId: null,
@@ -18894,7 +18902,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           Effect.map(Effect.mapError(shellProjectionError)),
         );
     }),
-    projectHandoffSource: projectionStore.projectHandoffSource,
     getThreadShell: Effect.fn("OrchestratorV2.getThreadShell")(function (threadId) {
       return projectionStore
         .getThreadShell(threadId)

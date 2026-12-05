@@ -356,7 +356,7 @@ const fullAccessRequired =
   "Changing projects or environment settings needs a live full-access/default calling thread or a full-access client.";
 const changesEnvironment = "change projects or environment settings";
 
-export const environmentWriteCaller = <R = never>(
+const environmentWriteCaller = <R = never>(
   allowLinked = false,
   localAutoScope?: (threadId: ThreadId) => Effect.Effect<boolean, OrchestratorMcpFailure, R>,
 ) =>

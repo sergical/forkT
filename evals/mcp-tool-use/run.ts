@@ -1276,7 +1276,7 @@ export const buildMessages = (sample: Sample) => {
         });
   const native = role === "native-subagent";
   const notes = [
-    testCase.setup.mainCoordinator ? forkCoordinatorInstructions(true) : undefined,
+    testCase.setup.mainCoordinator ? forkCoordinatorInstructions("main") : undefined,
     native
       ? "You are a subagent started by the parent agent's Agent tool. Your final message goes to the parent agent, not to the user."
       : undefined,

@@ -121,7 +121,7 @@ try {
         for (let sample = 1; sample <= samples; sample++) {
           const actions: Array<{ action: string; text: string }> = [];
           let prompt = [
-            forkCoordinatorInstructions(false),
+            forkCoordinatorInstructions("project"),
             brief,
             `User: ${entry.query}`,
             "Dry run. Say what you would do. You can search project memory by a query (empty lists recent titles), read an entry by id, or give your answer. Use the action and text fields. A read or search returns its result on the next step.",
