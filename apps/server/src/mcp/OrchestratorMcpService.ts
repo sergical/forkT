@@ -2126,16 +2126,19 @@ const make = Effect.gen(function* () {
       return yield* failure("provider_unavailable", recommendation.reason);
     const { driverKind: _driverKind, ...pinnedTarget } = target ?? {};
     const { selection } = recommendation;
-    // The recommendation can carry the project default's options, which Main does not hold.
-    const recommended =
+    const routedProvider = providers.find(
+      (provider) => provider.instanceId === selection.instanceId,
+    );
+    // The recommendation carries a saved default's options. They are inherited, not asked for, so
+    // keep those the routed model knows, and for Main's project task no agent mode Main lacks.
+    const recommended = knownOptions(
       input.main === undefined || input.main.thread.runtimeMode === "full-access"
         ? selection.options
-        : withoutAgentModePicks(
-            selection.options,
-            providerOptionDescriptors(
-              providers.find((provider) => provider.instanceId === selection.instanceId),
-            ),
-          );
+        : withoutAgentModePicks(selection.options, providerOptionDescriptors(routedProvider)),
+      routedProvider === undefined
+        ? undefined
+        : advertisedModel(routedProvider, selection.model)?.capabilities?.optionDescriptors,
+    );
     const resolved = yield* resolveTarget({
       ...input,
       providers,

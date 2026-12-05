@@ -6807,6 +6807,7 @@ describe("OrchestratorMcpService thread stop", () => {
       const mainId = ThreadId.make("fork:global:1");
       const cwd = yield* checkpointWorkspace("fork-routing");
       const agentMode = { id: "approvals", value: "never" };
+      const effort = { id: "reasoningEffort", value: "low" };
       let catalog = provider;
       const received: ProviderAdapter.ProviderAdapterV2TurnInput[] = [];
       const adapters = ProviderAdapterRegistry.layerSingle(liveAdapter(cwd, received));
@@ -6818,7 +6819,7 @@ describe("OrchestratorMcpService thread stop", () => {
       );
       const settings = ServerSettings.layerTest({
         defaultRuntimeMode: "auto-accept-edits",
-        defaultModelSelection: { instanceId, model: models[0]!, options: [agentMode] },
+        defaultModelSelection: { instanceId, model: models[0]!, options: [agentMode, effort] },
         forkCoordinatorRouting: { excludedInstances: [], excludedDrivers: [] },
       });
       const threads = ThreadManagementService.layer.pipe(
@@ -6826,7 +6827,12 @@ describe("OrchestratorMcpService thread stop", () => {
         Layer.provide(settings),
         Layer.provide(CommandReceiptStore.layer.pipe(Layer.provide(db))),
       );
-      const registrations: Array<{ model: string; runtimeMode: string; tasksBefore: number }> = [];
+      const registrations: Array<{
+        projectId: string;
+        model: string;
+        runtimeMode: string;
+        tasksBefore: number;
+      }> = [];
       let mainTaskCount: Effect.Effect<number> = Effect.succeed(-1);
       const services = OrchestratorMcpService.layer.pipe(
         Layer.provide(
@@ -6834,6 +6840,7 @@ describe("OrchestratorMcpService thread stop", () => {
             register: (input) =>
               Effect.gen(function* () {
                 registrations.push({
+                  projectId: input.projectId,
                   model: input.modelSelection.model,
                   runtimeMode: input.runtimeMode,
                   tasksBefore: yield* mainTaskCount,
@@ -6937,6 +6944,7 @@ describe("OrchestratorMcpService thread stop", () => {
         assert.strictEqual(retry.childThreadId, task.childThreadId);
         // Registered with the routed model before the task exists, so even a short task counts.
         assert.deepEqual(registrations[0], {
+          projectId,
           model: models[1],
           runtimeMode: "auto-accept-edits",
           tasksBefore: 0,
@@ -6978,23 +6986,36 @@ describe("OrchestratorMcpService thread stop", () => {
           target: { projectId },
         });
         assert.notEqual(followUp.childThreadId, task.childThreadId);
-        // As after a restart, before the catalog says which saved options are modes.
-        for (const [task, models_] of [
-          ["Check the login page", provider.models],
-          [
-            "Check the signup page",
-            provider.models.map((model) => ({ ...model, capabilities: null })),
-          ],
+        // Just after a restart the catalog may not yet say which saved options are modes.
+        for (const [task, capabilities, inherited] of [
+          ["Check the login page", undefined, [effort]],
+          ["Check the signup page", null, []],
+          ["Check the reset page", { optionDescriptors: [] }, []],
         ] as const) {
-          catalog = { ...provider, models: models_ };
+          catalog = {
+            ...provider,
+            models: provider.models.map((model) => ({
+              ...model,
+              capabilities: capabilities === undefined ? model.capabilities : capabilities,
+            })),
+          };
           const unrouted = yield* mcp.delegateTask(asCaller(received[0]!), {
             task,
+            runtimeMode: "approval-required",
             target: { projectId },
           });
           const { modelSelection } = (yield* orchestrator.getThreadProjection(
             unrouted.childThreadId!,
           )).thread;
-          assert.deepEqual([modelSelection.model, modelSelection.options ?? []], [models[0], []]);
+          assert.deepEqual(
+            [modelSelection.model, modelSelection.options ?? []],
+            [models[0], inherited],
+          );
+          const registration = registrations.at(-1)!;
+          assert.deepEqual(
+            [registration.projectId, registration.model, registration.runtimeMode],
+            [projectId, models[0], "approval-required"],
+          );
         }
         const refusal = yield* mcp
           .delegateTask(asCaller(childTurn), {
