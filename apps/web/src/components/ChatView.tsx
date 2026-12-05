@@ -729,7 +729,7 @@ export default function ChatView(props: ChatViewProps) {
   // thread once more before the route's params change.
   const citationHref = useLocation({ select: selectAssistantCitationHref });
   const citationKey = useLocation({ select: selectAssistantCitationKey });
-  // Selects the hash only: inbox links read their origin from it.
+  // Hash only, for the same reason: inbox links carry their origin there.
   const inboxHash = useLocation({ select: (location) => location.href.split("#", 2)[1] ?? "" });
   const inboxOrigin = new URLSearchParams(inboxHash);
   const locationCitation =

@@ -335,13 +335,12 @@ function ProjectReturnRow({
 }
 
 export const SimpleWorkEntryRow = memo(function SimpleWorkEntryRow(props: WorkEntryRowProps) {
-  const ctx = use(TimelineRowCtx);
   const row = props.workEntry.projectedItem;
   const item = row?.item;
   if (
-    ctx.turnItemSource === undefined &&
     row?.visibility === "local" &&
-    forkProjectReturnRunId(row.item) !== null
+    forkProjectReturnRunId(row.item) !== null &&
+    use(TimelineRowCtx).turnItemSource === undefined
   ) {
     return <ProjectReturnRow row={row} fallback={<WorkEntryLogRow {...props} />} />;
   }
@@ -350,6 +349,7 @@ export const SimpleWorkEntryRow = memo(function SimpleWorkEntryRow(props: WorkEn
   if (item?.type !== "notification" || childThreadId === undefined) {
     return <WorkEntryLogRow {...props} />;
   }
+  const ctx = use(TimelineRowCtx);
   return (
     <SubagentNotificationLink
       parentRef={scopeThreadRef(ctx.activeThreadEnvironmentId, item.threadId)}
