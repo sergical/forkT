@@ -2,6 +2,9 @@ import {
   CommandId,
   ForkCoordinatorError,
   MessageId,
+  type ModelSelection,
+  type RuntimeMode,
+  type ThreadId,
   type ProjectId,
   type ForkCoordinator,
   type ForkCoordinatorOpenInput,
@@ -30,6 +33,15 @@ export class ForkCoordinatorService extends Context.Service<
     readonly open: (
       input: ForkCoordinatorOpenInput,
     ) => Effect.Effect<ForkCoordinator, ForkCoordinatorError>;
+    /**
+     * Gives a project a coordinator when it has none, so its work gets automatic memory reviews.
+     * Leaves an existing one as the user left it, even archived or settled.
+     */
+    readonly register: (input: {
+      readonly projectId: ProjectId;
+      readonly modelSelection: ModelSelection;
+      readonly runtimeMode: RuntimeMode;
+    }) => Effect.Effect<void, ForkCoordinatorError>;
   }
 >()("t3/project/ForkCoordinatorService") {}
 
@@ -44,12 +56,39 @@ export const layer = Layer.effect(
     const launches = yield* ThreadLaunchService.ThreadLaunchService;
     const threads = yield* ThreadManagement.ThreadManagementService;
     const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
-    const ensure = Effect.fn("ForkCoordinatorService.ensure")(function* (
+    const launch = (
+      claimed: {
+        readonly threadId: ThreadId;
+        readonly projectId: ProjectId;
+        readonly modelSelection: ModelSelection;
+        readonly runtimeMode: RuntimeMode;
+      },
+      global: boolean,
+    ) =>
+      launches.launch({
+        commandId: CommandId.make(`open:${claimed.threadId}`),
+        threadId: claimed.threadId,
+        projectId: claimed.projectId,
+        title: ForkCoordinatorStore.defaultCoordinatorTitle(global),
+        modelSelection: claimed.modelSelection,
+        runtimeMode: claimed.runtimeMode,
+        interactionMode: "default",
+        workspaceStrategy: { type: "root" },
+        createdBy: "user",
+        creationSource: "web",
+      });
+    const live = Effect.fn("ForkCoordinatorService.live")(function* (
       input: ForkCoordinatorOpenInput & { readonly projectId: ProjectId },
     ) {
       const existing = yield* store.get(input);
       const shell = existing === null ? null : yield* threads.getThreadShell(existing.threadId);
-      if (existing !== null && shell !== null && shell.deletedAt === null) {
+      return { existing, shell: shell?.deletedAt === null ? shell : null };
+    });
+    const ensure = Effect.fn("ForkCoordinatorService.ensure")(function* (
+      input: ForkCoordinatorOpenInput & { readonly projectId: ProjectId },
+    ) {
+      const { existing, shell } = yield* live(input);
+      if (existing !== null && shell !== null) {
         if (shell.archivedAt !== null)
           yield* threads.dispatch({
             type: "thread.unarchive",
@@ -152,18 +191,7 @@ export const layer = Layer.effect(
         modelSelection,
         runtimeMode: settings.defaultRuntimeMode,
       });
-      yield* launches.launch({
-        commandId: CommandId.make(`open:${claimed.threadId}`),
-        threadId: claimed.threadId,
-        projectId: claimed.projectId,
-        title: ForkCoordinatorStore.defaultCoordinatorTitle(input.global),
-        modelSelection: claimed.modelSelection,
-        runtimeMode: claimed.runtimeMode,
-        interactionMode: "default",
-        workspaceStrategy: { type: "root" },
-        createdBy: "user",
-        creationSource: "web",
-      });
+      yield* launch(claimed, input.global);
       return {
         projectId: claimed.projectId,
         global: input.global,
@@ -222,6 +250,20 @@ export const layer = Layer.effect(
             }),
       ),
     );
-    return ForkCoordinatorService.of({ open });
+    const register: ForkCoordinatorService["Service"]["register"] = Effect.fn(
+      "ForkCoordinatorService.register",
+    )(
+      function* (input) {
+        const scope = { projectId: input.projectId, global: false };
+        if ((yield* live(scope)).shell !== null) return;
+        yield* launch(yield* store.claim({ ...scope, ...input }), false);
+      },
+      Effect.mapError((error) =>
+        isCoordinatorError(error)
+          ? error
+          : new ForkCoordinatorError({ message: "Could not register the project coordinator." }),
+      ),
+    );
+    return ForkCoordinatorService.of({ open, register });
   }),
 );

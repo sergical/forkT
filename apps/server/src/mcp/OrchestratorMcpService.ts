@@ -151,11 +151,13 @@ import {
 import * as Metrics from "../observability/Metrics.ts";
 import {
   interactionModeRank,
+  providerOptionDescriptors,
   refuseAgentModePick,
   resolveInteractionMode,
   resolveRuntimeMode,
   runtimeModeRank,
   taskPrompt,
+  withoutAgentModePicks,
 } from "./delegatedTaskModes.ts";
 import {
   assertTargetWithinLimits,
@@ -1814,6 +1816,19 @@ const make = Effect.gen(function* () {
       Effect.mapError(() => failure("orchestration_error", "Unable to read server settings.")),
     );
     const defaults = resolveProjectSettings(settings, project.id, project).settings;
+    const preferred = defaults.defaultModelSelection ?? main.thread.modelSelection;
+    // Only full access may hand on an agent's own mode, which can skip T3's approvals.
+    const options =
+      main.thread.runtimeMode === "full-access"
+        ? preferred.options
+        : withoutAgentModePicks(
+            preferred.options,
+            providerOptionDescriptors(
+              (yield* providerRegistry.getProviders).find(
+                (provider) => provider.instanceId === preferred.instanceId,
+              ),
+            ),
+          );
     return {
       ...main,
       thread: {
@@ -1821,7 +1836,11 @@ const make = Effect.gen(function* () {
         projectId: project.id,
         branch: null,
         worktreePath: null,
-        modelSelection: defaults.defaultModelSelection ?? main.thread.modelSelection,
+        modelSelection: {
+          instanceId: preferred.instanceId,
+          model: preferred.model,
+          ...(options === undefined ? {} : { options }),
+        },
         runtimeMode:
           runtimeModeRank(defaults.defaultRuntimeMode) < runtimeModeRank(main.thread.runtimeMode)
             ? defaults.defaultRuntimeMode
@@ -3440,6 +3459,16 @@ const make = Effect.gen(function* () {
       const parentNodeId = parentRun.rootNodeId;
       // The command commits the child's preparing run, which only this call
       // prepares, so a caller that goes away must not stop it in between.
+      // Automatic memory reviews need the project's coordinator registered before the task can
+      // finish, so a project used only through Main gets one. A failure never fails the delegation.
+      if (taskProjectId !== undefined && Option.isSome(coordinators))
+        yield* coordinators.value
+          .register({
+            projectId: taskProjectId,
+            modelSelection: parent.thread.modelSelection,
+            runtimeMode: parent.thread.runtimeMode,
+          })
+          .pipe(Effect.ignore({ log: "Warn" }));
       return yield* Effect.uninterruptibleMask((restore) =>
         Effect.gen(function* () {
           // ThreadManagementService.dispatch is the chokepoint for this command
@@ -3489,12 +3518,6 @@ const make = Effect.gen(function* () {
           }
           const taskId = taskEvent.event.payload.id;
           const childThreadId = taskEvent.event.payload.childThreadId;
-          // Automatic memory reviews run on the project's coordinator, so a project used only
-          // through Main still needs one. A failure here never fails the delegation.
-          if (taskProjectId !== undefined && Option.isSome(coordinators))
-            yield* coordinators.value
-              .open({ projectId: taskProjectId, global: false })
-              .pipe(Effect.ignore({ log: "Warn" }));
           const childRunEvent = result.storedEvents.find(
             (stored) =>
               stored.event.type === "run.created" && stored.event.threadId === childThreadId,

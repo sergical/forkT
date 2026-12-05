@@ -38,8 +38,10 @@ const harness = (
   scratch = true,
   settings = DEFAULT_SERVER_SETTINGS,
   providers: readonly ServerProvider[] = [],
+  archivedAt: string | null = null,
 ) => {
   const launched: Array<ThreadLaunchService.ThreadLaunchInput> = [];
+  const dispatched: Array<string> = [];
   const sent: Array<ThreadManagement.ThreadManagementSendInput> = [];
   const claims: Array<string> = [];
   const layer = ForkCoordinatorService.layer.pipe(
@@ -86,7 +88,11 @@ const harness = (
         }),
         Layer.mock(ThreadManagement.ThreadManagementService)({
           getThreadShell: () =>
-            Effect.succeed({ id: threadId, projectId, deletedAt: null, archivedAt: null } as never),
+            Effect.succeed({ id: threadId, projectId, deletedAt: null, archivedAt } as never),
+          dispatch: (command) => {
+            dispatched.push(command.type);
+            return Effect.succeed({} as never);
+          },
           sendToThread: (input) => {
             sent.push(input);
             return Effect.succeed({} as never);
@@ -95,7 +101,7 @@ const harness = (
       ),
     ),
   );
-  return { launched, sent, claims, layer };
+  return { launched, sent, claims, dispatched, layer };
 };
 
 const open = (layer: Layer.Layer<ForkCoordinatorService.ForkCoordinatorService>) =>
@@ -135,6 +141,34 @@ it.effect.each([
           mode: "queue",
         },
       ],
+    );
+  }),
+);
+
+it.effect.each([
+  ["creates a coordinator for a project without one", false],
+  ["leaves an archived coordinator archived", true],
+] as const)("registering a project's coordinator for Main's task %s", ([, existing]) =>
+  Effect.gen(function* () {
+    const archived = "2026-12-01T00:00:00.000Z";
+    const { launched, dispatched, layer } = harness(
+      existing,
+      true,
+      DEFAULT_SERVER_SETTINGS,
+      [],
+      archived,
+    );
+    yield* Effect.gen(function* () {
+      const service = yield* ForkCoordinatorService.ForkCoordinatorService;
+      yield* service.register({
+        projectId,
+        modelSelection: record.modelSelection,
+        runtimeMode: "auto",
+      });
+    }).pipe(Effect.provide(layer));
+    assert.deepStrictEqual(
+      [launched.map((input) => input.threadId), dispatched],
+      [existing ? [] : [threadId], []],
     );
   }),
 );

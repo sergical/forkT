@@ -31,7 +31,6 @@ import {
   type OrchestrationV2ThreadProjection,
   type ServerProvider,
   ForkCoordinatorError,
-  type ForkCoordinatorOpenInput,
 } from "@t3tools/contracts";
 import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
 import { formatThreadLink, hostedThreadLink } from "@t3tools/shared/threadLinks";
@@ -6800,6 +6799,7 @@ describe("OrchestratorMcpService thread stop", () => {
       const projectId = ProjectId.make("routing");
       const mainId = ThreadId.make("fork:global:1");
       const cwd = yield* checkpointWorkspace("fork-routing");
+      const agentMode = { id: "_t3/session-mode", value: "yolo" };
       const received: ProviderAdapter.ProviderAdapterV2TurnInput[] = [];
       const adapters = ProviderAdapterRegistry.layerSingle(liveAdapter(cwd, received));
       const db = SqlitePersistence.layerMemory;
@@ -6809,7 +6809,8 @@ describe("OrchestratorMcpService thread stop", () => {
         { databaseLayer: db, runEffectWorker: false },
       );
       const settings = ServerSettings.layerTest({
-        defaultRuntimeMode: "auto",
+        defaultRuntimeMode: "auto-accept-edits",
+        defaultModelSelection: { instanceId, model: models[0]!, options: [agentMode] },
         forkCoordinatorRouting: { excludedInstances: [], excludedDrivers: [] },
       });
       const threads = ThreadManagementService.layer.pipe(
@@ -6817,12 +6818,12 @@ describe("OrchestratorMcpService thread stop", () => {
         Layer.provide(settings),
         Layer.provide(CommandReceiptStore.layer.pipe(Layer.provide(db))),
       );
-      const coordinatorOpens: ForkCoordinatorOpenInput[] = [];
+      const registered: ProjectId[] = [];
       const services = OrchestratorMcpService.layer.pipe(
         Layer.provide(
           Layer.mock(ForkCoordinatorService.ForkCoordinatorService)({
-            open: (input) => {
-              coordinatorOpens.push(input);
+            register: (input) => {
+              registered.push(input.projectId);
               return Effect.fail(new ForkCoordinatorError({ message: "No provider" }));
             },
           }),
@@ -6862,7 +6863,7 @@ describe("OrchestratorMcpService thread stop", () => {
           projectId: ProjectId.make("main"),
           global: true,
           modelSelection: { instanceId, model: models[0]! },
-          runtimeMode: "full-access",
+          runtimeMode: "auto",
         });
         assert.strictEqual(main.threadId, mainId);
         yield* orchestrator.dispatch({
@@ -6872,7 +6873,7 @@ describe("OrchestratorMcpService thread stop", () => {
           projectId: ProjectId.make("main"),
           title: "Main",
           modelSelection: { instanceId, model: models[0]! },
-          runtimeMode: "full-access",
+          runtimeMode: "auto",
           interactionMode: "default",
           branch: null,
           worktreePath: cwd,
@@ -6916,15 +6917,12 @@ describe("OrchestratorMcpService thread stop", () => {
           target: { projectId },
         });
         assert.strictEqual(retry.childThreadId, task.childThreadId);
-        assert.deepEqual(
-          [...new Set(coordinatorOpens.map((input) => [input.projectId, input.global].join()))],
-          ["routing,false"],
-        );
+        assert.deepEqual([...new Set(registered)], [projectId]);
         yield* worker.drain();
         const child = (yield* orchestrator.getThreadProjection(task.childThreadId!)).thread;
         assert.deepEqual(
           [child.projectId, child.worktreePath, child.lineage.parentThreadId, child.runtimeMode],
-          [projectId, null, mainId, "auto"],
+          [projectId, null, mainId, "auto-accept-edits"],
         );
         assert.deepEqual(yield* roles.forThread(child.id), {
           scope: "project:routing",
@@ -6949,6 +6947,18 @@ describe("OrchestratorMcpService thread stop", () => {
             [models[1], "xhigh"],
             [models[1], "xhigh"],
           ],
+        );
+        const followUp = yield* mcp.delegateTask(asCaller(received[0]!), {
+          task: "Fix the login bug",
+          title: "Login bug on mobile",
+          target: { projectId },
+        });
+        assert.notEqual(followUp.childThreadId, task.childThreadId);
+        const followUpThread = (yield* orchestrator.getThreadProjection(followUp.childThreadId!))
+          .thread;
+        assert.deepEqual(
+          [followUpThread.modelSelection.model, followUpThread.modelSelection.options ?? []],
+          [models[0], []],
         );
         const refusal = yield* mcp
           .delegateTask(asCaller(childTurn), {

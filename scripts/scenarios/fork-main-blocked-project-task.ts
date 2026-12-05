@@ -172,6 +172,10 @@ export const blockedProjectTask = () =>
         // Main shows the result once, on the task's card, while its own turn is blocked.
         const card = screen.getByRole("region", "Activity").getByText(report, { exact: true });
         await expect(card).toBeVisible();
+        await screen.getByRole("button", "Close Packing list").tap();
+        const reportsInMain = screen
+          .getByRole("region", "Conversation")
+          .getByText(report, { exact: false });
         const sent = await read(main.threadId);
         const dispatched = sent.messages.find((m) => m.role === "user" && m.text === dispatch);
         const firstRun = sent.runs.find((r) => r.userMessageId === dispatched?.id)!;
@@ -216,6 +220,7 @@ export const blockedProjectTask = () =>
         await waitForRun(firstRun.ordinal + 3, "completed");
         await browser.reload();
         await expect(screen.getByText("Main is available again.", { exact: true })).toBeVisible();
+        await expect(reportsInMain).toHaveCount(1);
         await expect(card).toHaveCount(1);
         const recovered = await read(main.threadId);
         expect(
@@ -232,6 +237,7 @@ export const blockedProjectTask = () =>
         const afterNext = await turns();
         expect(afterNext).toHaveLength(4);
         expect(afterNext[3]?.prompt.trim()).toBe(nextMessage);
+        await expect(reportsInMain).toHaveCount(1);
         await expect(card).toHaveCount(1);
         await app.screenshot("recovered-main");
       } finally {
