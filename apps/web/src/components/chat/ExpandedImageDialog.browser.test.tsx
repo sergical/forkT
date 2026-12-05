@@ -200,10 +200,6 @@ describe("ExpandedImageDialog", () => {
       await userEvent.keyboard("{/Control}");
     };
 
-    await userEvent.wheel(viewportLocator, { delta: { y: 120 } });
-    expect(wheels.at(-1)).toEqual({ ctrlKey: false, canceled: false });
-    expect(image.getBoundingClientRect().width).toBe(fitWidth);
-
     await ctrlWheel(-100);
     expect(wheels.at(-1)).toEqual({ ctrlKey: true, canceled: true });
     const zoomedWidth = image.getBoundingClientRect().width;
@@ -228,6 +224,12 @@ describe("ExpandedImageDialog", () => {
     expect(image.getBoundingClientRect().width).toBeGreaterThan(zoomedWidth);
     expect(pointerFraction().x).toBeCloseTo(anchor.x, 2);
     expect(pointerFraction().y).toBeCloseTo(anchor.y, 2);
+
+    // Finish at fit so the native scroll momentum cannot overlap the pan measurements.
+    await ctrlWheel(500);
+    await userEvent.wheel(viewportLocator, { delta: { y: 120 } });
+    expect(wheels.at(-1)).toEqual({ ctrlKey: false, canceled: false });
+    expect(image.getBoundingClientRect().width).toBe(fitWidth);
   });
 
   it("draws in place: the image, its caption and the controls stay put", async () => {
