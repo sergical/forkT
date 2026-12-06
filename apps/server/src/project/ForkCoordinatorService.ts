@@ -11,6 +11,7 @@ import {
   forkPayPerTokenRoute,
   forkRoutingPool,
   forkRoutingPoolIndex,
+  isProviderAvailable,
 } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as DateTime from "effect/DateTime";
@@ -178,6 +179,10 @@ export const layer = Layer.effect(
         (provider) =>
           provider.enabled &&
           provider.installed &&
+          isProviderAvailable(provider) &&
+          settings.projectSettingsOverrides[input.projectId]?.providerInstances?.[
+            provider.instanceId
+          ]?.enabled !== false &&
           provider.auth.status !== "unauthenticated" &&
           provider.models.length > 0,
       );

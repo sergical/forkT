@@ -276,11 +276,20 @@ it.effect.each([true, false])(
 
       // Routing off and Automatic: the Plan pool still wins over a flagship chat default.
       const codexModels = snapshot("codex", codex, astra.model, 46);
+      // Turned off for this project, so Automatic skips it.
+      const codexWork = ProviderInstanceId.make("codex-work");
       const automatic = harness(
         false,
         true,
-        { ...DEFAULT_SERVER_SETTINGS, defaultModelSelection: astra },
+        {
+          ...DEFAULT_SERVER_SETTINGS,
+          defaultModelSelection: astra,
+          projectSettingsOverrides: {
+            [projectId]: { providerInstances: { [codexWork]: { enabled: false } } },
+          },
+        },
         [
+          snapshot("codex", codexWork, "gpt-6-2-sol", 0),
           // Listed first, but an API key bills per token, which the Plan pool does not allow.
           {
             ...snapshot("codex", ProviderInstanceId.make("codex-api-key"), "gpt-6-2-sol", 0),
