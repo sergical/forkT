@@ -239,7 +239,7 @@ it.effect.each([true, false])(
       };
       const { launched, layer } = harness(false, true, settings, [
         snapshot("claude", claude, excluded.model, 96),
-        snapshot("codex", codex, "gpt-6-2-astra", 46),
+        snapshot("codex", codex, "gpt-6-2-sol", 46),
       ]);
       yield* Effect.gen(function* () {
         const service = yield* ForkCoordinatorService.ForkCoordinatorService;
@@ -251,7 +251,7 @@ it.effect.each([true, false])(
         });
         assert.deepEqual(
           launched.map((launch) => launch.modelSelection),
-          [{ instanceId: codex, model: "gpt-6-2-astra" }],
+          [{ instanceId: codex, model: "gpt-6-2-sol" }],
         );
         const refused = yield* service
           .open({ global, projectId, modelSelection: excluded })
@@ -259,5 +259,58 @@ it.effect.each([true, false])(
         assert.strictEqual(refused._tag, "Failure");
         assert.strictEqual(launched.length, 1);
       }).pipe(Effect.provide(layer));
+
+      // The coordinator model setting is the user's pick, so it opens even outside every pool.
+      const astra = { instanceId: codex, model: "gpt-6-2-astra" };
+      const picked = harness(false, true, { ...settings, forkCoordinatorModelSelection: astra }, [
+        snapshot("codex", codex, astra.model, 46),
+      ]);
+      yield* Effect.gen(function* () {
+        const service = yield* ForkCoordinatorService.ForkCoordinatorService;
+        yield* service.open({ global, projectId });
+      }).pipe(Effect.provide(picked.layer));
+      assert.deepEqual(
+        picked.launched.map((launch) => launch.modelSelection),
+        [astra],
+      );
+
+      // Routing off and Automatic: the Plan pool still wins over a flagship chat default.
+      const codexModels = snapshot("codex", codex, astra.model, 46);
+      // Turned off for this project, so Automatic skips it.
+      const codexWork = ProviderInstanceId.make("codex-work");
+      const automatic = harness(
+        false,
+        true,
+        {
+          ...DEFAULT_SERVER_SETTINGS,
+          defaultModelSelection: astra,
+          projectSettingsOverrides: {
+            [projectId]: { providerInstances: { [codexWork]: { enabled: false } } },
+          },
+        },
+        [
+          snapshot("codex", codexWork, "gpt-6-2-sol", 0),
+          // Listed first, but an API key bills per token, which the Plan pool does not allow.
+          {
+            ...snapshot("codex", ProviderInstanceId.make("codex-api-key"), "gpt-6-2-sol", 0),
+            auth: { status: "authenticated", type: "apiKey" },
+          },
+          {
+            ...codexModels,
+            models: [
+              ...codexModels.models,
+              { slug: "gpt-6-2-sol", name: "gpt-6-2-sol", isCustom: false, capabilities: null },
+            ],
+          },
+        ],
+      );
+      yield* Effect.gen(function* () {
+        const service = yield* ForkCoordinatorService.ForkCoordinatorService;
+        yield* service.open({ global, projectId });
+      }).pipe(Effect.provide(automatic.layer));
+      assert.deepEqual(
+        automatic.launched.map((launch) => launch.modelSelection),
+        [{ instanceId: codex, model: "gpt-6-2-sol" }],
+      );
     }),
 );

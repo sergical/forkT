@@ -8,6 +8,10 @@ import {
   type ProjectId,
   type ForkCoordinator,
   type ForkCoordinatorOpenInput,
+  forkPayPerTokenRoute,
+  forkRoutingPool,
+  forkRoutingPoolIndex,
+  isProviderAvailable,
 } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as DateTime from "effect/DateTime";
@@ -148,25 +152,18 @@ export const layer = Layer.effect(
         project.value,
       ).settings;
       const available = yield* providers.getProviders;
+      const chosen = input.modelSelection ?? settings.forkCoordinatorModelSelection ?? undefined;
       const routingInput = {
         providers: available,
         settings,
         projectId: input.projectId,
         taskType: "plan" as const,
         defaultSelection:
-          input.modelSelection ??
-          settings.defaultModelSelection ??
-          existing?.modelSelection ??
-          null,
+          chosen ?? settings.defaultModelSelection ?? existing?.modelSelection ?? null,
         fallbackSelection: settings.fallbackModelSelection,
-        ...(input.modelSelection === undefined
+        ...(chosen === undefined
           ? {}
-          : {
-              target: {
-                providerInstanceId: input.modelSelection.instanceId,
-                model: input.modelSelection.model,
-              },
-            }),
+          : { target: { providerInstanceId: chosen.instanceId, model: chosen.model } }),
       };
       const routing =
         settings.forkCoordinatorRouting === undefined
@@ -178,16 +175,37 @@ export const layer = Layer.effect(
             });
       if (routing?.selection === null)
         return yield* new ForkCoordinatorError({ message: routing.reason });
-      const first = available.find(
+      const usable = available.filter(
         (provider) =>
           provider.enabled &&
           provider.installed &&
+          isProviderAvailable(provider) &&
+          settings.projectSettingsOverrides[input.projectId]?.providerInstances?.[
+            provider.instanceId
+          ]?.enabled !== false &&
           provider.auth.status !== "unauthenticated" &&
           provider.models.length > 0,
       );
+      const first = usable[0];
+      // Without routing, Automatic still prefers the Plan pool over the chat default model.
+      const planPool = forkRoutingPool(settings.forkCoordinatorRoutingSaved?.pools, "plan");
+      const pooled = usable
+        .filter(
+          (provider) =>
+            planPool.allowPayPerToken || forkPayPerTokenRoute(provider.auth) === undefined,
+        )
+        .flatMap((provider) =>
+          provider.models.map((model) => ({
+            selection: { instanceId: provider.instanceId, model: model.slug },
+            rank: forkRoutingPoolIndex(planPool, provider.driver, model.slug),
+          })),
+        )
+        .filter((candidate) => candidate.rank >= 0)
+        .toSorted((a, b) => a.rank - b.rank)[0]?.selection;
       const modelSelection =
         routing?.selection ??
-        input.modelSelection ??
+        chosen ??
+        pooled ??
         settings.defaultModelSelection ??
         (available.some(
           (provider) =>

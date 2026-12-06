@@ -21,6 +21,7 @@ import {
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
+  type ForkTaskType,
   ProviderThreadId,
   ProviderTurnId,
   RunId,
@@ -90,6 +91,13 @@ import type { ProjectionRecordFilter } from "../orchestration-v2/ProjectionStore
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 
 const decodeTarget = Schema.decodeUnknownEffect(OrchestratorMcpTarget);
+// The default pools leave flagships out, so tests that route to one list it themselves.
+const flagshipPool = (taskType: ForkTaskType) => ({
+  taskType,
+  models: [{ driver: ProviderDriverKind.make("codex"), model: "*astra*" }],
+  minRemainingPercent: 10,
+  allowPayPerToken: false,
+});
 
 const layerOrchestratorService = OrchestratorMcpService.layer.pipe(
   Layer.provide(Layer.mock(ThreadLaunchService.ThreadLaunchService)({})),
@@ -1460,6 +1468,7 @@ describe("OrchestratorMcpService provider resolution", () => {
             forkCoordinatorRouting: {
               excludedDrivers: [ProviderDriverKind.make("claude")],
               excludedInstances: [],
+              pools: [flagshipPool("review")],
             },
           }),
           Layer.mock(ProviderRegistry.ProviderRegistry)({
@@ -4746,7 +4755,11 @@ describe("OrchestratorMcpService thread stop", () => {
       const settings = ServerSettings.layerTest({
         defaultRuntimeMode: "auto-accept-edits",
         defaultModelSelection: { instanceId, model: models[0]!, options: [agentMode, effort] },
-        forkCoordinatorRouting: { excludedInstances: [], excludedDrivers: [] },
+        forkCoordinatorRouting: {
+          excludedInstances: [],
+          excludedDrivers: [],
+          pools: [flagshipPool("plan")],
+        },
       });
       const threads = ThreadManagementService.layer.pipe(
         Layer.provideMerge(engine),
@@ -4901,8 +4914,8 @@ describe("OrchestratorMcpService thread stop", () => {
         assert.deepEqual(
           starts.map((params) => [params.model, params.effort]),
           [
-            [models[1], "xhigh"],
-            [models[1], "xhigh"],
+            [models[1], undefined],
+            [models[1], undefined],
           ],
         );
         const followUp = yield* mcp.delegateTask(asCaller(received[0]!), {

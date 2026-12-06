@@ -24614,5 +24614,9 @@
   "f5b48f58addf84a2": "Pomijaj konta z mniejszym pozostałym limitem niż",
   "45d63749ce07e153": "Zezwalaj na konta z płatnością za tokeny",
   "b30ed9daf1e1b2cd": "Konta z kluczem API, Bedrock i własnym punktem końcowym są rozliczane za użycie. Są używane tylko wtedy, gdy żadna subskrypcja nie ma limitu.",
-  "0dea07801e2b8fa4": "Przywróć domyślną pulę"
+  "0dea07801e2b8fa4": "Przywróć domyślną pulę",
+  "169a5e256b6b89b3": "Model koordynatora",
+  "691ef821058d8b21": "Main i nowi koordynatorzy projektów startują na tym modelu. Automatycznie wybiera z puli Plan.",
+  "af40475982cc3b96": "Przywróć automatyczny model koordynatora",
+  "3dde357e0a2470a9": "Automatycznie"
 }

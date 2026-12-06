@@ -539,7 +539,8 @@ describe("fork subscription routing", () => {
   it("escalates a failed task to the next stronger pool and says why", () => {
     const astra = { instanceId: spareCodex, model: "gpt-6-2-astra" };
     const input = {
-      settings,
+      // The default Plan pool leaves flagships out; a user who wants escalation to reach one adds it.
+      settings: withPool("plan", [["codex", "*astra*"]]),
       projectId,
       now,
       providers: [

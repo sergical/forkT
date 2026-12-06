@@ -1456,6 +1456,10 @@ export const ServerSettings = Schema.Struct({
   forkAutomaticDreams: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   forkAutomaticMemoryCapture: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   forkCoordinatorRouting: Schema.optionalKey(ForkCoordinatorRoutingSettings),
+  /** Main and new project coordinators open on this model, past routing's pools. */
+  forkCoordinatorModelSelection: Schema.NullOr(ModelSelection).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
   /** Pools and account choices kept while coordinator routing is off. */
   forkCoordinatorRoutingSaved: Schema.optionalKey(ForkCoordinatorRoutingSettings),
   // Null means unmigrated; empty is authoritative and must not resurrect cleared preferences.
@@ -1929,6 +1933,7 @@ export const ServerSettingsPatch = Schema.Struct({
   forkCoordinatorRoutingEnabled: Schema.optionalKey(Schema.Boolean),
   /** Replaces the pool for its task type and keeps the others. */
   forkCoordinatorRoutingPool: Schema.optionalKey(ForkRoutingPool),
+  forkCoordinatorModelSelection: Schema.optionalKey(Schema.NullOr(ModelSelection)),
   setModelFavorites: Schema.optionalKey(
     Schema.Array(Schema.Struct({ ...ModelFavorite.fields, favorite: Schema.Boolean })),
   ),

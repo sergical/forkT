@@ -22955,5 +22955,9 @@
   "f5b48f58addf84a2": "Omitir cuentas con menos cuota restante que",
   "45d63749ce07e153": "Permitir cuentas de pago por token",
   "b30ed9daf1e1b2cd": "Las cuentas con clave de API, Bedrock y endpoint personalizado se cobran por uso. Solo se usan cuando ninguna suscripción tiene cuota.",
-  "0dea07801e2b8fa4": "Restaurar el grupo predeterminado"
+  "0dea07801e2b8fa4": "Restaurar el grupo predeterminado",
+  "169a5e256b6b89b3": "Modelo del coordinador",
+  "691ef821058d8b21": "Main y los nuevos coordinadores de proyecto empiezan con este modelo. Automático elige del grupo Plan.",
+  "af40475982cc3b96": "Restablecer el modelo del coordinador a automático",
+  "3dde357e0a2470a9": "Automático"
 }
