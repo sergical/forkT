@@ -1,10 +1,19 @@
 import {
+  FORK_TASK_TYPES,
+  forkPayPerTokenRoute,
   forkRoutingDriverKind,
+  forkRoutingPool,
+  forkRoutingPoolExactIndex,
+  forkRoutingPoolIndex,
   isForkCoordinatorThreadId,
   isForkRoutingDriverExcluded,
   isProviderAvailable,
+  PROVIDER_DISPLAY_NAMES,
+  ProviderDriverKind,
   ThreadId,
   resolveProjectProviderInstanceEnabled,
+  type ForkRoutingPool,
+  type ForkTaskType,
   type ModelSelection,
   type OrchestrationV2ThreadProjection,
   type OrchestratorMcpCapabilitiesResult,
@@ -19,6 +28,7 @@ import {
 } from "@t3tools/contracts";
 import {
   exhaustedUsageWindow,
+  modelUsageWindows,
   remainingPercent,
   resolveNewThreadModelSelection,
 } from "@t3tools/shared/usageLimits";
@@ -30,26 +40,90 @@ import type * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { claudeUsageWindowModelScope, windowLimitsModel } from "../provider/claudeUsageLimits.ts";
 
 type RoutingUsage = NonNullable<OrchestratorMcpProviderCapability["routingUsage"]>;
+type Headroom = NonNullable<RoutingUsage["headroom"]>;
 type RoutingEligibility = Pick<RoutingUsage, "state" | "checkedAt" | "limitingWindow"> & {
   readonly reason?: string;
   readonly refresh?: "provider" | "usage" | undefined;
+  readonly headroom?: Headroom;
+  readonly billing?: string;
+  /** Set when the account reports no allowance and may bill per use upstream. */
+  readonly unknownBilling?: { readonly driver: string; readonly model: string };
 };
 type RoutingRequest = {
   readonly role?: OrchestratorMcpTaskRole | undefined;
-  readonly highJudgment?: boolean | undefined;
+  readonly taskType?: ForkTaskType | undefined;
+  readonly escalationReason?: string | undefined;
+  /** Task text the classifier reads when no task type is stated. */
+  readonly task?: string | undefined;
   readonly target?: OrchestratorMcpTarget | undefined;
 };
 
 const usageSettings = "Settings → Usage → Limits";
 const providerSettings = "Settings → Providers";
-const nonSubscriptionAuth: ReadonlyMap<string, string> = new Map([
-  ["apiKey", "an API key"],
-  ["bedrock", "Amazon Bedrock"],
-  ["externalProvider", "an external API provider"],
-  ["customEndpoint", "a custom endpoint"],
-]);
+const poolSettings = "Settings → Threads → Model pools";
+/** These drivers bill past their plan, so routing needs a verified allowance before using them. */
 const subscriptionDriver = (driver: string) =>
   driver === "codex" || forkRoutingDriverKind(driver) === "claudeAgent";
+// Other drivers may publish an empty or "unsupported" meter; that is no usage data, not a refusal.
+const metered = (provider: ServerProvider) =>
+  subscriptionDriver(provider.driver) ||
+  (provider.usageLimits !== undefined &&
+    provider.usageLimits.unavailable === undefined &&
+    provider.usageLimits.windows.length > 0);
+
+export type ForkTaskTypeClassifier = (input: {
+  readonly role?: OrchestratorMcpTaskRole | undefined;
+  readonly task?: string | undefined;
+}) => ForkTaskType;
+
+const roleTaskType: Partial<Record<OrchestratorMcpTaskRole, ForkTaskType>> = {
+  implementation: "build",
+  test: "build",
+  research: "explore",
+  review: "review",
+  design: "plan",
+};
+
+/** Cheap default classifier: the stated role, else keywords, else build. */
+const classifyForkTaskType: ForkTaskTypeClassifier = ({ role, task }) => {
+  const fromRole = role === undefined ? undefined : roleTaskType[role];
+  if (fromRole !== undefined) return fromRole;
+  const text = task?.slice(0, 2_000).toLowerCase() ?? "";
+  if (/\b(review|audit|critique)\b/.test(text)) return "review";
+  if (/\b(typo|rename|bump|reword|one-line|trivial)\b/.test(text)) return "quick";
+  if (/\b(plan|design|architect\w*|propos\w*|spec)\b/.test(text)) return "plan";
+  if (/\b(investigate|research|explore|survey|find out|look into)\b/.test(text)) return "explore";
+  return "build";
+};
+
+const stronger: Partial<Record<ForkTaskType, ForkTaskType>> = {
+  quick: "build",
+  explore: "build",
+  build: "plan",
+};
+const poolLabel: Record<ForkTaskType, string> = {
+  plan: "Plan",
+  build: "Build",
+  review: "Review",
+  quick: "Quick",
+  explore: "Explore",
+};
+
+function resolveTaskType(input: RoutingRequest, classify: ForkTaskTypeClassifier) {
+  const requested = input.taskType ?? classify(input);
+  const escalated = input.escalationReason === undefined ? undefined : stronger[requested];
+  const taskType = escalated ?? requested;
+  const basis = input.taskType === undefined ? "classified from the task" : "stated";
+  const label = `${poolLabel[taskType]} pool`;
+  if (input.escalationReason === undefined) return { taskType, basis: `${label} (${basis})` };
+  return {
+    taskType,
+    basis:
+      escalated === undefined
+        ? `${label} (already the strongest pool; escalation reason: ${input.escalationReason})`
+        : `${label}, escalated from ${poolLabel[requested]}: ${input.escalationReason}`,
+  };
+}
 
 /** Mark standalone threads started by a coordinator so their own delegations remain scoped. */
 export const forkRoutedThreadId = (id: ThreadId): ThreadId => ThreadId.make(`fork:work:${id}`);
@@ -79,15 +153,6 @@ function routingWindow(provider: ServerProvider, window: ServerProviderUsageWind
   };
 }
 
-function modelRouteRank(provider: ServerProvider, model: string, highJudgment: boolean) {
-  if (provider.driver === "codex") {
-    if (highJudgment) return /(?:^|-)astra(?:-|$)/i.test(model) ? 0 : 2;
-    return /(?:^|-)sol(?:-|$)/i.test(model) ? 0 : 2;
-  }
-  if (highJudgment) return /(?:^|-)fable(?:-|$)/i.test(model) ? 0 : 1;
-  return /(?:^|-)sonnet(?:-|$)/i.test(model) ? 1 : 3;
-}
-
 function applicableUsageWindows(provider: ServerProvider, model?: string) {
   const modelName = provider.models.find(({ slug }) => slug === model)?.name;
   return (provider.usageLimits?.windows ?? []).filter(
@@ -113,20 +178,13 @@ function accountRestriction(
   if (driver && isForkRoutingDriverExcluded(driver, policy?.excludedDrivers ?? [])) {
     return {
       state: "excluded",
-      reason: "This provider is excluded from coordinator routing. Choose an allowed subscription.",
+      reason: "This provider is excluded from coordinator routing. Choose an allowed account.",
     } as const;
   }
   if (policy?.excludedInstances.includes(instanceId)) {
     return {
       state: "excluded",
-      reason: "This account is excluded from coordinator routing. Choose an allowed subscription.",
-    } as const;
-  }
-  if (driver && !subscriptionDriver(driver)) {
-    return {
-      state: "unavailable",
-      reason:
-        "Coordinator routing supports Codex and Claude subscriptions. Choose a supported account.",
+      reason: "This account is excluded from coordinator routing. Choose an allowed account.",
     } as const;
   }
   if (driver && !resolveProjectProviderInstanceEnabled(settings, projectId, instanceId)) {
@@ -173,15 +231,6 @@ function forkRoutingEligibility(input: {
       `The provider reports it is disabled. Check the account in ${providerSettings}, then retry.`,
     );
   }
-  const billingRoute = provider.auth.endpoint
-    ? "a custom endpoint"
-    : nonSubscriptionAuth.get(provider.auth.type ?? "");
-  if (billingRoute) {
-    return blocked(
-      "unavailable",
-      `This account uses ${billingRoute}. Choose an account signed in with a subscription.`,
-    );
-  }
   if (!provider.installed) {
     return blocked(
       "unavailable",
@@ -203,7 +252,9 @@ function forkRoutingEligibility(input: {
       "provider",
     );
   }
-  if (provider.auth.status !== "authenticated") {
+  const billing = forkPayPerTokenRoute(provider.auth);
+  // Providers without a usage meter often cannot report sign-in either; a ready status is enough.
+  if (provider.auth.status !== "authenticated" && (metered(provider) || billing !== undefined)) {
     return blocked(
       "unavailable",
       `The provider could not verify sign-in. Check the account in ${providerSettings}, then retry.`,
@@ -232,11 +283,39 @@ function forkRoutingEligibility(input: {
       "provider",
     );
   }
-  const windows = applicableUsageWindows(provider, model);
+  if (billing !== undefined)
+    return { state: "available", checkedAt, headroom: "payPerToken", billing };
+  // Without an allowance report, billing is unknown: the account may bill per use upstream.
+  const unknownHeadroom: RoutingEligibility = {
+    state: "available",
+    checkedAt,
+    headroom: "unknown",
+    ...(model !== undefined && { unknownBilling: { driver: provider.driver, model } }),
+  };
+  // OpenCode and Pi relay many upstreams; only OpenCode Go models are billed by subscription.
+  // Console spend limits on the rest cap per-use spend, so they are not allowance.
+  const relayed =
+    model !== undefined &&
+    ["opencode", "pi"].includes(forkRoutingDriverKind(provider.driver)) &&
+    !model.startsWith("opencode-go/");
+  if (!metered(provider)) return unknownHeadroom;
+  const applicable = applicableUsageWindows(provider, model);
+  const windows =
+    model === undefined
+      ? applicable
+      : modelUsageWindows(
+          { ...provider, usageLimits: { checkedAt: checkedAt ?? "", windows: applicable } },
+          model,
+        );
+  if (windows.length === 0 && !subscriptionDriver(provider.driver)) {
+    return unknownHeadroom;
+  }
   const hasPlanWindow = windows.some((window) =>
     provider.driver === "codex"
       ? window.id === "primary" || window.id === "secondary"
-      : window.id === "five_hour" || window.id === "seven_day",
+      : forkRoutingDriverKind(provider.driver) === "claudeAgent"
+        ? window.id === "five_hour" || window.id === "seven_day"
+        : true,
   );
   const hasFableMeter =
     forkRoutingDriverKind(provider.driver) !== "claudeAgent" ||
@@ -249,7 +328,7 @@ function forkRoutingEligibility(input: {
   if (limits?.unavailable?.reason === "unsupported") {
     return blocked(
       "unknown",
-      `The provider could not verify subscription allowance for this configuration. Check its account and endpoint in ${providerSettings}.${usageCheck}`,
+      `The provider could not verify its allowance for this configuration. Check its account and endpoint in ${providerSettings}.${usageCheck}`,
       "provider",
     );
   }
@@ -264,7 +343,7 @@ function forkRoutingEligibility(input: {
       ? "The allowance check failed."
       : !hasFableMeter
         ? "The provider did not report this model's allowance."
-        : "The provider did not report a shared subscription allowance.";
+        : "The provider did not report a shared allowance.";
     return blocked(
       "unknown",
       `${missing}${usageCheck} Open ${usageSettings}, refresh the allowance, and retry.`,
@@ -284,7 +363,7 @@ function forkRoutingEligibility(input: {
     );
   }
   const exhausted = exhaustedUsageWindow(
-    { ...provider, usageLimits: { ...limits, windows } },
+    { ...provider, usageLimits: { ...limits, windows: applicable } },
     now,
     model ?? provider.models[0]?.slug,
   );
@@ -293,7 +372,7 @@ function forkRoutingEligibility(input: {
     return {
       ...blocked(
         "exhausted",
-        `The last report showed 0% left in ${exhausted.label} at ${checkedAt}.${reset} Retry when allowance is available in ${usageSettings}, or choose another eligible subscription.`,
+        `The last report showed 0% left in ${exhausted.label} at ${checkedAt}.${reset} Retry when allowance is available in ${usageSettings}, or choose another eligible account.`,
         "usage",
       ),
       limitingWindow: routingWindow(provider, exhausted),
@@ -315,7 +394,13 @@ function forkRoutingEligibility(input: {
   const limiting = includedWindows.reduce((least, window) =>
     window.usedPercent > least.usedPercent ? window : least,
   );
-  return { state: "available", checkedAt, limitingWindow: routingWindow(provider, limiting) };
+  if (relayed) return unknownHeadroom;
+  return {
+    state: "available",
+    checkedAt,
+    headroom: "metered",
+    limitingWindow: routingWindow(provider, limiting),
+  };
 }
 
 /** Only cached, provider-reported details appear in the capabilities snapshot, even when excluded. */
@@ -323,10 +408,11 @@ export function forkRoutingUsageSnapshot(
   input: Parameters<typeof forkRoutingEligibility>[0],
 ): RoutingUsage {
   const { provider } = input;
-  const { state, checkedAt, limitingWindow } = forkRoutingEligibility(input);
+  const { state, checkedAt, limitingWindow, headroom } = forkRoutingEligibility(input);
   return {
     state,
     checkedAt,
+    ...(headroom && { headroom }),
     ...(limitingWindow && { limitingWindow }),
     planLabel: provider.auth.label ?? null,
     windows: (provider.usageLimits?.windows ?? []).map((window) => routingWindow(provider, window)),
@@ -335,12 +421,18 @@ export function forkRoutingUsageSnapshot(
 
 type ForkRoutingInput = RoutingRequest & {
   readonly refreshTimedOut?: boolean;
+  /**
+   * A later turn on an already chosen account, not a new pick: the pool that chose it, null when
+   * the user chose it, or "unrecorded" when nothing says which.
+   */
+  readonly recheck?: { readonly taskType: ForkTaskType | null } | "unrecorded";
   readonly settings: ServerSettings;
   readonly projectId: ProjectId;
   readonly providers: readonly ServerProvider[];
   readonly now: number;
   readonly defaultSelection?: ModelSelection | null;
   readonly fallbackSelection?: ModelSelection | null;
+  readonly classify?: ForkTaskTypeClassifier;
 };
 
 function matchesRoutingTarget(provider: ServerProvider, target: OrchestratorMcpTarget | undefined) {
@@ -352,36 +444,114 @@ function matchesRoutingTarget(provider: ServerProvider, target: OrchestratorMcpT
   );
 }
 
-function routingModels(input: ForkRoutingInput, provider: ServerProvider) {
+/** An explicit target is the user's choice: it skips the pool's list, floor and billing switch. */
+function routingPlan(input: Omit<ForkRoutingInput, "now">) {
+  const { target } = input;
+  const automatic =
+    target?.model === undefined &&
+    target?.providerInstanceId === undefined &&
+    target?.driverKind === undefined &&
+    target?.options === undefined;
+  const { taskType, basis } = resolveTaskType(input, input.classify ?? classifyForkTaskType);
+  const pool = forkRoutingPool(input.settings.forkCoordinatorRouting?.pools, taskType);
+  return { automatic, taskType, basis, pool };
+}
+type RoutingPlan = ReturnType<typeof routingPlan>;
+
+function routingModels(
+  input: Omit<ForkRoutingInput, "now">,
+  plan: RoutingPlan,
+  provider: ServerProvider,
+) {
   return provider.models.filter((model) =>
     input.target?.model !== undefined
       ? model.slug === input.target.model
-      : !model.isCustom || model.slug === input.defaultSelection?.model,
+      : (!model.isCustom ||
+          model.slug === input.defaultSelection?.model ||
+          (plan.automatic &&
+            forkRoutingPoolExactIndex(plan.pool, provider.driver, model.slug) >= 0)) &&
+        (!plan.automatic || forkRoutingPoolIndex(plan.pool, provider.driver, model.slug) >= 0),
   );
+}
+
+function billingRefusal(pool: ForkRoutingPool, usage: RoutingEligibility) {
+  if (pool.allowPayPerToken) return undefined;
+  if (usage.headroom === "payPerToken") {
+    return `This account uses ${usage.billing}, which bills per use. The ${poolLabel[pool.taskType]} pool does not allow pay-per-token accounts. Allow them in ${poolSettings} or choose a subscription.`;
+  }
+  const unknown = usage.unknownBilling;
+  if (
+    unknown &&
+    forkRoutingPoolIndex(pool, unknown.driver, unknown.model, { anyProvider: false }) < 0
+  ) {
+    const kind = forkRoutingDriverKind(unknown.driver);
+    const provider = PROVIDER_DISPLAY_NAMES[ProviderDriverKind.make(kind)] ?? kind;
+    return `${provider} reports no allowance for ${unknown.model}, so it may bill per use. List ${provider} by name in the ${poolLabel[pool.taskType]} pool or allow pay-per-token accounts in ${poolSettings}.`;
+  }
+}
+
+/** Why an otherwise eligible model cannot take this pool's automatic work. */
+function poolRefusal(pool: ForkRoutingPool, usage: RoutingEligibility) {
+  const label = poolLabel[pool.taskType];
+  const billing = billingRefusal(pool, usage);
+  if (billing) return billing;
+  const window = usage.limitingWindow;
+  if (
+    usage.headroom === "metered" &&
+    window &&
+    window.remainingPercent < pool.minRemainingPercent
+  ) {
+    return `${window.remainingPercent}% is left in ${window.label}, below the ${label} pool's ${pool.minRemainingPercent}% minimum. Lower the minimum in ${poolSettings}, wait for the reset, or choose another account.`;
+  }
+}
+
+function routeRefusal(input: ForkRoutingInput, plan: RoutingPlan, usage: RoutingEligibility) {
+  if (plan.automatic) return poolRefusal(plan.pool, usage);
+  if (usage.headroom !== "payPerToken" && usage.unknownBilling === undefined) return undefined;
+  // Without a record no pool can vouch for a per-use account, so only a rule every pool shares
+  // applies. Unknown billing was allowed before routing saved its choices, so it still is.
+  if (input.recheck === "unrecorded") {
+    return usage.headroom !== "payPerToken" ||
+      FORK_TASK_TYPES.every(
+        (taskType) =>
+          forkRoutingPool(input.settings.forkCoordinatorRouting?.pools, taskType).allowPayPerToken,
+      )
+      ? undefined
+      : `This account now uses ${usage.billing}, which bills per use, and forkT has no record of which pool chose it. Sign it in to its subscription, choose a subscription account in the model picker, or allow pay-per-token accounts in every pool in ${poolSettings}.`;
+  }
+  if (input.recheck !== undefined) {
+    const { taskType } = input.recheck;
+    return taskType === null
+      ? undefined
+      : billingRefusal(
+          forkRoutingPool(input.settings.forkCoordinatorRouting?.pools, taskType),
+          usage,
+        );
+  }
+  // A coordinator can name an account the user never chose, so billing needs the pool's consent.
+  return billingRefusal(plan.pool, usage);
 }
 
 function configuredRoutingDriver(
   input: Pick<ForkRoutingInput, "settings">,
   id: ProviderInstanceId,
 ) {
-  return input.settings.providerInstances[id]?.driver ?? (subscriptionDriver(id) ? id : undefined);
+  // Built-in instances are named after their driver.
+  return input.settings.providerInstances[id]?.driver ?? id;
 }
 
-function describeRefusal(input: ForkRoutingInput) {
+function describeRefusal(input: ForkRoutingInput, plan: RoutingPlan) {
   const { providers, target, settings } = input;
-  const matching = providers.filter(
-    (provider) =>
-      matchesRoutingTarget(provider, target) &&
-      (subscriptionDriver(provider.driver) ||
-        target?.providerInstanceId !== undefined ||
-        target?.driverKind !== undefined),
-  );
   const preferred = input.defaultSelection?.instanceId;
-  const accounts = matching.toSorted(
-    (a, b) => Number(b.instanceId === preferred) - Number(a.instanceId === preferred),
-  );
+  const accounts = providers
+    .filter(
+      (provider) =>
+        matchesRoutingTarget(provider, target) &&
+        (!plan.automatic || routingModels(input, plan, provider).length > 0),
+    )
+    .toSorted((a, b) => Number(b.instanceId === preferred) - Number(a.instanceId === preferred));
   const reasons = accounts.slice(0, 3).map((provider) => {
-    const models = routingModels(input, provider);
+    const models = routingModels(input, plan, provider);
     const model =
       target?.model ??
       models.find(
@@ -400,14 +570,21 @@ function describeRefusal(input: ForkRoutingInput) {
         ? `${provider.displayName} (${provider.instanceId})`
         : provider.instanceId;
     const reason =
-      usage.reason ?? "Only custom models were reported. Select a specific model and retry.";
+      usage.reason ??
+      routeRefusal(input, plan, usage) ??
+      "Only custom models were reported. Select a specific model and retry.";
     const lastCheck =
       usage.refresh === "provider"
         ? ` The provider was last checked at ${provider.checkedAt}.`
         : "";
     return `${name}${model === undefined ? "" : " / " + model}\n${reason}${lastCheck}`;
   });
-  if (reasons.length > 0) return reasons.join("\n\n");
+  const poolPrefix = plan.automatic ? `${plan.basis}: no eligible model.\n\n` : "";
+  if (reasons.length > 0) return poolPrefix + reasons.join("\n\n");
+  if (plan.automatic) {
+    const listed = plan.pool.models.map(({ driver, model }) => `${driver}:${model}`).join(", ");
+    return `${poolPrefix}No connected account offers a model this pool lists${listed ? ` (${listed})` : ""}. Add models in ${poolSettings} or connect a listed provider in ${providerSettings}.`;
+  }
   const instance = target?.providerInstanceId;
   const label = [instance, target?.driverKind, target?.model].filter(Boolean).join(" / ");
   const prefix = label ? `${label}\n` : "";
@@ -416,7 +593,6 @@ function describeRefusal(input: ForkRoutingInput) {
     const restriction = accountRestriction(settings, input.projectId, instance, driver);
     if (restriction) return prefix + restriction.reason;
     if (
-      driver &&
       target?.driverKind &&
       forkRoutingDriverKind(driver) !== forkRoutingDriverKind(target.driverKind)
     ) {
@@ -431,31 +607,37 @@ function describeRefusal(input: ForkRoutingInput) {
       settings.forkCoordinatorRouting?.excludedDrivers ?? [],
     )
   ) {
-    return `${prefix}This provider is excluded from coordinator routing. Choose an allowed subscription.`;
+    return `${prefix}This provider is excluded from coordinator routing. Choose an allowed account.`;
   }
-  return `${prefix}The server has no matching subscription provider. Check ${providerSettings}, then retry.`;
+  return `${prefix}The server has no matching provider. Check ${providerSettings}, then retry.`;
 }
 
-/** Rank only advertised models with verified subscription headroom; explicit targets narrow the pool. */
+const headroomRank: Record<Headroom, number> = { metered: 0, unknown: 1, payPerToken: 2 };
+
+/**
+ * Automatic picks stay inside the task type's pool: known headroom above its floor first, then
+ * unknown headroom, then pay-per-token when allowed. Within a class the configured fallback,
+ * the pool's order, the most usage left, and then the current model decide.
+ */
 export function recommendForkRoute(
   input: ForkRoutingInput,
 ): NonNullable<OrchestratorMcpCapabilitiesResult["routing"]> {
-  const { target, providers, defaultSelection, fallbackSelection } = input;
-  const highJudgment = input.highJudgment ?? (input.role === "review" || input.role === "design");
-  const automatic =
-    target?.model === undefined &&
-    target?.providerInstanceId === undefined &&
-    target?.driverKind === undefined &&
-    target?.options === undefined;
+  const { providers, defaultSelection, fallbackSelection } = input;
+  const plan = routingPlan(input);
+  const { automatic, pool } = plan;
+  const judgment = plan.taskType === "plan" || plan.taskType === "review";
   const fallback =
     defaultSelection && fallbackSelection && automatic
       ? resolveNewThreadModelSelection({ ...input, defaultSelection, fallbackSelection }).fallback
       : null;
   const candidates = providers.flatMap((provider) => {
-    if (!matchesRoutingTarget(provider, target)) return [];
-    return routingModels(input, provider).flatMap((model, index) => {
+    if (!matchesRoutingTarget(provider, input.target)) return [];
+    return routingModels(input, plan, provider).flatMap((model, index) => {
+      const usage = forkRoutingEligibility({ ...input, provider, model: model.slug });
+      if (usage.state !== "available" || usage.headroom === undefined) return [];
+      if (routeRefusal(input, plan, usage) !== undefined) return [];
       const effort =
-        automatic && highJudgment && provider.driver === "codex"
+        automatic && judgment && provider.driver === "codex"
           ? model.capabilities?.optionDescriptors?.find(
               (descriptor) =>
                 descriptor.id === "reasoningEffort" &&
@@ -464,10 +646,10 @@ export function recommendForkRoute(
             )
           : undefined;
       const selection: ModelSelection = { instanceId: provider.instanceId, model: model.slug };
-      const usage = forkRoutingEligibility({ ...input, provider, model: model.slug });
-      if (usage.state !== "available" || usage.limitingWindow === undefined) return [];
       const matches = (configured: ModelSelection | null | undefined) =>
         configured?.instanceId === selection.instanceId && configured.model === selection.model;
+      const entry = forkRoutingPoolIndex(pool, provider.driver, model.slug);
+      if (automatic && entry < 0) return [];
       return [
         {
           selection: matches(defaultSelection)
@@ -476,8 +658,10 @@ export function recommendForkRoute(
               ? fallbackSelection!
               : selection,
           effort,
-          limitingWindow: usage.limitingWindow,
-          rank: modelRouteRank(provider, model.slug, highJudgment),
+          usage,
+          headroom: usage.headroom,
+          remaining: usage.limitingWindow?.remainingPercent ?? -1,
+          entry: entry < 0 ? Number.POSITIVE_INFINITY : entry,
           configuredFallback: fallback !== null && matches(fallbackSelection),
           preferred: matches(defaultSelection),
           index,
@@ -487,11 +671,10 @@ export function recommendForkRoute(
   });
   candidates.sort(
     (a, b) =>
-      Number(b.limitingWindow.remainingPercent >= 20) -
-        Number(a.limitingWindow.remainingPercent >= 20) ||
+      headroomRank[a.headroom] - headroomRank[b.headroom] ||
       Number(b.configuredFallback) - Number(a.configuredFallback) ||
-      a.rank - b.rank ||
-      b.limitingWindow.remainingPercent - a.limitingWindow.remainingPercent ||
+      a.entry - b.entry ||
+      b.remaining - a.remaining ||
       Number(b.preferred) - Number(a.preferred) ||
       a.index - b.index,
   );
@@ -500,16 +683,22 @@ export function recommendForkRoute(
     return {
       selection: null,
       reason:
-        (input.refreshTimedOut ? "The provider refresh timed out. " : "") + describeRefusal(input),
+        (input.refreshTimedOut ? "The provider refresh timed out. " : "") +
+        describeRefusal(input, plan),
+      taskType: plan.taskType,
     };
   }
   const basis = !automatic
     ? "Requested target"
     : best.configuredFallback
-      ? "Configured fallback"
-      : highJudgment
-        ? "High-judgment work"
-        : "Routine work";
+      ? `${plan.basis}, configured fallback`
+      : plan.basis;
+  const headroom =
+    best.headroom === "metered"
+      ? `${best.remaining}% left in the tightest reported window.`
+      : best.headroom === "payPerToken"
+        ? `Pay-per-token account (${best.usage.billing}).`
+        : "This provider reports no usage, so its headroom is unknown.";
   return {
     selection:
       best.effort && !best.selection.options?.some((option) => option.id === best.effort?.id)
@@ -518,8 +707,9 @@ export function recommendForkRoute(
             options: [...(best.selection.options ?? []), { id: best.effort.id, value: "xhigh" }],
           }
         : best.selection,
-    limitingWindow: best.limitingWindow,
-    reason: `${basis}. ${best.limitingWindow.remainingPercent}% left in the tightest reported window.`,
+    taskType: plan.taskType,
+    ...(best.usage.limitingWindow && { limitingWindow: best.usage.limitingWindow }),
+    reason: `${basis}. ${headroom}`,
   };
 }
 
@@ -529,11 +719,13 @@ type RoutingRefresh = {
 };
 
 function routingRefreshes(input: Omit<ForkRoutingInput, "now">, now: number) {
+  const plan = routingPlan(input);
   const requests: Array<RoutingRefresh> = input.providers.flatMap((provider) => {
-    if (!subscriptionDriver(provider.driver) || !matchesRoutingTarget(provider, input.target))
-      return [];
+    if (!matchesRoutingTarget(provider, input.target)) return [];
     const scoped = { ...input, now };
-    const models = routingModels(scoped, provider);
+    const models = routingModels(scoped, plan, provider);
+    // An empty catalog may be a provider still starting, which the refresh below fills in.
+    if (plan.automatic && models.length === 0 && provider.models.length > 0) return [];
     const check = (model?: string) =>
       forkRoutingEligibility({
         ...scoped,
@@ -551,7 +743,6 @@ function routingRefreshes(input: Omit<ForkRoutingInput, "now">, now: number) {
   if (id && !input.providers.some((provider) => provider.instanceId === id)) {
     const driver = configuredRoutingDriver(input, id);
     if (
-      driver &&
       !accountRestriction(input.settings, input.projectId, id, driver) &&
       (input.target?.driverKind === undefined ||
         forkRoutingDriverKind(input.target.driverKind) === forkRoutingDriverKind(driver))
@@ -563,7 +754,7 @@ function routingRefreshes(input: Omit<ForkRoutingInput, "now">, now: number) {
 }
 
 /**
- * Refresh only eligible subscription candidates whose cached data cannot authorize a launch.
+ * Refresh only candidates whose cached data cannot authorize a launch.
  * A usage refresh can return the startup placeholder (CLI "not installed") while the first
  * provider check is still running, so a candidate that then asks for a provider check gets one.
  */
@@ -606,6 +797,13 @@ export const verifyForkDispatch = Effect.fn("ForkCoordinatorRouting.verifyDispat
   settings: ServerSettings,
   projectId: ProjectId,
   selection: ModelSelection,
+  /**
+   * A thread routing put on an account keeps that pool's billing switch, whatever model it uses.
+   * The user's own choice covers only the account they named.
+   */
+  routed:
+    | { readonly instanceId: ProviderInstanceId; readonly taskType: ForkTaskType | null }
+    | undefined,
 ) {
   const input = {
     settings,
@@ -616,6 +814,11 @@ export const verifyForkDispatch = Effect.fn("ForkCoordinatorRouting.verifyDispat
   };
   return recommendForkRoute({
     ...input,
+    recheck:
+      routed === undefined ||
+      (routed.taskType === null && routed.instanceId !== selection.instanceId)
+        ? ("unrecorded" as const)
+        : { taskType: routed.taskType },
     ...(yield* refreshForkRoutingProviders(registry, input)),
     now: yield* Clock.currentTimeMillis,
   });

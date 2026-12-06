@@ -8,6 +8,8 @@ import {
   recommendForkRoute,
   refreshForkRoutingProviders,
 } from "../project/forkCoordinatorRouting.ts";
+import * as ForkRoutedThreads from "../project/ForkRoutedThreads.ts";
+import { derive as deriveId } from "@t3tools/provider-core/server/IdAllocator";
 import {
   CommandId,
   ProviderDriverKind,
@@ -1500,6 +1502,7 @@ const make = Effect.gen(function* () {
   // Optional so upstream's test layers stay unchanged. The MCP server provides it alongside the
   // memory tools, which require it.
   const coordinators = yield* Effect.serviceOption(ForkCoordinatorService.ForkCoordinatorService);
+  const routedThreads = yield* ForkRoutedThreads.optional;
 
   const requireProject = (projectId: ProjectId) =>
     projects.getById(projectId).pipe(
@@ -2082,7 +2085,9 @@ const make = Effect.gen(function* () {
   const resolveForkDispatch = Effect.fn("OrchestratorMcpService.resolveForkDispatch")(function* (
     input: Parameters<typeof resolveTargetRechecking>[0] & {
       readonly role?: OrchestratorMcpDelegateTaskInput["role"] | undefined;
-      readonly highJudgment?: boolean | undefined;
+      readonly taskType?: OrchestratorMcpDelegateTaskInput["taskType"] | undefined;
+      readonly escalationReason?: string | undefined;
+      readonly task?: string | undefined;
     },
   ) {
     const settings = input.skipProjectEnablementFilter
@@ -2090,7 +2095,7 @@ const make = Effect.gen(function* () {
       : yield* forkRoutingSettings(input.parent);
     if (settings === undefined) {
       const target = yield* resolveTargetRechecking(input);
-      return { ...target, routed: false };
+      return { ...target, routed: false, routingReason: undefined, route: undefined };
     }
     const inherited = input.parent.thread.modelSelection;
     const target =
@@ -2106,7 +2111,9 @@ const make = Effect.gen(function* () {
       settings,
       target,
       role: input.role,
-      highJudgment: input.highJudgment,
+      taskType: input.taskType,
+      escalationReason: input.escalationReason,
+      task: input.task,
       defaultSelection: inherited,
       fallbackSelection: resolveProjectSettings(settings, input.parent.thread.projectId).settings
         .fallbackModelSelection,
@@ -2151,7 +2158,16 @@ const make = Effect.gen(function* () {
           : {}),
       },
     });
-    return { ...resolved, routed: true };
+    return {
+      ...resolved,
+      routed: true,
+      routingReason: recommendation.reason,
+      route: {
+        instanceId: selection.instanceId,
+        taskType: recommendation.taskType ?? null,
+        reason: recommendation.reason,
+      },
+    };
   });
 
   const requestKey = (clientRequestId: string | undefined): Effect.Effect<string> =>
@@ -2362,6 +2378,7 @@ const make = Effect.gen(function* () {
       hasPendingChildRuns: hasPendingChildRuns(childProjection, childRun),
       providerInstanceId: modelSelection.instanceId,
       model: modelSelection.model,
+      ...(task.routingReason === undefined ? {} : { routingReason: task.routingReason }),
       executedModel: runExecutedModel(childControls, executionRun),
       options: modelSelection.options ?? [],
       summary: derivedResult,
@@ -3161,7 +3178,8 @@ const make = Effect.gen(function* () {
               fallbackSelection: resolveProjectSettings(routingSettings, parent.thread.projectId)
                 .settings.fallbackModelSelection,
               role: input.role,
-              highJudgment: input.highJudgment,
+              taskType: input.taskType,
+              escalationReason: input.escalationReason,
             };
       const unscanned =
         cwd === undefined || routingInput !== undefined
@@ -3362,7 +3380,9 @@ const make = Effect.gen(function* () {
         ...(taskProjectId === undefined ? {} : { main: caller }),
         target: input.target,
         role: input.role,
-        highJudgment: input.highJudgment,
+        taskType: input.taskType,
+        escalationReason: input.escalationReason,
+        task: input.task,
         providers,
         cwd: yield* parentWorkspaceCwd(parent),
         skipProjectEnablementFilter: isRetryOfAcceptedDelegation,
@@ -3485,10 +3505,22 @@ const make = Effect.gen(function* () {
             projectId: taskProjectId,
             modelSelection: target.modelSelection,
             runtimeMode,
+            ...(target.route && { route: target.route }),
           })
           .pipe(Effect.ignore({ log: "Warn" }));
       return yield* Effect.uninterruptibleMask((restore) =>
         Effect.gen(function* () {
+          if (target.route !== undefined)
+            yield* routedThreads
+              .record(deriveId.delegatedTaskThread({ commandId }), target.route)
+              .pipe(
+                Effect.mapError(() =>
+                  failure(
+                    "orchestration_error",
+                    "Unable to save how routing chose this account, so nothing was started. Retry.",
+                  ),
+                ),
+              );
           // ThreadManagementService.dispatch is the chokepoint for this command
           // type's own enablement check, using the same command id and its
           // receipt-replay exemption, so no separate assert runs here.
@@ -3505,6 +3537,9 @@ const make = Effect.gen(function* () {
               task: taskPrompt(input),
               ...(title === undefined ? {} : { title }),
               modelSelection: target.modelSelection,
+              ...(target.routingReason === undefined
+                ? {}
+                : { routingReason: target.routingReason }),
               runtimeMode,
               interactionMode,
               ...(workspaceStrategy === undefined ? {} : { workspaceStrategy }),
@@ -3561,8 +3596,8 @@ const make = Effect.gen(function* () {
                       input.target?.driverKind !== undefined ||
                       input.target?.providerInstanceId !== undefined ||
                       input.target?.options !== undefined,
-                    "fork.selection.high_judgment":
-                      input.highJudgment ?? (input.role === "review" || input.role === "design"),
+                    ...(input.taskType && { "fork.selection.task_type": input.taskType }),
+                    "fork.selection.escalated": input.escalationReason !== undefined,
                   }),
             });
           }
@@ -3868,6 +3903,8 @@ const make = Effect.gen(function* () {
                         ...request.target,
                         providerInstanceId: committedThread.modelSelection.instanceId,
                       },
+                taskType: request.taskType,
+                task: request.prompt,
                 providers,
                 cwd,
                 skipProjectEnablementFilter: isRetryOfAcceptedCreation,
@@ -3883,6 +3920,23 @@ const make = Effect.gen(function* () {
                 request.interactionMode,
               );
               yield* assertTargetEnabledForProject(parent, commandId, target);
+              if (target.route !== undefined)
+                yield* routedThreads
+                  .record(threadId, target.route)
+                  .pipe(
+                    Effect.mapError(() =>
+                      failure(
+                        "orchestration_error",
+                        "Unable to save how routing chose this account, so nothing was started. Retry.",
+                      ),
+                    ),
+                  );
+              const routingReason =
+                target.routingReason ??
+                (isRetryOfAcceptedCreation
+                  ? (yield* routedThreads.get(threadId).pipe(Effect.orElseSucceed(() => undefined)))
+                      ?.reason
+                  : undefined);
               const title = threadTitle({
                 parentTitle: parent.thread.title,
                 prompt: request.prompt,
@@ -4028,6 +4082,7 @@ const make = Effect.gen(function* () {
                 creationSource: projection.thread.creationSource,
                 providerInstanceId: resolvedModelSelection.instanceId,
                 model: resolvedModelSelection.model,
+                ...(routingReason === undefined ? {} : { routingReason }),
               } satisfies OrchestratorMcpCreatedThread;
             }),
           { concurrency: 1 },
@@ -4278,6 +4333,16 @@ const make = Effect.gen(function* () {
           routingSettings,
           target.thread.projectId,
           target.thread.modelSelection,
+          yield* routedThreads
+            .get(target.thread.id)
+            .pipe(
+              Effect.mapError(() =>
+                failure(
+                  "orchestration_error",
+                  "Unable to read how routing chose this thread's account. Retry.",
+                ),
+              ),
+            ),
         );
         if (route.selection === null) return yield* failure("provider_unavailable", route.reason);
       }

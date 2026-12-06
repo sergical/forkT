@@ -354,6 +354,8 @@ export const McpToolUseCase = Schema.Struct({
   privacy: Schema.optional(Schema.Literals(["commit-safe", "private"])),
   setup: Schema.Struct({
     mainCoordinator: Schema.optional(Schema.Boolean),
+    /** A project coordinator with model routing on. */
+    routedProjectCoordinator: Schema.optional(Schema.Boolean),
     dreamReview: Schema.optional(Schema.Boolean),
     role: Schema.Literals(["top", "delegated-child", "native-subagent"]),
     /** Runs only on this harness, for cases whose right answer depends on it. */
@@ -1276,6 +1278,9 @@ export const buildMessages = (sample: Sample) => {
   const native = role === "native-subagent";
   const notes = [
     testCase.setup.mainCoordinator ? forkCoordinatorInstructions("main") : undefined,
+    testCase.setup.routedProjectCoordinator
+      ? forkCoordinatorInstructions("project", true)
+      : undefined,
     native
       ? "You are a subagent started by the parent agent's Agent tool. Your final message goes to the parent agent, not to the user."
       : undefined,

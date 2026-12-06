@@ -1,6 +1,7 @@
 import { assert, it } from "@effect/vitest";
 import {
   CommandId,
+  DEFAULT_FORK_ROUTING_POOLS,
   DEFAULT_SERVER_SETTINGS,
   MessageId,
   ProjectId,
@@ -233,6 +234,7 @@ it.effect.each([true, false])(
         forkCoordinatorRouting: {
           excludedDrivers: [ProviderDriverKind.make("claude")],
           excludedInstances: [],
+          pools: DEFAULT_FORK_ROUTING_POOLS,
         },
       };
       const { launched, layer } = harness(false, true, settings, [

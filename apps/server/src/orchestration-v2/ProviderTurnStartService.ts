@@ -46,6 +46,7 @@ import {
 import { withTurnStartReservation, withWorkspaceLease } from "../workspace/workspaceLease.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import * as ForkCoordinatorStore from "../project/ForkCoordinatorStore.ts";
+import * as ForkRoutedThreads from "../project/ForkRoutedThreads.ts";
 import { forkCoordinatorInstructions } from "../project/forkCoordinatorInstructions.ts";
 import * as ForkMemoryService from "../project/ForkMemoryService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
@@ -443,6 +444,7 @@ export const layer: Layer.Layer<
     const projects = yield* ProjectService.ProjectService;
     const setupScripts = yield* ProjectSetupScriptRunner.ProjectSetupScriptRunner;
     const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
+    const routedThreads = yield* ForkRoutedThreads.optional;
     const serverSettings = yield* ServerSettings.ServerSettingsService;
     const providerAuth = yield* ProviderAuthService.ProviderAuthService;
     const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
@@ -902,13 +904,19 @@ export const layer: Layer.Layer<
                 .pipe(Effect.map((sender) => sender !== null && isForkRoutingThread(sender)))));
           if (routedThread || routedSender) {
             forkRoutingEnabled = true;
-            const route = yield* verifyForkDispatch(
-              providerRegistry,
-              settings.success,
-              projection.thread.projectId,
-              run.modelSelection,
-            );
-            if (route.selection === null) refusal = route.reason;
+            const routed = yield* Effect.result(routedThreads.get(projection.thread.id));
+            if (routed._tag === "Failure") {
+              refusal = `The server could not read how routing chose ${run.modelSelection.instanceId} / ${run.modelSelection.model} for this thread. Retry the turn.`;
+            } else {
+              const route = yield* verifyForkDispatch(
+                providerRegistry,
+                settings.success,
+                projection.thread.projectId,
+                run.modelSelection,
+                routed.success,
+              );
+              if (route.selection === null) refusal = route.reason;
+            }
           }
         }
         if (refusal !== null) {

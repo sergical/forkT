@@ -8,6 +8,7 @@ import DreamReviews from "./ForkMigrations/004_DreamReviews.ts";
 import AutomaticDreams from "./ForkMigrations/005_AutomaticDreams.ts";
 import DropProjectHandoffReturns from "./ForkMigrations/006_DropProjectHandoffReturns.ts";
 import AgenticMemory from "./ForkMigrations/007_AgenticMemory.ts";
+import RoutedThreads from "./ForkMigrations/008_RoutedThreads.ts";
 
 const migrations = {
   "1_ForkMemory": Memory,
@@ -17,6 +18,7 @@ const migrations = {
   "5_AutomaticDreams": AutomaticDreams,
   "6_DropProjectHandoffReturns": DropProjectHandoffReturns,
   "7_AgenticMemory": AgenticMemory,
+  "8_RoutedThreads": RoutedThreads,
 };
 const loader = Migrator.fromRecord(migrations);
 const latestForkMigration = Math.max(...Object.keys(migrations).map((key) => Number.parseInt(key)));

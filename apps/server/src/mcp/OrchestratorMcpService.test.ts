@@ -71,6 +71,8 @@ import * as ServerConfig from "../config.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import { derive as deriveId } from "@t3tools/provider-core/server/IdAllocator";
+import * as ForkRoutedThreads from "../project/ForkRoutedThreads.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { buildUnavailableProviderSnapshot } from "../provider/unavailableProviderSnapshot.ts";
 import * as ProjectService from "../project/ProjectService.ts";
@@ -1415,9 +1417,19 @@ describe("OrchestratorMcpService provider resolution", () => {
             },
           },
         ];
+        const routes: ForkRoutedThreads.ForkRoutedThread[] = [];
+        const routedThreadIds: ThreadId[] = [];
+        const requestedThreadIds: ThreadId[] = [];
         const dependencies = Layer.mergeAll(
           NodeServices.layer,
           NodeCrypto.layer,
+          Layer.mock(ForkRoutedThreads.ForkRoutedThreads)({
+            record: (threadId, route) =>
+              Effect.sync(() => {
+                routedThreadIds.push(threadId);
+                routes.push(route);
+              }),
+          }),
           Layer.mock(ThreadManagementService.ThreadManagementService)({
             hasReceipt: () => Effect.succeed(false),
             getThreadRecords: (threadId) =>
@@ -1432,8 +1444,12 @@ describe("OrchestratorMcpService provider resolution", () => {
               ),
             dispatch: (command) =>
               Effect.sync(() => {
-                if (command.type === "delegated_task.request")
+                if (command.type === "delegated_task.request") {
                   selections.push(command.modelSelection);
+                  requestedThreadIds.push(
+                    deriveId.delegatedTaskThread({ commandId: command.commandId }),
+                  );
+                }
                 return {
                   sequence: 1,
                   storedEvents: [{ event: { type: "subagent.updated", payload: task } }],
@@ -1512,6 +1528,12 @@ describe("OrchestratorMcpService provider resolution", () => {
           assert.deepEqual(selections, [
             { instanceId: task.providerInstanceId, model: task.model },
           ]);
+          // A later turn on this account applies the billing switch of the pool recorded here.
+          assert.deepEqual(
+            routes.map((route) => route.taskType),
+            source === "manual" ? [] : [source === "nested" ? "review" : "build"],
+          );
+          if (source !== "manual") assert.deepEqual(routedThreadIds, requestedThreadIds);
         }).pipe(Effect.provide(layerOrchestratorService.pipe(Layer.provide(dependencies))));
       }),
   );
@@ -4832,7 +4854,7 @@ describe("OrchestratorMcpService thread stop", () => {
             providerInstanceId: instanceId,
           },
         });
-        const request = { role: "implementation" as const, highJudgment: true };
+        const request = { role: "implementation" as const, taskType: "plan" as const };
         const task = yield* mcp.delegateTask(asCaller(received[0]!), {
           task: "Fix the login bug",
           title: "Login bug",

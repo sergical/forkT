@@ -16,9 +16,11 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 import * as ManagedProjectFolders from "./ManagedProjectFolders.ts";
 import * as ProjectService from "./ProjectService.ts";
 import * as ForkCoordinatorStore from "./ForkCoordinatorStore.ts";
+import * as ForkRoutedThreads from "./ForkRoutedThreads.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -41,6 +43,8 @@ export class ForkCoordinatorService extends Context.Service<
       readonly projectId: ProjectId;
       readonly modelSelection: ModelSelection;
       readonly runtimeMode: RuntimeMode;
+      /** How routing chose the account, when it did. */
+      readonly route?: ForkRoutedThreads.ForkRoutedThread;
     }) => Effect.Effect<void, ForkCoordinatorError>;
   }
 >()("t3/project/ForkCoordinatorService") {}
@@ -50,6 +54,18 @@ export const layer = Layer.effect(
   ForkCoordinatorService,
   Effect.gen(function* () {
     const store = yield* ForkCoordinatorStore.ForkCoordinatorStore;
+    const routedThreads = yield* ForkRoutedThreads.optional;
+    // Main can delegate several tasks into a new project while the user opens it; one creates it.
+    const creating = yield* Semaphore.make(1);
+    const saveRoute = (threadId: ThreadId, route: ForkRoutedThreads.ForkRoutedThread) =>
+      routedThreads.record(threadId, route).pipe(
+        Effect.mapError(
+          () =>
+            new ForkCoordinatorError({
+              message: "Unable to save how routing chose this account. Retry.",
+            }),
+        ),
+      );
     const projects = yield* ProjectService.ProjectService;
     const settingsService = yield* ServerSettings.ServerSettingsService;
     const providers = yield* ProviderRegistry.ProviderRegistry;
@@ -136,7 +152,7 @@ export const layer = Layer.effect(
         providers: available,
         settings,
         projectId: input.projectId,
-        highJudgment: true,
+        taskType: "plan" as const,
         defaultSelection:
           input.modelSelection ??
           settings.defaultModelSelection ??
@@ -191,6 +207,12 @@ export const layer = Layer.effect(
         modelSelection,
         runtimeMode: settings.defaultRuntimeMode,
       });
+      if (routing?.selection)
+        yield* saveRoute(claimed.threadId, {
+          instanceId: routing.selection.instanceId,
+          taskType: routing.taskType ?? null,
+          reason: routing.reason,
+        });
       yield* launch(claimed, input.global);
       return {
         projectId: claimed.projectId,
@@ -198,7 +220,7 @@ export const layer = Layer.effect(
         threadId: claimed.threadId,
         ...(routing === undefined ? {} : { routing }),
       };
-    });
+    }, creating.withPermits(1));
     const open = Effect.fn("ForkCoordinatorService.open")(
       function* (input: ForkCoordinatorOpenInput) {
         const projectId =
@@ -256,8 +278,12 @@ export const layer = Layer.effect(
       function* (input) {
         const scope = { projectId: input.projectId, global: false };
         if ((yield* live(scope)).shell !== null) return;
-        yield* launch(yield* store.claim({ ...scope, ...input }), false);
+        const { route, ...coordinator } = input;
+        const claimed = yield* store.claim({ ...scope, ...coordinator });
+        if (route) yield* saveRoute(claimed.threadId, route);
+        yield* launch(claimed, false);
       },
+      creating.withPermits(1),
       Effect.mapError((error) =>
         isCoordinatorError(error)
           ? error

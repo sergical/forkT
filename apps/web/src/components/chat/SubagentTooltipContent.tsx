@@ -37,6 +37,8 @@ export function SubagentTooltipContent(props: {
   providerInstanceId: ProviderInstanceId;
   origin: OrchestrationV2Subagent["origin"];
   modelSelection?: OrchestrationV2Subagent["modelSelection"];
+  /** Server-authored English, like other provider status text. */
+  routingReason?: string | undefined;
   provider?: ServerProvider | undefined;
   providers?: ReadonlyArray<ServerProvider> | undefined;
   driver?: ProviderDriverKind | undefined;
@@ -163,6 +165,9 @@ export function SubagentTooltipContent(props: {
           ) : null}
         </span>
       </div>
+      {props.routingReason ? (
+        <p className="text-muted-foreground text-xs leading-4">{props.routingReason}</p>
+      ) : null}
       <div className="flex min-w-0 items-center justify-between gap-4">
         <span
           className={cn(
