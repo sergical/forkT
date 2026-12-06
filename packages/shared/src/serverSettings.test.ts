@@ -732,3 +732,20 @@ describe("resolveSpeechPostProcessingModelSelection", () => {
     ).toBeNull();
   });
 });
+
+it("saves the coordinator model and resets it to automatic", () => {
+  const coordinator = { instanceId: "antigravity", model: "gemini-pro-orchestrator-neon" };
+  const picked = applyServerSettingsPatch(
+    DEFAULT_SERVER_SETTINGS,
+    decodeServerSettingsPatch({ forkCoordinatorModelSelection: coordinator }),
+  );
+  const written = JSON.stringify(encodeServerSettings(picked));
+  expect(decodeServerSettings(JSON.parse(written)).forkCoordinatorModelSelection).toEqual(
+    coordinator,
+  );
+  const reset = applyServerSettingsPatch(
+    picked,
+    decodeServerSettingsPatch({ forkCoordinatorModelSelection: null }),
+  );
+  expect(reset.forkCoordinatorModelSelection).toBeNull();
+});

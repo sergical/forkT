@@ -625,7 +625,6 @@ export function recommendForkRoute(
   const { providers, defaultSelection, fallbackSelection } = input;
   const plan = routingPlan(input);
   const { automatic, pool } = plan;
-  const judgment = plan.taskType === "plan" || plan.taskType === "review";
   const fallback =
     defaultSelection && fallbackSelection && automatic
       ? resolveNewThreadModelSelection({ ...input, defaultSelection, fallbackSelection }).fallback
@@ -636,15 +635,6 @@ export function recommendForkRoute(
       const usage = forkRoutingEligibility({ ...input, provider, model: model.slug });
       if (usage.state !== "available" || usage.headroom === undefined) return [];
       if (routeRefusal(input, plan, usage) !== undefined) return [];
-      const effort =
-        automatic && judgment && provider.driver === "codex"
-          ? model.capabilities?.optionDescriptors?.find(
-              (descriptor) =>
-                descriptor.id === "reasoningEffort" &&
-                descriptor.type === "select" &&
-                descriptor.options.some((option) => option.id === "xhigh"),
-            )
-          : undefined;
       const selection: ModelSelection = { instanceId: provider.instanceId, model: model.slug };
       const matches = (configured: ModelSelection | null | undefined) =>
         configured?.instanceId === selection.instanceId && configured.model === selection.model;
@@ -657,7 +647,6 @@ export function recommendForkRoute(
             : fallback !== null && matches(fallbackSelection)
               ? fallbackSelection!
               : selection,
-          effort,
           usage,
           headroom: usage.headroom,
           remaining: usage.limitingWindow?.remainingPercent ?? -1,
@@ -700,13 +689,7 @@ export function recommendForkRoute(
         ? `Pay-per-token account (${best.usage.billing}).`
         : "This provider reports no usage, so its headroom is unknown.";
   return {
-    selection:
-      best.effort && !best.selection.options?.some((option) => option.id === best.effort?.id)
-        ? {
-            ...best.selection,
-            options: [...(best.selection.options ?? []), { id: best.effort.id, value: "xhigh" }],
-          }
-        : best.selection,
+    selection: best.selection,
     taskType: plan.taskType,
     ...(best.usage.limitingWindow && { limitingWindow: best.usage.limitingWindow }),
     reason: `${basis}. ${headroom}`,

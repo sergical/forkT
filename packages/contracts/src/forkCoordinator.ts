@@ -80,26 +80,25 @@ const anyProvider = (model: string): ForkRoutingPoolModel => ({
   driver: FORK_ANY_PROVIDER,
   model,
 });
-// Ordered by independent coding benchmarks from November 2026 (Vals.ai Terminal-Bench 4.0 and
-// Vals Index, Artificial Analysis, Qodo's review study), then by price and speed. Entries match
-// on any provider that reports its allowance or billing; ones that match no such model are
-// skipped.
-const fallback = [anyProvider("*claude*"), anyProvider("*gpt-6*"), anyProvider("*gemini-4*")];
+// Mid-tier models only. In November 2026 GPT-6.2 Sol scored within a few points of Astra on
+// coding-agent tasks at about a quarter of the price (modelflare.dev, "GPT-6.2 Astra vs Sol"),
+// and Sonnet 5.5 led the October Coding Agent Index. Users add flagships to a pool themselves.
+// Entries match on any provider; ones that match no connected model are skipped.
 const cheap = [
-  anyProvider("*claude-haiku-5-5*"),
+  anyProvider("*claude-haiku*"),
   anyProvider("*gemini-4*hydrogen*"),
   anyProvider("*deepseek-v4*flash*"),
+  anyProvider("*gpt-6*terra*"),
 ];
 
 export const DEFAULT_FORK_ROUTING_POOLS: readonly ForkRoutingPool[] = [
   {
     taskType: "plan",
     models: [
-      anyProvider("*claude-fable-5-2*"),
-      anyProvider("*claude-opus-5-5*"),
-      anyProvider("*gpt-6*astra*"),
+      anyProvider("*claude-sonnet*"),
+      anyProvider("*gpt-6*sol*"),
+      anyProvider("*orchestrator-neon*"),
       anyProvider("*gemini-4*neon*"),
-      ...fallback,
     ],
     minRemainingPercent: 10,
     allowPayPerToken: false,
@@ -107,11 +106,10 @@ export const DEFAULT_FORK_ROUTING_POOLS: readonly ForkRoutingPool[] = [
   {
     taskType: "build",
     models: [
-      anyProvider("*claude-sonnet-5-5*"),
-      anyProvider("*claude-opus-5-5*"),
+      anyProvider("*claude-sonnet*"),
       anyProvider("*gpt-6*sol*"),
       anyProvider("*gemini-4*neon*"),
-      ...fallback,
+      anyProvider("*composer-*"),
     ],
     minRemainingPercent: 20,
     allowPayPerToken: false,
@@ -119,32 +117,23 @@ export const DEFAULT_FORK_ROUTING_POOLS: readonly ForkRoutingPool[] = [
   {
     taskType: "review",
     models: [
-      anyProvider("*claude-opus-5-5*"),
-      anyProvider("*claude-sonnet-5-5*"),
-      anyProvider("*claude-fable-5*"),
-      anyProvider("*glm-5-3*"),
-      anyProvider("*gpt-6*astra*"),
+      anyProvider("*claude-sonnet*"),
+      anyProvider("*glm-5*"),
       anyProvider("*gpt-6*sol*"),
-      ...fallback,
+      anyProvider("*gemini-4*neon*"),
     ],
     minRemainingPercent: 10,
     allowPayPerToken: false,
   },
   {
     taskType: "quick",
-    models: [
-      ...cheap,
-      anyProvider("*minimax-m4*"),
-      anyProvider("*gpt-6*terra*"),
-      anyProvider("*claude-sonnet-5-5*"),
-      anyProvider("*gpt-6*sol*"),
-    ],
+    models: [...cheap, anyProvider("*minimax-m4*"), anyProvider("*composer-*")],
     minRemainingPercent: 40,
     allowPayPerToken: false,
   },
   {
     taskType: "explore",
-    models: [...cheap, anyProvider("*claude-sonnet-5-5*"), anyProvider("*gpt-6*sol*")],
+    models: [...cheap, anyProvider("*composer-*")],
     minRemainingPercent: 20,
     allowPayPerToken: false,
   },

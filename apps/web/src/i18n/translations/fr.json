@@ -23062,5 +23062,9 @@
   "f5b48f58addf84a2": "Ignorer les comptes ayant moins de quota restant que",
   "45d63749ce07e153": "Autoriser les comptes facturés au token",
   "b30ed9daf1e1b2cd": "Les comptes avec clé API, Bedrock et endpoint personnalisé sont facturés à l’usage. Ils ne sont utilisés que lorsqu’aucun abonnement n’a de quota.",
-  "0dea07801e2b8fa4": "Restaurer le groupe par défaut"
+  "0dea07801e2b8fa4": "Restaurer le groupe par défaut",
+  "169a5e256b6b89b3": "Modèle du coordinateur",
+  "691ef821058d8b21": "Main et les nouveaux coordinateurs de projet démarrent sur ce modèle. Automatique choisit dans le groupe Plan.",
+  "af40475982cc3b96": "Rétablir le modèle du coordinateur en automatique",
+  "3dde357e0a2470a9": "Automatique"
 }

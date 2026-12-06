@@ -22795,5 +22795,9 @@
   "f5b48f58addf84a2": "Hoppa över konton med mindre kvot kvar än",
   "45d63749ce07e153": "Tillåt konton med betalning per token",
   "b30ed9daf1e1b2cd": "Konton med API-nyckel, Bedrock och anpassad slutpunkt debiteras per användning. De används bara när ingen prenumeration har kvot kvar.",
-  "0dea07801e2b8fa4": "Återställ standardpoolen"
+  "0dea07801e2b8fa4": "Återställ standardpoolen",
+  "169a5e256b6b89b3": "Koordinatormodell",
+  "691ef821058d8b21": "Main och nya projektkoordinatorer startar på den här modellen. Automatiskt väljer från Plan-poolen.",
+  "af40475982cc3b96": "Återställ koordinatormodellen till automatisk",
+  "3dde357e0a2470a9": "Automatiskt"
 }

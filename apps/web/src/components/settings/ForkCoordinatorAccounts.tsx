@@ -9,12 +9,20 @@ import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/stat
 import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { useState } from "react";
-import { useUpdateEnvironmentSettings } from "../../hooks/useSettings";
-import { serverEnvironment } from "../../state/server";
+import { pickModelSelection } from "@t3tools/shared/model";
+import { useEnvironmentSettings, useUpdateEnvironmentSettings } from "../../hooks/useSettings";
+import { getCustomModelOptionsByInstance } from "../../modelSelection";
+import { providerInstanceEntriesFor } from "../../providerInstances";
+import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
+import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import { Button } from "../ui/button";
 import { Switch } from "../ui/switch";
 import { ForkRoutingPools } from "./ForkRoutingPools";
-import { SettingsRow } from "./settingsLayout";
+import {
+  SETTINGS_PICKER_TRIGGER_CLASSNAME,
+  SettingResetButton,
+  SettingsRow,
+} from "./settingsLayout";
 
 export function ForkCoordinatorAccounts({ environmentId }: { environmentId: EnvironmentId }) {
   const gt = useGT();
@@ -56,6 +64,7 @@ export function ForkCoordinatorAccounts({ environmentId }: { environmentId: Envi
           />
         }
       />
+      <CoordinatorModel environmentId={environmentId} />
       {policy === undefined ? null : (
         <>
           <SettingsRow
@@ -133,5 +142,70 @@ export function ForkCoordinatorAccounts({ environmentId }: { environmentId: Envi
         </>
       )}
     </>
+  );
+}
+
+function CoordinatorModel({ environmentId }: { environmentId: EnvironmentId }) {
+  const gt = useGT();
+  const settings = useEnvironmentSettings(environmentId);
+  const providers =
+    useAtomValue(serverEnvironment.providersValueAtom(environmentId)) ?? EMPTY_SERVER_PROVIDERS;
+  const canEdit = useAtomValue(serverEnvironment.updateSettings.permissionAtom(environmentId));
+  const updateSettings = useUpdateEnvironmentSettings(environmentId);
+  const chosen = settings.forkCoordinatorModelSelection;
+  const entries = providerInstanceEntriesFor(providers, settings, null);
+  const shown =
+    chosen ??
+    settings.defaultModelSelection ??
+    (entries[0]?.models[0]
+      ? { instanceId: entries[0].instanceId, model: entries[0].models[0].slug }
+      : null);
+  const title = gt`Coordinator model`;
+  return (
+    <SettingsRow
+      title={title}
+      description={gt`Main and new project coordinators start on this model. Automatic picks from the Plan pool.`}
+      resetAction={
+        chosen === null ? null : (
+          <SettingResetButton
+            ariaLabel={gt`Reset coordinator model to automatic`}
+            disabled={!canEdit}
+            onClick={() => updateSettings({ forkCoordinatorModelSelection: null })}
+          />
+        )
+      }
+      control={
+        shown === null ? (
+          <span className="text-sm text-muted-foreground">
+            <T>No providers available</T>
+          </span>
+        ) : (
+          <ProviderModelPicker
+            environmentId={environmentId}
+            activeInstanceId={shown.instanceId}
+            model={shown.model}
+            lockedProvider={null}
+            instanceEntries={entries}
+            modelOptionsByInstance={getCustomModelOptionsByInstance(
+              settings,
+              providers,
+              shown.instanceId,
+              shown.model,
+            )}
+            disabled={!canEdit}
+            triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+            triggerAriaLabel={title}
+            {...(chosen === null
+              ? { triggerLabel: gt({ context: "model picked for you" })`Automatic` }
+              : {})}
+            onInstanceModelChange={(instanceId, model) =>
+              updateSettings({
+                forkCoordinatorModelSelection: pickModelSelection(chosen, instanceId, model),
+              })
+            }
+          />
+        )
+      }
+    />
   );
 }
