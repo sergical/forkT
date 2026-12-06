@@ -450,11 +450,6 @@
   ],
   "7fcd2323ff2d0db8": "Sie ist möglicherweise unvollständig oder beschädigt. Speichere die ZIP-Datei, um sie in einer anderen App zu öffnen.",
   "c93f1b3dfbe58a92": "Zu groß zum Durchsuchen",
-  "c1d2d725cc63205d": [
-    "Durchsuchen funktioniert bis ",
-    ["size"],
-    ". Speichere die ZIP-Datei, um sie in einer anderen App zu öffnen."
-  ],
   "b401dc3c2f7e61bb": "Diese ZIP-Datei konnte nicht heruntergeladen werden",
   "8c18fd07bd45995d": "Prüfe die Verbindung zu dieser Umgebung und versuch es erneut.",
   "da7046455e7d4ecb": "ZIP-Datei wird geöffnet...",
@@ -582,11 +577,8 @@
   "51bc0e376d49308f": "1 Stunde",
   "e1196451c6b504c9": "Morgen",
   "c153f5c952ec25fd": [["count"], " Rechner brauchen Aufmerksamkeit"],
-  "3525064e6cf55976": ["Arbeitsspeicher bremst Agents auf ", ["count"], " Rechnern aus"],
   "a7bebb258ce00a08": [["count"], " Rechnern geht der Speicherplatz aus"],
   "363c45212a7c270b": [["count"], " Rechner sind überlastet"],
-  "847ec2ad5b53f900": "Arbeitsspeicher bremst Agents aus",
-  "4da3405f90f44f9a": ["Arbeitsspeicher bremst Agents auf ", ["name"], " aus"],
   "73c1c19ec2b2398d": "Speicherplatz fast voll",
   "ac73cf5a2fe2e009": [["name"], ": Speicherplatz fast voll"],
   "d931ea4a823c5243": "Rechner überlastet",
@@ -643,7 +635,6 @@
   ],
   "1f2a2df3d9d79339": [["section"], " (", ["count"], ")"],
   "d5b0e09ba936e07b": "In Arbeit",
-  "eb9aaa1c6dc69dd7": [["label"], " (", ["count"], ")"],
   "9b51a3499fc09585": "Benutzerdefiniert…",
   "eaea9892f463184a": "Genehmigung",
   "6e1d559a3856612e": "Eingabe",
@@ -926,7 +917,6 @@
   "d485924edc843cf7": "Konnte nicht ohne Projekt starten",
   "e899c19bd86a5f78": "Der Ordner für Threads ohne Projekt konnte nicht erstellt werden.",
   "6a34c0d17c259cc9": "Kein Projekt",
-  "ae9e5bc012cf5d72": "Projekt hinzufügen…",
   "727ca118d2b4c130": "Projekt auswählen",
   "276c164b589875ce": "Umgebung",
   "92be104537cb5f65": "Thread wird gestartet…",
@@ -937,7 +927,6 @@
   "83a00a8b00f571db": "Aktueller Checkout",
   "9f1dabe030d1d7d5": ["Von ", ["branchName"]],
   "8731715f1dd2fde8": "Detached HEAD",
-  "e328d0571b97557b": "Jeweils vom Standard-Branch",
   "265adff271fa10c4": "Verbinde in den Einstellungen eine Umgebung, um einen Thread zu starten.",
   "428b15e099f9b590": "Choose a project to start a new thread.",
   "3d7a303d3e2151e2": "Wird gestartet…",
@@ -2979,7 +2968,6 @@
   "982f001ae8ae0e6c": "Dynamische Workflows zur mobilen App hinzufügen",
   "13bd2f6aaa42b18b": "Studio-Mac",
   "a8c4fb20a2f35c12": "Den unzuverlässigen Deploy-Check reparieren",
-  "0a1c9427cbd01f9d": "Kurze Frage zur Seitenleiste",
   "14860e8cd952d1ca": "Move left",
   "fd3cae74f96bbb15": "Move right",
   "5494c0c76b288c83": ["Move to ", ["line"]],
@@ -3608,11 +3596,6 @@
   "5ba1a795e4ccbb92": "Der Thread konnte nicht verschoben werden.",
   "f3ea92a83471df49": "Der Thread zieht mit seiner Unterhaltung und seinem Code um, einschließlich nicht gepushter Commits und nicht committeter Änderungen. Diese Kopie wird schreibgeschützt.",
   "1c0a01f61338cfd9": "Dieser Rechner hat keine verknüpften Rechner. Verknüpfe einen in den Einstellungen der Desktop- oder Web-App.",
-  "d2332b6459392f0d": [
-    "Belegt ",
-    ["usage"],
-    ", während Arbeitsspeicher Agents ausbremst. Ihn zu stoppen hilft den übrigen."
-  ],
   "1b5ae1eb8c0df5a5": [
     "Belegt ",
     ["usage"],
@@ -13518,5 +13501,164 @@
   "3c85e6051478b17c": ["Vorgeschlagene Revision ", ["revision"]],
   "69a36916f8f58f1c": "Quellnachricht öffnen",
   "512c0fd8ae5f4b68": "Archiviert",
-  "839e3d6568d76f4d": "Unverändert lassen"
+  "839e3d6568d76f4d": "Unverändert lassen",
+  "20bcb51b72f81d18": "Trotzdem laden",
+  "ff043b6f11a3c75e": "Diese Datei ist zu groß für die Vorschau.",
+  "eafabd7f251f7a5b": [
+    "Neues Gerät bei ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Umgebung"],
+        "other": [["count"], " Umgebungen"]
+      }
+    ],
+    " angemeldet"
+  ],
+  "264a434905bff2fe": [
+    ["device"],
+    " hat sich über ",
+    ["product"],
+    " verbunden. Warst du das nicht, entferne es in T3 Code auf jedem Computer unter Einstellungen → Zugriff."
+  ],
+  "6d9f3fb9c7f97392": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Gerät hat"],
+        "other": [["count"], " Geräte haben"]
+      }
+    ],
+    " sich über ",
+    ["product"],
+    " verbunden. Warst du das nicht, entferne sie in T3 Code auf jedem Computer unter Einstellungen → Zugriff."
+  ],
+  "dbf65348c52b51c2": [["count"], " Rechner haben wenig Arbeitsspeicher"],
+  "a5f1381358ff85c4": "Wenig Arbeitsspeicher",
+  "17cd422cc04c96ad": [["name"], " hat wenig Arbeitsspeicher"],
+  "7c8d8879807f87f4": "Weniger anzeigen",
+  "31339673e5f0d894": "Mehr anzeigen",
+  "55393098bd856131": ["Nächster Verbindungsversuch um ", ["time"]],
+  "784b49560c5d717d": "Noch keine Projekte",
+  "fb17f286078b53e1": "Keine passenden Projekte",
+  "494dc2579df043ac": "Versuch einen anderen Projektnamen oder Arbeitsbereichspfad.",
+  "715bb3406a22f84d": "Jedes Repository startet von seinem eigenen Standard-Branch",
+  "0470729a34dd357e": [
+    "Belegt ",
+    ["usage"],
+    ", während dieser Rechner wenig Arbeitsspeicher hat. Diesen Agenten zu stoppen hilft den übrigen."
+  ],
+  "aef5df95b3f3c660": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["MCP-Server ", ["count"], "-mal geprüft"],
+        "other": ["MCP-Server ", ["count"], "-mal geprüft"]
+      }
+    ]
+  ],
+  "888e374f90f72c5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, MCP-Server ", ["count"], "-mal zu prüfen"],
+        "other": ["Versucht, MCP-Server ", ["count"], "-mal zu prüfen"]
+      }
+    ]
+  ],
+  "e9b9f9db57cc859f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["", ["count"], " MCP-Server eingerichtet"],
+        "other": ["", ["count"], " MCP-Server eingerichtet"]
+      }
+    ]
+  ],
+  "f80b4b6d124f8863": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, ", ["count"], " MCP-Server einzurichten"],
+        "other": ["Versucht, ", ["count"], " MCP-Server einzurichten"]
+      }
+    ]
+  ],
+  "b4bd920198f2446f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["", ["count"], " MCP-Server entfernt"],
+        "other": ["", ["count"], " MCP-Server entfernt"]
+      }
+    ]
+  ],
+  "b9a1b086b2f18ed6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Versucht, ", ["count"], " MCP-Server zu entfernen"],
+        "other": ["Versucht, ", ["count"], " MCP-Server zu entfernen"]
+      }
+    ]
+  ],
+  "51963f5d0bd9ccdf": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "MCP-Server aufgelistet",
+        "declined": "Auflisten der MCP-Server abgelehnt",
+        "failed": "MCP-Server konnten nicht aufgelistet werden",
+        "inProgress": "MCP-Server werden aufgelistet",
+        "other": "MCP-Server werden aufgelistet",
+        "stopped": "Auflisten der MCP-Server abgebrochen"
+      }
+    ]
+  ],
+  "e6cda34a73899236": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "MCP-Server eingerichtet",
+        "declined": "Einrichten des MCP-Servers abgelehnt",
+        "failed": "MCP-Server konnte nicht eingerichtet werden",
+        "inProgress": "MCP-Server wird eingerichtet",
+        "other": "MCP-Server wird eingerichtet",
+        "stopped": "Einrichten des MCP-Servers abgebrochen"
+      }
+    ]
+  ],
+  "5ab61492f25b40ff": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "MCP-Server entfernt",
+        "declined": "Entfernen des MCP-Servers abgelehnt",
+        "failed": "MCP-Server konnte nicht entfernt werden",
+        "inProgress": "MCP-Server wird entfernt",
+        "other": "MCP-Server wird entfernt",
+        "stopped": "Entfernen des MCP-Servers abgebrochen"
+      }
+    ]
+  ],
+  "97c5edf5963a188d": "MCP-Server auflisten",
+  "eb9a5eca00ab1289": "MCP-Server einrichten",
+  "8c543c73a3b7c3f5": "MCP-Server entfernen",
+  "206e7ded56e57bd0": "In Fotos gesichert",
+  "3ddbe29369a0f958": "Video ist zu groß, um es als Datei zu teilen",
+  "83eb023509d8d7e6": "Videos über 50 MB können nicht direkt geteilt werden. Sichere es stattdessen in Fotos oder teile einen temporären Link (Empfänger müssen diesen Server erreichen können).",
+  "9c628cb3fde9da73": "Videos über 50 MB können nicht direkt geteilt werden. Speichere es stattdessen auf deinem Gerät oder teile einen temporären Link (Empfänger müssen diesen Server erreichen können).",
+  "c8e72948aaef7156": "Gesichert",
+  "d7607321ec3bd1a8": "Sichern"
 }

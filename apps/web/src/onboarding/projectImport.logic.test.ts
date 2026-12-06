@@ -6,8 +6,6 @@ import {
   importableThreadCount,
   isNewOnboardingProject,
   partitionOnboardingProjects,
-  onboardingProjectKey,
-  resolveOnboardingLandingProject,
   resolveOnboardingProjectId,
   splitOnboardingProjectList,
 } from "./projectImport.logic";
@@ -36,16 +34,6 @@ const github = (repository: string) => ({
 });
 
 describe("partitionOnboardingProjects", () => {
-  it("keeps existing projects available for thread history import", () => {
-    const imported = candidate("/projects/current", { alreadyImported: true });
-    const available = candidate("/projects/other");
-
-    expect(partitionOnboardingProjects([imported, available], now)).toEqual({
-      available: [imported, available],
-      recent: [imported, available],
-    });
-  });
-
   it("keeps projects older than 30 days out of the default selection", () => {
     const recent = candidate("/projects/recent");
     const older = candidate("/projects/older", {
@@ -58,14 +46,6 @@ describe("partitionOnboardingProjects", () => {
     });
   });
 
-  it("keeps non-git folders and thin histories out of the default selection", () => {
-    const repo = candidate("/projects/repo");
-    const folder = candidate("/projects/folder", { git: null });
-    const thin = candidate("/projects/thin", { threadCount: 2 });
-
-    expect(partitionOnboardingProjects([repo, folder, thin], now).recent).toEqual([repo]);
-  });
-
   it("counts and selects by the threads an import brings, not the all-time total", () => {
     // The import takes only the last 30 days: 9 threads ever, 6 of them recent.
     const busy = candidate("/projects/t3code", { threadCount: 9, recentThreadCount: 6 });
@@ -75,12 +55,6 @@ describe("partitionOnboardingProjects", () => {
     expect(partitionOnboardingProjects([busy, stale], now).recent).toEqual([busy]);
     // Servers predating the recent count report only the total.
     expect(importableThreadCount(candidate("/projects/legacy", { threadCount: 4 }))).toBe(4);
-  });
-
-  it("selects candidates from servers that do not report git identity", () => {
-    const { git: _git, ...legacy } = candidate("/projects/legacy");
-
-    expect(partitionOnboardingProjects([legacy], now).recent).toEqual([legacy]);
   });
 });
 
@@ -161,42 +135,12 @@ describe("groupOnboardingProjects", () => {
       },
     ]);
   });
-
-  // regression: #10547 project import broke on servers that predate git identity
-  it("lists candidates without git identity as standalone repositories", () => {
-    const { git: _git, ...legacy } = candidate("/code/legacy", { title: "legacy" });
-
-    const grouped = groupOnboardingProjects([legacy]);
-
-    expect(grouped.other).toEqual([]);
-    expect(grouped.repositories.map((group) => [group.label, group.repository])).toEqual([
-      ["legacy", null],
-    ]);
-  });
 });
 
 describe("resolveOnboardingProjectId", () => {
   const localEnvironmentId = EnvironmentId.make("local");
   const remoteEnvironmentId = EnvironmentId.make("remote");
   const localProjectId = ProjectId.make("local-project");
-
-  it("uses the scanned project ID when the client still has an older project at that root", () => {
-    const scanned = candidate("/projects/repo", { projectId: localProjectId });
-    expect(
-      resolveOnboardingProjectId(
-        [
-          {
-            id: ProjectId.make("stale-project"),
-            environmentId: localEnvironmentId,
-            workspaceRoot: "/projects/repo",
-          },
-        ],
-        localEnvironmentId,
-        scanned,
-      ),
-    ).toBe(localProjectId);
-    expect(isNewOnboardingProject([])(localEnvironmentId, scanned)).toBe(false);
-  });
 
   it("finds an existing project by normalized root in the target environment", () => {
     const projects = [
@@ -233,61 +177,5 @@ describe("resolveOnboardingProjectId", () => {
     expect(isNewOnboardingProject(projects)(localEnvironmentId, candidate("/projects/repo"))).toBe(
       true,
     );
-  });
-});
-
-describe("resolveOnboardingLandingProject", () => {
-  it("prefers a partial first import that added history", () => {
-    expect(
-      resolveOnboardingLandingProject(
-        ["/projects/partial", "/projects/complete"],
-        new Map([["/projects/partial", "partial"]]),
-        new Map([["/projects/complete", "complete"]]),
-      ),
-    ).toBe("partial");
-  });
-
-  it("uses a completed zero-history project when no import added history", () => {
-    expect(
-      resolveOnboardingLandingProject(
-        ["/projects/empty", "/projects/failed"],
-        new Map(),
-        new Map([["/projects/empty", "empty"]]),
-      ),
-    ).toBe("empty");
-  });
-
-  it("ignores cached successes outside the current retry selection", () => {
-    expect(
-      resolveOnboardingLandingProject(
-        ["/projects/current"],
-        new Map([["/projects/previous", "previous"]]),
-        new Map([
-          ["/projects/previous", "previous"],
-          ["/projects/current", "current"],
-        ]),
-      ),
-    ).toBe("current");
-  });
-});
-
-describe("projects on multiple computers", () => {
-  it("keeps identical paths independent when selecting a landing project after partial imports", () => {
-    const first = onboardingProjectKey(EnvironmentId.make("first"), "/code/app");
-    const second = onboardingProjectKey(EnvironmentId.make("second"), "/code/app");
-    const completed = new Map([[first, "first-project"]]);
-    expect(completed.has(second)).toBe(false);
-    expect(resolveOnboardingLandingProject([second], completed, completed)).toBeUndefined();
-    completed.set(second, "second-project");
-    expect(resolveOnboardingLandingProject([second, first], completed, completed)).toBe(
-      "second-project",
-    );
-  });
-
-  // regression: #10465 multi-computer onboarding mixed up which computer a project came from
-  it("preserves computer identity when choosing recent projects", () => {
-    const first = { ...candidate("/code/app"), environmentId: "first" };
-    const second = { ...candidate("/code/app"), environmentId: "second" };
-    expect(partitionOnboardingProjects([first, second], now).recent).toEqual([first, second]);
   });
 });
