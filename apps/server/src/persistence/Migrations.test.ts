@@ -15,14 +15,38 @@ import {
   databaseMigrationProgress,
   DATABASE_MIGRATION_PROGRESS_MESSAGE,
 } from "@t3tools/shared/databaseMigrationLog";
+import * as Migrator from "effect/sql/Migrator";
+import ForkMemory from "./ForkMigrations/001_ForkMemory.ts";
 import LegacyCoordinators from "./ForkMigrations/002_ForkCoordinators.ts";
 import ProjectHandoffReturns from "./ForkMigrations/003_ProjectHandoffReturns.ts";
 import DreamReviews from "./ForkMigrations/004_DreamReviews.ts";
+import AutomaticDreams from "./ForkMigrations/005_AutomaticDreams.ts";
+import DropProjectHandoffReturns from "./ForkMigrations/006_DropProjectHandoffReturns.ts";
 import * as DatabaseMigrationProgress from "./DatabaseMigrationProgress.ts";
 
 import { migrationManifest, runMigrations } from "./Migrations.ts";
 
 const v2Migrations = migrationManifest.filter(([id]) => id >= 55);
+
+/** A database from an earlier forkT release: every main migration, fork migrations through `count`. */
+const forkReleaseThrough = (count: number) =>
+  Effect.gen(function* () {
+    yield* runMigrations({
+      toMigrationInclusive: Math.max(...migrationManifest.map(([id]) => id)),
+    });
+    const earlier = Object.entries({
+      "1_ForkMemory": ForkMemory,
+      "2_ForkCoordinators": LegacyCoordinators,
+      "3_ProjectHandoffReturns": ProjectHandoffReturns,
+      "4_DreamReviews": DreamReviews,
+      "5_AutomaticDreams": AutomaticDreams,
+      "6_DropProjectHandoffReturns": DropProjectHandoffReturns,
+    }).slice(0, count);
+    yield* Migrator.make({})({
+      loader: Migrator.fromRecord(Object.fromEntries(earlier)),
+      table: "fork_sql_migrations",
+    });
+  });
 const newerMigrationId = Math.max(...migrationManifest.map(([id]) => id)) + 1;
 
 const history = Effect.gen(function* () {
@@ -76,10 +100,8 @@ describe("runMigrations", () => {
   it.effect("drops Main's pending project handoffs when upgrading to project tasks", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
-      yield* runMigrations();
       // A forkT database from before project tasks, with a result still waiting for Main.
-      yield* sql`DELETE FROM fork_sql_migrations WHERE migration_id = 6`;
-      yield* ProjectHandoffReturns;
+      yield* forkReleaseThrough(5);
       yield* sql`INSERT INTO orchestration_v2_projection_runs
         (run_id, thread_id, ordinal, provider, status, requested_at, payload_json)
         VALUES ('run-1', 'fork:project:workspace:1', 1, 'codex', 'completed', '2026-12-01T00:00:00.000Z', '{}')`;
@@ -96,6 +118,20 @@ describe("runMigrations", () => {
       assert.deepStrictEqual(
         yield* sql`SELECT name FROM fork_sql_migrations WHERE migration_id = 6`,
         [{ name: "DropProjectHandoffReturns" }],
+      );
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
+  it.effect("adds automatic memory to a database from the previous forkT release", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* forkReleaseThrough(6);
+
+      yield* runMigrations();
+
+      assert.deepStrictEqual(
+        yield* sql`SELECT name FROM fork_sql_migrations WHERE migration_id = 7`,
+        [{ name: "AgenticMemory" }],
       );
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
@@ -172,6 +208,7 @@ describe("runMigrations", () => {
         { migration_id: 4, name: "DreamReviews" },
         { migration_id: 5, name: "AutomaticDreams" },
         { migration_id: 6, name: "DropProjectHandoffReturns" },
+        { migration_id: 7, name: "AgenticMemory" },
       ]);
 
       // query_only rejects BEGIN IMMEDIATE, which CLI startup would otherwise take on the live database.

@@ -56,6 +56,17 @@ test(
           reason: "Previous agreement.",
           sources: [],
         });
+        yield* client["forkMemory.save"]({
+          commandId: CommandId.make("seed-release-day"),
+          projectId,
+          id: "release-day",
+          expectedRevision: 0,
+          kind: "lesson",
+          title: "Release day",
+          body: "Releases moved to Fridays last week.",
+          reason: "Learned while shipping.",
+          sources: [{ threadId: projection.thread.id, messageId: evidence.id }],
+        });
         return { projectId, evidence };
       }).pipe(Effect.scoped),
     );
@@ -72,6 +83,8 @@ test(
         const client = yield* rpcClient(T3_HOME, origin);
         yield* client["server.updateSettings"]({
           patch: {
+            // Capture would call a real text model and revise notes this scenario checks.
+            forkAutomaticMemoryCapture: false,
             projectSettingsOverrides: { [setup.projectId]: { defaultRuntimeMode: "full-access" } },
           },
           providerInstanceMutation: {
@@ -109,11 +122,11 @@ test(
     await expect(automatic).toHaveAttribute("aria-checked", "true");
     await automatic.tap();
     await expect(automatic).toHaveAttribute("aria-checked", "false");
-    // Advance the persisted due time in the isolated scenario profile; the real scheduler must launch the review.
+    // Advance the persisted due time and run count in the isolated scenario profile; the real scheduler must launch the review.
     {
       using db = new NodeSqlite.DatabaseSync(NodePath.join(T3_HOME, "userdata/statev2.sqlite"));
       const due = db
-        .prepare("UPDATE fork_dream_pending SET due_at = ? WHERE coordinator_id = ?")
+        .prepare("UPDATE fork_dream_pending SET due_at = ?, run_count = 3 WHERE coordinator_id = ?")
         .run("1970-01-01T00:00:00.000Z", requester.threadId);
       expect(Number(due.changes)).toBe(1);
     }
@@ -122,12 +135,19 @@ test(
     await automatic.tap();
     await expect(automatic).toHaveAttribute("aria-checked", "true");
     await t3.open(requester);
-    const receipt = screen.getByRole("link", "Review 3 suggestions", { exact: true });
+    const receipt = screen.getByRole("link", "Dream changed 1 note · Review 3 suggestions", {
+      exact: true,
+    });
     await expect(receipt).toHaveCount(1);
     const reviewHref = await receipt.getAttribute("href");
     if (!reviewHref) throw new Error("The review receipt has no destination.");
     await receipt.tap();
     const review = screen.getByRole("dialog", "Dream review");
+    // Housekeeping is already applied; one tap puts the note back.
+    const housekeeping = review.getByRole("region", "Changes Dream made");
+    await expect(housekeeping.getByText("Release day", { exact: false })).toBeVisible();
+    await housekeeping.getByRole("button", "Undo", { exact: true }).tap();
+    await expect(housekeeping.getByRole("status")).toHaveText("Undone");
     const update = review.getByRole("region", "Project handoffs");
     const addition = review.getByRole("region", "Weekly roundup");
     await expect(update.getByText("Send work to the responsible project.")).toBeVisible();
@@ -178,5 +198,12 @@ test(
       }).pipe(Effect.scoped),
     );
     expect(history.map((m) => m.revision)).toEqual([2, 1]);
+    const releaseDay = await runPromise(
+      Effect.gen(function* () {
+        const client = yield* rpcClient(T3_HOME, origin);
+        return yield* client["forkMemory.get"]({ projectId: setup.projectId, id: "release-day" });
+      }).pipe(Effect.scoped),
+    );
+    expect(releaseDay?.body).toBe("Releases moved to Fridays last week.");
   },
 );

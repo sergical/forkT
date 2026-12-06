@@ -10,13 +10,24 @@ import {
 } from "@t3tools/contracts";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as TestClock from "effect/testing/TestClock";
 import * as Tracer from "effect/Tracer";
 
-import { runMigrations } from "../persistence/Migrations.ts";
+import ForkMemoryTables from "../persistence/ForkMigrations/001_ForkMemory.ts";
+import ForkCoordinators from "../persistence/ForkMigrations/002_ForkCoordinators.ts";
+import ProjectHandoffReturns from "../persistence/ForkMigrations/003_ProjectHandoffReturns.ts";
+import DreamReviews from "../persistence/ForkMigrations/004_DreamReviews.ts";
+import AutomaticDreams from "../persistence/ForkMigrations/005_AutomaticDreams.ts";
+import DropProjectHandoffReturns from "../persistence/ForkMigrations/006_DropProjectHandoffReturns.ts";
+import AgenticMemory from "../persistence/ForkMigrations/007_AgenticMemory.ts";
+import { migrationManifest, runMigrations } from "../persistence/Migrations.ts";
 import * as ForkMemoryService from "./ForkMemoryService.ts";
 import { MEMORY_BRIEF_MAX_BYTES } from "./forkMemoryBrief.ts";
 
@@ -60,6 +71,7 @@ const setup = Effect.gen(function* () {
 
 const memoryLayer = ForkMemoryService.layer.pipe(
   Layer.provideMerge(NodeSqliteClient.layer({ filename: ":memory:" })),
+  Layer.provideMerge(NodeServices.layer),
 );
 
 it.effect("keeps sourced revisions and rejects stale edits without duplicating retries", () =>
@@ -196,6 +208,7 @@ it.effect("reopens saved memory with its source and revision after closing the d
     const dir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-fork-memory-" });
     const layer = ForkMemoryService.layer.pipe(
       Layer.provideMerge(NodeSqliteClient.layer({ filename: `${dir}/state.sqlite` })),
+      Layer.provideMerge(NodeServices.layer),
     );
     const decision = "Keep the ad hoc payment experiments offline.";
     const saved = yield* Effect.scoped(
@@ -258,9 +271,10 @@ it.effect(
       });
       const first = yield* memory.brief(request);
       assert.include(first, release.body);
-      assert.strictEqual(
+      // Every run, even a worker's follow-up, sees the one-line decision index.
+      assert.include(
         yield* memory.brief({ projectId, runId: RunId.make("worker"), query: request.query }),
-        "",
+        '["rollout","Production rollout policy"',
       );
       const revised = yield* memory.save({
         ...release,
@@ -386,5 +400,253 @@ it.effect("bounds memory context and keeps retry selection stable while honoring
       yield* sql`SELECT run_id FROM fork_memory_briefs WHERE run_id = ${request.runId}`,
       [],
     );
+  }).pipe(Effect.provide(memoryLayer)),
+);
+
+it.effect("flags a note whose cited code changed and leaves it out of the brief", () =>
+  Effect.gen(function* () {
+    const memory = yield* setup;
+    const sql = yield* SqlClient.SqlClient;
+    const fs = yield* FileSystem.FileSystem;
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    // The project is a folder inside the repository, as in a monorepo.
+    const repo = yield* fs.makeTempDirectoryScoped({ prefix: "t3-memory-cite-" });
+    const root = `${repo}/app`;
+    yield* fs.makeDirectory(root);
+    const git = (...args: Array<string>) =>
+      spawner.string(
+        ChildProcess.make("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], {
+          cwd: repo,
+        }),
+      );
+    yield* fs.writeFileString(
+      `${root}/retry.ts`,
+      "export const MAX_RETRIES = 3;\nexport const KEY = 'idempotency';\n",
+    );
+    yield* git("init", "-q");
+    yield* git("add", "app/retry.ts");
+    yield* git("commit", "-qm", "retry");
+    const commit = (yield* git("rev-parse", "HEAD")).trim();
+    yield* sql`UPDATE projection_projects SET workspace_root = ${root} WHERE project_id = ${projectId}`;
+    // The excerpt comes from the cited commit, even though line 1 has since moved in the checkout.
+    yield* fs.writeFileString(
+      `${root}/retry.ts`,
+      "// retries\nexport const MAX_RETRIES = 3;\nexport const KEY = 'idempotency';\n",
+    );
+    const saved = yield* memory.save({
+      ...input,
+      kind: "fact",
+      citations: [{ path: "retry.ts", startLine: 1, endLine: 1, commit }],
+    });
+    assert.strictEqual(saved.citations?.[0]?.text, "export const MAX_RETRIES = 3;");
+    const unknownCommit = yield* memory
+      .save({
+        ...input,
+        id: "unknown-commit",
+        commandId: CommandId.make("unknown-commit"),
+        citations: [{ path: "retry.ts", startLine: 1, endLine: 1, commit: "0000000" }],
+      })
+      .pipe(Effect.flip);
+    assert.strictEqual(unknownCommit.reason, "source_unavailable");
+    const brief = (runId: string) =>
+      memory.brief({ projectId, runId: RunId.make(runId), query: "idempotency", firstTurn: true });
+    assert.include(yield* brief("before-change"), input.body);
+    // A worktree on another branch leaves the note out of its own brief without flagging it for everyone.
+    const worktree = yield* fs.makeTempDirectoryScoped({ prefix: "t3-memory-worktree-" });
+    yield* fs.writeFileString(`${worktree}/retry.ts`, "export const MAX_RETRIES = 9;\n");
+    assert.notInclude(
+      yield* memory.brief({
+        projectId,
+        runId: RunId.make("in-worktree"),
+        query: "idempotency",
+        firstTurn: true,
+        checkoutRoot: worktree,
+      }),
+      input.body,
+    );
+    assert.isUndefined((yield* memory.get(input))?.flagged);
+    yield* fs.writeFileString(`${root}/retry.ts`, "export const MAX_RETRIES = 5;\n");
+    assert.notInclude(yield* brief("after-change"), input.body);
+    assert.isTrue((yield* memory.get(input))?.flagged);
+    assert.isTrue((yield* memory.index({ query: "" }))[0]?.flagged);
+    assert.strictEqual(
+      (yield* memory
+        .save({
+          ...input,
+          id: "escape",
+          commandId: CommandId.make("escape"),
+          citations: [{ path: "../outside.ts", startLine: 1, endLine: 1 }],
+        })
+        .pipe(Effect.flip)).reason,
+      "invalid",
+    );
+    const outside = yield* fs.makeTempDirectoryScoped({ prefix: "t3-memory-outside-" });
+    yield* fs.writeFileString(`${outside}/secret.txt`, "token\n");
+    yield* fs.symlink(`${outside}/secret.txt`, `${root}/linked.txt`);
+    assert.strictEqual(
+      (yield* memory
+        .save({
+          ...input,
+          id: "linked",
+          commandId: CommandId.make("linked"),
+          citations: [{ path: "linked.txt", startLine: 1, endLine: 1 }],
+        })
+        .pipe(Effect.flip)).reason,
+      "source_unavailable",
+    );
+  }).pipe(Effect.scoped, Effect.provide(memoryLayer)),
+);
+
+it.effect(
+  "gives every follow-up the decision index but repeats a full note only after a while",
+  () =>
+    Effect.gen(function* () {
+      const memory = yield* setup;
+      const sql = yield* SqlClient.SqlClient;
+      yield* memory.save({ ...input, kind: "lesson", title: "Payment retries" });
+      yield* memory.save({
+        ...input,
+        id: "rollout",
+        commandId: CommandId.make("rollout"),
+        title: "Production rollout policy",
+        body: "Publish to the cobalt ring first.",
+      });
+      const brief = Effect.fn(function* (ordinal: number) {
+        const runId = RunId.make(`run-${ordinal}`);
+        yield* sql`INSERT INTO orchestration_v2_projection_runs (run_id, thread_id, ordinal, provider, status, requested_at, payload_json)
+        VALUES (${runId}, ${threadId}, ${ordinal}, 'codex', 'running', '2026-11-17', '{}')`;
+        return yield* memory.brief({
+          projectId,
+          runId,
+          query: "retry the payment idempotency",
+          firstTurn: ordinal === 1,
+          threadId,
+        });
+      });
+      const first = yield* brief(1);
+      assert.include(first, input.body);
+      const followUp = yield* brief(2);
+      assert.notInclude(followUp, input.body);
+      assert.include(followUp, '["rollout","Production rollout policy"');
+      for (let ordinal = 3; ordinal <= 6; ordinal++)
+        assert.notInclude(yield* brief(ordinal), input.body);
+      // Five runs later the note has likely left the agent's context, so it comes back.
+      assert.include(yield* brief(7), input.body);
+    }).pipe(Effect.provide(memoryLayer)),
+);
+
+it.effect("undoes an automatic write and archives notes nobody used for 90 days", () =>
+  Effect.gen(function* () {
+    const memory = yield* setup;
+    const original = yield* memory.save({ ...input, kind: "lesson" });
+    const automatic = {
+      automatic: { origin: "capture" as const, batchId: "capture:run-1", threadId },
+    };
+    const added = yield* memory.save(
+      { ...input, id: "new-note", commandId: CommandId.make("auto-add"), kind: "lesson" },
+      automatic,
+    );
+    const updated = yield* memory.save(
+      {
+        ...input,
+        commandId: CommandId.make("auto-update"),
+        expectedRevision: 1,
+        kind: "lesson",
+        body: "An automatic rewording.",
+      },
+      automatic,
+    );
+    assert.strictEqual(updated.origin, "capture");
+    assert.strictEqual(added.origin, "capture");
+    const changes = yield* memory.changes({ batchId: "capture:run-1" });
+    assert.deepStrictEqual(
+      changes.map((change) => [change.id, change.action, change.undone]),
+      [
+        ["retry-rule", "update", false],
+        ["new-note", "add", false],
+      ],
+    );
+    assert.deepStrictEqual(yield* memory.undo({ batchId: "capture:run-1" }), {
+      undone: 2,
+      skipped: 0,
+    });
+    const restored = yield* memory.get(input);
+    assert.strictEqual(restored?.body, original.body);
+    assert.strictEqual(restored?.revision, 3);
+    assert.isUndefined(restored?.origin);
+    assert.isTrue((yield* memory.get({ projectId, id: "new-note" }))?.archived);
+    assert.isTrue((yield* memory.changes({ batchId: "capture:run-1" })).every((c) => c.undone));
+    assert.deepStrictEqual(yield* memory.undo({ batchId: "capture:run-1" }), {
+      undone: 0,
+      skipped: 0,
+    });
+
+    // A note edited after the automatic write keeps the newer edit.
+    const later = yield* memory.save(
+      { ...input, commandId: CommandId.make("auto-2"), expectedRevision: 3, kind: "lesson" },
+      { automatic: { ...automatic.automatic, batchId: "capture:run-2" } },
+    );
+    yield* memory.save({
+      ...input,
+      commandId: CommandId.make("human"),
+      expectedRevision: later.revision,
+      kind: "lesson",
+      body: "Edited by the user.",
+    });
+    assert.deepStrictEqual(yield* memory.undo({ batchId: "capture:run-2" }), {
+      undone: 0,
+      skipped: 1,
+    });
+
+    yield* TestClock.adjust("91 days");
+    assert.strictEqual(yield* memory.expire, 1);
+    const expired = yield* memory.get(input);
+    assert.isTrue(expired?.archived);
+    assert.strictEqual(expired?.origin, "expiry");
+    const [batch] = (yield* memory.changes({})).filter((change) => change.origin === "expiry");
+    yield* memory.undo({ batchId: batch!.batchId });
+    assert.isUndefined((yield* memory.get(input))?.archived);
+  }).pipe(Effect.provide(memoryLayer)),
+);
+
+it.effect("gives notes saved before usage tracking a full 90 days after the upgrade", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* runMigrations({
+      toMigrationInclusive: Math.max(...migrationManifest.map(([id]) => id)),
+    });
+    yield* ForkMemoryTables;
+    yield* ForkCoordinators;
+    yield* ProjectHandoffReturns;
+    yield* DreamReviews;
+    yield* AutomaticDreams;
+    yield* DropProjectHandoffReturns;
+    yield* sql`INSERT INTO projection_projects (project_id, title, workspace_root, scripts_json, created_at, updated_at)
+      VALUES (${projectId}, 'Test', '/workspace/test', '[]', '2026-01-01', '2026-01-01')`;
+    // A lesson as earlier builds stored it, last edited long ago but read in briefs ever since.
+    const old = {
+      projectId,
+      id: "old-lesson",
+      kind: "lesson",
+      title: "Old lesson",
+      body: "Learned long ago.",
+      revision: 1,
+      sources: [],
+      reason: "Saved before usage tracking.",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+    };
+    yield* sql`INSERT INTO fork_memories (scope, memory_id, revision, payload_json)
+      VALUES (${`project:${projectId}`}, ${old.id}, 1, ${JSON.stringify(old)})`;
+    yield* AgenticMemory;
+    const [backfilled] = yield* sql<{ usedAt: string }>`
+      SELECT last_used_at AS usedAt FROM fork_memories WHERE memory_id = ${old.id}`;
+    // A day after the upgrade, the note's 90 days have only just started.
+    yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe(backfilled!.usedAt)));
+    yield* TestClock.adjust("1 day");
+    const memory = yield* ForkMemoryService.ForkMemoryService;
+    assert.strictEqual(yield* memory.expire, 0);
+    const kept = yield* memory.get({ projectId, id: old.id });
+    assert.strictEqual(kept?.body, old.body);
+    assert.isUndefined(kept?.archived);
   }).pipe(Effect.provide(memoryLayer)),
 );

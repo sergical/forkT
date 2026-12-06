@@ -265,8 +265,12 @@ import {
 import { PullRequestReviewGuideResult } from "./pullRequestReviewGuide.ts";
 import {
   ForkMemory,
+  ForkMemoryChange,
+  ForkMemoryChangesInput,
   ForkMemoryError,
   ForkMemoryForgetInput,
+  ForkMemoryUndoInput,
+  ForkMemoryUndoResult,
   ForkMemoryIndexEntry,
   ForkMemoryIndexInput,
   ForkMemoryKey,
@@ -752,6 +756,8 @@ export const WS_METHODS = {
   forkMemoryHistory: "forkMemory.history",
   forkMemorySave: "forkMemory.save",
   forkMemoryForget: "forkMemory.forget",
+  forkMemoryChanges: "forkMemory.changes",
+  forkMemoryUndo: "forkMemory.undo",
   pullRequestsGenerateReviewGuide: "pullRequests.generateReviewGuide",
   pullRequestsThreadComments: "pullRequests.threadComments",
   pullRequestsDiffFileContents: "pullRequests.diffFileContents",
@@ -2768,6 +2774,16 @@ export const WsRpcGroup = RpcGroup.make(
   Rpc.make(WS_METHODS.forkMemoryForget, {
     payload: ForkMemoryForgetInput,
     success: Schema.Void,
+    error: ForkMemoryError,
+  }),
+  Rpc.make(WS_METHODS.forkMemoryChanges, {
+    payload: ForkMemoryChangesInput,
+    success: Schema.Array(ForkMemoryChange),
+    error: ForkMemoryError,
+  }),
+  Rpc.make(WS_METHODS.forkMemoryUndo, {
+    payload: ForkMemoryUndoInput,
+    success: ForkMemoryUndoResult,
     error: ForkMemoryError,
   }),
   WsGuestShareCreateRpc,

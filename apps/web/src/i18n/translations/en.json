@@ -22286,7 +22286,6 @@
   "3b83ac2c1d6ca9ae": "Usage limits",
   "ea222b75c145ef48": "All Claude accounts are excluded, including accounts added later.",
   "b821d0c9a16ecd3d": "Automatic Dream reviews",
-  "46ca7c3903892534": "Use the coordinator’s model to review memory after 30 quiet minutes on this environment.",
   "d894cde1498c46ea": "Coordinators",
   "3eed5f22e5cb32ee": "Add a project to use coordinators and Dream.",
   "3159c4f6f80940f4": "Inbox",
@@ -22596,5 +22595,37 @@
       }
     ]
   ],
-  "4ffc7bec32e0b867": ["Navigation entries: ", ["enabled"], " of ", ["total"], " on"]
+  "4ffc7bec32e0b867": ["Navigation entries: ", ["enabled"], " of ", ["total"], " on"],
+  "4beca993956cc147": "Updated",
+  "1767a5b5acfb503e": "Opened as a branch",
+  "9f12b7e199d2b812": [
+    "Dream changed ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " note"],
+        "other": [["count"], " notes"]
+      }
+    ]
+  ],
+  "562e7caa3ec6f3aa": "Some notes changed again after Dream, so they were left as they are.",
+  "54e38561ac3d6523": "Changes Dream made",
+  "c1e34dbee6fcc5d3": "Undone",
+  "ed70d90a1abac98f": ["Proposed addition to ", ["path"]],
+  "cc15203e02f30ac5": ["Proposed edit to ", ["path"]],
+  "5b9314db5ce4fbab": "Open branch thread",
+  "164df411085176e9": "Open as branch",
+  "01ff348c7e6ba31d": "Code changed",
+  "548e496bdd28d5f6": "auto",
+  "c58ceae174222d97": "This note changed again since, so it was left as it is.",
+  "5e5d41574cb0de24": "Recent automatic changes",
+  "4deb4ddc1628430c": "The code this note cites has changed. Agents don't see it until you update or archive it.",
+  "ce29520ed5356c79": "Last changed automatically:",
+  "39856356f7c046ed": "Learned from a run",
+  "c6a9596de4019a4b": "Dream",
+  "75dd4571d8c751c1": "Unused for 90 days",
+  "cc4c42cabcebdbfc": "After 30 quiet minutes and at least three finished runs, the coordinator’s model reviews memory, at most once a day per project.",
+  "3db356a836b20854": "Automatic memory capture",
+  "0aef1a7ae60ba5c0": "When a run finishes, your text generation model saves what agents learned. Every change is recorded and can be undone."
 }

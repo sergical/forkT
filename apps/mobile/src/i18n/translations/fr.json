@@ -13491,7 +13491,6 @@
   "311d5e4c6390ec10": ["Ce lien désigne un dépôt que ", ["appName"], " ne peut pas lire."],
   "5662a053fdfe56e7": "Bilan Dream",
   "b821d0c9a16ecd3d": "Révisions Dream automatiques",
-  "46ca7c3903892534": "Utiliser le modèle du coordinateur pour réviser la mémoire après 30 minutes d’inactivité dans cet environnement.",
   "3d43339a7e63ffcd": "Ouvrir le bilan Dream",
   "a57739b79686a716": "Le bilan est indisponible. Consultez la conversation.",
   "68b6f1587d456670": "Chargement du bilan…",
@@ -13659,5 +13658,31 @@
   "83eb023509d8d7e6": "Les vidéos de plus de 50 Mo ne peuvent pas être partagées directement. Enregistrez-la dans Photos ou partagez un lien temporaire (les destinataires doivent pouvoir accéder à ce serveur).",
   "9c628cb3fde9da73": "Les vidéos de plus de 50 Mo ne peuvent pas être partagées directement. Enregistrez-la sur votre appareil ou partagez un lien temporaire (les destinataires doivent pouvoir accéder à ce serveur).",
   "c8e72948aaef7156": "Enregistré",
-  "d7607321ec3bd1a8": "Enregistrer"
+  "d7607321ec3bd1a8": "Enregistrer",
+  "5ada4dd68270c9ff": "Ajouté",
+  "4beca993956cc147": "Mis à jour",
+  "1767a5b5acfb503e": "Ouvert comme branche",
+  "9f12b7e199d2b812": [
+    "Dream a modifié ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " note"],
+        "other": [["count"], " notes"]
+      }
+    ]
+  ],
+  "d3b5e824a4b6a068": "Mémoire",
+  "cc4c42cabcebdbfc": "Après 30 minutes d’inactivité et au moins trois exécutions terminées, le modèle du coordinateur révise la mémoire, au plus une fois par jour et par projet.",
+  "3db356a836b20854": "Capture automatique de la mémoire",
+  "0aef1a7ae60ba5c0": "À la fin d’une exécution, votre modèle de génération de texte enregistre ce que les agents ont appris. Chaque modification est journalisée et peut être annulée.",
+  "562e7caa3ec6f3aa": "Certaines notes ont de nouveau changé après Dream ; elles ont donc été laissées en l’état.",
+  "c1e34dbee6fcc5d3": "Annulé",
+  "ed70d90a1abac98f": ["Ajout proposé à ", ["path"]],
+  "cc15203e02f30ac5": ["Modification proposée de ", ["path"]],
+  "5b9314db5ce4fbab": "Ouvrir le fil de la branche",
+  "164df411085176e9": "Ouvrir comme branche",
+  "5e5d41574cb0de24": "Modifications automatiques récentes",
+  "c58ceae174222d97": "Cette note a de nouveau changé depuis ; elle a donc été laissée en l’état."
 }

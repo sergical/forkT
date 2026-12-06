@@ -1,6 +1,18 @@
 import * as Schema from "effect/Schema";
-import { IsoDateTime, NonNegativeInt, ProjectId, ThreadId } from "./baseSchemas.ts";
-import { ForkMemory, ForkMemorySaveInput, ForkMemorySource } from "./forkMemory.ts";
+import {
+  IsoDateTime,
+  NonNegativeInt,
+  ProjectId,
+  ThreadId,
+  TrimmedNonEmptyString,
+} from "./baseSchemas.ts";
+import {
+  ForkMemory,
+  ForkMemoryChange,
+  ForkMemoryCitationRef,
+  ForkMemorySaveInput,
+  ForkMemorySource,
+} from "./forkMemory.ts";
 
 export const ForkDreamWording = Schema.Struct({
   kind: ForkMemory.fields.kind,
@@ -14,7 +26,53 @@ const proposalFields = {
   reason: ForkMemory.fields.reason,
 };
 
+/** Agent instruction files Dream may propose edits to. */
+export const ForkDreamEditPath = TrimmedNonEmptyString.check(
+  Schema.isMaxLength(300),
+  Schema.isPattern(
+    /^(?:(?:(?!\.{1,2}\/)[\w.-]+\/)*(?:AGENTS|CLAUDE)\.md|\.(?:agents|claude)\/skills\/(?!\.{1,2}\/)[\w.-]+\/SKILL\.md)$/u,
+  ),
+);
+
+/** Low-risk memory upkeep Dream applies directly, each undoable. */
+export const ForkDreamHousekeeping = Schema.Struct({
+  action: Schema.Literals(["merge", "date", "archive"]),
+  memoryId: ForkMemory.fields.id,
+  expectedRevision: ForkMemory.fields.revision,
+  /** merge: the duplicates archived into memoryId. */
+  mergeIds: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        memoryId: ForkMemory.fields.id,
+        expectedRevision: ForkMemory.fields.revision,
+      }),
+    ).check(Schema.isMinLength(1), Schema.isMaxLength(4)),
+  ),
+  /** merge and date: the full revised wording of memoryId. */
+  title: Schema.optionalKey(ForkMemory.fields.title),
+  body: Schema.optionalKey(ForkMemory.fields.body),
+  /** archive: the code that contradicts the note. */
+  citations: Schema.optionalKey(
+    Schema.Array(ForkMemoryCitationRef).check(Schema.isMinLength(1), Schema.isMaxLength(3)),
+  ),
+  reason: ForkMemory.fields.reason,
+});
+export type ForkDreamHousekeeping = typeof ForkDreamHousekeeping.Type;
+
+export const ForkDreamEditProposal = Schema.Struct({
+  path: ForkDreamEditPath,
+  /** Exact existing text to replace; empty appends to the file (or creates it). */
+  find: Schema.String.check(Schema.isMaxLength(4000)),
+  replace: TrimmedNonEmptyString.check(Schema.isMaxLength(4000)),
+  reason: ForkMemory.fields.reason,
+  sources: ForkMemorySaveInput.fields.sources.check(Schema.isMinLength(1)),
+});
+
 export const ForkDreamSubmitInput = Schema.Struct({
+  housekeeping: Schema.optionalKey(
+    Schema.Array(ForkDreamHousekeeping).check(Schema.isMaxLength(8)),
+  ),
+  edits: Schema.optionalKey(Schema.Array(ForkDreamEditProposal).check(Schema.isMaxLength(3))),
   suggestions: Schema.Array(
     Schema.Struct({
       ...proposalFields,
@@ -39,11 +97,26 @@ export const ForkDreamSuggestion = Schema.Struct({
 });
 export type ForkDreamSuggestion = typeof ForkDreamSuggestion.Type;
 
+export const ForkDreamEdit = Schema.Struct({
+  editId: TrimmedNonEmptyString,
+  path: ForkDreamEditPath,
+  find: Schema.String,
+  replace: Schema.String,
+  reason: ForkMemory.fields.reason,
+  sources: Schema.Array(ForkMemorySource),
+  /** branched: a worktree thread is making the edit on its own branch. */
+  status: Schema.Literals(["pending", "branched", "kept"]),
+  branchThreadId: Schema.optionalKey(ThreadId),
+});
+export type ForkDreamEdit = typeof ForkDreamEdit.Type;
+
 export const ForkDreamThreadInput = Schema.Struct({ threadId: ThreadId });
 export const ForkDreamDecideInput = Schema.Struct({
   threadId: ThreadId,
+  /** A suggestionId, or an editId for a proposed file edit. */
   suggestionId: ForkDreamSuggestion.fields.suggestionId,
-  decision: Schema.Literals(["save", "keep"]),
+  /** save and keep decide a memory suggestion; branch and keep decide a file edit. */
+  decision: Schema.Literals(["save", "keep", "branch"]),
 });
 export type ForkDreamDecideInput = typeof ForkDreamDecideInput.Type;
 
@@ -53,6 +126,9 @@ export const ForkDreamReview = Schema.Struct({
   state: Schema.Literals(["running", "ready", "incomplete", "legacy"]),
   sourceCount: NonNegativeInt,
   suggestions: Schema.Array(ForkDreamSuggestion),
+  /** Housekeeping Dream already applied; undo with forkMemory.undo and batchId `dream:<threadId>`. */
+  changes: Schema.Array(ForkMemoryChange),
+  edits: Schema.Array(ForkDreamEdit),
 });
 export type ForkDreamReview = typeof ForkDreamReview.Type;
 
@@ -61,6 +137,7 @@ export const ForkDreamResult = Schema.Struct({
   projectId: ProjectId,
   state: Schema.Literals(["ready", "incomplete", "legacy"]),
   suggestionCount: NonNegativeInt,
+  changeCount: NonNegativeInt,
   completedAt: IsoDateTime,
 });
 export type ForkDreamResult = typeof ForkDreamResult.Type;

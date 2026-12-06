@@ -14,6 +14,7 @@ Write or run an eval when a change affects what a model sees or does: agent inst
 | [workflow-authoring](workflow-authoring/) | Whether a model writes a working workflow file from the `t3-workflows` skill alone.                  |
 | [recommended-pick](recommended-pick/)     | Whether worker agents mark the option they would pick when they ask the user, and cite a memory.     |
 | [memory-recall](memory-recall/)           | Whether a coordinator applies a saved decision to a vague request.                                   |
+| [memory-capture](memory-capture/)         | Whether capture at run end saves durable lessons and user rules, updates notes, and skips the rest.  |
 
 ## Run an eval
 

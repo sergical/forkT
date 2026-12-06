@@ -27,6 +27,7 @@ import {
   generatedThreadTitle,
   investigationUnsupported,
   TranscriptionPostProcessingOutput,
+  MemoryCaptureOutput,
 } from "@t3tools/provider-core/server/textGenerationOperations";
 import {
   buildBranchNamePrompt,
@@ -392,6 +393,16 @@ export const makeMuseTextGeneration = Effect.fn("makeMuseTextGeneration")(functi
         modelSelection: input.modelSelection,
       });
     });
+  const generateMemoryCapture: ProviderTextGeneration["generateMemoryCapture"] = Effect.fn(
+    "MuseTextGeneration.generateMemoryCapture",
+  )(function* (input) {
+    return yield* runMuseJson({
+      operation: "generateMemoryCapture",
+      prompt: input.prompt,
+      outputSchema: MemoryCaptureOutput,
+      modelSelection: input.modelSelection,
+    });
+  });
   const generateReviewGuide: ProviderTextGeneration["generateReviewGuide"] = () =>
     Effect.fail(investigationUnsupported("generateReviewGuide", "Muse Code"));
   return {
@@ -401,5 +412,6 @@ export const makeMuseTextGeneration = Effect.fn("makeMuseTextGeneration")(functi
     generateThreadTitle,
     generateReviewGuide,
     generateTranscriptionPostProcessing,
+    generateMemoryCapture,
   } satisfies ProviderTextGeneration;
 });

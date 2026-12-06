@@ -164,6 +164,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.forkMemoryHistory]: "memory",
   [WS_METHODS.forkMemorySave]: "memory",
   [WS_METHODS.forkMemoryForget]: "memory",
+  [WS_METHODS.forkMemoryChanges]: "memory",
+  [WS_METHODS.forkMemoryUndo]: "memory",
   [WS_METHODS.pullRequestsGenerateReviewGuide]: "pull-requests",
   [WS_METHODS.pullRequestsThreadComments]: "pull-requests",
   [WS_METHODS.pullRequestsDiffFileContents]: "pull-requests",

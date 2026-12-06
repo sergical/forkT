@@ -49,6 +49,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.forkMemorySearch]: AuthOrchestrationReadScope,
   [WS_METHODS.forkMemoryIndex]: AuthOrchestrationReadScope,
   [WS_METHODS.forkMemoryHistory]: AuthOrchestrationReadScope,
+  [WS_METHODS.forkMemoryChanges]: AuthOrchestrationReadScope,
   [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: AuthOrchestrationOperateScope,
   [ORCHESTRATION_V2_WS_METHODS.getWorkflowScript]: AuthOrchestrationReadScope,
   [ORCHESTRATION_V2_WS_METHODS.getNativeChildWork]: AuthOrchestrationReadScope,

@@ -25,6 +25,25 @@ export const ForkMemorySource = Schema.Struct({
   text: Schema.String,
 });
 
+/** A cited span of code, `path:startLine-endLine@commit`, relative to the project checkout. */
+export const ForkMemoryCitationRef = Schema.Struct({
+  path: TrimmedNonEmptyString.check(Schema.isMaxLength(500)),
+  startLine: PositiveInt,
+  endLine: PositiveInt,
+  /** A commit id; the excerpt is read at this commit instead of from the checkout. */
+  commit: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[0-9a-f]{7,64}$/iu))),
+});
+export type ForkMemoryCitationRef = typeof ForkMemoryCitationRef.Type;
+export const ForkMemoryCitation = Schema.Struct({
+  ...ForkMemoryCitationRef.fields,
+  text: Schema.String,
+});
+export type ForkMemoryCitation = typeof ForkMemoryCitation.Type;
+
+/** Who wrote a revision without a person or agent asking: run-end capture, Dream, or expiry. */
+export const ForkMemoryOrigin = Schema.Literals(["capture", "dream", "expiry"]);
+export type ForkMemoryOrigin = typeof ForkMemoryOrigin.Type;
+
 export const ForkMemoryKey = Schema.Struct({
   projectId: Schema.NullOr(ProjectId),
   id: MemoryId,
@@ -39,6 +58,10 @@ export const ForkMemory = Schema.Struct({
   body: MemoryBody,
   revision: PositiveInt,
   sources: Schema.Array(ForkMemorySource),
+  citations: Schema.optionalKey(Schema.Array(ForkMemoryCitation)),
+  origin: Schema.optionalKey(ForkMemoryOrigin),
+  /** Set on reads when a cited code span no longer matches the checkout. */
+  flagged: Schema.optionalKey(Schema.Boolean),
   reason: MemoryReason,
   updatedAt: IsoDateTime,
 });
@@ -63,6 +86,7 @@ export const ForkMemorySaveInput = Schema.Struct({
   title: MemoryTitle,
   body: MemoryBody,
   sources: Schema.Array(ForkMemorySourceRef).check(Schema.isMaxLength(10)),
+  citations: Schema.optionalKey(Schema.Array(ForkMemoryCitationRef).check(Schema.isMaxLength(5))),
   reason: MemoryReason,
 });
 export type ForkMemorySaveInput = typeof ForkMemorySaveInput.Type;
@@ -88,6 +112,8 @@ export type ForkMemoryIndexInput = typeof ForkMemoryIndexInput.Type;
 
 export const ForkMemoryIndexEntry = Schema.Struct({
   archived: Schema.optionalKey(Schema.Boolean),
+  origin: Schema.optionalKey(ForkMemoryOrigin),
+  flagged: Schema.optionalKey(Schema.Boolean),
   ...ForkMemoryKey.fields,
   kind: ForkMemory.fields.kind,
   title: MemoryTitle,
@@ -95,6 +121,42 @@ export const ForkMemoryIndexEntry = Schema.Struct({
   updatedAt: IsoDateTime,
 });
 export type ForkMemoryIndexEntry = typeof ForkMemoryIndexEntry.Type;
+
+/** One automatic write, undoable while the memory still holds `toRevision`. */
+export const ForkMemoryChange = Schema.Struct({
+  changeId: TrimmedNonEmptyString,
+  batchId: TrimmedNonEmptyString,
+  origin: ForkMemoryOrigin,
+  threadId: Schema.NullOr(ThreadId),
+  ...ForkMemoryKey.fields,
+  title: MemoryTitle,
+  action: Schema.Literals(["add", "update", "archive"]),
+  fromRevision: NonNegativeInt,
+  toRevision: PositiveInt,
+  createdAt: IsoDateTime,
+  undone: Schema.Boolean,
+});
+export type ForkMemoryChange = typeof ForkMemoryChange.Type;
+
+export const ForkMemoryChangesInput = Schema.Struct({
+  batchId: Schema.optionalKey(TrimmedNonEmptyString),
+  /** Only one note's changes. */
+  memory: Schema.optionalKey(ForkMemoryKey),
+});
+export type ForkMemoryChangesInput = typeof ForkMemoryChangesInput.Type;
+
+export const ForkMemoryUndoInput = Schema.Struct({
+  batchId: TrimmedNonEmptyString,
+  changeId: Schema.optionalKey(TrimmedNonEmptyString),
+});
+export type ForkMemoryUndoInput = typeof ForkMemoryUndoInput.Type;
+
+export const ForkMemoryUndoResult = Schema.Struct({
+  undone: NonNegativeInt,
+  /** Changes left alone because the memory changed again after the automatic write. */
+  skipped: NonNegativeInt,
+});
+export type ForkMemoryUndoResult = typeof ForkMemoryUndoResult.Type;
 
 export class ForkMemoryError extends Schema.TaggedError<ForkMemoryError>()("ForkMemoryError", {
   reason: Schema.Literals([

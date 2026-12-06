@@ -1,11 +1,21 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
+  dreamChangeActions,
+  dreamChangesLabel,
   dreamDecisions,
+  dreamEditStatuses,
   dreamMemoryKinds,
   dreamResultLabel,
   dreamReviewNote,
 } from "@t3tools/client-runtime/state/fork-memory";
-import type { ForkDreamSuggestion, ScopedThreadRef } from "@t3tools/contracts";
+import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import type {
+  ForkDreamEdit,
+  ForkDreamReview as ForkDreamReviewData,
+  ForkDreamSuggestion,
+  ScopedThreadRef,
+} from "@t3tools/contracts";
+import { useState } from "react";
 import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
 import { ArrowUpRightIcon } from "lucide-react";
@@ -179,6 +189,13 @@ export function ForkDreamReview({ thread }: { thread: ScopedThreadRef }) {
                 {gt`Retry`}
               </Button>
             )}
+            {review?.state === "ready" && review.changes.length > 0 && (
+              <DreamChanges thread={thread} changes={review.changes} />
+            )}
+            {review?.state === "ready" &&
+              review.edits.map((edit) => (
+                <DreamEdit key={edit.editId} thread={thread} edit={edit} />
+              ))}
             {review?.state === "ready" &&
               review.suggestions.map((suggestion) => (
                 <DreamSuggestion
@@ -300,6 +317,128 @@ function DreamSuggestion({
                 : gt({ context: "verb, confirm button" })`Save`}
             </Button>
           )}
+          <Button
+            variant="outline"
+            disabled={!canDecide || busy}
+            onClick={() => void choose("keep")}
+          >
+            {gt`Keep as is`}
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function DreamChanges({
+  thread,
+  changes,
+}: {
+  thread: ScopedThreadRef;
+  changes: ForkDreamReviewData["changes"];
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const undo = useAtomCommand(forkMemory.undo, { label: "undo Dream changes" });
+  const canUndo = useAtomValue(forkMemory.undo.permissionAtom(thread.environmentId));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const pending = changes.filter((change) => !change.undone);
+  const run = async () => {
+    setBusy(true);
+    setError(null);
+    const result = await undo({
+      environmentId: thread.environmentId,
+      input: { batchId: changes[0]!.batchId },
+    });
+    setBusy(false);
+    if (result._tag === "Failure") setError(String(squashAtomCommandFailure(result)));
+    else if (result.value.skipped > 0)
+      setError(gt`Some notes changed again after Dream, so they were left as they are.`);
+  };
+  return (
+    <section aria-label={gt`Changes Dream made`} className="space-y-2 border-b pb-5 text-sm">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <p className="font-medium">{dreamChangesLabel(changes.length, m)}</p>
+        {pending.length > 0 ? (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!canUndo || busy}
+            onClick={() => void run()}
+          >
+            {gt`Undo`}
+          </Button>
+        ) : (
+          <span role="status" className="text-muted-foreground">
+            {gt`Undone`}
+          </span>
+        )}
+      </div>
+      <ul className="space-y-1">
+        {changes.map((change) => (
+          <li key={change.changeId} className="wrap-anywhere">
+            <span className="text-muted-foreground">{m(dreamChangeActions[change.action])}</span>{" "}
+            {change.title}
+            {change.undone && <span className="text-muted-foreground"> · {gt`Undone`}</span>}
+          </li>
+        ))}
+      </ul>
+      {error && <p role="alert">{error}</p>}
+    </section>
+  );
+}
+
+function DreamEdit({ thread, edit }: { thread: ScopedThreadRef; edit: ForkDreamEdit }) {
+  const gt = useGT();
+  const m = useMessages();
+  const decide = useAtomCommand(forkMemory.decideDream);
+  const canDecide = useAtomValue(forkMemory.decideDream.permissionAtom(thread.environmentId));
+  const { busy, error } = useAtomValue(forkMemory.dreamDecisionState(thread, edit.editId));
+  const choose = (decision: "branch" | "keep") =>
+    decide({
+      environmentId: thread.environmentId,
+      input: { threadId: thread.threadId, suggestionId: edit.editId, decision },
+    });
+  return (
+    <section aria-label={edit.path} className="space-y-3 border-b pb-5 text-sm">
+      <p className="text-xs text-muted-foreground">
+        {edit.find === ""
+          ? gt`Proposed addition to ${{ path: edit.path }}`
+          : gt`Proposed edit to ${{ path: edit.path }}`}
+      </p>
+      {edit.find !== "" && (
+        <pre className="whitespace-pre-wrap wrap-anywhere rounded-md bg-muted/50 p-2 text-xs line-through decoration-muted-foreground/60">
+          {edit.find}
+        </pre>
+      )}
+      <pre className="whitespace-pre-wrap wrap-anywhere rounded-md bg-muted/50 p-2 text-xs">
+        {edit.replace}
+      </pre>
+      <p className="whitespace-pre-wrap wrap-anywhere text-muted-foreground">{edit.reason}</p>
+      {edit.status !== "pending" && (
+        <p role="status" className="font-medium">
+          {m(dreamEditStatuses[edit.status])}
+          {edit.branchThreadId && (
+            <>
+              {" · "}
+              <Link
+                className={linkClass}
+                to="/$environmentId/$threadId"
+                params={{ environmentId: thread.environmentId, threadId: edit.branchThreadId }}
+              >
+                {gt`Open branch thread`} <ArrowUpRightIcon aria-hidden className="size-3.5" />
+              </Link>
+            </>
+          )}
+        </p>
+      )}
+      {error && <p role="alert">{error}</p>}
+      {edit.status === "pending" && (
+        <div className="flex flex-wrap gap-2">
+          <Button disabled={!canDecide || busy} onClick={() => void choose("branch")}>
+            {gt`Open as branch`}
+          </Button>
           <Button
             variant="outline"
             disabled={!canDecide || busy}

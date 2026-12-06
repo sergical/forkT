@@ -13299,7 +13299,6 @@
   "311d5e4c6390ec10": ["Den här länken pekar på ett repo som ", ["appName"], " inte kan läsa."],
   "5662a053fdfe56e7": "Dream-granskning",
   "b821d0c9a16ecd3d": "Automatiska Dream-granskningar",
-  "46ca7c3903892534": "Använd samordnarens modell för att granska minnet efter 30 minuters inaktivitet i den här miljön.",
   "3d43339a7e63ffcd": "Öppna Dream-granskningen",
   "a57739b79686a716": "Granskningsuppgifterna är inte tillgängliga. Se konversationen.",
   "68b6f1587d456670": "Läser in granskningen…",
@@ -13467,5 +13466,31 @@
   "83eb023509d8d7e6": "Videor över 50 MB kan inte delas direkt. Spara den i Bilder i stället eller dela en tillfällig länk (mottagarna måste kunna nå den här servern).",
   "9c628cb3fde9da73": "Videor över 50 MB kan inte delas direkt. Spara den på enheten i stället eller dela en tillfällig länk (mottagarna måste kunna nå den här servern).",
   "c8e72948aaef7156": "Sparad",
-  "d7607321ec3bd1a8": "Spara"
+  "d7607321ec3bd1a8": "Spara",
+  "5ada4dd68270c9ff": "Tillagd",
+  "4beca993956cc147": "Uppdaterad",
+  "1767a5b5acfb503e": "Öppnad som gren",
+  "9f12b7e199d2b812": [
+    "Dream ändrade ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " anteckning"],
+        "other": [["count"], " anteckningar"]
+      }
+    ]
+  ],
+  "d3b5e824a4b6a068": "Minne",
+  "cc4c42cabcebdbfc": "Efter 30 tysta minuter och minst tre avslutade körningar granskar samordnarens modell minnet, högst en gång om dagen per projekt.",
+  "3db356a836b20854": "Automatisk minnesinsamling",
+  "0aef1a7ae60ba5c0": "När en körning är klar sparar din textgenereringsmodell det agenterna lärde sig. Varje ändring loggas och kan ångras.",
+  "562e7caa3ec6f3aa": "Vissa anteckningar ändrades igen efter Dream, så de lämnades som de är.",
+  "c1e34dbee6fcc5d3": "Ångrad",
+  "ed70d90a1abac98f": ["Föreslaget tillägg i ", ["path"]],
+  "cc15203e02f30ac5": ["Föreslagen ändring i ", ["path"]],
+  "5b9314db5ce4fbab": "Öppna grenens tråd",
+  "164df411085176e9": "Öppna som gren",
+  "5e5d41574cb0de24": "Senaste automatiska ändringar",
+  "c58ceae174222d97": "Anteckningen har ändrats igen sedan dess, så den lämnades som den är."
 }

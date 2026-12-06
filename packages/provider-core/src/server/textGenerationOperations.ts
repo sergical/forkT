@@ -20,6 +20,22 @@ import {
 } from "./textGenerationUtils.ts";
 
 export const TranscriptionPostProcessingOutput = Schema.Struct({ transcription: Schema.String });
+// Every field is required so strict structured-output modes accept the schema.
+export const MemoryCaptureOutput = Schema.Struct({
+  changes: Schema.Array(
+    Schema.Struct({
+      action: Schema.Literals(["add", "update", "archive"]),
+      memoryId: Schema.String,
+      expectedRevision: Schema.Number,
+      kind: Schema.Literals(["preference", "decision", "lesson", "fact"]),
+      title: Schema.String,
+      body: Schema.String,
+      reason: Schema.String,
+      sourceMessageIds: Schema.Array(Schema.String),
+      userQuote: Schema.String,
+    }),
+  ),
+});
 
 export type Operation = keyof ProviderTextGeneration;
 
@@ -189,6 +205,18 @@ export function fromRunner(name: string, run: Runner): ProviderTextGeneration {
       });
     });
 
+  const generateMemoryCapture: ProviderTextGeneration["generateMemoryCapture"] = Effect.fn(
+    `${name}.generateMemoryCapture`,
+  )(function* (input) {
+    return yield* run({
+      operation: "generateMemoryCapture",
+      cwd: input.cwd,
+      prompt: input.prompt,
+      outputSchema: MemoryCaptureOutput,
+      modelSelection: input.modelSelection,
+    });
+  });
+
   const generateReviewGuide: ProviderTextGeneration["generateReviewGuide"] = Effect.fn(
     `${name}.generateReviewGuide`,
   )(function* (input) {
@@ -208,5 +236,6 @@ export function fromRunner(name: string, run: Runner): ProviderTextGeneration {
     generateThreadTitle,
     generateReviewGuide,
     generateTranscriptionPostProcessing,
+    generateMemoryCapture,
   } satisfies ProviderTextGeneration;
 }

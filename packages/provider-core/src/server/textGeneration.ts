@@ -118,7 +118,35 @@ export interface TranscriptionPostProcessingResult {
   transcription: string;
 }
 
+export interface MemoryCaptureInput {
+  cwd: string;
+  prompt: string;
+  modelSelection: ModelSelection;
+  projectId?: ProjectId | null | undefined;
+}
+
+export interface MemoryCaptureChange {
+  readonly action: "add" | "update" | "archive";
+  readonly memoryId: string;
+  readonly expectedRevision: number;
+  readonly kind: "preference" | "decision" | "lesson" | "fact";
+  readonly title: string;
+  readonly body: string;
+  readonly reason: string;
+  readonly sourceMessageIds: ReadonlyArray<string>;
+  readonly userQuote: string;
+}
+
+export interface MemoryCaptureResult {
+  readonly changes: ReadonlyArray<MemoryCaptureChange>;
+}
+
 export interface ProviderTextGeneration {
+  /** Proposes memory changes after a run; the caller validates and applies them. */
+  readonly generateMemoryCapture: (
+    input: MemoryCaptureInput,
+  ) => Effect.Effect<MemoryCaptureResult, TextGenerationError>;
+
   readonly generateTranscriptionPostProcessing: (
     input: TranscriptionPostProcessingInput,
   ) => Effect.Effect<TranscriptionPostProcessingResult, TextGenerationError>;

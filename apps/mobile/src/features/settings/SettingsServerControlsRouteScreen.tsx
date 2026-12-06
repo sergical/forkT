@@ -29,6 +29,7 @@ import { DatabaseStorageNotice } from "./components/DatabaseStorageNotice";
 import { ListChoiceRow as SettingsChoiceRow } from "../../components/ui/ListChoiceRow";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
+import { MemoryChangesRows } from "./components/MemoryChangesRows";
 import { IssueTrackerSection } from "./components/IssueTrackerSection";
 import { SourceControlProvidersSection } from "./components/SourceControlProvidersSection";
 import { SettingsProjectOverridesSection } from "./components/SettingsProjectOverridesSection";
@@ -408,15 +409,26 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                   />
                 </SettingsSection>
                 {!projectSelected && (
-                  <SettingsSection title={gt`Dream review`}>
+                  <SettingsSection
+                    title={gt({ context: "saved agent notes, settings section" })`Memory`}
+                  >
                     <SettingsSwitchRow
                       icon="moon"
                       label={gt`Automatic Dream reviews`}
-                      subtitle={gt`Use the coordinator’s model to review memory after 30 quiet minutes on this environment.`}
+                      subtitle={gt`After 30 quiet minutes and at least three finished runs, the coordinator’s model reviews memory, at most once a day per project.`}
                       value={uniform("forkAutomaticDreams")}
                       disabled={disabledFor("forkAutomaticDreams")}
                       onValueChange={(value) => write({ forkAutomaticDreams: value })}
                     />
+                    <SettingsSwitchRow
+                      icon="brain"
+                      label={gt`Automatic memory capture`}
+                      subtitle={gt`When a run finishes, your text generation model saves what agents learned. Every change is recorded and can be undone.`}
+                      value={uniform("forkAutomaticMemoryCapture")}
+                      disabled={disabledFor("forkAutomaticMemoryCapture")}
+                      onValueChange={(value) => write({ forkAutomaticMemoryCapture: value })}
+                    />
+                    <MemoryChangesRows environments={selectedTargets} />
                   </SettingsSection>
                 )}
                 <AutoSettleSettingsRows write={write} pending={pendingWrites > 0} />

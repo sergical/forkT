@@ -14493,7 +14493,6 @@
   ],
   "5662a053fdfe56e7": "Przegląd Dream",
   "b821d0c9a16ecd3d": "Automatyczne przeglądy Dream",
-  "46ca7c3903892534": "Po 30 minutach bezczynności w tym środowisku model koordynatora przegląda pamięć.",
   "3d43339a7e63ffcd": "Otwórz przegląd Dream",
   "a57739b79686a716": "Szczegóły przeglądu są niedostępne. Zobacz rozmowę.",
   "68b6f1587d456670": "Wczytywanie przeglądu…",
@@ -14688,5 +14687,33 @@
   "83eb023509d8d7e6": "Nie można bezpośrednio udostępniać filmów większych niż 50 MB. Zapisz je w Zdjęciach lub udostępnij tymczasowy link (odbiorcy muszą mieć dostęp do tego serwera).",
   "9c628cb3fde9da73": "Nie można bezpośrednio udostępniać filmów większych niż 50 MB. Zapisz je na urządzeniu lub udostępnij tymczasowy link (odbiorcy muszą mieć dostęp do tego serwera).",
   "c8e72948aaef7156": "Zapisano",
-  "d7607321ec3bd1a8": "Zapisz"
+  "d7607321ec3bd1a8": "Zapisz",
+  "5ada4dd68270c9ff": "Dodano",
+  "4beca993956cc147": "Zaktualizowano",
+  "1767a5b5acfb503e": "Otwarto jako gałąź",
+  "9f12b7e199d2b812": [
+    "Dream zmienił ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " notatkę"],
+        "few": [["count"], " notatki"],
+        "many": [["count"], " notatek"],
+        "other": [["count"], " notatki"]
+      }
+    ]
+  ],
+  "d3b5e824a4b6a068": "Pamięć",
+  "cc4c42cabcebdbfc": "Po 30 minutach bezczynności i co najmniej trzech zakończonych przebiegach model koordynatora przegląda pamięć, najwyżej raz dziennie na projekt.",
+  "3db356a836b20854": "Automatyczne zapisywanie pamięci",
+  "0aef1a7ae60ba5c0": "Po zakończeniu przebiegu model generowania tekstu zapisuje, czego nauczyli się agenci. Każda zmiana jest rejestrowana i można ją cofnąć.",
+  "562e7caa3ec6f3aa": "Niektóre notatki zmieniły się ponownie po Dream, więc pozostawiono je bez zmian.",
+  "c1e34dbee6fcc5d3": "Cofnięto",
+  "ed70d90a1abac98f": ["Proponowane dodanie do ", ["path"]],
+  "cc15203e02f30ac5": ["Proponowana zmiana w ", ["path"]],
+  "5b9314db5ce4fbab": "Otwórz wątek gałęzi",
+  "164df411085176e9": "Otwórz jako gałąź",
+  "5e5d41574cb0de24": "Ostatnie automatyczne zmiany",
+  "c58ceae174222d97": "Ta notatka od tego czasu znów się zmieniła, więc pozostawiono ją bez zmian."
 }

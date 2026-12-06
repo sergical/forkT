@@ -72,7 +72,7 @@ const Read = Tool.make("t3_memory_read", {
 const Save = Tool.make("t3_memory_save", {
   ...shared,
   description:
-    "Save a durable, source-backed lesson or explicit user decision. Read before editing; expectedRevision:0 creates. Cite completed message IDs, not invented evidence. Use a stable id; never reuse a forgotten id. Reuse commandId only for an identical retry. A conflict requires rereading and reconciling. Personal scope is for general preferences. In Auto/default a coordinator may save its own scope locally. Other writes need full-access/default.",
+    "Save a durable, source-backed lesson or explicit user decision. Read before editing; expectedRevision:0 creates. Cite completed message IDs, not invented evidence. Optional citations [{path,startLine,endLine,commit}] pin code facts; notes whose cited code changes are flagged and left out of briefs. Use a stable id; never reuse a forgotten id. Reuse commandId only for an identical retry. A conflict requires rereading and reconciling. Personal scope is for general preferences. In Auto/default a coordinator may save its own scope locally. Other writes need full-access/default.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     ...ForkMemorySaveInput.fields,
@@ -130,7 +130,11 @@ const SubmitDream = Tool.make("t3_dream_submit", {
   description:
     "Cite snapshot evidence. Revise a changed decision by ID and revision; retire:true withdraws an obsolete rule. Use revision 0 for new memories or [] for no change.",
   parameters: ForkDreamSubmitInput,
-  success: Schema.Struct({ suggestionCount: Schema.Number }),
+  success: Schema.Struct({
+    suggestionCount: Schema.Number,
+    changeCount: Schema.Number,
+    editCount: Schema.Number,
+  }),
   dependencies: [...shared.dependencies, ForkDreamService.ForkDreamService],
 })
   // Like t3_submit_output, this returns the caller's own result in plan mode.
