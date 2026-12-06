@@ -1449,6 +1449,7 @@ export type ForkCoordinatorRoutingSettings = typeof ForkCoordinatorRoutingSettin
 
 export const ServerSettings = Schema.Struct({
   forkAutomaticDreams: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  forkAutomaticMemoryCapture: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   forkCoordinatorRouting: Schema.optionalKey(ForkCoordinatorRoutingSettings),
   // Null means unmigrated; empty is authoritative and must not resurrect cleared preferences.
   favorites: Schema.NullOr(ModelFavorites).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
@@ -1913,6 +1914,7 @@ const ModelSelectionPatch = Schema.Struct({
 
 export const ServerSettingsPatch = Schema.Struct({
   forkAutomaticDreams: Schema.optionalKey(Schema.Boolean),
+  forkAutomaticMemoryCapture: Schema.optionalKey(Schema.Boolean),
   forkCoordinatorAccountAccess: Schema.optionalKey(
     Schema.Struct({ instanceId: ProviderInstanceId, allowed: Schema.Boolean }),
   ),

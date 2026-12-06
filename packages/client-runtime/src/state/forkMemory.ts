@@ -154,11 +154,37 @@ export function createForkMemoryAtoms<R, E>(
       label: "fork-memory:forget",
       tag: WS_METHODS.forkMemoryForget,
     }),
+    automaticChanges: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "fork-memory:automatic-changes",
+      tag: WS_METHODS.forkMemoryChanges,
+      staleTimeMs: 0,
+      refreshTrigger,
+    }),
+    undo: createEnvironmentRpcCommand(runtime, {
+      label: "fork-memory:undo",
+      tag: WS_METHODS.forkMemoryUndo,
+      onSettled: (target, registry, exit) =>
+        Effect.sync(() => {
+          if (Exit.isFailure(exit)) return;
+          registry.update(changes(target.environmentId), (value) => value + 1);
+          const dream = /^dream:(.+)$/u.exec(target.input.batchId)?.[1];
+          if (dream !== undefined)
+            registry.refresh(
+              dreamReview.query({
+                environmentId: target.environmentId,
+                input: { threadId: dream as ThreadId },
+              }),
+            );
+        }),
+    }),
   };
 }
 
 export {
+  dreamChangeActions,
+  dreamChangesLabel,
   dreamDecisions,
+  dreamEditStatuses,
   dreamMemoryKinds,
   dreamResultLabel,
   dreamReviewNote,

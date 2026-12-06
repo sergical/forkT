@@ -1,0 +1,5 @@
+# Memory capture
+
+This eval checks what forkT saves when a run finishes. Each case is an invented run in an invented reports app. The real capture prompt goes to the model, and the real `planCapture` drops any change that breaks the save rules, so a case is graded on what would actually be saved. Cases cover a lesson learned by doing the work, a rule the user stated for the future, a run that extends an existing note (it must update that note at its revision, not add a near-copy), and a control where a routine rename must save nothing.
+
+From the repository root run `node evals/memory-capture/run.ts --out /tmp/capture-before` on the baseline and `node evals/memory-capture/run.ts --out /tmp/capture-after --baseline /tmp/capture-before` after the change. Both runs use the local Codex CLI with the cheap `gpt-6-luna` model by default (`--model` to change). Each case defaults to three samples, one model call per sample: 12 calls for a full run. Filter with repeated `--case <id>` flags. `results.json` keeps each sample's proposed and saved changes. Add cases in `cases.ts`; keep the details invented.

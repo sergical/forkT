@@ -1,6 +1,8 @@
 import {
   MAIN_COORDINATOR_MEMORY_SCOPE,
   ForkMemory,
+  ForkMemoryChange,
+  ForkMemoryCitation,
   ForkMemoryError,
   ForkMemoryForgetInput,
   ForkMemoryIndexEntry,
@@ -12,14 +14,25 @@ import {
   ForkMemorySummary,
   ProjectId,
   RunId,
+  ThreadId,
+  type ForkMemoryChangesInput,
+  type ForkMemoryCitationRef,
+  type ForkMemoryOrigin,
+  type ForkMemoryUndoInput,
+  type ForkMemoryUndoResult,
 } from "@t3tools/contracts";
 import { hashTelemetryId } from "@t3tools/shared/telemetryId";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import {
   buildMemoryBrief,
   MEMORY_BRIEF_MAX_BYTES,
@@ -40,11 +53,26 @@ export class ForkMemoryService extends Context.Service<
     readonly history: (
       input: ForkMemoryKey,
     ) => Effect.Effect<ReadonlyArray<ForkMemory>, ForkMemoryError>;
-    readonly save: (input: ForkMemorySaveInput) => Effect.Effect<ForkMemory, ForkMemoryError>;
+    readonly save: (
+      input: ForkMemorySaveInput,
+      options?: SaveOptions,
+    ) => Effect.Effect<ForkMemory, ForkMemoryError>;
     readonly saveReviewed: (
       input: ForkMemorySaveInput,
       sources: ReadonlyArray<typeof ForkMemorySource.Type>,
     ) => Effect.Effect<ForkMemory, ForkMemoryError>;
+    /** Records that an agent read these memories, which keeps them from expiring. */
+    readonly touch: (keys: ReadonlyArray<ForkMemoryKey>) => Effect.Effect<void, ForkMemoryError>;
+    /** Recent automatic writes, newest first. */
+    readonly changes: (
+      input: ForkMemoryChangesInput,
+    ) => Effect.Effect<ReadonlyArray<ForkMemoryChange>, ForkMemoryError>;
+    /** Restores the revision before each automatic write that nothing has changed since. */
+    readonly undo: (
+      input: ForkMemoryUndoInput,
+    ) => Effect.Effect<ForkMemoryUndoResult, ForkMemoryError>;
+    /** Archives project and Main notes nobody used for 90 days. */
+    readonly expire: Effect.Effect<number, ForkMemoryError>;
     readonly matchesRevision: (
       key: ForkMemoryKey,
       expected: number,
@@ -53,24 +81,60 @@ export class ForkMemoryService extends Context.Service<
       projectId: ProjectId,
       sources: ReadonlyArray<{ readonly text: string }>,
     ) => Effect.Effect<
-      ReadonlyArray<Pick<ForkMemory, "id" | "kind" | "revision" | "title" | "body">>,
+      ReadonlyArray<
+        Pick<ForkMemory, "id" | "kind" | "revision" | "title" | "body"> & { flagged?: true }
+      >,
       ForkMemoryError
     >;
     readonly forget: (input: ForkMemoryForgetInput) => Effect.Effect<void, ForkMemoryError>;
-    readonly brief: (input: {
-      readonly projectId: ProjectId;
-      readonly runId: RunId;
-      readonly query: string;
-      readonly firstTurn?: boolean;
-      readonly coordinatorScope?: "global" | "project";
-    }) => Effect.Effect<string, ForkMemoryError>;
+    readonly brief: (input: BriefInput) => Effect.Effect<string, ForkMemoryError>;
   }
 >()("t3/project/ForkMemoryService") {}
+
+export interface SaveOptions {
+  /** Source copies to reuse instead of rereading messages, such as a reviewed Dream snapshot. */
+  readonly snapshotSources?: ReadonlyArray<typeof ForkMemorySource.Type>;
+  /** The checkout that code citations resolve in; defaults to the project folder. */
+  readonly checkoutRoot?: string;
+  /** Marks the write as automatic and journals it so it can be undone. */
+  readonly automatic?: {
+    readonly origin: ForkMemoryOrigin;
+    readonly batchId: string;
+    readonly threadId: ThreadId | null;
+  };
+}
+
+interface BriefInput {
+  readonly projectId: ProjectId;
+  readonly runId: RunId;
+  readonly query: string;
+  readonly firstTurn?: boolean;
+  readonly coordinatorScope?: "global" | "project";
+  /** Notes shown in full to this thread's recent runs are not repeated on follow-ups. */
+  readonly threadId?: ThreadId;
+  readonly checkoutRoot?: string;
+}
+
+const MEMORY_EXPIRY = Duration.days(90);
+const FOLLOW_UP_NOTES = 3;
+const RECENT_BRIEFS = 5;
+const MAX_CITED_LINES = 80;
 
 const MemoryRow = Schema.Struct({
   payload: Schema.NullOr(Schema.fromJsonString(ForkMemory)),
   revision: Schema.Number,
+  flagged: Schema.optionalKey(Schema.NullOr(Schema.Number)),
 });
+const decodeCitations = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(Schema.Array(ForkMemoryCitation)),
+);
+const decodeChanges = Schema.decodeUnknownEffect(Schema.Array(ForkMemoryChange));
+const withFlag = (row: typeof MemoryRow.Type) =>
+  row.payload === null
+    ? null
+    : row.flagged
+      ? { ...row.payload, flagged: true as const }
+      : row.payload;
 const decodeRows = Schema.decodeUnknownEffect(Schema.Array(MemoryRow));
 const decodeSources = Schema.decodeUnknownEffect(Schema.Array(ForkMemorySource));
 const encodeMemory = Schema.encodeEffect(Schema.fromJsonString(ForkMemory));
@@ -100,6 +164,14 @@ const decodeBriefRows = Schema.decodeUnknownEffect(
 const isMemoryError = Schema.is(ForkMemoryError);
 const scopeOf = (projectId: ForkMemoryKey["projectId"]) =>
   projectId === null ? "personal" : `project:${projectId}`;
+const projectOfScope = (scope: string) =>
+  scope === "personal" ? null : ProjectId.make(scope.slice("project:".length));
+const collapse = (text: string) => text.replace(/\s+/gu, " ").trim();
+const sameCitation = (a: ForkMemoryCitationRef, b: ForkMemoryCitationRef) =>
+  a.path === b.path &&
+  a.startLine === b.startLine &&
+  a.endLine === b.endLine &&
+  a.commit === b.commit;
 const traceScope = (projectId: ForkMemoryKey["projectId"]) =>
   projectId === null
     ? "personal"
@@ -124,6 +196,116 @@ const storageError = (cause: unknown) =>
 
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+
+  const projectRoot = (projectId: ForkMemoryKey["projectId"]) =>
+    projectId === null || projectId === MAIN_COORDINATOR_MEMORY_SCOPE
+      ? Effect.void
+      : sql<{
+          root: string;
+        }>`SELECT workspace_root AS root FROM projection_projects WHERE project_id = ${projectId}`.pipe(
+          Effect.map((rows) => rows[0]?.root),
+        );
+
+  const relativeInside = (ref: Pick<ForkMemoryCitationRef, "path">) => {
+    const normalized = path.normalize(ref.path);
+    return path.isAbsolute(normalized) ||
+      normalized === ".." ||
+      normalized.startsWith(`..${path.sep}`)
+      ? null
+      : normalized;
+  };
+
+  /** Reads a checkout file, or null when it is missing or a link resolves outside the checkout. */
+  const readInside = Effect.fn("ForkMemoryService.readInside")(
+    function* (root: string, relative: string) {
+      const realRoot = yield* fs.realPath(root);
+      const real = yield* fs.realPath(path.join(root, relative));
+      if (!real.startsWith(realRoot + path.sep)) return null;
+      return yield* fs.readFileString(real);
+    },
+    Effect.orElseSucceed(() => null),
+  );
+
+  /** Reads the cited lines at the cited commit, or in the checkout without one; null when gone. */
+  const readCited = Effect.fn("ForkMemoryService.readCited")(function* (
+    root: string,
+    ref: ForkMemoryCitationRef,
+  ) {
+    const relative = relativeInside(ref);
+    if (relative === null) return yield* new ForkMemoryError({ reason: "invalid" });
+    const content =
+      ref.commit === undefined
+        ? yield* readInside(root, relative)
+        : yield* spawner
+            .string(
+              ChildProcess.make(
+                "git",
+                // "./" resolves from the project root, which may be a folder inside the repository.
+                [
+                  "show",
+                  "--end-of-options",
+                  `${ref.commit}:./${relative.split(path.sep).join("/")}`,
+                ],
+                { cwd: root },
+              ),
+            )
+            .pipe(
+              Effect.map((output) => (output === "" ? null : output)),
+              Effect.orElseSucceed(() => null),
+            );
+    if (content === null) return null;
+    const lines = content.split("\n");
+    if (ref.endLine > lines.length) return null;
+    return lines.slice(ref.startLine - 1, ref.endLine).join("\n");
+  });
+
+  /** Rechecks every cited note in a scope and returns the IDs whose code no longer backs them. */
+  const verifyCitations = Effect.fn("fork.memory.verifyCitations")(function* (
+    projectId: ForkMemoryKey["projectId"],
+    checkoutRoot: string | undefined,
+  ) {
+    const root = checkoutRoot ?? (yield* projectRoot(projectId));
+    const scope = scopeOf(projectId);
+    const rows = yield* sql<{ id: string; citations: string; flagged: number }>`
+      SELECT memory_id AS id, json_extract(payload_json, '$.citations') AS citations, check_failed AS flagged
+      FROM fork_memories WHERE scope = ${scope} AND payload_json IS NOT NULL
+        AND json_extract(payload_json, '$.archived') IS NOT 1
+        AND json_array_length(json_extract(payload_json, '$.citations')) > 0`;
+    const failed = new Set<string>();
+    const files = new Map<string, string | null>();
+    for (const row of rows) {
+      if (root === undefined) {
+        if (row.flagged) failed.add(row.id);
+        continue;
+      }
+      const citations = yield* decodeCitations(row.citations);
+      let holds = true;
+      for (const citation of citations) {
+        const relative = relativeInside(citation);
+        let content = relative === null ? null : files.get(relative);
+        if (relative !== null && content === undefined) {
+          content = yield* readInside(root, relative);
+          files.set(relative, content);
+        }
+        // Lines may move; the cited text only has to still exist in the file.
+        if (content == null || !collapse(content).includes(collapse(citation.text))) {
+          holds = false;
+          break;
+        }
+      }
+      if (!holds) failed.add(row.id);
+      if (holds === Boolean(row.flagged))
+        yield* sql`UPDATE fork_memories SET check_failed = ${holds ? 0 : 1} WHERE scope = ${scope} AND memory_id = ${row.id}`;
+    }
+    yield* Effect.annotateCurrentSpan({
+      "fork.memory.cited_count": rows.length,
+      "fork.memory.flagged_count": failed.size,
+    });
+    return failed;
+  });
 
   const checkProject = Effect.fn("ForkMemoryService.checkProject")(function* (
     projectId: ForkMemoryKey["projectId"],
@@ -136,7 +318,7 @@ const make = Effect.gen(function* () {
 
   const read = Effect.fn("ForkMemoryService.read")(function* (input: ForkMemoryKey) {
     const rows = yield* sql`
-      SELECT payload_json AS payload, revision FROM fork_memories
+      SELECT payload_json AS payload, revision, check_failed AS flagged FROM fork_memories
       WHERE scope = ${scopeOf(input.projectId)} AND memory_id = ${input.id}
     `.pipe(Effect.flatMap(decodeRows));
     return rows[0];
@@ -145,7 +327,8 @@ const make = Effect.gen(function* () {
   const get = Effect.fn("fork.memory.read")(function* (input: ForkMemoryKey) {
     yield* Effect.annotateCurrentSpan("fork.memory.scope", traceScope(input.projectId));
     yield* checkProject(input.projectId);
-    const memory = (yield* read(input))?.payload ?? null;
+    const row = yield* read(input);
+    const memory = row === undefined ? null : withFlag(row);
     yield* Effect.annotateCurrentSpan({
       "fork.memory.found": memory !== null,
       ...(memory && {
@@ -230,7 +413,7 @@ const make = Effect.gen(function* () {
     const rows = yield* (
       match === ""
         ? sql`
-          SELECT m.payload_json AS payload, m.revision FROM fork_memories m
+          SELECT m.payload_json AS payload, m.revision, m.check_failed AS flagged FROM fork_memories m
           LEFT JOIN projection_projects p ON p.project_id = substr(m.scope, 9)
           WHERE m.payload_json IS NOT NULL
             AND (m.scope IN ('personal', ${scopeOf(MAIN_COORDINATOR_MEMORY_SCOPE)}) OR (p.project_id IS NOT NULL AND p.deleted_at IS NULL))
@@ -239,7 +422,7 @@ const make = Effect.gen(function* () {
           LIMIT 500
         `
         : sql`
-          SELECT m.payload_json AS payload, m.revision FROM fork_memory_search s
+          SELECT m.payload_json AS payload, m.revision, m.check_failed AS flagged FROM fork_memory_search s
           JOIN fork_memories m ON m.scope = s.scope AND m.memory_id = s.memory_id
           LEFT JOIN projection_projects p ON p.project_id = substr(m.scope, 9)
           WHERE fork_memory_search MATCH ${match} AND m.payload_json IS NOT NULL
@@ -255,6 +438,8 @@ const make = Effect.gen(function* () {
         : [
             {
               ...(row.payload.archived && { archived: true }),
+              ...(row.payload.origin && { origin: row.payload.origin }),
+              ...(row.flagged && !row.payload.archived && { flagged: true }),
               projectId: row.payload.projectId,
               id: row.payload.id,
               kind: row.payload.kind,
@@ -281,17 +466,47 @@ const make = Effect.gen(function* () {
     return entries;
   }, Effect.mapError(storageError));
 
-  const brief = Effect.fn("fork.memory.brief")(function* (input: {
-    readonly projectId: ProjectId;
-    readonly runId: RunId;
-    readonly query: string;
-    readonly firstTurn?: boolean;
-    readonly coordinatorScope?: "global" | "project";
-  }) {
+  const touchRefs = Effect.fn("ForkMemoryService.touchRefs")(function* (
+    keys: ReadonlyArray<ForkMemoryKey>,
+  ) {
+    if (keys.length === 0) return;
+    const now = DateTime.formatIso(yield* DateTime.now);
+    for (const key of keys) {
+      yield* sql`UPDATE fork_memories SET last_used_at = ${now} WHERE scope = ${scopeOf(key.projectId)} AND memory_id = ${key.id}`;
+    }
+  });
+
+  const recentlyShown = Effect.fn("ForkMemoryService.recentlyShown")(function* (
+    threadId: ThreadId,
+    runId: RunId,
+  ) {
+    const rows = yield* sql`
+      SELECT b.project_id AS projectId, b.references_json AS "references" FROM fork_memory_briefs b
+      JOIN orchestration_v2_projection_runs r ON r.run_id = b.run_id
+      WHERE r.thread_id = ${threadId} AND b.run_id <> ${runId}
+      ORDER BY r.ordinal DESC LIMIT ${RECENT_BRIEFS}`.pipe(Effect.flatMap(decodeBriefRows));
+    return new Set(
+      rows.flatMap((row) =>
+        row.references.flatMap((ref) =>
+          ref.view === undefined ? [JSON.stringify([ref.projectId, ref.id])] : [],
+        ),
+      ),
+    );
+  });
+
+  const brief = Effect.fn("fork.memory.brief")(function* (input: BriefInput) {
     yield* Effect.annotateCurrentSpan({
       "fork.memory.scope": input.coordinatorScope === "global" ? "main" : "project",
       "fork.run.ref": hashTelemetryId(input.runId),
     });
+    const scope =
+      input.coordinatorScope === "global" ? MAIN_COORDINATOR_MEMORY_SCOPE : input.projectId;
+    yield* checkProject(input.projectId);
+    // File reads stay outside the write transaction.
+    const flagged = yield* verifyCitations(
+      scope,
+      scope === MAIN_COORDINATOR_MEMORY_SCOPE ? undefined : input.checkoutRoot,
+    );
     const { selection, reused } = yield* sql.withTransaction(
       Effect.gen(function* () {
         yield* checkProject(input.projectId);
@@ -303,9 +518,6 @@ const make = Effect.gen(function* () {
         if (receipt && receipt.projectId !== input.projectId) {
           return yield* new ForkMemoryError({ reason: "invalid" });
         }
-        const scope =
-          input.coordinatorScope === "global" ? MAIN_COORDINATOR_MEMORY_SCOPE : input.projectId;
-        const indexedScope = input.firstTurn || input.coordinatorScope ? scope : undefined;
         if (receipt) {
           const encoded = yield* encodeReferences(receipt.references);
           const entries = yield* sql<
@@ -323,6 +535,7 @@ const make = Effect.gen(function* () {
               AND r.memory_id = json_extract(ref.value, '$.id') AND r.revision = json_extract(ref.value, '$.revision')
             JOIN fork_memories m ON m.scope = r.scope AND m.memory_id = r.memory_id
             WHERE m.payload_json IS NOT NULL AND json_extract(m.payload_json, '$.archived') IS NOT 1
+              AND m.check_failed = 0
             ORDER BY ref.key`;
           const selection = buildMemoryBrief(
             entries.map(({ body, excerpt, ...entry }) => ({
@@ -337,34 +550,42 @@ const make = Effect.gen(function* () {
         const personal = (yield* searchEntries({ projectId: null, query: "" }))
           .filter((entry) => entry.kind === "preference")
           .slice(0, 3);
-        const matches = yield* searchEntries({
+        const matches = (yield* searchEntries({
           projectId: scope,
           query: input.query.slice(0, 500),
-        });
+        })).filter((entry) => !flagged.has(entry.id));
+        // A follow-up already has the earlier notes in its context; add only a few new ones.
+        const shown =
+          input.firstTurn || input.threadId === undefined
+            ? undefined
+            : yield* recentlyShown(input.threadId, input.runId);
+        const relevant =
+          shown === undefined
+            ? matches
+            : matches
+                .filter((entry) => !shown.has(JSON.stringify([entry.projectId, entry.id])))
+                .slice(0, FOLLOW_UP_NOTES);
         // Even the shortest [id,title] row takes at least eight bytes.
-        const index =
-          indexedScope === undefined
-            ? []
-            : yield* decisionPage(scope, "", Math.ceil(MEMORY_BRIEF_MAX_BYTES / 8));
+        const index = (yield* decisionPage(
+          scope,
+          "",
+          Math.ceil(MEMORY_BRIEF_MAX_BYTES / 8),
+        )).filter((row) => !flagged.has(row.id));
         // Keep the strongest hit in full, fit the index, then expand other matches with the space left.
-        const entries =
-          indexedScope === undefined
-            ? [...personal, ...matches.slice(0, 8)]
-            : [
-                ...personal,
-                ...matches.slice(0, 1),
-                ...index,
-                ...matches.slice(1),
-                ...index.map((row) => ({ ...row, summary: decisionSummary(row.excerpt) })),
-              ];
-        const selection = buildMemoryBrief(entries, indexedScope);
+        const entries = [
+          ...personal,
+          ...relevant.slice(0, 1),
+          ...index,
+          ...relevant.slice(1),
+          ...index.map((row) => ({ ...row, summary: decisionSummary(row.excerpt) })),
+        ];
+        const selection = buildMemoryBrief(entries, scope);
         const [first, ...rest] = selection.references;
         const encoded = yield* encodeReferences(
-          indexedScope && first
-            ? [{ ...first, indexScope: indexedScope }, ...rest]
-            : selection.references,
+          first ? [{ ...first, indexScope: scope }, ...rest] : selection.references,
         );
         yield* sql`INSERT INTO fork_memory_briefs (run_id, project_id, references_json) VALUES (${input.runId}, ${input.projectId}, ${encoded})`;
+        yield* touchRefs(selection.references.filter((ref) => ref.view === undefined));
         return { selection, reused: false };
       }),
     );
@@ -379,18 +600,57 @@ const make = Effect.gen(function* () {
     return selection.text;
   }, Effect.mapError(storageError));
 
+  /** Writes the next revision and its search row; callers hold the transaction and checked the base. */
+  const writeRevision = Effect.fn("ForkMemoryService.writeRevision")(function* (
+    memory: ForkMemory,
+    commandId: string,
+  ) {
+    const scope = scopeOf(memory.projectId);
+    const payload = yield* encodeMemory(memory);
+    yield* sql`
+      INSERT INTO fork_memories (scope, memory_id, revision, payload_json)
+      VALUES (${scope}, ${memory.id}, ${memory.revision}, ${payload})
+      ON CONFLICT (scope, memory_id) DO UPDATE SET revision = excluded.revision, payload_json = excluded.payload_json, check_failed = 0
+    `;
+    yield* sql`
+      INSERT INTO fork_memory_revisions (scope, memory_id, revision, command_id, payload_json)
+      VALUES (${scope}, ${memory.id}, ${memory.revision}, ${commandId}, ${payload})
+    `;
+    yield* sql`DELETE FROM fork_memory_search WHERE scope = ${scope} AND memory_id = ${memory.id}`;
+    yield* sql`INSERT INTO fork_memory_search (scope, memory_id, title, body) VALUES (${scope}, ${memory.id}, ${memory.title}, ${memory.body})`;
+  });
+
+  const journal = Effect.fn("ForkMemoryService.journal")(function* (
+    automatic: NonNullable<SaveOptions["automatic"]>,
+    memory: ForkMemory,
+    action: ForkMemoryChange["action"],
+    commandId: string,
+  ) {
+    yield* sql`INSERT INTO fork_memory_changes
+      (change_id, batch_id, origin, thread_id, scope, memory_id, action, from_revision, to_revision, created_at)
+      VALUES (${commandId}, ${automatic.batchId}, ${automatic.origin}, ${automatic.threadId},
+        ${scopeOf(memory.projectId)}, ${memory.id}, ${action}, ${memory.revision - 1}, ${memory.revision}, ${memory.updatedAt})`;
+  });
+
   const save = Effect.fn("fork.memory.save")(function* (
     raw: ForkMemorySaveInput,
-    snapshotSources?: ReadonlyArray<typeof ForkMemorySource.Type>,
+    options: SaveOptions = {},
   ) {
     const input = yield* decodeSave(raw).pipe(
       Effect.mapError((cause) => new ForkMemoryError({ reason: "invalid", cause })),
     );
     yield* Effect.annotateCurrentSpan("fork.memory.scope", traceScope(input.projectId));
+    for (const ref of input.citations ?? []) {
+      if (ref.endLine < ref.startLine || ref.endLine - ref.startLine >= MAX_CITED_LINES)
+        return yield* new ForkMemoryError({ reason: "invalid" });
+    }
+    const root =
+      input.citations === undefined || input.citations.length === 0
+        ? undefined
+        : (options.checkoutRoot ?? (yield* projectRoot(input.projectId)));
     const { memory, replayed } = yield* sql.withTransaction(
       Effect.gen(function* () {
         yield* checkProject(input.projectId);
-        const scope = scopeOf(input.projectId);
         const current = yield* read(input);
         if (current?.payload === null) return yield* new ForkMemoryError({ reason: "forgotten" });
         const previous = yield* sql`
@@ -423,7 +683,7 @@ const make = Effect.gen(function* () {
         }
         const sources: Array<typeof ForkMemorySource.Type> = [];
         for (const ref of input.sources) {
-          const retained = (snapshotSources ?? current?.payload?.sources)?.find(
+          const retained = (options.snapshotSources ?? current?.payload?.sources)?.find(
             (source) => source.threadId === ref.threadId && source.messageId === ref.messageId,
           );
           if (retained !== undefined) {
@@ -447,6 +707,20 @@ const make = Effect.gen(function* () {
             return yield* new ForkMemoryError({ reason: "source_unavailable" });
           sources.push(source);
         }
+        const citations: Array<ForkMemoryCitation> = [];
+        for (const ref of input.citations ?? []) {
+          // A flagged excerpt no longer matches the code, so it is read again.
+          const retained = current?.flagged
+            ? undefined
+            : current?.payload?.citations?.find((citation) => sameCitation(citation, ref));
+          if (retained !== undefined) {
+            citations.push(retained);
+            continue;
+          }
+          const text = root === undefined ? null : yield* readCited(root, ref);
+          if (text === null) return yield* new ForkMemoryError({ reason: "source_unavailable" });
+          citations.push({ ...ref, text });
+        }
         const memory: ForkMemory = {
           ...((input.archived ?? current?.payload?.archived) && { archived: true }),
           projectId: input.projectId,
@@ -457,20 +731,20 @@ const make = Effect.gen(function* () {
           revision: input.expectedRevision + 1,
           reason: input.reason,
           sources,
+          ...(citations.length > 0 && { citations }),
+          ...(options.automatic && { origin: options.automatic.origin }),
           updatedAt: DateTime.formatIso(yield* DateTime.now),
         };
-        const payload = yield* encodeMemory(memory);
-        yield* sql`
-        INSERT INTO fork_memories (scope, memory_id, revision, payload_json)
-        VALUES (${scope}, ${input.id}, ${memory.revision}, ${payload})
-        ON CONFLICT (scope, memory_id) DO UPDATE SET revision = excluded.revision, payload_json = excluded.payload_json
-      `;
-        yield* sql`
-        INSERT INTO fork_memory_revisions (scope, memory_id, revision, command_id, payload_json)
-        VALUES (${scope}, ${input.id}, ${memory.revision}, ${input.commandId}, ${payload})
-      `;
-        yield* sql`DELETE FROM fork_memory_search WHERE scope = ${scope} AND memory_id = ${input.id}`;
-        yield* sql`INSERT INTO fork_memory_search (scope, memory_id, title, body) VALUES (${scope}, ${input.id}, ${input.title}, ${input.body})`;
+        yield* writeRevision(memory, input.commandId);
+        if (options.automatic) {
+          const action =
+            current === undefined
+              ? "add"
+              : memory.archived && !current.payload?.archived
+                ? "archive"
+                : "update";
+          yield* journal(options.automatic, memory, action, input.commandId);
+        }
         return { memory, replayed: false };
       }),
     );
@@ -479,7 +753,9 @@ const make = Effect.gen(function* () {
       "fork.memory.version_ref": versionRef(memory),
       "fork.memory.revision": memory.revision,
       "fork.memory.source_count": memory.sources.length,
+      "fork.memory.citation_count": memory.citations?.length ?? 0,
       "fork.memory.kind": memory.kind,
+      ...(options.automatic && { "fork.memory.origin": options.automatic.origin }),
     });
     return memory;
   }, Effect.mapError(storageError));
@@ -497,8 +773,136 @@ const make = Effect.gen(function* () {
         yield* sql`UPDATE fork_memories SET payload_json = NULL WHERE scope = ${scope} AND memory_id = ${input.id}`;
         yield* sql`DELETE FROM fork_memory_revisions WHERE scope = ${scope} AND memory_id = ${input.id}`;
         yield* sql`DELETE FROM fork_memory_search WHERE scope = ${scope} AND memory_id = ${input.id}`;
+        yield* sql`DELETE FROM fork_memory_changes WHERE scope = ${scope} AND memory_id = ${input.id}`;
       }),
     );
+  }, Effect.mapError(storageError));
+
+  const touch = Effect.fn("fork.memory.touch")(touchRefs, Effect.mapError(storageError));
+
+  const changes = Effect.fn("fork.memory.changes")(function* (input: ForkMemoryChangesInput) {
+    const batch = input.batchId ?? null;
+    const noteScope = input.memory ? scopeOf(input.memory.projectId) : null;
+    const noteId = input.memory?.id ?? null;
+    const rows = yield* sql`
+      SELECT c.change_id AS changeId, c.batch_id AS batchId, c.origin, c.thread_id AS threadId,
+        CASE WHEN c.scope = 'personal' THEN NULL ELSE substr(c.scope, 9) END AS projectId,
+        c.memory_id AS id, json_extract(m.payload_json, '$.title') AS title, c.action,
+        c.from_revision AS fromRevision, c.to_revision AS toRevision, c.created_at AS createdAt,
+        c.undone_at IS NOT NULL AS undone
+      FROM fork_memory_changes c
+      JOIN fork_memories m ON m.scope = c.scope AND m.memory_id = c.memory_id
+      LEFT JOIN projection_projects p ON p.project_id = substr(c.scope, 9)
+      WHERE m.payload_json IS NOT NULL AND (${batch} IS NULL OR c.batch_id = ${batch})
+        AND (${noteId} IS NULL OR (c.scope = ${noteScope} AND c.memory_id = ${noteId}))
+        AND (c.scope IN ('personal', ${scopeOf(MAIN_COORDINATOR_MEMORY_SCOPE)}) OR (p.project_id IS NOT NULL AND p.deleted_at IS NULL))
+      ORDER BY c.created_at DESC, c.rowid DESC LIMIT 100`;
+    return yield* decodeChanges(rows.map((row) => ({ ...row, undone: Boolean(row.undone) })));
+  }, Effect.mapError(storageError));
+
+  const undo = Effect.fn("fork.memory.undo")(function* (input: ForkMemoryUndoInput) {
+    const change = input.changeId ?? null;
+    const result = yield* sql.withTransaction(
+      Effect.gen(function* () {
+        const rows = yield* sql<{
+          change_id: string;
+          scope: string;
+          memory_id: string;
+          origin: string;
+          from_revision: number;
+          to_revision: number;
+        }>`SELECT change_id, scope, memory_id, origin, from_revision, to_revision FROM fork_memory_changes
+          WHERE batch_id = ${input.batchId} AND (${change} IS NULL OR change_id = ${change}) AND undone_at IS NULL
+          ORDER BY created_at DESC, rowid DESC`;
+        if (rows.length === 0 && change !== null) {
+          const done =
+            yield* sql`SELECT 1 FROM fork_memory_changes WHERE batch_id = ${input.batchId} AND change_id = ${change}`;
+          if (done.length === 0) return yield* new ForkMemoryError({ reason: "not_found" });
+        }
+        const now = DateTime.formatIso(yield* DateTime.now);
+        let undone = 0;
+        let skipped = 0;
+        for (const row of rows) {
+          const projectId = projectOfScope(row.scope);
+          yield* checkProject(projectId);
+          const current = yield* read({ projectId, id: row.memory_id });
+          if (!current?.payload || current.revision !== row.to_revision) {
+            skipped += 1;
+            continue;
+          }
+          const [before] =
+            row.from_revision === 0
+              ? []
+              : yield* sql`SELECT payload_json AS payload, revision FROM fork_memory_revisions
+                  WHERE scope = ${row.scope} AND memory_id = ${row.memory_id} AND revision = ${row.from_revision}`.pipe(
+                  Effect.flatMap(decodeRows),
+                );
+          const base = before?.payload ?? { ...current.payload, archived: true as const };
+          const { origin: _origin, archived: _archived, ...rest } = base;
+          yield* writeRevision(
+            {
+              ...rest,
+              ...(base.archived && { archived: true }),
+              revision: current.revision + 1,
+              reason: `Undid an automatic ${row.origin} change.`,
+              updatedAt: now,
+            },
+            `undo:${row.change_id}`,
+          );
+          yield* sql`UPDATE fork_memory_changes SET undone_at = ${now} WHERE change_id = ${row.change_id}`;
+          undone += 1;
+        }
+        return { undone, skipped };
+      }),
+    );
+    yield* Effect.annotateCurrentSpan({
+      "fork.memory.undone_count": result.undone,
+      "fork.memory.skipped_count": result.skipped,
+    });
+    return result;
+  }, Effect.mapError(storageError));
+
+  const expire = Effect.fn("fork.memory.expire")(function* () {
+    const now = yield* DateTime.now;
+    const nowIso = DateTime.formatIso(now);
+    const cutoff = DateTime.formatIso(DateTime.subtractDuration(now, MEMORY_EXPIRY));
+    // Decisions and preferences are the user's standing rules; only learned lessons and facts expire.
+    const rows = yield* sql`
+      SELECT payload_json AS payload, revision FROM fork_memories
+      WHERE json_extract(payload_json, '$.kind') IN ('lesson', 'fact')
+        AND json_extract(payload_json, '$.archived') IS NOT 1
+        AND MAX(COALESCE(last_used_at, ''), json_extract(payload_json, '$.updatedAt')) < ${cutoff}
+      ORDER BY json_extract(payload_json, '$.updatedAt') LIMIT 50`.pipe(Effect.flatMap(decodeRows));
+    let expired = 0;
+    for (const row of rows) {
+      if (!row.payload) continue;
+      const memory = row.payload;
+      yield* sql.withTransaction(
+        Effect.gen(function* () {
+          const current = yield* read(memory);
+          if (current?.revision !== memory.revision) return;
+          const commandId = `expiry:${nowIso}:${scopeOf(memory.projectId)}:${memory.id}`;
+          const next: ForkMemory = {
+            ...memory,
+            archived: true,
+            origin: "expiry",
+            revision: memory.revision + 1,
+            reason: "Archived after 90 days without use.",
+            updatedAt: nowIso,
+          };
+          yield* writeRevision(next, commandId);
+          yield* journal(
+            { origin: "expiry", batchId: `expiry:${nowIso.slice(0, 10)}`, threadId: null },
+            next,
+            "archive",
+            commandId,
+          );
+          expired += 1;
+        }),
+      );
+    }
+    yield* Effect.annotateCurrentSpan("fork.memory.expired_count", expired);
+    return expired;
   }, Effect.mapError(storageError));
 
   const matchesRevision = Effect.fn("ForkMemoryService.matchesRevision")(function* (
@@ -548,17 +952,19 @@ const make = Effect.gen(function* () {
       .sort(([, a], [, b]) => a.position - b.position || a.score - b.score)
       .map(([id]) => id);
     const rankedIds = yield* encodeMemoryIds(ids.slice(0, 20));
-    const entries = yield* sql<Pick<ForkMemory, "id" | "kind" | "revision" | "title" | "body">>`
-      SELECT memory_id AS id, revision, json_extract(payload_json, '$.kind') AS kind,
+    const entries = yield* sql<
+      Pick<ForkMemory, "id" | "kind" | "revision" | "title" | "body"> & { flagged: number }
+    >`
+      SELECT memory_id AS id, revision, check_failed AS flagged, json_extract(payload_json, '$.kind') AS kind,
         json_extract(payload_json, '$.title') AS title, json_extract(payload_json, '$.body') AS body
       FROM fork_memories LEFT JOIN json_each(${rankedIds}) AS hits ON hits.value = memory_id
       WHERE scope = ${scope} AND payload_json IS NOT NULL AND json_extract(payload_json, '$.archived') IS NOT 1
       ORDER BY hits.key IS NULL, hits.key, json_extract(payload_json, '$.updatedAt') DESC, memory_id LIMIT 20`;
     let remaining = 16_000;
-    return entries.flatMap(({ id, kind, revision, title, body }) => {
+    return entries.flatMap(({ id, kind, revision, title, body, flagged }) => {
       if (body.length + title.length > remaining) return [];
       remaining -= body.length + title.length;
-      return [{ id, kind, revision, title, body }];
+      return [{ id, kind, revision, title, body, ...(flagged ? { flagged: true as const } : {}) }];
     });
   }, Effect.mapError(storageError));
 
@@ -568,7 +974,13 @@ const make = Effect.gen(function* () {
     index,
     history,
     save,
-    saveReviewed: save,
+    saveReviewed: Effect.fn("ForkMemoryService.saveReviewed")((input, snapshotSources) =>
+      save(input, { snapshotSources }),
+    ),
+    touch,
+    changes,
+    undo,
+    expire: expire(),
     matchesRevision,
     dreamMemories,
     forget,

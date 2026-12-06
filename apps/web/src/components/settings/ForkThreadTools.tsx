@@ -46,6 +46,7 @@ export function ForkThreadTools() {
           <>
             <ForkCoordinatorAccounts environmentId={primaryEnvironmentId} />
             <AutomaticDreams environmentId={primaryEnvironmentId} />
+            <AutomaticMemoryCapture environmentId={primaryEnvironmentId} />
           </>
         ) : null}
         <p className="text-sm text-muted-foreground">
@@ -60,6 +61,7 @@ export function ForkThreadTools() {
         environmentId={selected.environmentId}
       />
       <AutomaticDreams environmentId={selected.environmentId} />
+      <AutomaticMemoryCapture environmentId={selected.environmentId} />
       <div className="max-w-sm">
         <label className="mb-2 block text-sm font-medium" htmlFor="fork-project">
           <T>Project</T>
@@ -117,13 +119,35 @@ function AutomaticDreams({ environmentId }: { environmentId: EnvironmentId }) {
   return (
     <SettingsRow
       title={title}
-      description={gt`Use the coordinator’s model to review memory after 30 quiet minutes on this environment.`}
+      description={gt`After 30 quiet minutes and at least three finished runs, the coordinator’s model reviews memory, at most once a day per project.`}
       control={
         <Switch
           aria-label={title}
           disabled={!canEdit || !settings}
           checked={settings?.forkAutomaticDreams ?? false}
           onCheckedChange={(value) => update({ forkAutomaticDreams: value })}
+        />
+      }
+    />
+  );
+}
+
+function AutomaticMemoryCapture({ environmentId }: { environmentId: EnvironmentId }) {
+  const gt = useGT();
+  const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
+  const canEdit = useAtomValue(serverEnvironment.updateSettings.permissionAtom(environmentId));
+  const update = useUpdateEnvironmentSettings(environmentId);
+  const title = gt`Automatic memory capture`;
+  return (
+    <SettingsRow
+      title={title}
+      description={gt`When a run finishes, your text generation model saves what agents learned. Every change is recorded and can be undone.`}
+      control={
+        <Switch
+          aria-label={title}
+          disabled={!canEdit || !settings}
+          checked={settings?.forkAutomaticMemoryCapture ?? false}
+          onCheckedChange={(value) => update({ forkAutomaticMemoryCapture: value })}
         />
       }
     />

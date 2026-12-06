@@ -1,4 +1,5 @@
 import * as ForkLayer from "../project/forkLayer.ts";
+import * as ForkMemoryCapture from "../project/ForkMemoryCaptureService.ts";
 import * as ForkDream from "../project/ForkDreamService.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as Effect from "effect/Effect";
@@ -458,6 +459,25 @@ export const layer = Layer.mergeAll(
   layerLegacyV1ThreadImporterProvided,
 );
 
+const automaticMemory = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const scheduler = yield* Scheduler.Scheduler;
+    const capture = yield* ForkMemoryCapture.ForkMemoryCaptureService;
+    yield* scheduler.register("fork-memory", capture.runDue);
+  }),
+).pipe(
+  Layer.provide(
+    ForkMemoryCapture.layer.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          ForkMemoryService.layer,
+          TextGeneration.layer.pipe(Layer.provide(ProviderInstallationGate.layer)),
+        ),
+      ),
+    ),
+  ),
+);
+
 const automaticDreams = Layer.effectDiscard(
   Effect.gen(function* () {
     const scheduler = yield* Scheduler.Scheduler;
@@ -486,6 +506,7 @@ const automaticDreams = Layer.effectDiscard(
 
 export const layerProduction = Layer.mergeAll(
   automaticDreams,
+  automaticMemory,
   ForkAgentTracing.layer.pipe(Layer.provide(Layer.merge(layerEventSink, layerStores))),
   WorktreeBranchSync.layer.pipe(
     Layer.provide(Layer.merge(layerThreadManagementProvided, ProjectionStore.layer)),

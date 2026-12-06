@@ -12,7 +12,7 @@ import * as ForkCoordinatorService from "../../../project/ForkCoordinatorService
 import * as ForkMemoryService from "../../../project/ForkMemoryService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
-import { readCaller, unavailable } from "../../threadAccess.ts";
+import { loadCaller, readCaller, unavailable } from "../../threadAccess.ts";
 import { MemoryToolkit } from "./tools.ts";
 
 const failure = (error: ForkMemoryError) =>
@@ -118,8 +118,10 @@ export const layer = McpToolAccess.toLayer(MemoryToolkit, {
   t3_memory_read: McpToolAccess.reads((input) =>
     Effect.gen(function* () {
       const memory = yield* access(input.projectId);
+      const found = yield* memory.get(input).pipe(Effect.mapError(failure));
+      if (found !== null) yield* memory.touch([input]).pipe(Effect.mapError(failure));
       return {
-        memory: yield* memory.get(input).pipe(Effect.mapError(failure)),
+        memory: found,
         history: input.history ? yield* memory.history(input).pipe(Effect.mapError(failure)) : [],
       };
     }),
@@ -132,7 +134,12 @@ export const layer = McpToolAccess.toLayer(MemoryToolkit, {
           input.projectId === MAIN_COORDINATOR_MEMORY_SCOPE
             ? yield* access(input.projectId)
             : yield* ForkMemoryService.ForkMemoryService;
-        return yield* memory.save(input).pipe(Effect.mapError(failure));
+        // Code citations resolve in the caller's own checkout, which may be a worktree.
+        const { caller } = yield* loadCaller();
+        const checkoutRoot = caller?.worktreePath ?? undefined;
+        return yield* memory
+          .save(input, checkoutRoot === undefined ? {} : { checkoutRoot })
+          .pipe(Effect.mapError(failure));
       }),
     {
       localAutoScope: Effect.fn("ForkMemoryTool.localAutoScope")(

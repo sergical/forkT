@@ -22583,7 +22583,6 @@
   "3b83ac2c1d6ca9ae": "Límites de uso",
   "ea222b75c145ef48": "Se excluyen todas las cuentas de Claude, incluidas las que se añadan más adelante.",
   "b821d0c9a16ecd3d": "Revisiones automáticas de Dream",
-  "46ca7c3903892534": "Usa el modelo del coordinador para revisar la memoria tras 30 minutos de inactividad en este entorno.",
   "d894cde1498c46ea": "Coordinadores",
   "3eed5f22e5cb32ee": "Añade un proyecto para usar los coordinadores y Dream.",
   "3159c4f6f80940f4": "Bandeja de entrada",
@@ -22896,5 +22895,37 @@
       }
     ]
   ],
-  "4ffc7bec32e0b867": ["Elementos de navegación: ", ["enabled"], " de ", ["total"], " activados"]
+  "4ffc7bec32e0b867": ["Elementos de navegación: ", ["enabled"], " de ", ["total"], " activados"],
+  "4beca993956cc147": "Actualizado",
+  "1767a5b5acfb503e": "Abierto como rama",
+  "9f12b7e199d2b812": [
+    "Dream cambió ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " nota"],
+        "other": [["count"], " notas"]
+      }
+    ]
+  ],
+  "562e7caa3ec6f3aa": "Algunas notas cambiaron de nuevo después de Dream, así que se dejaron como están.",
+  "54e38561ac3d6523": "Cambios hechos por Dream",
+  "c1e34dbee6fcc5d3": "Deshecho",
+  "ed70d90a1abac98f": ["Adición propuesta a ", ["path"]],
+  "cc15203e02f30ac5": ["Edición propuesta de ", ["path"]],
+  "5b9314db5ce4fbab": "Abrir el hilo de la rama",
+  "164df411085176e9": "Abrir como rama",
+  "01ff348c7e6ba31d": "El código cambió",
+  "548e496bdd28d5f6": "auto",
+  "c58ceae174222d97": "Esta nota cambió de nuevo desde entonces, así que se dejó como está.",
+  "5e5d41574cb0de24": "Cambios automáticos recientes",
+  "4deb4ddc1628430c": "El código que cita esta nota ha cambiado. Los agentes no la verán hasta que la actualices o la archives.",
+  "ce29520ed5356c79": "Último cambio automático:",
+  "39856356f7c046ed": "Aprendido de una ejecución",
+  "c6a9596de4019a4b": "Dream",
+  "75dd4571d8c751c1": "Sin usar durante 90 días",
+  "cc4c42cabcebdbfc": "Tras 30 minutos de inactividad y al menos tres ejecuciones terminadas, el modelo del coordinador revisa la memoria, como máximo una vez al día por proyecto.",
+  "3db356a836b20854": "Captura automática de memoria",
+  "0aef1a7ae60ba5c0": "Cuando termina una ejecución, tu modelo de generación de texto guarda lo que aprendieron los agentes. Cada cambio queda registrado y se puede deshacer."
 }

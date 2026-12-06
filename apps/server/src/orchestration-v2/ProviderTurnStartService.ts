@@ -2647,6 +2647,10 @@ export const layer: Layer.Layer<
                   runId,
                   query: userText,
                   firstTurn: run.ordinal === 1,
+                  threadId: input.threadId,
+                  ...(projection.thread.worktreePath !== null && {
+                    checkoutRoot: projection.thread.worktreePath,
+                  }),
                   ...(coordinator && {
                     coordinatorScope: coordinator.scope === "global" ? "global" : "project",
                   }),

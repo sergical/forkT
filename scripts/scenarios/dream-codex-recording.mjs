@@ -83,9 +83,25 @@ async function respond(input, turn, threadId) {
               sources: citations,
             },
           ];
+      const housekeeping = decided
+        ? []
+        : [
+            {
+              action: "date",
+              memoryId: "release-day",
+              expectedRevision: 1,
+              title: "Release day",
+              body: "Releases moved to Fridays in the week of 2026-11-30.",
+              reason: "Replace a relative date with the calendar week.",
+            },
+          ];
       const catalog = await mcp("tools/list", {}, 2);
       if (catalog.tools.some((tool) => tool.name === "t3_dream_submit")) {
-        await mcp("tools/call", { name: "t3_dream_submit", arguments: { suggestions } }, 3);
+        await mcp(
+          "tools/call",
+          { name: "t3_dream_submit", arguments: { suggestions, housekeeping } },
+          3,
+        );
       }
       const plan = {
         type: "plan",

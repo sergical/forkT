@@ -7,15 +7,19 @@ import ProjectHandoffReturns from "./ForkMigrations/003_ProjectHandoffReturns.ts
 import DreamReviews from "./ForkMigrations/004_DreamReviews.ts";
 import AutomaticDreams from "./ForkMigrations/005_AutomaticDreams.ts";
 import DropProjectHandoffReturns from "./ForkMigrations/006_DropProjectHandoffReturns.ts";
+import AgenticMemory from "./ForkMigrations/007_AgenticMemory.ts";
 
-const loader = Migrator.fromRecord({
+const migrations = {
   "1_ForkMemory": Memory,
   "2_ForkCoordinators": Coordinators,
   "3_ProjectHandoffReturns": ProjectHandoffReturns,
   "4_DreamReviews": DreamReviews,
   "5_AutomaticDreams": AutomaticDreams,
   "6_DropProjectHandoffReturns": DropProjectHandoffReturns,
-});
+  "7_AgenticMemory": AgenticMemory,
+};
+const loader = Migrator.fromRecord(migrations);
+const latestForkMigration = Math.max(...Object.keys(migrations).map((key) => Number.parseInt(key)));
 const run = Migrator.make({});
 
 export const hasPendingForkMigrations = Effect.fn("hasPendingForkMigrations")(function* () {
@@ -26,7 +30,7 @@ export const hasPendingForkMigrations = Effect.fn("hasPendingForkMigrations")(fu
   const [latest] = yield* sql<{
     readonly id: number | null;
   }>`SELECT MAX(migration_id) AS id FROM fork_sql_migrations`;
-  return (latest?.id ?? 0) < 6;
+  return (latest?.id ?? 0) < latestForkMigration;
 });
 
 export const runForkMigrations = Effect.fn("runForkMigrations")(function* () {

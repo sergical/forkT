@@ -22423,7 +22423,6 @@
   "3b83ac2c1d6ca9ae": "Användningsgränser",
   "ea222b75c145ef48": "Alla Claude-konton är uteslutna, även de som läggs till senare.",
   "b821d0c9a16ecd3d": "Automatiska Dream-granskningar",
-  "46ca7c3903892534": "Använd samordnarens modell för att granska minnet efter 30 minuters inaktivitet i den här miljön.",
   "d894cde1498c46ea": "Koordinatorer",
   "3eed5f22e5cb32ee": "Lägg till ett projekt för att använda koordinatorer och Dream.",
   "3159c4f6f80940f4": "Inkorg",
@@ -22736,5 +22735,37 @@
       }
     ]
   ],
-  "4ffc7bec32e0b867": ["Navigeringsposter: ", ["enabled"], " av ", ["total"], " på"]
+  "4ffc7bec32e0b867": ["Navigeringsposter: ", ["enabled"], " av ", ["total"], " på"],
+  "4beca993956cc147": "Uppdaterad",
+  "1767a5b5acfb503e": "Öppnad som gren",
+  "9f12b7e199d2b812": [
+    "Dream ändrade ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " anteckning"],
+        "other": [["count"], " anteckningar"]
+      }
+    ]
+  ],
+  "562e7caa3ec6f3aa": "Vissa anteckningar ändrades igen efter Dream, så de lämnades som de är.",
+  "54e38561ac3d6523": "Ändringar som Dream gjorde",
+  "c1e34dbee6fcc5d3": "Ångrad",
+  "ed70d90a1abac98f": ["Föreslaget tillägg i ", ["path"]],
+  "cc15203e02f30ac5": ["Föreslagen ändring i ", ["path"]],
+  "5b9314db5ce4fbab": "Öppna grenens tråd",
+  "164df411085176e9": "Öppna som gren",
+  "01ff348c7e6ba31d": "Koden har ändrats",
+  "548e496bdd28d5f6": "auto",
+  "c58ceae174222d97": "Anteckningen har ändrats igen sedan dess, så den lämnades som den är.",
+  "5e5d41574cb0de24": "Senaste automatiska ändringar",
+  "4deb4ddc1628430c": "Koden som anteckningen hänvisar till har ändrats. Agenter ser den inte förrän du uppdaterar eller arkiverar den.",
+  "ce29520ed5356c79": "Senast ändrad automatiskt:",
+  "39856356f7c046ed": "Lärt från en körning",
+  "c6a9596de4019a4b": "Dream",
+  "75dd4571d8c751c1": "Oanvänd i 90 dagar",
+  "cc4c42cabcebdbfc": "Efter 30 tysta minuter och minst tre avslutade körningar granskar samordnarens modell minnet, högst en gång om dagen per projekt.",
+  "3db356a836b20854": "Automatisk minnesinsamling",
+  "0aef1a7ae60ba5c0": "När en körning är klar sparar din textgenereringsmodell det agenterna lärde sig. Varje ändring loggas och kan ångras."
 }

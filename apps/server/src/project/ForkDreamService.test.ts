@@ -51,6 +51,7 @@ const seed = Effect.gen(function* () {
 const database = (filename: string) =>
   Layer.merge(Store.layer, Memory.layer).pipe(
     Layer.provideMerge(NodeSqliteClient.layer({ filename })),
+    Layer.provideMerge(NodeServices.layer),
   );
 const testServices = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -260,6 +261,16 @@ it.effect(
             body: "Enable the watchdog fallback.",
             commandId: CommandId.make("watchdog-before"),
           });
+          for (const id of ["retry-lesson", "retry-lesson-copy"]) {
+            yield* memory.save({
+              ...before,
+              id,
+              kind: "lesson",
+              title: "Retry key",
+              body: "Retain the retry key across reconnects.",
+              commandId: CommandId.make(`${id}-before`),
+            });
+          }
           yield* TestClock.adjust("1 day");
           for (let i = 0; i < 24; i++) {
             yield* memory.save({
@@ -322,12 +333,43 @@ it.effect(
           assert.isTrue(
             (yield* submit({ suggestions: [{ ...proposed, expectedRevision: 2 }] })).isError,
           );
-          assert.deepEqual((yield* submit({ suggestions })).structuredContent, {
-            suggestionCount: 4,
-          });
-          assert.deepEqual((yield* submit({ suggestions })).structuredContent, {
-            suggestionCount: 4,
-          });
+          // Decisions change only through a reviewed suggestion.
+          assert.isTrue(
+            (yield* submit({
+              suggestions: [],
+              housekeeping: [
+                {
+                  action: "date",
+                  memoryId: key.id,
+                  expectedRevision: 1,
+                  body: "Keep the request key as of 2026-11-17.",
+                  reason: "Dated.",
+                },
+              ],
+            })).isError,
+          );
+          const housekeeping = [
+            {
+              action: "merge" as const,
+              memoryId: "retry-lesson",
+              expectedRevision: 1,
+              mergeIds: [{ memoryId: "retry-lesson-copy", expectedRevision: 1 }],
+              title: "Retry key",
+              body: "Retain the retry key across reconnects and restarts.",
+              reason: "The two lessons say the same thing.",
+            },
+          ];
+          // A retry after a lost response gets the same answer and writes nothing more.
+          for (let attempt = 0; attempt < 2; attempt++) {
+            assert.deepEqual((yield* submit({ suggestions, housekeeping })).structuredContent, {
+              suggestionCount: 4,
+              changeCount: 2,
+              editCount: 0,
+            });
+          }
+          assert.isTrue((yield* submit({ suggestions, housekeeping: [] })).isError);
+          assert.lengthOf(yield* memory.history({ projectId, id: "retry-lesson" }), 2);
+          assert.isTrue((yield* memory.get({ projectId, id: "retry-lesson-copy" }))?.archived);
           assert.deepEqual(yield* dreams.results(caller), []);
           assert.lengthOf(yield* memory.history(key), 1);
           yield* sql`UPDATE orchestration_v2_projection_runs SET status='completed', completed_at='2026-11-17T01:30:00Z' WHERE thread_id = ${threadId}`;
@@ -338,6 +380,7 @@ it.effect(
               projectId,
               state: "ready" as const,
               suggestionCount: 4,
+              changeCount: 2,
               completedAt: "2026-11-17T01:30:00Z",
             },
           ];
@@ -494,12 +537,22 @@ it.effect(
       }
       yield* Effect.gen(function* () {
         const dreams = yield* Dream.ForkDreamService;
-        yield* sql`UPDATE orchestration_v2_projection_runs SET status='running' WHERE run_id='source-run'`;
-        yield* sql`UPDATE orchestration_v2_projection_runs SET status='completed', completed_at='1970-01-01T00:00:00.000Z' WHERE run_id='source-run'`;
+        const complete = (runId: string, completedAt: string) =>
+          Effect.gen(function* () {
+            yield* sql`UPDATE orchestration_v2_projection_runs SET status='running' WHERE run_id=${runId}`;
+            yield* sql`UPDATE orchestration_v2_projection_runs SET status='completed', completed_at=${completedAt} WHERE run_id=${runId}`;
+          });
+        yield* complete("source-run", "1970-01-01T00:00:00.000Z");
         yield* dreams.runDue;
         assert.lengthOf(requests, 0);
-        yield* sql`INSERT INTO orchestration_v2_projection_runs (run_id,thread_id,ordinal,provider,status,requested_at,payload_json) VALUES ('parked',${claimed.threadId},1,'codex','running','1970-01-01','{}')`;
         yield* TestClock.adjust("30 minutes");
+        yield* dreams.runDue;
+        // One finished run is not enough work to Dream about.
+        assert.lengthOf(requests, 0);
+        for (let i = 1; i < Dream.DREAM_MIN_RUNS; i++) {
+          yield* complete("source-run", "1970-01-01T00:00:00.000Z");
+        }
+        yield* sql`INSERT INTO orchestration_v2_projection_runs (run_id,thread_id,ordinal,provider,status,requested_at,payload_json) VALUES ('parked',${claimed.threadId},1,'codex','running','1970-01-01','{}')`;
         yield* dreams.runDue;
         assert.lengthOf(requests, 0);
         yield* sql`UPDATE orchestration_v2_projection_runs SET status='waiting' WHERE run_id='parked'`;
@@ -536,7 +589,9 @@ it.effect(
 
         yield* sql`INSERT INTO orchestration_v2_projection_runs (run_id,thread_id,ordinal,provider,status,requested_at,payload_json) VALUES ('main-task',${main.threadId},1,'codex','running','1970-01-02','{}')`;
         yield* sql`INSERT INTO orchestration_v2_projection_messages (message_id,thread_id,run_id,role,streaming,created_at,updated_at,payload_json) VALUES ('main-message',${main.threadId},'main-task','user',0,'1970-01-02','1970-01-02',${JSON.stringify({ text: "For cross-project releases, write a digest." })})`;
-        yield* sql`UPDATE orchestration_v2_projection_runs SET status='completed',completed_at='1970-01-02T00:00:00.000Z' WHERE run_id='main-task'`;
+        for (let i = 0; i < Dream.DREAM_MIN_RUNS; i++) {
+          yield* complete("main-task", "1970-01-02T00:00:00.000Z");
+        }
         yield* dreams.runDue;
         assert.lengthOf(requests, 2);
         const globalReview = requests[1]!;

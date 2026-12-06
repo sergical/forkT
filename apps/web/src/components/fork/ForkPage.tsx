@@ -2,10 +2,11 @@ import { MAIN_COORDINATOR_MEMORY_SCOPE } from "@t3tools/contracts";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { randomUUID } from "../../lib/utils";
 import { Link, useLocation, useNavigate, useSearch } from "@tanstack/react-router";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 import { CommandId, type EnvironmentId, type ForkMemory, type ProjectId } from "@t3tools/contracts";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { dreamChangeActions } from "@t3tools/client-runtime/state/fork-memory";
 import { forkMemory } from "../../state/forkMemory";
 import { useProjects } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
@@ -219,6 +220,12 @@ function EnvironmentMemories({
                   >
                     {entry.title}
                     {entry.archived && <> · {gt`Archived`}</>}
+                    {entry.flagged && <> · {gt`Code changed`}</>}
+                    {entry.origin && (
+                      <span className="ms-1.5 rounded bg-muted px-1 text-xs text-muted-foreground">
+                        {gt`auto`}
+                      </span>
+                    )}
                   </Link>
                 </li>
               );
@@ -231,8 +238,139 @@ function EnvironmentMemories({
   return (
     <div className="space-y-4">
       {label === null ? null : <h2 className="text-sm font-medium">{label}</h2>}
+      {connected && query === "" ? <AutomaticChanges environmentId={environmentId} /> : null}
       {body}
     </div>
+  );
+}
+
+function originLabel(gt: ReturnType<typeof useGT>, origin: NonNullable<ForkMemory["origin"]>) {
+  switch (origin) {
+    case "capture":
+      return gt`Learned from a run`;
+    case "dream":
+      return gt`Dream`;
+    case "expiry":
+      return gt`Unused for 90 days`;
+  }
+}
+
+/** The note's latest automatic change, undoable while it is still the current revision. */
+function AutomaticChangeNotice({
+  environmentId,
+  memory,
+  origin,
+}: {
+  environmentId: EnvironmentId;
+  memory: ForkMemory;
+  origin: NonNullable<ForkMemory["origin"]>;
+}) {
+  const gt = useGT();
+  const changes = useEnvironmentQuery(
+    forkMemory.automaticChanges({
+      environmentId,
+      input: { memory: { projectId: memory.projectId, id: memory.id } },
+    }),
+  );
+  const undo = useAtomCommand(forkMemory.undo, { label: "undo memory change" });
+  const canUndo = useAtomValue(forkMemory.undo.permissionAtom(environmentId));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const latest = changes.data?.[0];
+  const undoable =
+    latest && !latest.undone && latest.toRevision === memory.revision ? latest : null;
+  const run = async () => {
+    if (!undoable) return;
+    setBusy(true);
+    setError(null);
+    const result = await undo({
+      environmentId,
+      input: { batchId: undoable.batchId, changeId: undoable.changeId },
+    });
+    setBusy(false);
+    if (result._tag === "Failure") setError(String(squashAtomCommandFailure(result)));
+    else if (result.value.skipped > 0)
+      setError(gt`This note changed again since, so it was left as it is.`);
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+      <span>
+        {gt`Last changed automatically:`} {originLabel(gt, origin)}
+      </span>
+      {undoable && (
+        <Button variant="outline" size="sm" disabled={!canUndo || busy} onClick={() => void run()}>
+          {gt`Undo`}
+        </Button>
+      )}
+      {error && (
+        <p role="alert" className="basis-full">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function AutomaticChanges({ environmentId }: { environmentId: EnvironmentId }) {
+  const gt = useGT();
+  const m = useMessages();
+  const changes = useEnvironmentQuery(forkMemory.automaticChanges({ environmentId, input: {} }));
+  const undo = useAtomCommand(forkMemory.undo, { label: "undo memory change" });
+  const canUndo = useAtomValue(forkMemory.undo.permissionAtom(environmentId));
+  const [error, setError] = useState<string | null>(null);
+  const recent = (changes.data ?? []).slice(0, 8);
+  if (recent.length === 0) return null;
+  const run = async (batchId: string, changeId: string) => {
+    setError(null);
+    const result = await undo({ environmentId, input: { batchId, changeId } });
+    if (result._tag === "Failure") setError(String(squashAtomCommandFailure(result)));
+    else if (result.value.skipped > 0)
+      setError(gt`This note changed again since, so it was left as it is.`);
+  };
+  return (
+    <section className="space-y-1" aria-label={gt`Recent automatic changes`}>
+      <h3 className="px-2 text-xs font-medium text-muted-foreground">
+        {gt`Recent automatic changes`}
+      </h3>
+      <ul>
+        {recent.map((change) => (
+          <li key={change.changeId} className="flex items-center gap-2 px-2 py-1 text-sm">
+            <Link
+              to="/settings/memories"
+              search={memoryDetailSearch({
+                environmentId,
+                projectId: change.projectId,
+                id: change.id,
+              })}
+              state={true}
+              className="min-w-0 flex-1 truncate hover:underline"
+            >
+              {change.title}
+            </Link>
+            <span className="shrink-0 text-xs text-muted-foreground">
+              {originLabel(gt, change.origin)} · {m(dreamChangeActions[change.action])}
+            </span>
+            {change.undone ? (
+              <span className="shrink-0 text-xs text-muted-foreground">{gt`Undone`}</span>
+            ) : (
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={!canUndo}
+                onClick={() => void run(change.batchId, change.changeId)}
+              >
+                {gt`Undo`}
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {error ? (
+        <p role="alert" className="px-2 text-sm">
+          {error}
+        </p>
+      ) : null}
+    </section>
   );
 }
 
@@ -387,6 +525,11 @@ function MemoryEditor({
         body,
         reason: reason.trim() || "Saved by the user.",
         sources: memory?.sources ?? [],
+        // Saving a flagged note confirms it without the code that no longer backs it.
+        ...(memory?.citations &&
+          !memory.flagged && {
+            citations: memory.citations.map(({ text: _text, ...ref }) => ref),
+          }),
       },
     });
     setBusy(false);
@@ -418,6 +561,18 @@ function MemoryEditor({
         }}
       >
         <h3 className="font-medium">{memory ? "Edit memory" : "New memory"}</h3>
+        {memory?.flagged ? (
+          <p role="status" className="text-sm">
+            {gt`The code this note cites has changed. Agents don't see it until you update or archive it.`}
+          </p>
+        ) : null}
+        {memory?.origin ? (
+          <AutomaticChangeNotice
+            environmentId={environmentId}
+            memory={memory}
+            origin={memory.origin}
+          />
+        ) : null}
         <label className="block space-y-2 text-sm">
           <span>Title</span>
           <Input
@@ -484,7 +639,7 @@ function MemoryEditor({
         <>
           <details>
             <summary className="cursor-pointer text-sm font-medium">
-              Sources ({memory.sources.length})
+              Sources ({memory.sources.length + (memory.citations?.length ?? 0)})
             </summary>
             <div className="mt-2 space-y-3">
               {memory.sources.map((source) => (
@@ -498,7 +653,19 @@ function MemoryEditor({
                   </p>
                 </blockquote>
               ))}
-              {memory.sources.length === 0 ? (
+              {memory.citations?.map((citation) => (
+                <blockquote
+                  key={`${citation.path}:${citation.startLine}`}
+                  className="border-l-2 pl-3 text-sm"
+                >
+                  <pre className="whitespace-pre-wrap wrap-anywhere text-xs">{citation.text}</pre>
+                  <p className="mt-1 break-all text-xs text-muted-foreground">
+                    {citation.path}:{citation.startLine}-{citation.endLine}
+                    {citation.commit ? `@${citation.commit}` : ""}
+                  </p>
+                </blockquote>
+              ))}
+              {memory.sources.length === 0 && !memory.citations?.length ? (
                 <p className="text-sm text-muted-foreground">Saved directly by the user.</p>
               ) : null}
             </div>

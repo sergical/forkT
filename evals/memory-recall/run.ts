@@ -4,6 +4,7 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { CommandId, ProjectId, RunId } from "@t3tools/contracts";
 import * as Sqlite from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
@@ -72,7 +73,10 @@ const rows: Array<{
   actions: Array<{ action: string; text: string }>;
   passed: boolean;
 }> = [];
-const layer = Memory.layer.pipe(Layer.provideMerge(Sqlite.layer({ filename: ":memory:" })));
+const layer = Memory.layer.pipe(
+  Layer.provideMerge(Sqlite.layer({ filename: ":memory:" })),
+  Layer.provideMerge(NodeServices.layer),
+);
 try {
   await Effect.runPromise(
     Effect.gen(function* () {

@@ -22654,7 +22654,6 @@
   "3b83ac2c1d6ca9ae": "Nutzungslimits",
   "ea222b75c145ef48": "Alle Claude-Konten sind ausgeschlossen, auch später hinzugefügte.",
   "b821d0c9a16ecd3d": "Automatische Dream-Prüfungen",
-  "46ca7c3903892534": "Das Modell des Koordinators prüft den Speicher nach 30 Minuten Inaktivität in dieser Umgebung.",
   "d894cde1498c46ea": "Koordinatoren",
   "3eed5f22e5cb32ee": "Füge ein Projekt hinzu, um Koordinatoren und Dream zu nutzen.",
   "3159c4f6f80940f4": "Posteingang",
@@ -22968,5 +22967,38 @@
       }
     ]
   ],
-  "4ffc7bec32e0b867": ["Navigationseinträge: ", ["enabled"], " von ", ["total"], " an"]
+  "4ffc7bec32e0b867": ["Navigationseinträge: ", ["enabled"], " von ", ["total"], " an"],
+  "4beca993956cc147": "Aktualisiert",
+  "1767a5b5acfb503e": "Als Branch geöffnet",
+  "9f12b7e199d2b812": [
+    "Dream hat ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Notiz"],
+        "other": [["count"], " Notizen"]
+      }
+    ],
+    " geändert"
+  ],
+  "562e7caa3ec6f3aa": "Einige Notizen wurden nach Dream erneut geändert und blieben deshalb unverändert.",
+  "54e38561ac3d6523": "Änderungen durch Dream",
+  "c1e34dbee6fcc5d3": "Rückgängig gemacht",
+  "ed70d90a1abac98f": ["Vorgeschlagene Ergänzung für ", ["path"]],
+  "cc15203e02f30ac5": ["Vorgeschlagene Änderung an ", ["path"]],
+  "5b9314db5ce4fbab": "Branch-Thread öffnen",
+  "164df411085176e9": "Als Branch öffnen",
+  "01ff348c7e6ba31d": "Code geändert",
+  "548e496bdd28d5f6": "auto",
+  "c58ceae174222d97": "Diese Notiz wurde inzwischen erneut geändert und blieb deshalb unverändert.",
+  "5e5d41574cb0de24": "Letzte automatische Änderungen",
+  "4deb4ddc1628430c": "Der Code, den diese Notiz zitiert, hat sich geändert. Agenten sehen sie erst wieder, wenn du sie aktualisierst oder archivierst.",
+  "ce29520ed5356c79": "Zuletzt automatisch geändert:",
+  "39856356f7c046ed": "Aus einem Lauf gelernt",
+  "c6a9596de4019a4b": "Dream",
+  "75dd4571d8c751c1": "90 Tage ungenutzt",
+  "cc4c42cabcebdbfc": "Nach 30 ruhigen Minuten und mindestens drei abgeschlossenen Läufen prüft das Modell des Koordinators den Speicher, höchstens einmal täglich pro Projekt.",
+  "3db356a836b20854": "Automatisches Merken",
+  "0aef1a7ae60ba5c0": "Wenn ein Lauf endet, speichert dein Textgenerierungsmodell, was die Agenten gelernt haben. Jede Änderung wird protokolliert und kann rückgängig gemacht werden."
 }

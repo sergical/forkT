@@ -3195,6 +3195,8 @@ export const layerWsRpc = (
         [WS_METHODS.forkMemoryHistory]: memories.history,
         [WS_METHODS.forkMemorySave]: (input) => memories.save(input),
         [WS_METHODS.forkMemoryForget]: memories.forget,
+        [WS_METHODS.forkMemoryChanges]: memories.changes,
+        [WS_METHODS.forkMemoryUndo]: memories.undo,
         [WS_METHODS.pullRequestsGenerateReviewGuide]: (input) =>
           withPullRequestViewer(input, reviewGuides.generate(input)),
         [WS_METHODS.pullRequestsThreadComments]: (input) =>
