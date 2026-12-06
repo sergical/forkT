@@ -228,6 +228,11 @@ function AgentRow(props: {
             {detail}
           </Text>
         )}
+        {subagent.routingReason ? (
+          <Text fontSize={12} color={theme.muted} numberOfLines={2}>
+            {subagent.routingReason}
+          </Text>
+        ) : null}
       </View>
     </View>
   );

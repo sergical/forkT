@@ -132,6 +132,7 @@ import * as GitManager from "./git/GitManager.ts";
 import * as EnvironmentTheme from "./environmentTheme.ts";
 import * as Keybindings from "./keybindings.ts";
 import * as ForkCoordinatorStore from "./project/ForkCoordinatorStore.ts";
+import * as ForkRoutedThreads from "./project/ForkRoutedThreads.ts";
 import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
 import * as ServerOwnership from "./serverOwnership.ts";
 import * as AgentAwarenessRelay from "./relay/AgentAwarenessRelay.ts";
@@ -817,6 +818,7 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
       ProjectStore.layer,
       ThreadSearch.layer,
       ForkCoordinatorStore.layer,
+      ForkRoutedThreads.layer,
       PendingSettleScripts.layer,
     ),
   ),

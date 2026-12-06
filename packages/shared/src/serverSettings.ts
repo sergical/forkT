@@ -1,5 +1,6 @@
 import type { ModelPreferences } from "@t3tools/contracts/settings";
 import {
+  DEFAULT_FORK_ROUTING_POOLS,
   DEFAULT_MODEL_BY_PROVIDER,
   DEFAULT_TEXT_GENERATION_MODEL,
   DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER,
@@ -393,6 +394,8 @@ export function applyServerSettingsPatch(
   const {
     migrateModelPreferences,
     forkCoordinatorAccountAccess,
+    forkCoordinatorRoutingEnabled,
+    forkCoordinatorRoutingPool,
     setModelFavorites,
     setModelsHidden,
     setProviderModelOrder,
@@ -504,8 +507,38 @@ export function applyServerSettingsPatch(
       },
     };
   }
-  const next = deepMerge(current, patchForMerge);
-  let coordinatorRouting = next.forkCoordinatorRouting;
+  const {
+    forkCoordinatorRouting: mergedRouting,
+    forkCoordinatorRoutingSaved: savedRouting,
+    ...next
+  } = deepMerge(current, patchForMerge);
+  let coordinatorRouting =
+    forkCoordinatorRoutingEnabled === false
+      ? undefined
+      : (mergedRouting ??
+        (forkCoordinatorRoutingEnabled
+          ? (savedRouting ?? {
+              excludedDrivers: [],
+              excludedInstances: [],
+              pools: [...DEFAULT_FORK_ROUTING_POOLS],
+            })
+          : undefined));
+  const keptRouting =
+    forkCoordinatorRoutingEnabled === false
+      ? (mergedRouting ?? savedRouting)
+      : forkCoordinatorRoutingEnabled
+        ? undefined
+        : savedRouting;
+  if (coordinatorRouting !== undefined && forkCoordinatorRoutingPool !== undefined) {
+    const { taskType } = forkCoordinatorRoutingPool;
+    coordinatorRouting = {
+      ...coordinatorRouting,
+      pools: [
+        ...coordinatorRouting.pools.filter((pool) => pool.taskType !== taskType),
+        forkCoordinatorRoutingPool,
+      ],
+    };
+  }
   if (coordinatorRouting !== undefined && forkCoordinatorAccountAccess !== undefined) {
     const excludedInstances = new Set(coordinatorRouting.excludedInstances);
     const { instanceId, allowed } = forkCoordinatorAccountAccess;
@@ -522,6 +555,7 @@ export function applyServerSettingsPatch(
   const nextWithReplacementsBase = {
     ...next,
     ...(coordinatorRouting === undefined ? {} : { forkCoordinatorRouting: coordinatorRouting }),
+    ...(keptRouting === undefined ? {} : { forkCoordinatorRoutingSaved: keptRouting }),
     favorites,
     providerModelPreferences: nextModelPreferences,
     ...(worktreeCleanupPatch === undefined

@@ -1,6 +1,7 @@
 import * as ProviderRegistryMock from "../provider/testUtils/providerRegistryMock.ts";
 import { forkCoordinatorInstructions } from "../project/forkCoordinatorInstructions.ts";
 import * as ForkCoordinatorStore from "../project/ForkCoordinatorStore.ts";
+import * as ForkRoutedThreads from "../project/ForkRoutedThreads.ts";
 import * as ForkMemoryService from "../project/ForkMemoryService.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -17,6 +18,7 @@ import {
   ProviderSessionId,
   ProviderThreadId,
   ProviderTurnId,
+  DEFAULT_FORK_ROUTING_POOLS,
   ProviderDriverKind,
   ProviderInstanceId,
   ProviderSetupError,
@@ -534,6 +536,8 @@ function makeLocalCommandHarness(input: {
   readonly memoryBrief?: string;
   readonly coordinator?: boolean;
   readonly forkRootThreadId?: ThreadId;
+  /** A routed descendant on an API-key account, and how routing chose that account. */
+  readonly payPerTokenTurn?: ForkRoutedThreads.ForkRoutedThread | "unreadable";
   readonly manualContinuation?: boolean;
   readonly nativeResumeUnsupported?: boolean;
   readonly steeringRestart?: boolean;
@@ -1422,7 +1426,35 @@ function makeLocalCommandHarness(input: {
   const markSetupPending = vi.fn(() => Effect.void);
   const setupDone = vi.fn<ThreadWorktreeRestore["Service"]["setupDone"]>(() => Effect.void);
   const layer = ProviderTurnStart.layer.pipe(
-    Layer.provide(ProviderRegistryMock.layer([])),
+    Layer.provide(
+      ProviderRegistryMock.layer(
+        input.payPerTokenTurn === undefined
+          ? []
+          : [
+              {
+                instanceId: newInstanceId,
+                driver: ProviderDriverKind.make("codex"),
+                enabled: true,
+                installed: true,
+                version: "test",
+                status: "ready",
+                auth: { status: "authenticated", type: "apiKey" },
+                checkedAt: "2026-11-22T11:59:00Z",
+                models: [{ slug: "gpt-5.4", name: "gpt-5.4", isCustom: false, capabilities: null }],
+                slashCommands: [],
+                skills: [],
+              },
+            ],
+      ),
+    ),
+    Layer.provide(
+      Layer.mock(ForkRoutedThreads.ForkRoutedThreads)({
+        get: () =>
+          input.payPerTokenTurn === "unreadable"
+            ? Effect.fail(new ForkRoutedThreads.ForkRoutedThreadsError({ cause: "disk I/O error" }))
+            : Effect.succeed(input.payPerTokenTurn),
+      }),
+    ),
     Layer.provide(
       Layer.mock(ForkCoordinatorStore.ForkCoordinatorStore)({
         forThread: (threadId) =>
@@ -1485,9 +1517,19 @@ function makeLocalCommandHarness(input: {
           input.forkRootThreadId === undefined
             ? {}
             : {
+                providerInstances: {
+                  [newInstanceId]: {
+                    driver: ProviderDriverKind.make("codex"),
+                    config: {},
+                    enabled: true,
+                  },
+                },
                 forkCoordinatorRouting: {
                   excludedDrivers: [],
-                  excludedInstances: [newInstanceId],
+                  excludedInstances: input.payPerTokenTurn === undefined ? [newInstanceId] : [],
+                  pools: DEFAULT_FORK_ROUTING_POOLS.map((pool) =>
+                    pool.taskType === "quick" ? { ...pool, allowPayPerToken: true } : pool,
+                  ),
                 },
               },
         ),
@@ -2185,6 +2227,48 @@ effectIt.effect("blocks a queued fork descendant before opening the provider", (
         (event) => event.type === "run.updated" && event.payload.status === "failed",
       ),
     ).toBe(true);
+  }),
+);
+
+const personal = ProviderInstanceId.make("codex-personal");
+
+effectIt.effect.each([
+  {
+    by: "the Build pool, which bills only subscriptions",
+    route: { instanceId: personal, taskType: "build" as const, reason: "routed" },
+    refused: true,
+  },
+  {
+    by: "the user, who chose it",
+    route: { instanceId: personal, taskType: null, reason: "chosen" },
+    refused: false,
+  },
+  {
+    by: "the user, whose chosen account the composer replaced with this one",
+    route: {
+      instanceId: ProviderInstanceId.make("codex-subscription"),
+      taskType: null,
+      reason: "chosen",
+    },
+    refused: true,
+  },
+  { by: "a record it cannot read", route: "unreadable" as const, refused: true },
+])("checks a routed turn on an API-key account against $by", ({ route, refused }) =>
+  Effect.gen(function* () {
+    const harness = makeLocalCommandHarness({
+      text: "Build the change",
+      forkRootThreadId: ThreadId.make("fork:global:1"),
+      payPerTokenTurn: route,
+    });
+    // This harness never opens a provider session, so an allowed turn fails just after the check.
+    yield* Effect.exit(harness.start);
+    expect(
+      harness.events.some(
+        (event) =>
+          event.type === "turn-item.updated" &&
+          JSON.stringify(event.payload).includes("fork_subscription_routing"),
+      ),
+    ).toBe(refused);
   }),
 );
 

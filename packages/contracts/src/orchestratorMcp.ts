@@ -33,7 +33,7 @@ import {
   ThreadPullRequestKey,
   ThreadPullRequestLinkSource,
 } from "./threadPullRequest.ts";
-import { ForkRoutingRecommendation, ForkRoutingWindow } from "./forkCoordinator.ts";
+import { ForkRoutingRecommendation, ForkRoutingWindow, ForkTaskType } from "./forkCoordinator.ts";
 import { secretRequestPageUrl } from "./secretRequest.ts";
 import { hasOnlyPairedSurrogates } from "./threadMetadataMcp.ts";
 import { LastThreadTitleRegeneration, ThreadTitleRegeneration } from "./threadTitle.ts";
@@ -151,6 +151,18 @@ export const OrchestratorMcpTaskRole = Schema.Literals([
 ]);
 export type OrchestratorMcpTaskRole = typeof OrchestratorMcpTaskRole.Type;
 
+export const OrchestratorMcpTaskType = ForkTaskType.annotate({
+  description:
+    "Fork routing picks from the user's model pool for this kind of work: plan (design, architecture), build (code changes, tests), review, quick (mechanical edits such as a rename or a one-line fix; new logic is build), explore (read-only research). Omit to let the server classify the task.",
+});
+export const OrchestratorMcpEscalationReason = Schema.String.check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(500),
+).annotate({
+  description:
+    "Fork routing only. Set after earlier attempts at this task failed: say why. Routes to the next stronger pool and records the reason.",
+});
+
 export const OrchestratorMcpDelegatedTaskStatus = Schema.Literals([
   "queued",
   "starting",
@@ -180,12 +192,8 @@ export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
   ),
   title: Schema.optional(OrchestratorMcpTitle),
   role: Schema.optional(OrchestratorMcpTaskRole),
-  highJudgment: Schema.optionalKey(
-    Schema.Boolean.annotate({
-      description:
-        "For fork routing, choose a model for work that needs substantial judgment. Reviews and design default to true.",
-    }),
-  ),
+  taskType: Schema.optionalKey(OrchestratorMcpTaskType),
+  escalationReason: Schema.optionalKey(OrchestratorMcpEscalationReason),
   isolation: Schema.optional(
     Schema.Literals(["shared", "worktree"]).annotate({
       description:
@@ -253,6 +261,8 @@ export const OrchestratorMcpDelegateTaskResult = Schema.Struct({
   latestTerminalResultContextTransferId: Schema.NullOr(ContextTransferId),
   providerInstanceId: ProviderInstanceId,
   model: Schema.NullOr(Schema.String),
+  /** Why fork routing chose this model. */
+  routingReason: Schema.optional(Schema.String),
   executedModel: Schema.optional(OrchestratorMcpExecutedModel),
   options: Schema.optional(Schema.Array(ProviderOptionSelection)),
   summary: Schema.NullOr(Schema.String),
@@ -295,6 +305,7 @@ export const OrchestratorMcpCreateThreadRequest = Schema.Struct({
   prompt: Schema.optional(OrchestratorMcpPrompt),
   title: Schema.optional(OrchestratorMcpTitle),
   target: Schema.optional(OrchestratorMcpTarget),
+  taskType: Schema.optionalKey(OrchestratorMcpTaskType),
   runtimeMode: Schema.optional(OrchestratorMcpRuntimeMode),
   interactionMode: Schema.optional(OrchestratorMcpInteractionMode),
 });
@@ -327,6 +338,8 @@ export const OrchestratorMcpCreatedThread = Schema.Struct({
   creationSource: OrchestrationV2CreationSource,
   providerInstanceId: ProviderInstanceId,
   model: Schema.String,
+  /** Why fork routing chose this model, when it chose. */
+  routingReason: Schema.optional(Schema.String),
 });
 export type OrchestratorMcpCreatedThread = typeof OrchestratorMcpCreatedThread.Type;
 
@@ -663,12 +676,8 @@ export type OrchestratorMcpThreadInterruptResult = typeof OrchestratorMcpThreadI
 
 export const OrchestratorMcpCapabilitiesInput = Schema.Struct({
   role: Schema.optionalKey(OrchestratorMcpTaskRole),
-  highJudgment: Schema.optionalKey(
-    Schema.Boolean.annotate({
-      description:
-        "For fork routing, choose a model for work that needs substantial judgment. Reviews and design default to true.",
-    }),
-  ),
+  taskType: Schema.optionalKey(OrchestratorMcpTaskType),
+  escalationReason: Schema.optionalKey(OrchestratorMcpEscalationReason),
   environmentId: OrchestratorMcpEnvironmentTarget,
   search: Schema.optional(
     TrimmedNonEmptyString.check(Schema.isMaxLength(200)).annotate({
@@ -697,6 +706,8 @@ export const OrchestratorMcpProviderCapability = Schema.Struct({
         "unavailable",
       ]),
       checkedAt: Schema.NullOr(Schema.String),
+      /** metered: reports usage windows. unknown: reports none. payPerToken: billed per use. */
+      headroom: Schema.optionalKey(Schema.Literals(["metered", "unknown", "payPerToken"])),
       planLabel: Schema.NullOr(Schema.String),
       windows: Schema.Array(ForkRoutingWindow),
       limitingWindow: Schema.optionalKey(ForkRoutingWindow),

@@ -1,9 +1,12 @@
 // @effect-diagnostics nodeBuiltinImport:off - a directory junction needs no privilege on Windows.
 import * as NodeFSP from "node:fs/promises";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
+import * as ForkRoutedThreads from "../../../project/ForkRoutedThreads.ts";
 import { expect, it } from "@effect/vitest";
 import {
+  DEFAULT_FORK_ROUTING_POOLS,
   EnvironmentId,
+  type ForkCoordinatorRoutingSettings,
   ProjectId,
   ProviderInstanceId,
   ProviderDriverKind,
@@ -62,6 +65,7 @@ const clientLaunchHarness = (input: {
   readonly refusedByCeiling?: true;
   /** A thread making the call, instead of a client. */
   readonly callerThread?: OrchestrationV2ThreadShell;
+  readonly forkRouting?: ForkCoordinatorRoutingSettings;
 }) => {
   const projectId = ProjectId.make("project:client-target");
   const modelSelection = {
@@ -72,6 +76,7 @@ const clientLaunchHarness = (input: {
   const projectDefaults: { model: ModelSelection | null } = {
     model: input.overrideModel === undefined ? modelSelection : null,
   };
+  const routes = new Map<ThreadId, ForkRoutedThreads.ForkRoutedThread>();
   const layerDependencies = Layer.mergeAll(
     Layer.mock(ProviderRegistry.ProviderRegistry)({
       getProviders: Effect.succeed(input.providers ?? []),
@@ -79,6 +84,17 @@ const clientLaunchHarness = (input: {
     }),
     ServerSettings.layerTest({
       fallbackModelSelection: input.fallbackModel ?? null,
+      ...(input.forkRouting === undefined
+        ? {}
+        : {
+            forkCoordinatorRouting: input.forkRouting,
+            providerInstances: Object.fromEntries(
+              (input.providers ?? []).map((provider) => [
+                provider.instanceId,
+                { driver: provider.driver, config: {}, enabled: true },
+              ]),
+            ),
+          }),
       ...(input.defaultRuntimeMode === undefined
         ? {}
         : { defaultRuntimeMode: input.defaultRuntimeMode }),
@@ -193,6 +209,10 @@ const clientLaunchHarness = (input: {
       workspaceScanDirectory: Effect.succeed,
     }),
     Layer.mock(PeerForwarding.PeerForwarding)({}),
+    Layer.succeed(ForkRoutedThreads.ForkRoutedThreads, {
+      record: (threadId, route) => Effect.sync(() => void routes.set(threadId, route)),
+      get: (threadId) => Effect.sync(() => routes.get(threadId)),
+    }),
     Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
       namedProjectsRoot: "/projects",
       isScratchProject: () => Effect.succeed(false),
@@ -648,6 +668,72 @@ it.effect("a launch retried with the same clientRequestId replays the first one"
     expect(ids[2]).not.toEqual(ids[0]);
     // Without a key every launch is new.
     expect(ids[3]).not.toEqual(ids[4]);
+  }),
+);
+
+it.effect("a routed launch retried with the same clientRequestId says why it chose the model", () =>
+  Effect.gen(function* () {
+    const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
+    const opencode = ProviderInstanceId.make("opencode");
+    const { projectId, dependencies } = clientLaunchHarness({
+      runtimeModeCeiling: "full-access",
+      launched,
+      forkRouting: {
+        excludedDrivers: [],
+        excludedInstances: [],
+        pools: DEFAULT_FORK_ROUTING_POOLS.map((pool) => ({
+          ...pool,
+          models: [{ driver: ProviderDriverKind.make("opencode"), model: "*" }],
+        })),
+      },
+      providers: [
+        {
+          instanceId: opencode,
+          driver: ProviderDriverKind.make("opencode"),
+          enabled: true,
+          installed: true,
+          version: "test",
+          status: "ready",
+          auth: { status: "authenticated" },
+          checkedAt: "1970-01-01T00:00:00.000Z",
+          models: [{ slug: "kimi-k3", name: "Kimi", isCustom: false, capabilities: null }],
+          slashCommands: [],
+          skills: [],
+        },
+      ],
+      callerThread: {
+        id: ThreadId.make("fork:global:1"),
+        projectId: ProjectId.make("project:client-target"),
+        modelSelection: {
+          instanceId: ProviderInstanceId.make("claudeAgent"),
+          model: "claude-opus",
+        },
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+        activeRunId: "run:coordinator",
+        archivedAt: null,
+        deletedAt: null,
+      } as unknown as OrchestrationV2ThreadShell,
+    });
+    const toolkit = yield* ProjectToolkit.pipe(
+      Effect.provide(
+        McpToolAccess.HandlersLayer.layer(ProjectHandlers.layer).pipe(Layer.provide(dependencies)),
+      ),
+    );
+    const launch = toolkit
+      .handle("t3_thread_launch", {
+        title: "Fix",
+        projectId,
+        message: "Fix the bug",
+        clientRequestId: "fix-routed",
+      })
+      .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(dependencies));
+    const first = yield* launch;
+    const retry = yield* launch;
+    expect(JSON.stringify(first)).toContain("headroom is unknown");
+    expect(JSON.stringify(retry)).toContain("headroom is unknown");
+    expect(launched).toHaveLength(2);
   }),
 );
 

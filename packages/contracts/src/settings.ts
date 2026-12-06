@@ -36,6 +36,7 @@ import {
   ProviderOptionSelections,
 } from "./model.ts";
 import { ModelSelection } from "./modelSelection.ts";
+import { DEFAULT_FORK_ROUTING_POOLS, ForkRoutingPool } from "./forkCoordinator.ts";
 import { ProjectScript, type ProjectMutation } from "./project.ts";
 import { DEFAULT_RUNTIME_MODE, RuntimeMode } from "./providerPolicy.ts";
 import { BrowserProfile, BrowserProfileId, DEFAULT_BROWSER_PROFILE_ID } from "./browserProfile.ts";
@@ -1444,6 +1445,10 @@ export const ForkCoordinatorRoutingSettings = Schema.Struct({
   excludedInstances: Schema.Array(ProviderInstanceId).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
+  /** Missing task types use DEFAULT_FORK_ROUTING_POOLS. */
+  pools: Schema.Array(ForkRoutingPool).pipe(
+    Schema.withDecodingDefault(Effect.succeed([...DEFAULT_FORK_ROUTING_POOLS])),
+  ),
 });
 export type ForkCoordinatorRoutingSettings = typeof ForkCoordinatorRoutingSettings.Type;
 
@@ -1451,6 +1456,8 @@ export const ServerSettings = Schema.Struct({
   forkAutomaticDreams: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   forkAutomaticMemoryCapture: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   forkCoordinatorRouting: Schema.optionalKey(ForkCoordinatorRoutingSettings),
+  /** Pools and account choices kept while coordinator routing is off. */
+  forkCoordinatorRoutingSaved: Schema.optionalKey(ForkCoordinatorRoutingSettings),
   // Null means unmigrated; empty is authoritative and must not resurrect cleared preferences.
   favorites: Schema.NullOr(ModelFavorites).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
   providerModelPreferences: Schema.NullOr(ProviderModelPreferences).pipe(
@@ -1918,6 +1925,10 @@ export const ServerSettingsPatch = Schema.Struct({
   forkCoordinatorAccountAccess: Schema.optionalKey(
     Schema.Struct({ instanceId: ProviderInstanceId, allowed: Schema.Boolean }),
   ),
+  /** True starts routing with the default pools; false turns it off and drops its settings. */
+  forkCoordinatorRoutingEnabled: Schema.optionalKey(Schema.Boolean),
+  /** Replaces the pool for its task type and keeps the others. */
+  forkCoordinatorRoutingPool: Schema.optionalKey(ForkRoutingPool),
   setModelFavorites: Schema.optionalKey(
     Schema.Array(Schema.Struct({ ...ModelFavorite.fields, favorite: Schema.Boolean })),
   ),

@@ -40,6 +40,7 @@ import * as Repositories from "../../../sourceControl/SourceControlRepositorySer
 import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
+import * as ForkRoutedThreads from "../../../project/ForkRoutedThreads.ts";
 import * as DateTime from "effect/DateTime";
 import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
 import {
@@ -495,6 +496,8 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
                     caller?.modelSelection ??
                     settings.defaultModelSelection,
                   fallbackSelection: settings.fallbackModelSelection,
+                  taskType: input.taskType,
+                  task: input.message,
                   target:
                     validatedModelSelection === undefined
                       ? undefined
@@ -514,6 +517,30 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
             code: "provider_unavailable",
             message: routing.reason,
           });
+        const routedThreads = yield* ForkRoutedThreads.optional;
+        if (routing !== undefined)
+          yield* routedThreads
+            .record(threadId, {
+              instanceId: routing.selection.instanceId,
+              taskType: routing.taskType ?? null,
+              reason: routing.reason,
+            })
+            .pipe(
+              Effect.mapError(
+                () =>
+                  new OrchestratorMcpFailure({
+                    code: "orchestration_error",
+                    message:
+                      "Unable to save how routing chose this account, so nothing was started. Retry.",
+                  }),
+              ),
+            );
+        const routingReason =
+          routing?.reason ??
+          (replaying
+            ? (yield* routedThreads.get(threadId).pipe(Effect.orElseSucceed(() => undefined)))
+                ?.reason
+            : undefined);
         const modelSelection =
           routing?.selection ??
           launchedModel ??
@@ -624,6 +651,7 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
           modelSelection: thread.modelSelection,
           runId: run?.id ?? null,
           status: run?.status ?? null,
+          ...(routingReason === undefined ? {} : { routingReason }),
         };
       }),
     // The launched thread carries the caller's link, if it has one.

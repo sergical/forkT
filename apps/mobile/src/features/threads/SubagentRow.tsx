@@ -28,6 +28,7 @@ type SubagentRowSubagent = Pick<
   | "childThreadId"
   | "model"
   | "modelSelection"
+  | "routingReason"
   | "driver"
   | "providerInstanceId"
   | "title"
@@ -95,6 +96,11 @@ export function SubagentRow(props: {
           ) : null}
         </View>
         <SubagentMetadata environmentId={props.environmentId} subagent={props.subagent} />
+        {props.subagent.routingReason ? (
+          <Text numberOfLines={2} className="text-xs text-foreground-muted">
+            {props.subagent.routingReason}
+          </Text>
+        ) : null}
         {detail ? (
           <Text
             numberOfLines={3}

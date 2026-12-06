@@ -1,4 +1,5 @@
 import {
+  DEFAULT_FORK_ROUTING_POOLS,
   DEFAULT_SERVER_SETTINGS,
   ProjectId,
   ProviderDriverKind,
@@ -28,6 +29,7 @@ import {
 
 const decodeServerSettings = Schema.decodeUnknownSync(ServerSettings);
 const decodeServerSettingsPatch = Schema.decodeUnknownSync(ServerSettingsPatch);
+const encodeServerSettings = Schema.encodeSync(ServerSettings);
 
 const FOLDED_SERVER_SETTINGS = { ...DEFAULT_SERVER_SETTINGS, projectSettingsFolded: true };
 
@@ -42,7 +44,56 @@ it("edits coordinator account access without clearing driver exclusions", () => 
   expect(applyServerSettingsPatch(settings, patch).forkCoordinatorRouting).toEqual({
     excludedDrivers: ["claude"],
     excludedInstances: [],
+    pools: DEFAULT_FORK_ROUTING_POOLS,
   });
+});
+
+it("gives saved coordinator routing the default pools, then edits one pool at a time", () => {
+  // Saved by a build that only knew account exclusions.
+  const saved = decodeServerSettings({
+    forkCoordinatorRouting: { excludedDrivers: [], excludedInstances: ["codex"] },
+  });
+  expect(saved.forkCoordinatorRouting?.pools).toEqual(DEFAULT_FORK_ROUTING_POOLS);
+
+  const quick = {
+    taskType: "quick",
+    models: [{ driver: "opencode", model: "moonshot/*" }],
+    minRemainingPercent: 0,
+    allowPayPerToken: true,
+  };
+  const edited = applyServerSettingsPatch(
+    saved,
+    decodeServerSettingsPatch({ forkCoordinatorRoutingPool: quick }),
+  );
+  expect(edited.forkCoordinatorRouting?.excludedInstances).toEqual(["codex"]);
+  expect(edited.forkCoordinatorRouting?.pools).toHaveLength(DEFAULT_FORK_ROUTING_POOLS.length);
+  expect(edited.forkCoordinatorRouting?.pools.find((pool) => pool.taskType === "quick")).toEqual(
+    quick,
+  );
+  const written = JSON.stringify(encodeServerSettings(edited));
+  expect(decodeServerSettings(JSON.parse(written)).forkCoordinatorRouting).toEqual(
+    edited.forkCoordinatorRouting,
+  );
+
+  const off = applyServerSettingsPatch(
+    edited,
+    decodeServerSettingsPatch({ forkCoordinatorRoutingEnabled: false }),
+  );
+  expect(off.forkCoordinatorRouting).toBeUndefined();
+  // Turning routing back on, even after a restart, brings back the edited pools and accounts.
+  const reloaded = decodeServerSettings(JSON.parse(JSON.stringify(encodeServerSettings(off))));
+  expect(
+    applyServerSettingsPatch(
+      reloaded,
+      decodeServerSettingsPatch({ forkCoordinatorRoutingEnabled: true }),
+    ).forkCoordinatorRouting,
+  ).toEqual(edited.forkCoordinatorRouting);
+  expect(
+    applyServerSettingsPatch(
+      DEFAULT_SERVER_SETTINGS,
+      decodeServerSettingsPatch({ forkCoordinatorRoutingEnabled: true }),
+    ).forkCoordinatorRouting,
+  ).toEqual({ excludedDrivers: [], excludedInstances: [], pools: DEFAULT_FORK_ROUTING_POOLS });
 });
 
 describe("fallbackTextGenerationModelSelection", () => {

@@ -621,6 +621,7 @@ export function ThreadRelationshipsPanel(props: {
           providerInstanceId: subagent.providerInstanceId,
           origin: subagent.origin,
           modelSelection: subagent.modelSelection,
+          routingReason: subagent.routingReason,
         },
       ],
     ),
@@ -968,6 +969,7 @@ export function ThreadRelationshipsPanel(props: {
         providerInstanceId={agent.providerInstanceId}
         origin={agent.origin}
         modelSelection={agent.modelSelection}
+        routingReason={agent.routingReason}
         providers={providers}
         driver={providerDriver}
         elapsed={<AgentElapsed agent={agent} />}

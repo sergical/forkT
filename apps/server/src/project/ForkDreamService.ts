@@ -32,6 +32,7 @@ import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.t
 import * as ForkCoordinatorService from "./ForkCoordinatorService.ts";
 import * as ForkCoordinatorStore from "./ForkCoordinatorStore.ts";
 import * as ForkMemoryService from "./ForkMemoryService.ts";
+import * as ForkRoutedThreads from "./ForkRoutedThreads.ts";
 
 const Evidence = Schema.Array(
   Schema.Struct({
@@ -195,6 +196,7 @@ export const layer = Layer.effect(
     const sql = yield* SqlClient.SqlClient;
     const coordinators = yield* ForkCoordinatorService.ForkCoordinatorService;
     const store = yield* ForkCoordinatorStore.ForkCoordinatorStore;
+    const routedThreads = yield* ForkRoutedThreads.optional;
     const memories = yield* ForkMemoryService.ForkMemoryService;
     const launches = yield* ThreadLaunchService.ThreadLaunchService;
     const threads = yield* ThreadManagement.ThreadManagementService;
@@ -355,6 +357,12 @@ export const layer = Layer.effect(
       const messageId = MessageId.make(row.command_id);
       const runStatus = (yield* originalRun(row.thread_id))?.status;
       if (runStatus === undefined || runStatus === "preparing") {
+        yield* routedThreads.get(coordinator.threadId).pipe(
+          Effect.flatMap((route) =>
+            route ? routedThreads.record(row.thread_id, route) : Effect.void,
+          ),
+          Effect.mapError(() => error("Unable to save how routing chose this account. Retry.")),
+        );
         const launch = yield* launches.launch({
           commandId: row.command_id,
           threadId: row.thread_id,

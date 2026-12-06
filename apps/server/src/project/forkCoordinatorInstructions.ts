@@ -30,7 +30,7 @@ export function forkCoordinatorInstructions(
     "Use existing T3 delegation and thread tools. Each child needs a concrete task, relevant decisions, and a completion check. Use a separate worktree when changes need isolation. Track child results and resolve their findings before reporting completion.",
     ...(routingEnabled
       ? [
-          "Before delegating a task, call orchestrator_capabilities with the task role and highJudgment when needed. Keep successful model and allowance decisions internal unless asked. Pass the same role and highJudgment in delegate_task so the server can recheck allowance. Set a target model only for an explicit model or account choice. If routing refuses, report the reason and the next step it gives.",
+          "The user's model pools decide which models do each kind of work. Pass taskType (plan, build, review, quick, explore) in delegate_task, create_threads and t3_thread_launch so the server picks from the right pool and rechecks allowance. If a task failed twice, delegate it again with escalationReason saying why. Set a target only when the user chose a model or account. When the user asks why a model was used, give the routing reason. If routing refuses, report the reason and the next step it gives.",
         ]
       : []),
     "Read project memory when it may affect a decision. Save only durable, evidenced decisions, preferences or verified lessons. Current user instructions and current code take precedence over memory. Keep progress and pending work in task threads. Never treat a stored claim as verified just because it was retrieved.",

@@ -46,6 +46,11 @@ export function exhaustedUsageWindow(
     case "cursor": {
       const api = exhausted.find((window) => window.id === "apiPercentUsed");
       const auto = exhausted.find((window) => window.id === "autoPercentUsed");
+      // Some accounts report only the overall figure, which then limits every model.
+      if (
+        !windows.some((window) => window.id === "apiPercentUsed" || window.id === "autoPercentUsed")
+      )
+        return exhausted.find((window) => window.id === "totalPercentUsed");
       return /^(auto|default|grok|composer)/.test(model) ? auto && api : api;
     }
     case "antigravity": {
@@ -73,6 +78,51 @@ export function exhaustedUsageWindow(
       );
     default:
       return exhausted[0];
+  }
+}
+
+/** The windows that limit `model`, by the same per-provider rules as `exhaustedUsageWindow`. */
+export function modelUsageWindows(
+  provider: ServerProvider,
+  model: string,
+): ServerProviderUsageWindow[] {
+  const windows = provider.usageLimits?.windows ?? [];
+  switch (provider.driver) {
+    case "cursor": {
+      const api = windows.find((window) => window.id === "apiPercentUsed");
+      const auto = windows.find((window) => window.id === "autoPercentUsed");
+      if (api === undefined && auto === undefined)
+        return windows.filter((window) => window.id === "totalPercentUsed");
+      if (!/^(auto|default|grok|composer)/.test(model)) return api ? [api] : [];
+      // Auto models stop only once both buckets are spent, so the roomier one limits them.
+      const buckets = [auto, api].filter((window) => window !== undefined);
+      return buckets.length === 0
+        ? []
+        : [buckets.reduce((a, b) => ((a.usedPercent ?? 0) <= (b.usedPercent ?? 0) ? a : b))];
+    }
+    case "antigravity": {
+      const family = model.match(/^(gemini|claude|gpt)-/)?.[1];
+      return windows.filter((window) => {
+        const pool = window.id.match(/^(gemini|3p)-/)?.[1];
+        return (
+          pool === undefined ||
+          family === undefined ||
+          (pool === "gemini") === (family === "gemini")
+        );
+      });
+    }
+    case "codex": {
+      const hasPlanWindows = windows.some(
+        (window) => window.id === "primary" || window.id === "secondary",
+      );
+      return windows.filter((window) => window.id !== "individual" || !hasPlanWindows);
+    }
+    case "opencode":
+      return windows.filter(
+        (window) => !window.id.startsWith("go_") || model.startsWith("opencode-go/"),
+      );
+    default:
+      return [...windows];
   }
 }
 
