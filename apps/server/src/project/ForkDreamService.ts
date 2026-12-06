@@ -559,9 +559,11 @@ export const layer = Layer.effect(
           });
           const refsOf = (memory: ForkMemory) => ({
             sources: memory.sources.map(({ threadId, messageId }) => ({ threadId, messageId })),
-            ...(memory.citations && {
-              citations: memory.citations.map(({ text: _text, ...ref }) => ref),
-            }),
+            // A flagged note's citations no longer match the code, so housekeeping drops them.
+            ...(memory.citations &&
+              !memory.flagged && {
+                citations: memory.citations.map(({ text: _text, ...ref }) => ref),
+              }),
           });
           for (const item of input.housekeeping ?? []) {
             yield* claim(item.memoryId);

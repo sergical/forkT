@@ -267,7 +267,10 @@ const make = Effect.gen(function* () {
     projectId: ForkMemoryKey["projectId"],
     checkoutRoot: string | undefined,
   ) {
-    const root = checkoutRoot ?? (yield* projectRoot(projectId));
+    const projectDirectory = yield* projectRoot(projectId);
+    const root = checkoutRoot ?? projectDirectory;
+    // The shared flag follows the project's own checkout; a worktree on another branch only filters its own brief.
+    const sharedCheckout = root === projectDirectory;
     const scope = scopeOf(projectId);
     const rows = yield* sql<{ id: string; citations: string; flagged: number }>`
       SELECT memory_id AS id, json_extract(payload_json, '$.citations') AS citations, check_failed AS flagged
@@ -297,7 +300,7 @@ const make = Effect.gen(function* () {
         }
       }
       if (!holds) failed.add(row.id);
-      if (holds === Boolean(row.flagged))
+      if (sharedCheckout && holds === Boolean(row.flagged))
         yield* sql`UPDATE fork_memories SET check_failed = ${holds ? 0 : 1} WHERE scope = ${scope} AND memory_id = ${row.id}`;
     }
     yield* Effect.annotateCurrentSpan({
@@ -535,14 +538,15 @@ const make = Effect.gen(function* () {
               AND r.memory_id = json_extract(ref.value, '$.id') AND r.revision = json_extract(ref.value, '$.revision')
             JOIN fork_memories m ON m.scope = r.scope AND m.memory_id = r.memory_id
             WHERE m.payload_json IS NOT NULL AND json_extract(m.payload_json, '$.archived') IS NOT 1
-              AND m.check_failed = 0
             ORDER BY ref.key`;
           const selection = buildMemoryBrief(
-            entries.map(({ body, excerpt, ...entry }) => ({
-              ...entry,
-              ...(body !== null && { body }),
-              ...(excerpt !== null && { summary: decisionSummary(excerpt) }),
-            })),
+            entries
+              .filter((entry) => !flagged.has(entry.id))
+              .map(({ body, excerpt, ...entry }) => ({
+                ...entry,
+                ...(body !== null && { body }),
+                ...(excerpt !== null && { summary: decisionSummary(excerpt) }),
+              })),
             receipt.references[0]?.indexScope,
           );
           return { selection, reused: true };

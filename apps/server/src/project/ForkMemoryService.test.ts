@@ -451,6 +451,20 @@ it.effect("flags a note whose cited code changed and leaves it out of the brief"
     const brief = (runId: string) =>
       memory.brief({ projectId, runId: RunId.make(runId), query: "idempotency", firstTurn: true });
     assert.include(yield* brief("before-change"), input.body);
+    // A worktree on another branch leaves the note out of its own brief without flagging it for everyone.
+    const worktree = yield* fs.makeTempDirectoryScoped({ prefix: "t3-memory-worktree-" });
+    yield* fs.writeFileString(`${worktree}/retry.ts`, "export const MAX_RETRIES = 9;\n");
+    assert.notInclude(
+      yield* memory.brief({
+        projectId,
+        runId: RunId.make("in-worktree"),
+        query: "idempotency",
+        firstTurn: true,
+        checkoutRoot: worktree,
+      }),
+      input.body,
+    );
+    assert.isUndefined((yield* memory.get(input))?.flagged);
     yield* fs.writeFileString(`${root}/retry.ts`, "export const MAX_RETRIES = 5;\n");
     assert.notInclude(yield* brief("after-change"), input.body);
     assert.isTrue((yield* memory.get(input))?.flagged);

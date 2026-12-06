@@ -282,6 +282,29 @@ it.effect(
               commandId: CommandId.make(`newer-${i}`),
             });
           }
+          // A lesson whose cited file was later deleted, so its excerpt can no longer be read.
+          const checkout = `${directory}/checkout`;
+          yield* fs.makeDirectory(checkout);
+          yield* fs.writeFileString(
+            `${checkout}/deploy.ts`,
+            "export const DEPLOY_DAY = 'friday';\n",
+          );
+          yield* fs.writeFileString(
+            `${checkout}/release.ts`,
+            "export const DEPLOY_DAY = 'monday';\n",
+          );
+          yield* sql`UPDATE projection_projects SET workspace_root = ${checkout} WHERE project_id = ${projectId}`;
+          yield* memory.save({
+            ...before,
+            id: "deploy-day",
+            kind: "lesson",
+            title: "Deploy day",
+            body: "Deploys go out on Fridays.",
+            citations: [{ path: "deploy.ts", startLine: 1, endLine: 1 }],
+            commandId: CommandId.make("deploy-day-before"),
+          });
+          yield* fs.remove(`${checkout}/deploy.ts`);
+          yield* sql`UPDATE fork_memories SET check_failed = 1 WHERE memory_id = 'deploy-day'`;
           const server = yield* McpServer.McpServer;
           const profile = {
             protocolVersion: "2025-06-18" as const,
@@ -358,18 +381,26 @@ it.effect(
               body: "Retain the retry key across reconnects and restarts.",
               reason: "The two lessons say the same thing.",
             },
+            {
+              action: "archive" as const,
+              memoryId: "deploy-day",
+              expectedRevision: 1,
+              citations: [{ path: "release.ts", startLine: 1, endLine: 1 }],
+              reason: "Deploys moved to Mondays.",
+            },
           ];
           // A retry after a lost response gets the same answer and writes nothing more.
           for (let attempt = 0; attempt < 2; attempt++) {
             assert.deepEqual((yield* submit({ suggestions, housekeeping })).structuredContent, {
               suggestionCount: 4,
-              changeCount: 2,
+              changeCount: 3,
               editCount: 0,
             });
           }
           assert.isTrue((yield* submit({ suggestions, housekeeping: [] })).isError);
           assert.lengthOf(yield* memory.history({ projectId, id: "retry-lesson" }), 2);
           assert.isTrue((yield* memory.get({ projectId, id: "retry-lesson-copy" }))?.archived);
+          assert.isTrue((yield* memory.get({ projectId, id: "deploy-day" }))?.archived);
           assert.deepEqual(yield* dreams.results(caller), []);
           assert.lengthOf(yield* memory.history(key), 1);
           yield* sql`UPDATE orchestration_v2_projection_runs SET status='completed', completed_at='2026-11-17T01:30:00Z' WHERE thread_id = ${threadId}`;
@@ -380,7 +411,7 @@ it.effect(
               projectId,
               state: "ready" as const,
               suggestionCount: 4,
-              changeCount: 2,
+              changeCount: 3,
               completedAt: "2026-11-17T01:30:00Z",
             },
           ];
