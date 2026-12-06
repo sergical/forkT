@@ -52,10 +52,8 @@ import {
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
 import { THEME_GUIDE } from "@t3tools/shared/themeCss";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
-import {
-  CODEX_T3_DIRECT_MCP_SERVER,
-  CODEX_DIRECT_ONLY_T3_TOOLS,
-} from "../../apps/server/src/provider/codexLaunchArgs.ts";
+import { CODEX_T3_DIRECT_MCP_SERVER } from "../../apps/server/src/provider/codexLaunchArgs.ts";
+import { CODEX_DIRECT_ONLY_T3_TOOLS } from "@t3tools/provider-core/server/mcpSession";
 import { buildCodexAdditionalContext } from "../../apps/server/src/provider/CodexDeveloperInstructions.ts";
 import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@t3tools/provider-core/server/runtimeInstructions";
 import { makeSideChatContext } from "../../apps/server/src/orchestration-v2/ContextHandoffService.ts";
@@ -833,7 +831,8 @@ type Base = ReturnType<typeof buildBase> & {
 
 const codexDirectNamespace = `mcp__${CODEX_T3_DIRECT_MCP_SERVER.replaceAll("-", "_")}`;
 const isCodexDirectTool = (name: string) =>
-  name.startsWith(T3_PREFIX) && CODEX_DIRECT_ONLY_T3_TOOLS.includes(name.slice(T3_PREFIX.length));
+  name.startsWith(T3_PREFIX) &&
+  (CODEX_DIRECT_ONLY_T3_TOOLS as ReadonlyArray<string>).includes(name.slice(T3_PREFIX.length));
 
 /** Keep the captured harness prompt and tools; replace app-owned context and the real user. */
 const buildCodexBase = (

@@ -47,7 +47,7 @@ import {
   useQuietThreadShells,
   useServerConfigs,
 } from "../state/entities";
-import { useEnvironmentIdentities } from "../state/environments";
+import { useEnvironmentIdentities, usePrimaryEnvironmentId } from "../state/environments";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useThreadRunningTerminalIds } from "../state/terminalSessions";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
@@ -167,6 +167,9 @@ describe("sidebar numbered jumps", () => {
     using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
     const web = project("web");
     vi.mocked(useProjects).mockReturnValue([web]);
+    // Main and Inbox take mod+1 and mod+2 when there is a primary environment.
+    vi.mocked(usePrimaryEnvironmentId).mockReturnValue(web.environmentId);
+    stack.defer(() => vi.mocked(usePrimaryEnvironmentId).mockReset());
     const thread = threadShell(web.id, 0);
     vi.mocked(useQuietThreadShells).mockReturnValue([thread]);
     const threadRef = scopeThreadRef(thread.environmentId, thread.id);
@@ -964,10 +967,7 @@ describe("sidebar thread card layout", () => {
 
   it("shows the running subagents badge on a Working thread with no pending background tasks", async () => {
     await using _viewport = await useDesktopViewport();
-    using stack = new DisposableStack();
-    const previousSettings = getClientSettings();
-    stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+    using _flatSidebar = useFlatSidebarForTest();
     const proj = project("t3code");
     const workingWithSubagents = makeThreadFixture({
       environmentId: proj.environmentId,
