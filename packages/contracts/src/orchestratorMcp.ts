@@ -707,7 +707,9 @@ export const OrchestratorMcpProviderCapability = Schema.Struct({
       ]),
       checkedAt: Schema.NullOr(Schema.String),
       /** metered: reports usage windows. unknown: reports none. payPerToken: billed per use. */
-      headroom: Schema.optionalKey(Schema.Literals(["metered", "unknown", "payPerToken"])),
+      headroom: Schema.optionalKey(
+        Schema.Literals(["metered", "unknown", "payPerToken", "credits"]),
+      ),
       planLabel: Schema.NullOr(Schema.String),
       windows: Schema.Array(ForkRoutingWindow),
       limitingWindow: Schema.optionalKey(ForkRoutingWindow),

@@ -1,3 +1,5 @@
+import type { ServerProviderUsageLimits } from "@t3tools/contracts";
+import { codexRateLimitsToLimits } from "../provider/codexUsageLimits.ts";
 import * as ProviderRegistryMock from "../provider/testUtils/providerRegistryMock.ts";
 import { forkCoordinatorInstructions } from "../project/forkCoordinatorInstructions.ts";
 import * as ForkCoordinatorStore from "../project/ForkCoordinatorStore.ts";
@@ -536,6 +538,7 @@ function makeLocalCommandHarness(input: {
   readonly memoryBrief?: string;
   readonly coordinator?: boolean;
   readonly forkRootThreadId?: ThreadId;
+  readonly mainUsageLimits?: ServerProviderUsageLimits;
   /** A routed descendant on an API-key account, and how routing chose that account. */
   readonly payPerTokenTurn?: ForkRoutedThreads.ForkRoutedThread | "unreadable";
   readonly manualContinuation?: boolean;
@@ -597,7 +600,9 @@ function makeLocalCommandHarness(input: {
 }) {
   const settledRuns: Array<string> = [];
   const now = DateTime.makeUnsafe("2026-09-04T12:00:00Z");
-  const threadId = ThreadId.make("thread-native-account-command");
+  const threadId = ThreadId.make(
+    input.mainUsageLimits ? "fork:global:1" : "thread-native-account-command",
+  );
   const runId = RunId.make("run-native-account-command");
   const rootNodeId = NodeId.make("root-native-account-command");
   const attemptId = RunAttemptId.make("attempt-native-account-command");
@@ -1428,7 +1433,7 @@ function makeLocalCommandHarness(input: {
   const layer = ProviderTurnStart.layer.pipe(
     Layer.provide(
       ProviderRegistryMock.layer(
-        input.payPerTokenTurn === undefined
+        input.payPerTokenTurn === undefined && input.mainUsageLimits === undefined
           ? []
           : [
               {
@@ -1438,7 +1443,11 @@ function makeLocalCommandHarness(input: {
                 installed: true,
                 version: "test",
                 status: "ready",
-                auth: { status: "authenticated", type: "apiKey" },
+                auth: {
+                  status: "authenticated",
+                  type: input.mainUsageLimits ? "chatgpt" : "apiKey",
+                },
+                ...(input.mainUsageLimits && { usageLimits: input.mainUsageLimits }),
                 checkedAt: "2026-11-22T11:59:00Z",
                 models: [{ slug: "gpt-5.4", name: "gpt-5.4", isCustom: false, capabilities: null }],
                 slashCommands: [],
@@ -1514,7 +1523,7 @@ function makeLocalCommandHarness(input: {
         }),
         layerWorktreeLocation(
           input.worktreesDir,
-          input.forkRootThreadId === undefined
+          input.forkRootThreadId === undefined && input.mainUsageLimits === undefined
             ? {}
             : {
                 providerInstances: {
@@ -1526,7 +1535,10 @@ function makeLocalCommandHarness(input: {
                 },
                 forkCoordinatorRouting: {
                   excludedDrivers: [],
-                  excludedInstances: input.payPerTokenTurn === undefined ? [newInstanceId] : [],
+                  excludedInstances:
+                    input.payPerTokenTurn === undefined && !input.mainUsageLimits
+                      ? [newInstanceId]
+                      : [],
                   pools: DEFAULT_FORK_ROUTING_POOLS.map((pool) =>
                     pool.taskType === "quick" ? { ...pool, allowPayPerToken: true } : pool,
                   ),
@@ -2228,6 +2240,60 @@ effectIt.effect("blocks a queued fork descendant before opening the provider", (
       ),
     ).toBe(true);
   }),
+);
+
+effectIt.effect.each([
+  {
+    name: "a message from you",
+    hasCredits: true,
+    spendControlReached: false,
+    scheduled: false,
+    allowed: true,
+  },
+  {
+    name: "an empty credit balance",
+    hasCredits: false,
+    spendControlReached: false,
+    scheduled: false,
+    allowed: false,
+  },
+  {
+    name: "a spending cap",
+    hasCredits: true,
+    spendControlReached: true,
+    scheduled: false,
+    allowed: false,
+  },
+  {
+    name: "a scheduled message",
+    hasCredits: true,
+    spendControlReached: false,
+    scheduled: true,
+    allowed: false,
+  },
+])(
+  "handles $name in Main when the Codex week is exhausted",
+  ({ hasCredits, spendControlReached, scheduled, allowed }) =>
+    Effect.gen(function* () {
+      const harness = makeLocalCommandHarness({
+        text: "Continue",
+        coordinator: true,
+        ...(scheduled && { scheduledTaskId: ScheduledTaskId.make("scheduled") }),
+        mainUsageLimits: codexRateLimitsToLimits({
+          checkedAt: DateTime.formatIso(yield* DateTime.now),
+          snapshot: {
+            limitId: "codex",
+            primary: { usedPercent: 100, windowDurationMins: 10080 },
+            credits: { hasCredits, unlimited: false },
+            spendControlReached,
+            rateLimitReachedType: "rate_limit_reached",
+          },
+        }),
+      });
+      yield* harness.start;
+      expect(harness.startTurn).toHaveBeenCalledTimes(allowed ? 1 : 0);
+      expect(harness.projection().runs.at(-1)?.status).toBe(allowed ? "running" : "failed");
+    }),
 );
 
 const personal = ProviderInstanceId.make("codex-personal");

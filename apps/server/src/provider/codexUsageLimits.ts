@@ -17,6 +17,8 @@ interface CodexRateLimitWindow {
 }
 
 export interface CodexRateLimitSnapshot {
+  readonly credits?: { readonly hasCredits: boolean; readonly unlimited: boolean } | null;
+  readonly spendControlReached?: boolean | null;
   readonly limitId?: string | null;
   readonly planType?: string | null;
   readonly rateLimitReachedType?: string | null;
@@ -113,6 +115,17 @@ function codexResetCreditsToContract(
   };
 }
 
+function usageCreditsAvailable(snapshot: CodexRateLimitSnapshot) {
+  return (
+    (!snapshot.limitId || snapshot.limitId === "codex") &&
+    (snapshot.credits?.hasCredits === true || snapshot.credits?.unlimited === true) &&
+    !snapshot.spendControlReached &&
+    (snapshot.individualLimit == null || snapshot.individualLimit.remainingPercent > 0) &&
+    (snapshot.rateLimitReachedType == null ||
+      snapshot.rateLimitReachedType === "rate_limit_reached")
+  );
+}
+
 export function codexRateLimitsToLimits(input: {
   readonly snapshot: CodexRateLimitSnapshot;
   readonly rateLimitsByLimitId?:
@@ -123,12 +136,14 @@ export function codexRateLimitsToLimits(input: {
   readonly checkedAt: string;
 }): ServerProviderUsageLimits {
   const resetCredits = codexResetCreditsToContract(input.resetCredits);
-  const windows = codexRateLimitsToWindows(input.rateLimitsByLimitId?.codex ?? input.snapshot);
+  const snapshot = input.rateLimitsByLimitId?.codex ?? input.snapshot;
+  const windows = codexRateLimitsToWindows(snapshot);
   return {
     ...makeUsageLimits({
       checkedAt: input.checkedAt,
       windows,
     }),
+    ...(usageCreditsAvailable(snapshot) && { usageCreditsAvailable: true }),
     ...(resetCredits ? { resetCredits } : {}),
   };
 }
@@ -149,6 +164,15 @@ export function codexRateLimitsToUpdate(
       existing.windowDurationMins !== window.windowDurationMins
     );
   });
+  if (snapshot.limitId && snapshot.limitId !== "codex") return undefined;
+  const merged = mergeCodexRateLimits(previous, snapshot)!;
+  const available = usageCreditsAvailable(merged);
+  if (
+    (previous && usageCreditsAvailable(previous) !== available) ||
+    (!previous && (snapshot.credits !== undefined || snapshot.spendControlReached === true))
+  ) {
+    return { windows, usageCreditsAvailable: available };
+  }
   return windows.length > 0 ? { windows } : undefined;
 }
 
@@ -175,6 +199,10 @@ export function mergeCodexRateLimits(
   if (!previous) return update;
   return {
     ...previous,
+    ...(update.credits !== undefined && { credits: update.credits }),
+    ...(update.spendControlReached !== undefined && {
+      spendControlReached: update.spendControlReached,
+    }),
     ...(update.limitId !== undefined ? { limitId: update.limitId } : {}),
     ...(update.planType !== undefined ? { planType: update.planType } : {}),
     ...(update.rateLimitReachedType !== undefined

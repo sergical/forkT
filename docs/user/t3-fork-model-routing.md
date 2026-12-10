@@ -6,6 +6,8 @@ Turn on **Coordinator routing** in **Settings → Threads → Coordinators and I
 
 **Coordinator model**, in the same settings section, sets the model Main and new project coordinators start on. It counts as your own choice, so any provider works, even one outside every pool; with routing on, a pay-per-token account still needs the Plan pool to allow pay-per-token accounts. Left on **Automatic**, coordinators start on a model from the Plan pool. With routing on, forkT picks it as it does for Plan tasks and says why if none is eligible. With routing off, forkT takes the first Plan pool model on a signed-in account that does not bill per token (unless your Plan pool allows pay-per-token accounts), or your default model if there is none. A coordinator that is already open keeps its model; change it from that coordinator's chat.
 
+When you message Main and its included Codex allowance is empty, Main can continue on the same account if Codex reports spendable usage credits. Scheduled messages and delegated tasks still use the pool rules below.
+
 ## Model pools
 
 Each kind of work has its own pool: **Plan**, **Build**, **Review**, **Quick** and **Explore**. A pool is the ordered list of models coordinators may use for that work, and only those. Edit the pools under **Model pools**. An entry can be one model, every model of a provider, or a model on any provider, so Gemini can come from Antigravity, Cursor or OpenCode, whichever you have connected.

@@ -207,6 +207,7 @@ function forkRoutingEligibility(input: {
   readonly projectId: ProjectId;
   readonly now: number;
   readonly model?: string;
+  readonly allowMainCredits?: boolean;
 }): RoutingEligibility {
   const { provider, settings, projectId, now, model } = input;
   const limits = provider.usageLimits;
@@ -368,6 +369,19 @@ function forkRoutingEligibility(input: {
     model ?? provider.models[0]?.slug,
   );
   if (exhausted !== undefined) {
+    if (
+      input.allowMainCredits &&
+      provider.driver === "codex" &&
+      limits.usageCreditsAvailable &&
+      (exhausted.id === "primary" || exhausted.id === "secondary")
+    ) {
+      return {
+        state: "available",
+        checkedAt,
+        headroom: "credits",
+        limitingWindow: routingWindow(provider, exhausted),
+      };
+    }
     const reset = exhausted.resetsAt ? ` The reported reset is ${exhausted.resetsAt}.` : "";
     return {
       ...blocked(
@@ -378,7 +392,7 @@ function forkRoutingEligibility(input: {
       limitingWindow: routingWindow(provider, exhausted),
     };
   }
-  // Seat-based Codex credit caps only apply after the included plan, which routing never exceeds.
+  // Seat-based Codex credit caps only apply after the included plan, so they do not reduce included headroom.
   const includedWindows =
     provider.driver === "codex" ? windows.filter((window) => window.id !== "individual") : windows;
   const reset = includedWindows.find(
@@ -420,6 +434,7 @@ export function forkRoutingUsageSnapshot(
 }
 
 type ForkRoutingInput = RoutingRequest & {
+  readonly allowMainCredits?: boolean;
   readonly refreshTimedOut?: boolean;
   /**
    * A later turn on an already chosen account, not a new pick: the pool that chose it, null when
@@ -612,7 +627,12 @@ function describeRefusal(input: ForkRoutingInput, plan: RoutingPlan) {
   return `${prefix}The server has no matching provider. Check ${providerSettings}, then retry.`;
 }
 
-const headroomRank: Record<Headroom, number> = { metered: 0, unknown: 1, payPerToken: 2 };
+const headroomRank: Record<Headroom, number> = {
+  metered: 0,
+  unknown: 1,
+  credits: 2,
+  payPerToken: 3,
+};
 
 /**
  * Automatic picks stay inside the task type's pool: known headroom above its floor first, then
@@ -685,9 +705,11 @@ export function recommendForkRoute(
   const headroom =
     best.headroom === "metered"
       ? `${best.remaining}% left in the tightest reported window.`
-      : best.headroom === "payPerToken"
-        ? `Pay-per-token account (${best.usage.billing}).`
-        : "This provider reports no usage, so its headroom is unknown.";
+      : best.headroom === "credits"
+        ? "Included allowance exhausted. Codex reports available usage credits."
+        : best.headroom === "payPerToken"
+          ? `Pay-per-token account (${best.usage.billing}).`
+          : "This provider reports no usage, so its headroom is unknown.";
   return {
     selection: best.selection,
     taskType: plan.taskType,
@@ -787,8 +809,10 @@ export const verifyForkDispatch = Effect.fn("ForkCoordinatorRouting.verifyDispat
   routed:
     | { readonly instanceId: ProviderInstanceId; readonly taskType: ForkTaskType | null }
     | undefined,
+  allowMainCredits = false,
 ) {
   const input = {
+    allowMainCredits,
     settings,
     projectId,
     providers: yield* registry.getProviders,

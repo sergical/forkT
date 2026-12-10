@@ -19,6 +19,7 @@ import {
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
   isDeliveredProviderTurn,
+  isForkMainCoordinatorThreadId,
   parseGoalCommand,
   RunId,
   RunAttemptId,
@@ -887,6 +888,11 @@ export const layer: Layer.Layer<
         },
       );
       const senderId = providerMessage.senderThreadId;
+      // Scheduled deliveries retain the task author's identity.
+      const sentByPerson =
+        providerMessage.createdBy === "user" &&
+        providerMessage.scheduledTaskId === undefined &&
+        senderId === undefined;
       const routedThread = isForkRoutingThread(projection.thread);
       let forkRoutingEnabled = false;
       if (routedThread || senderId !== undefined) {
@@ -914,6 +920,7 @@ export const layer: Layer.Layer<
                 projection.thread.projectId,
                 run.modelSelection,
                 routed.success,
+                sentByPerson && isForkMainCoordinatorThreadId(projection.thread.id),
               );
               if (route.selection === null) refusal = route.reason;
             }
@@ -996,10 +1003,7 @@ export const layer: Layer.Layer<
                   records: providerMessage.context?.records ?? [],
                 }),
                 hasAttachments: false,
-                // A scheduled delivery keeps its task author's createdBy.
-                sentByPerson:
-                  providerMessage.createdBy === "user" &&
-                  providerMessage.scheduledTaskId === undefined,
+                sentByPerson,
               }),
             );
         if (isEmptyCompaction || authResult?._tag === "Failure" || authResult?.success) {

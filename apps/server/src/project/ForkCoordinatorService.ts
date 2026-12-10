@@ -154,6 +154,7 @@ export const layer = Layer.effect(
       const available = yield* providers.getProviders;
       const chosen = input.modelSelection ?? settings.forkCoordinatorModelSelection ?? undefined;
       const routingInput = {
+        allowMainCredits: input.global,
         providers: available,
         settings,
         projectId: input.projectId,
