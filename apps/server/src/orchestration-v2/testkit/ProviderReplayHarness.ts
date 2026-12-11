@@ -189,7 +189,6 @@ export const enabledInstanceSettings = (variant: {
 
 export interface ProviderReplayLayerOptions {
   readonly providerRegistry?: Layer.Layer<ProviderRegistry.ProviderRegistry>;
-  readonly serverSettings?: Parameters<typeof ServerSettings.layerTest>[0];
   readonly databaseLayer?: Layer.Layer<
     SqlClient.SqlClient,
     MigrationError | PlatformError.PlatformError | SqlError
@@ -317,7 +316,6 @@ export function layerWithRegistry<Error>(
           // Replays were recorded without prompt suggestions, which ask the provider for more.
           promptSuggestionsEnabled: false,
           responseStreamingMode: options.responseStreamingMode ?? "turn",
-          ...options.serverSettings,
           ...(options.continueThreadsAfterServerUpdate === undefined
             ? {}
             : { continueThreadsAfterServerUpdate: options.continueThreadsAfterServerUpdate }),

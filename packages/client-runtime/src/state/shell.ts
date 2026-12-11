@@ -576,6 +576,9 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
               }
               break;
             case "thread.patched":
+              if (delta.threadId.startsWith("fork:dream:") && delta.patch.latestRunCompletedAt) {
+                dreamResultSequence = delta.sequence;
+              }
               if (!waiting && delta.patch.updatedAt !== undefined) {
                 observeServerTime(
                   environmentId,

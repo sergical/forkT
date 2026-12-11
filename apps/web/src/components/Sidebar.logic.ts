@@ -7,6 +7,7 @@ import {
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
 import {
   filterVisibleThreadListThreads,
+  PROJECT_FOLDER_PREVIEW_COUNT,
   type ThreadListSection,
 } from "@t3tools/client-runtime/state/thread-list";
 import {
@@ -1237,7 +1238,6 @@ export function groupSidebarThreadsByProject<
   return folders.filter((folder) => folder.threads.length > 0 || keepEmpty(folder.group));
 }
 
-const FOLDER_PREVIEW_COUNT = 6;
 const EMPTY_FOLDER_THREADS: readonly SidebarThreadSummary[] = [];
 
 export function resolveSidebarFolderThreads(
@@ -1259,7 +1259,7 @@ export function resolveSidebarFolderThreads(
       canShowLess: false,
     };
   }
-  const tail = workers.slice(FOLDER_PREVIEW_COUNT);
+  const tail = workers.slice(PROJECT_FOLDER_PREVIEW_COUNT);
   const routeThread = tail.find(
     (thread) =>
       scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)) ===
@@ -1271,7 +1271,7 @@ export function resolveSidebarFolderThreads(
     coordinator,
     threads: listsAll
       ? workers
-      : [...workers.slice(0, FOLDER_PREVIEW_COUNT), ...(routeThread ? [routeThread] : [])],
+      : [...workers.slice(0, PROJECT_FOLDER_PREVIEW_COUNT), ...(routeThread ? [routeThread] : [])],
     hiddenThreads: listsAll ? EMPTY_FOLDER_THREADS : hidden,
     canShowLess: options.showAll && hidden.length > 0,
   };

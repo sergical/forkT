@@ -4763,7 +4763,7 @@ describe("OrchestratorMcpService thread stop", () => {
         ProviderAdapterRegistry.layerSingle(liveAdapter(cwd, received)),
         {
           runEffectWorker: false,
-          serverSettings: {
+          settings: {
             forkCoordinatorRouting: { excludedInstances: [], excludedDrivers: [] },
           },
           providerRegistry: Layer.mock(ProviderRegistry.ProviderRegistry)({

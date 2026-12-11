@@ -115,6 +115,8 @@ catalog:
 overrides:
   # Pin every patched package, including transitive dependencies, so lockfile-free
   # release installs cannot drift past the patch. Update these with patchedDependencies.
+  # Blume 2.2.7 depends on markdown-satteri 0.4. MDX 8.2 requires 0.5.
+  "blume@2.2.7>@astrojs/mdx": 8.1.6
   react-native-image-viewing: 0.2.2
   "@react-native/normalize-colors": 0.88.1
   "@exodus/bytes": 1.15.1
