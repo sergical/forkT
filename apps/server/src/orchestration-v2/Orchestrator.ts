@@ -1,3 +1,4 @@
+import { ProjectHandoffRegistration } from "../project/projectHandoffReturn.ts";
 import { hashTelemetryId } from "@t3tools/shared/telemetryId";
 import { privateForkTraces } from "../observability/forkAgentMetadata.ts";
 import type {
@@ -4490,6 +4491,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       (yield* serverSettings.getSettings.pipe(Effect.orDie)).threadGroupsEnabled
         ? command.group
         : undefined;
+    const handoff = yield* ProjectHandoffRegistration;
+    const coordinatorThreadId =
+      handoff?.commandId === command.commandId ? handoff.coordinatorThreadId : undefined;
     const thread: OrchestrationV2AppThread = {
       createdBy: command.createdBy,
       creationSource: command.creationSource,
@@ -4514,9 +4518,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         : { delegatedFrom: command.delegatedFrom }),
       ...(command.workflowRun === undefined ? {} : { workflowRun: command.workflowRun }),
       lineage: {
-        parentThreadId: null,
-        relationshipToParent: null,
-        rootThreadId: command.threadId,
+        parentThreadId: coordinatorThreadId ?? null,
+        relationshipToParent: coordinatorThreadId === undefined ? null : "fork",
+        rootThreadId: coordinatorThreadId ?? command.threadId,
         ...(command.workflowRun === undefined ? {} : { workflowStep: true }),
       },
       forkedFrom: null,

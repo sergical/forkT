@@ -8,6 +8,7 @@ import {
   forkCoordinatorProjectId,
   forkSidebarThreadRole,
   isForkCoordinatorThreadId,
+  isForkProjectHandoffThreadId,
   isForkMainCoordinatorThreadId,
   type ScopedProjectRef,
 } from "@t3tools/contracts";
@@ -758,7 +759,9 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     settlementEnvironmentIds: serverConfigs,
     workingShelfEnabled,
     sortActiveBySend,
-    isWorking: inboxObservation.isWorking,
+    isWorking: (thread) =>
+      !(sortActiveBySend && isForkProjectHandoffThreadId(thread.id)) &&
+      inboxObservation.isWorking(thread),
     inboxReturnAt: inboxObservation.returnedAt,
     overrideThread:
       optimisticDrop === null
@@ -4189,16 +4192,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               </button>
                             </li>,
                           );
-                          if (!folder.drilled) continue;
                           for (const thread of folder.threads) {
                             items.push(
                               renderThreadRow(
                                 thread,
                                 sectionByThreadKey.get(threadShellKey(thread))!,
-                                workerRow,
+                                folder.drilled ? workerRow : folderRow,
                               ),
                             );
                           }
+                          if (!folder.drilled) continue;
                           const showMore = folder.hiddenThreads.length > 0;
                           if (showMore || folder.canShowLess) {
                             items.push(

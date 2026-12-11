@@ -1,5 +1,6 @@
 import {
   ForkCoordinatorError,
+  isForkProjectHandoffThreadId,
   ModelSelection,
   ProjectId,
   RuntimeMode,
@@ -86,13 +87,19 @@ export const layer = Layer.effect(
         const { scope, projectId, threadId: id } = coordinator;
         return { scope, projectId, threadId: id, task: false };
       }
-      const [task] = yield* sql`
+      const [task] = yield* (
+        isForkProjectHandoffThreadId(threadId)
+          ? sql`SELECT project_id AS projectId FROM orchestration_v2_projection_threads
+            WHERE thread_id = ${threadId} AND json_extract(payload_json, '$.lineage.relationshipToParent') = 'fork'`
+          : sql`
       SELECT t.project_id AS projectId FROM orchestration_v2_projection_threads t
       JOIN fork_coordinators main ON main.scope = 'global'
         AND main.thread_id = json_extract(t.payload_json, '$.lineage.parentThreadId')
       WHERE t.thread_id = ${threadId} AND t.project_id <> main.project_id
         AND json_extract(t.payload_json, '$.lineage.relationshipToParent') = 'subagent'
-    `.pipe(Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(ProjectTask))));
+
+    `
+      ).pipe(Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(ProjectTask))));
       return task === undefined
         ? null
         : { scope: `project:${task.projectId}`, projectId: task.projectId, threadId, task: true };

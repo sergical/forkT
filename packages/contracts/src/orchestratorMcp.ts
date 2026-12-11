@@ -334,6 +334,24 @@ export const OrchestratorMcpDelegateTaskResult = Schema.Struct({
 });
 export type OrchestratorMcpDelegateTaskResult = typeof OrchestratorMcpDelegateTaskResult.Type;
 
+export const OrchestratorMcpProjectHandoffInput = Schema.Struct({
+  projectId: ProjectId,
+  task: OrchestratorMcpPrompt,
+  title: OrchestratorMcpTitle,
+  taskType: OrchestratorMcpTaskType,
+  target: Schema.optional(OrchestratorMcpTarget),
+  escalationReason: Schema.optionalKey(OrchestratorMcpEscalationReason),
+  clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
+});
+export type OrchestratorMcpProjectHandoffInput = typeof OrchestratorMcpProjectHandoffInput.Type;
+
+export const OrchestratorMcpProjectHandoffResult = Schema.Struct({
+  threadId: ThreadId,
+  link: Schema.String,
+  next: Schema.String,
+});
+export type OrchestratorMcpProjectHandoffResult = typeof OrchestratorMcpProjectHandoffResult.Type;
+
 export const OrchestratorMcpTaskStatusInput = Schema.Struct({
   taskId: NodeId,
 });

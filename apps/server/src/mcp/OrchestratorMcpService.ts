@@ -38,6 +38,10 @@ import {
   type OrchestratorMcpCreateThreadsResult,
   type OrchestratorMcpCreatedThread,
   OrchestratorMcpDelegateTaskInput,
+  type OrchestratorMcpProjectHandoffInput,
+  type OrchestratorMcpProjectHandoffResult,
+  forkProjectHandoffThreadId,
+  isForkProjectHandoffThreadId,
   type OrchestratorMcpDelegateTaskResult,
   type OrchestratorMcpDeleteScheduledTaskInput,
   type OrchestratorMcpRequestSecretInput,
@@ -90,6 +94,10 @@ import { getProviderOptionCurrentValue, withLegacyUltracodeEffort } from "@t3too
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import {
+  ProjectHandoffRegistration,
+  PROJECT_HANDOFF_NEXT,
+} from "../project/projectHandoffReturn.ts";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import { threadPullRequestUpdatedAtMs } from "@t3tools/shared/threadPullRequests";
 import {
@@ -237,6 +245,10 @@ export interface OrchestratorMcpServiceShape {
     scope: McpInvocationScope,
     input: OrchestratorMcpDelegateTaskInput,
   ) => Effect.Effect<OrchestratorMcpDelegateTaskResult, OrchestratorMcpFailure>;
+  readonly handoffProject: (
+    scope: McpInvocationScope,
+    input: OrchestratorMcpProjectHandoffInput,
+  ) => Effect.Effect<OrchestratorMcpProjectHandoffResult, OrchestratorMcpFailure>;
   readonly taskStatus: (
     scope: McpInvocationScope,
     taskId: NodeId,
@@ -1831,7 +1843,11 @@ const make = Effect.gen(function* () {
   const ownsProjectWork = Effect.fn("OrchestratorMcpService.ownsProjectWork")(function* (
     thread: OrchestrationV2ThreadProjection["thread"],
   ) {
-    if (forkCoordinatorProjectId(thread.id) === thread.projectId) return true;
+    if (
+      isForkProjectHandoffThreadId(thread.id) ||
+      forkCoordinatorProjectId(thread.id) === thread.projectId
+    )
+      return true;
     const main = thread.lineage?.parentThreadId;
     if (
       thread.lineage?.relationshipToParent !== "subagent" ||
@@ -3376,6 +3392,146 @@ const make = Effect.gen(function* () {
         },
       };
     }),
+    handoffProject: Effect.fn("OrchestratorMcpService.handoffProject")(
+      function* (callerScope, input) {
+        const { scope, parent: caller } = yield* loadThreadCaller(
+          callerScope,
+          "t3_project_handoff",
+        );
+        if (!isForkMainCoordinatorThreadId(caller.thread.id) || Option.isNone(coordinators)) {
+          return yield* failure("invalid_request", "Project handoffs must start in Main.");
+        }
+        if (
+          (input.target?.projectId !== undefined && input.target.projectId !== input.projectId) ||
+          (input.target?.environmentId !== undefined &&
+            PeerForwarding.remoteTarget(scope, input.target.environmentId) !== undefined)
+        ) {
+          return yield* failure("invalid_request", "Choose one project in this environment.");
+        }
+        const activeRun = ThreadManagementService.latestActiveRun(caller);
+        if (
+          activeRun === undefined ||
+          activeRun.providerInstanceId !== scope.thread.providerInstanceId
+        ) {
+          return yield* failure(
+            "parent_not_active",
+            "Project handoffs require an active Main turn.",
+          );
+        }
+        let requestRun = activeRun;
+        for (;;) {
+          const previousRunId =
+            requestRun.restartContinuationOfRunId ??
+            requestRun.usageLimitContinuationOfRunId ??
+            requestRun.manualContinuationOfRunId;
+          if (previousRunId === undefined) break;
+          const { runs } = yield* loadThreadRecords(caller.thread.id, ["runs"], {
+            runIds: [previousRunId],
+          });
+          const previous = runs[0];
+          if (previous === undefined || previous.ordinal >= requestRun.ordinal) {
+            return yield* failure(
+              "orchestration_error",
+              "Unable to identify the original Main request.",
+            );
+          }
+          requestRun = previous;
+        }
+        // Provider sessions and continuation prompts can change when Main restarts.
+        const requestScope = { ...scope, requestNamespace: caller.thread.id };
+        const key = [requestRun.userMessageId, input.projectId, input.clientRequestId ?? ""]
+          .map(stablePart)
+          .join(":");
+        const commandId = stableCommandId({
+          scope: requestScope,
+          requestKey: key,
+          operation: "project-handoff",
+        });
+        const threadId = forkProjectHandoffThreadId(hashTelemetryId(commandId));
+        const title = firstLineTitle(input.title) ?? "Project request";
+        const accepted = {
+          threadId,
+          link: threadLinkFor(scope, threadId, title),
+          next: PROJECT_HANDOFF_NEXT,
+        };
+        if (yield* threadManagement.hasReceipt(commandId)) {
+          const existing = yield* threadManagement
+            .getThreadShell(threadId)
+            .pipe(Effect.mapError(threadManagementFailure));
+          if (existing?.projectId === input.projectId) {
+            return { ...accepted, link: threadLinkFor(scope, threadId, existing.title) };
+          }
+          return yield* failure("invalid_request", "This handoff request ID is already in use.");
+        }
+
+        const parent = yield* projectTaskParent(caller, input.projectId);
+        const target = yield* resolveForkDispatch({
+          parent,
+          main: caller,
+          target: input.target,
+          taskType: input.taskType,
+          escalationReason: input.escalationReason,
+          task: input.task,
+          providers: yield* loadProviders,
+          cwd: yield* parentWorkspaceCwd(parent),
+        });
+        const runtimeMode = yield* resolveRuntimeMode(parent.thread.runtimeMode, undefined, target);
+        yield* assertTargetEnabledForProject(parent, commandId, target);
+        const coordinatorThreadId = yield* coordinators.value
+          .register({
+            projectId: input.projectId,
+            modelSelection: target.modelSelection,
+            runtimeMode,
+            ...(target.route === undefined ? {} : { route: target.route }),
+          })
+          .pipe(Effect.mapError((error) => failure("orchestration_error", error.message)));
+        if (target.route !== undefined) {
+          yield* routedThreads
+            .record(threadId, target.route)
+            .pipe(
+              Effect.mapError(() =>
+                failure("orchestration_error", "Unable to save the handoff's model route."),
+              ),
+            );
+        }
+        yield* threadManagement
+          .dispatch({
+            type: "thread.create",
+            createdBy: "agent",
+            creationSource: "mcp",
+            commandId,
+            threadId,
+            projectId: input.projectId,
+            title,
+            titleRenamed: true,
+            modelSelection: target.modelSelection,
+            runtimeMode,
+            interactionMode: parent.thread.interactionMode,
+            branch: null,
+            worktreePath: null,
+            initialMessage: {
+              senderThreadId: coordinatorThreadId,
+              messageId: stableMessageId({
+                scope: requestScope,
+                requestKey: `project-handoff:${key}`,
+                index: 0,
+              }),
+              text: input.task,
+              attachments: [],
+            },
+          })
+          .pipe(
+            Effect.provideService(ProjectHandoffRegistration, {
+              commandId,
+              coordinatorThreadId,
+              environmentId: scope.environmentId,
+              sourceThreadId: caller.thread.id,
+            }),
+            Effect.mapError(threadManagementFailure),
+          );
+        return accepted;
+      },
+    ),
     delegateTask: Effect.fn("OrchestratorMcpService.delegateTask")(function* (callerScope, input) {
       const title = firstLineTitle(input.title);
       const environmentId =

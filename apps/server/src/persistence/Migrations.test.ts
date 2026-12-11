@@ -22,6 +22,8 @@ import ProjectHandoffReturns from "./ForkMigrations/003_ProjectHandoffReturns.ts
 import DreamReviews from "./ForkMigrations/004_DreamReviews.ts";
 import AutomaticDreams from "./ForkMigrations/005_AutomaticDreams.ts";
 import DropProjectHandoffReturns from "./ForkMigrations/006_DropProjectHandoffReturns.ts";
+import AgenticMemory from "./ForkMigrations/007_AgenticMemory.ts";
+import RoutedThreads from "./ForkMigrations/008_RoutedThreads.ts";
 import * as DatabaseMigrationProgress from "./DatabaseMigrationProgress.ts";
 
 import { migrationManifest, runMigrations } from "./Migrations.ts";
@@ -41,6 +43,8 @@ const forkReleaseThrough = (count: number) =>
       "4_DreamReviews": DreamReviews,
       "5_AutomaticDreams": AutomaticDreams,
       "6_DropProjectHandoffReturns": DropProjectHandoffReturns,
+      "7_AgenticMemory": AgenticMemory,
+      "8_RoutedThreads": RoutedThreads,
     }).slice(0, count);
     yield* Migrator.make({})({
       loader: Migrator.fromRecord(Object.fromEntries(earlier)),
@@ -119,6 +123,19 @@ describe("runMigrations", () => {
         yield* sql`SELECT name FROM fork_sql_migrations WHERE migration_id = 6`,
         [{ name: "DropProjectHandoffReturns" }],
       );
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
+  it.effect("adds project thread returns to the previous forkT release", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* forkReleaseThrough(8);
+      yield* runMigrations();
+      assert.deepStrictEqual(
+        yield* sql`SELECT name FROM sqlite_master WHERE name = 'fork_project_thread_returns'`,
+        [{ name: "fork_project_thread_returns" }],
+      );
+      assert.deepStrictEqual(yield* sql`SELECT * FROM fork_project_thread_returns`, []);
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
@@ -210,6 +227,7 @@ describe("runMigrations", () => {
         { migration_id: 6, name: "DropProjectHandoffReturns" },
         { migration_id: 7, name: "AgenticMemory" },
         { migration_id: 8, name: "RoutedThreads" },
+        { migration_id: 9, name: "ProjectThreadReturns" },
       ]);
 
       // query_only rejects BEGIN IMMEDIATE, which CLI startup would otherwise take on the live database.

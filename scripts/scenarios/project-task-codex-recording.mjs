@@ -70,7 +70,8 @@ async function reply(params, turn) {
       NodePath.join(home, "turns.ndjson"),
       JSON.stringify({ threadId, turnId: turn.id, prompt }) + "\n",
     );
-    if (prompt.trim() === "Ask Warehouse to check the incoming packing list.") {
+    const handoff = prompt.trim() === "Hand off the packing list check to Warehouse.";
+    if (handoff || prompt.trim() === "Ask Warehouse to check the incoming packing list.") {
       await callMcp(
         connection,
         "initialize",
@@ -89,17 +90,34 @@ async function reply(params, turn) {
       const { projects } = await tool("t3_project_list", {}, 2);
       const project = projects.find((p) => p.title === "Warehouse");
       if (!project) throw Error("Warehouse is missing from Main's list of projects.");
-      const receipt = await tool(
-        "delegate_task",
-        {
-          task: "Weigh the parcels in the incoming packing list.",
-          title: "Packing list",
-          target: { projectId: project.id },
-        },
-        3,
-      );
+      const handoffInput = {
+        projectId: project.id,
+        task: "Weigh the parcels in the incoming packing list.",
+        title: "Packing list",
+        taskType: "build",
+      };
+      const receipt = handoff
+        ? await tool("t3_project_handoff", handoffInput, 3)
+        : await tool(
+            "delegate_task",
+            {
+              task: "Weigh the parcels in the incoming packing list.",
+              title: "Packing list",
+              target: { projectId: project.id },
+            },
+            3,
+          );
+      if (handoff) {
+        const replay = await tool("t3_project_handoff", handoffInput, 4);
+        if (receipt.threadId === undefined || receipt.threadId !== replay.threadId)
+          throw Error("Project handoff did not replay: " + JSON.stringify({ receipt, replay }));
+      }
       NodeFS.writeFileSync(NodePath.join(home, "dispatch.json"), JSON.stringify(receipt));
-      publish("Warehouse is checking the shipment.");
+      publish(
+        handoff
+          ? `Warehouse is checking the shipment.\n\n${receipt.link}`
+          : "Warehouse is checking the shipment.",
+      );
     } else if (prompt.includes("Weigh the parcels in the incoming packing list.")) {
       publish("Waiting for the packing list.", "commentary");
       publish(await manifest(params.cwd ?? connection.thread.cwd));

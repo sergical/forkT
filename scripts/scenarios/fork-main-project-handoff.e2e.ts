@@ -1,0 +1,176 @@
+// oxlint-disable effecttsgo/node-builtin-import -- The scenario provisions the isolated Codex home and warehouse files.
+import * as NodeFSP from "node:fs/promises";
+import * as NodePath from "node:path";
+import * as NodeURL from "node:url";
+import { CommandId, ProviderInstanceId, ThreadId, type RuntimeMode } from "@t3tools/contracts";
+import { expect } from "e2e";
+import * as Clock from "effect/Clock";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Scope from "effect/Scope";
+import * as Stream from "effect/Stream";
+import { T3_HOME } from "../e2e.config.ts";
+import { rpcClient, runPromise, test, WEB } from "./t3.ts";
+
+test(
+  "Main hands work to an independent project thread and receives its result once",
+  WEB,
+  async ({ t3, app, browser, screen }) => {
+    const project = await t3.project("Warehouse");
+    const home = NodePath.join(NodePath.dirname(project), "warehouse-codex");
+    await NodeFSP.mkdir(home);
+    const instanceId = ProviderInstanceId.make("warehouse-codex");
+    const modelSelection = { instanceId, model: "gpt-6.2-sol" };
+    const resetsAt = Math.floor((await runPromise(Clock.currentTimeMillis)) / 1000) + 3600;
+    const setWindow = (usedPercent: number) =>
+      NodeFSP.writeFile(
+        NodePath.join(home, "session-window.json"),
+        JSON.stringify({
+          usedPercent,
+          windowDurationMins: 300,
+          resetsAt,
+        }),
+      );
+    await setWindow(5);
+    const settingsPath = NodePath.join(T3_HOME, "userdata/settings.json");
+    const original = await NodeFSP.readFile(settingsPath, "utf8");
+    const settings = JSON.parse(original);
+    const scope = await Effect.runPromise(Scope.make());
+    try {
+      const client = await runPromise(
+        rpcClient(T3_HOME, app.baseUrl ?? "").pipe(Effect.provideService(Scope.Scope, scope)),
+      );
+      settings.forkCoordinatorRouting = {
+        excludedDrivers: [],
+        excludedInstances: Object.keys(settings.providerInstances),
+      };
+      settings.defaultModelSelection = modelSelection;
+      settings.defaultRuntimeMode = "full-access";
+      settings.providerInstances[instanceId] = {
+        driver: "codex",
+        enabled: true,
+        displayName: "Warehouse subscription",
+        config: {
+          binaryPath: NodeURL.fileURLToPath(
+            new URL("./project-task-codex-recording.mjs", import.meta.url),
+          ),
+          homePath: home,
+        },
+      };
+      await NodeFSP.writeFile(settingsPath, JSON.stringify(settings));
+      await runPromise(
+        client.subscribeServerConfig({}).pipe(
+          Stream.filter((e) =>
+            (e.type === "snapshot"
+              ? e.config.providers
+              : e.type === "providerStatuses"
+                ? e.payload.providers
+                : []
+            ).some((p) => p.instanceId === instanceId && p.installed),
+          ),
+          Stream.runHead,
+          Effect.timeout("60 seconds"),
+        ),
+      );
+      const refresh = async (usedPercent: number) => {
+        const { providers } = await runPromise(
+          client["server.refreshProviders"]({ instanceId, fresh: true, refreshModels: true }),
+        );
+        const account = providers.find((p) => p.instanceId === instanceId);
+        expect(account?.usageLimits?.windows.find((w) => w.id === "primary")?.usedPercent).toBe(
+          usedPercent,
+        );
+      };
+      await refresh(5);
+      const read = (threadId: ThreadId) =>
+        runPromise(client["orchestration.getThreadProjection"]({ threadId }));
+      const main = await runPromise(client["forkCoordinator.open"]({ global: true }));
+      const before = await read(main.threadId);
+      // The release suite can reuse a Main thread that the onboarding journey already opened.
+      await using previous = new AsyncDisposableStack();
+      if (before.thread.modelSelection.instanceId !== instanceId) {
+        const setModel = (model: typeof before.thread.modelSelection, id: string) =>
+          runPromise(
+            client["orchestration.dispatchCommand"]({
+              type: "thread.model-selection.set",
+              threadId: main.threadId,
+              commandId: CommandId.make(id),
+              modelSelection: model,
+            }),
+          );
+        await setModel(modelSelection, "warehouse-select-model");
+        previous.defer(async () => {
+          await setModel(before.thread.modelSelection, "warehouse-restore-model");
+        });
+      }
+      if (before.thread.runtimeMode !== "full-access") {
+        const setMode = (runtimeMode: RuntimeMode, id: string) =>
+          runPromise(
+            client["orchestration.dispatchCommand"]({
+              type: "thread.runtime-mode.set",
+              threadId: main.threadId,
+              commandId: CommandId.make(id),
+              runtimeMode,
+            }),
+          );
+        await setMode("full-access", "warehouse-select-mode");
+        previous.defer(async () => {
+          await setMode(before.thread.runtimeMode, "warehouse-restore-mode");
+        });
+      }
+      const send = async (text: string) => {
+        const composer = screen.getByRole("textbox", /^Message .*Main coordinator$/);
+        await composer.fill(text);
+        await composer.press("Enter");
+      };
+      await t3.open(main);
+      await send("Hand off the packing list check to Warehouse.");
+      await expect(screen.getByText("Warehouse is checking the shipment.")).toBeVisible({
+        timeout: 40_000,
+      });
+      const receipt = JSON.parse(
+        await NodeFSP.readFile(NodePath.join(home, "dispatch.json"), "utf8"),
+      );
+      const projectThreadId = ThreadId.make(receipt.threadId);
+      const task = await read(projectThreadId);
+      const owner = await read(task.thread.lineage.parentThreadId!);
+      expect(owner.thread.id).toMatch(/^fork:project:/);
+      expect(owner.thread.projectId).toBe(task.thread.projectId);
+      expect(task.thread.lineage.rootThreadId).toBe(owner.thread.id);
+      expect(receipt.link).toContain(`/${projectThreadId})`);
+      expect((await read(main.threadId)).subagents).toHaveLength(0);
+      await expect(screen.getByText(/Waiting on .*subagent/)).toHaveCount(0);
+      const sidebarRow = screen.getByRole("button", /^Packing list, .*Warehouse$/);
+      await expect(sidebarRow).toHaveCount(1);
+      await sidebarRow.press("Enter");
+      await expect(browser).toHaveURL(/project-handoff/);
+      await expect(screen.getByText("Waiting for the packing list.")).toBeVisible();
+      await app.screenshot("project-owned-packing-list");
+      await t3.open(main);
+      await send("Confirm that Main is available again.");
+      await expect(screen.getByText("Main is available again.", { exact: true })).toBeVisible();
+      await NodeFSP.writeFile(NodePath.join(project, "incoming"), "[4,6,7]");
+      await NodeFSP.rename(
+        NodePath.join(project, "incoming"),
+        NodePath.join(project, "packing-list.json"),
+      );
+      const report = screen.getByText("3 parcels weigh 17 kg.", { exact: true });
+      await expect(report).toBeVisible();
+      await expect(report).toHaveCount(1);
+      const final = await read(main.threadId);
+      expect(
+        final.turnItems.filter(
+          (item) => item.type === "notification" && item.detail?.includes("3 parcels weigh 17 kg."),
+        ),
+      ).toHaveLength(1);
+      expect((await read(projectThreadId)).runs).toHaveLength(1);
+      await app.screenshot("main-project-result");
+      await screen.getByRole("link", "Thread, Packing list", { exact: true }).last().click();
+      await expect(browser).toHaveURL(/project-handoff/);
+      await expect(screen.getByText("3 parcels weigh 17 kg.", { exact: true })).toBeVisible();
+    } finally {
+      await NodeFSP.writeFile(settingsPath, original);
+      await Effect.runPromise(Scope.close(scope, Exit.void));
+    }
+  },
+);

@@ -10,6 +10,8 @@ import DropProjectHandoffReturns from "./ForkMigrations/006_DropProjectHandoffRe
 import AgenticMemory from "./ForkMigrations/007_AgenticMemory.ts";
 import RoutedThreads from "./ForkMigrations/008_RoutedThreads.ts";
 
+import ProjectThreadReturns from "./ForkMigrations/009_ProjectThreadReturns.ts";
+
 const migrations = {
   "1_ForkMemory": Memory,
   "2_ForkCoordinators": Coordinators,
@@ -19,6 +21,7 @@ const migrations = {
   "6_DropProjectHandoffReturns": DropProjectHandoffReturns,
   "7_AgenticMemory": AgenticMemory,
   "8_RoutedThreads": RoutedThreads,
+  "9_ProjectThreadReturns": ProjectThreadReturns,
 };
 const loader = Migrator.fromRecord(migrations);
 const latestForkMigration = Math.max(...Object.keys(migrations).map((key) => Number.parseInt(key)));

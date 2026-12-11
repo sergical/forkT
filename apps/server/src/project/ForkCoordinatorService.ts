@@ -49,7 +49,7 @@ export class ForkCoordinatorService extends Context.Service<
       readonly runtimeMode: RuntimeMode;
       /** How routing chose the account, when it did. */
       readonly route?: ForkRoutedThreads.ForkRoutedThread;
-    }) => Effect.Effect<void, ForkCoordinatorError>;
+    }) => Effect.Effect<ThreadId, ForkCoordinatorError>;
   }
 >()("t3/project/ForkCoordinatorService") {}
 
@@ -297,11 +297,13 @@ export const layer = Layer.effect(
     )(
       function* (input) {
         const scope = { projectId: input.projectId, global: false };
-        if ((yield* live(scope)).shell !== null) return;
+        const { shell } = yield* live(scope);
+        if (shell !== null) return shell.id;
         const { route, ...coordinator } = input;
         const claimed = yield* store.claim({ ...scope, ...coordinator });
         if (route) yield* saveRoute(claimed.threadId, route);
         yield* launch(claimed, false);
+        return claimed.threadId;
       },
       creating.withPermits(1),
       Effect.mapError((error) =>
