@@ -15,7 +15,6 @@
     "memory-capture": "node memory-capture/run.ts",
     "memory-recall": "node memory-recall/run.ts",
     "recommended-pick": "node --env-file-if-exists=../.env recommended-pick/run.ts",
-    "typecheck": "effect-tsgo tsrs --noEmit",
     "test": "vp test run --config ../vite.config.ts --dir ."
   },
   "dependencies": {

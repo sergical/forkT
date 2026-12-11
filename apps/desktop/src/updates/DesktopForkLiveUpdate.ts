@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalTimers:off - Watch sync marker changes without polling.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers -- Watch sync marker changes without polling.
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";

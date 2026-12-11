@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Verify what the two real Git checkouts contain.
+// oxlint-disable effecttsgo/node-builtin-import -- Verify what the two real Git checkouts contain.
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";

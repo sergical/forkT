@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - The external installer consumes a file written by the desktop.
+// oxlint-disable effecttsgo/node-builtin-import -- The external installer consumes a file written by the desktop.
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import * as NodeProcess from "node:process";

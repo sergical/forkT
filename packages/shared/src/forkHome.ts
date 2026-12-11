@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Electron needs the profile path before its Effect runtime starts.
+// oxlint-disable effecttsgo/node-builtin-import -- Electron needs the profile path before its Effect runtime starts.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 

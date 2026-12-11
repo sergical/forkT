@@ -1,4 +1,5 @@
 export * from "./baseSchemas.ts";
+export * from "./canonicalDigest.ts";
 export * from "./assistantCitations.ts";
 export * from "./composerContext.ts";
 export * from "./composerContextClipboard.ts";
@@ -83,3 +84,5 @@ export * from "./forkMemory.ts";
 
 export * from "./forkCoordinator.ts";
 export * from "./forkDream.ts";
+
+export * from "./readAloud.ts";

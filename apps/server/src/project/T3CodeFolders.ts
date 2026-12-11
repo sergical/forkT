@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off -- T3 Code's database must be opened read-only, without forkT migrations.
 import * as NodeSqlite from "node:sqlite";
 import type { T3CodeFolder } from "@t3tools/contracts";
 import { AgentSessionScanError } from "@t3tools/contracts";

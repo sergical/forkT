@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- The scenario writes a local Codex launcher.
+// oxlint-disable effecttsgo/node-builtin-import -- The scenario writes a local Codex launcher.
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";

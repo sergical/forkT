@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // An eval script, not server code: it runs the local Claude and Codex CLIs.
-// @effect-diagnostics nodeBuiltinImport:off
-// @effect-diagnostics globalConsole:off
+// oxlint-disable effecttsgo/node-builtin-import -- This offline eval reads fixtures and reports results through the Node CLI.
+// oxlint-disable effecttsgo/global-console -- This offline eval reads fixtures and reports results through the Node CLI.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";

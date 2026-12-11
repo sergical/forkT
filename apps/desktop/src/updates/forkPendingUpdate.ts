@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - The updater reads sync markers and launches a macOS installer.
+// oxlint-disable effecttsgo/node-builtin-import -- The updater reads sync markers and launches a macOS installer.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- The scenario provisions the isolated Codex home and warehouse files.
+// oxlint-disable effecttsgo/node-builtin-import -- The scenario provisions the isolated Codex home and warehouse files.
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";

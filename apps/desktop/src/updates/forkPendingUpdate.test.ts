@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Exercise sync markers against a local Git repository.
+// oxlint-disable effecttsgo/node-builtin-import -- Exercise sync markers against a local Git repository.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";

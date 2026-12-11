@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- The isolated Codex peer uses the native process protocol.
+// oxlint-disable effecttsgo/node-builtin-import -- The isolated Codex peer uses the native process protocol.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeSqlite from "node:sqlite";
 import * as NodePath from "node:path";

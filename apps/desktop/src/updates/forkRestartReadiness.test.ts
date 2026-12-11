@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Exercise the installer's readiness receipt against a scratch folder.
+// oxlint-disable effecttsgo/node-builtin-import -- Exercise the installer's readiness receipt against a scratch folder.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

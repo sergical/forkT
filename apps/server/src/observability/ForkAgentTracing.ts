@@ -588,6 +588,7 @@ export const layer = Layer.effectDiscard(
     yield* Stream.suspend(() => sink.stream({ afterSequence: last })).pipe(
       Stream.runForEach(onStored),
       Effect.tapCause((cause) => Effect.logWarning("Fork agent tracing stream failed", cause)),
+      // oxlint-disable-next-line t3code/no-unbounded-retry -- The scoped subscriber must rejoin after outages for the full server lifetime.
       Effect.retry(Schedule.spaced("5 seconds")),
       Effect.forkScoped,
     );

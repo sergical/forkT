@@ -63,6 +63,7 @@ export const layer = Layer.effect(
     const creating = yield* Semaphore.make(1);
     const saveRoute = (threadId: ThreadId, route: ForkRoutedThreads.ForkRoutedThread) =>
       routedThreads.record(threadId, route).pipe(
+        Effect.tapError((error) => Effect.logWarning("Unable to save fork route", error)),
         Effect.mapError(
           () =>
             new ForkCoordinatorError({
