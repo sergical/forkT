@@ -186,7 +186,8 @@ export function ForkOnboarding({
         await say("I don't see a coding agent set up yet. I need one to do any work.");
         const choice = await ask([{ label: "Set one up", value: "setup", primary: true }, SKIP]);
         traceAnswer("agents", choice);
-        if (choice === "setup") void navigate({ to: "/welcome" });
+        if (choice === "skip") return finish();
+        void navigate({ to: "/welcome" });
         return;
       }
       const names = found.map((provider) => provider.displayName ?? provider.driver);

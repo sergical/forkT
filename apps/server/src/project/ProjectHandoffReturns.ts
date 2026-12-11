@@ -326,9 +326,7 @@ const deliver = Effect.fn("ProjectHandoffReturns.deliver")(function* (row: Hando
   if (saved) yield* markDelivered;
 });
 
-export const reconcile = Effect.fn("ProjectHandoffReturns.reconcile")(function* (
-  threadId?: ThreadId,
-) {
+const reconcile = Effect.fn("ProjectHandoffReturns.reconcile")(function* (threadId?: ThreadId) {
   const sql = yield* SqlClient.SqlClient;
   const pending = yield* sql<Handoff>`SELECT * FROM fork_project_thread_returns WHERE delivered = 0
     ${threadId === undefined ? sql`` : sql`AND project_thread_id = ${threadId}`}`;
