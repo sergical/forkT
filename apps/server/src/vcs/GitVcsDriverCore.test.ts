@@ -8818,6 +8818,8 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
         yield* git(cwd, ["push", "origin", "main", "main:develop"]);
         yield* git(remote, ["--git-dir=.", "symbolic-ref", "HEAD", "refs/heads/main"]);
         yield* git(cwd, ["remote", "set-head", "origin", "main"]);
+        // Exercise the driver's own HEAD refresh even when the user's Git updates it on every fetch.
+        yield* git(cwd, ["config", "remote.origin.followRemoteHEAD", "never"]);
         const reflog = () => git(cwd, ["reflog", "show", "refs/remotes/origin/HEAD"]);
         const reflogBefore = yield* reflog();
         const driver = yield* GitVcsDriver.GitVcsDriver;

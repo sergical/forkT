@@ -257,6 +257,37 @@ export const THREAD_ACTION_SHORTCUTS: Partial<Record<ThreadActionMenuId, Keybind
   "regenerate-title": "thread.regenerateTitle",
 };
 
+function coordinatorActions(items: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>>) {
+  return items.filter(
+    (item) =>
+      ![
+        "archive",
+        "delete",
+        "settle",
+        "unsettle",
+        "snooze",
+        "unsnooze",
+        "auto-settle",
+        "pin",
+        "unpin",
+      ].includes(item.id),
+  );
+}
+
+function sentryTextConsentItems(
+  state: Pick<ThreadActionMenuState, "canOperate" | "captureSentryText">,
+  resolve: MessageResolver,
+): ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> {
+  if (!state.canOperate || state.captureSentryText === undefined) return [];
+  return [
+    {
+      id: "capture-sentry-text",
+      label: resolve(msg("Send new messages and replies to Sentry")),
+      checked: state.captureSentryText,
+    },
+  ];
+}
+
 function withShortcutDetails(
   items: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>>,
   shortcutLabel: ThreadActionMenuState["shortcutLabel"],
@@ -463,7 +494,7 @@ export function buildSidebarThreadMenuItems(
       ? [{ id: "share-guest" as const, label: resolve(msg("Share with guest…")) }]
       : []),
   ];
-  const groupedItems = joinMenuGroups([
+  const groups: ReadonlyArray<ReadonlyArray<ContextMenuItem<ThreadActionMenuId>>> = [
     status,
     [
       {
@@ -501,6 +532,7 @@ export function buildSidebarThreadMenuItems(
             },
           ]
         : []),
+      ...sentryTextConsentItems(state, resolve),
       ...submenuOrSingle(
         {
           id: "hand-off",
@@ -528,7 +560,10 @@ export function buildSidebarThreadMenuItems(
         destructive: true,
       },
     ],
-  ]);
+  ];
+  const groupedItems = joinMenuGroups(
+    state.isCoordinator ? groups.map(coordinatorActions) : groups,
+  );
   const items = withShortcutDetails(groupedItems, state.shortcutLabel);
   return state.canOperate ? items : lockForReadOnly(items, state.canTriage === true);
 }
@@ -621,15 +656,7 @@ export function buildThreadActionMenuItems(
     ...(state.hasCompletedRun && !state.isRunning
       ? [{ id: "mark-unread" as const, label: resolve(msg("Mark unread")), icon: "mail-open" }]
       : []),
-    ...(state.canOperate && state.captureSentryText !== undefined
-      ? [
-          {
-            id: "capture-sentry-text" as const,
-            label: resolve(msg("Send new messages and replies to Sentry")),
-            checked: state.captureSentryText,
-          },
-        ]
-      : []),
+    ...sentryTextConsentItems(state, resolve),
     ...(state.canShareWithGuest
       ? [{ id: "share-guest" as const, label: resolve(msg("Share with guest")), icon: "user-plus" }]
       : []),
@@ -707,22 +734,7 @@ export function buildThreadActionMenuItems(
       icon: "trash",
     },
   ];
-  const availableItems = state.isCoordinator
-    ? menuItems.filter(
-        (item) =>
-          ![
-            "archive",
-            "delete",
-            "settle",
-            "unsettle",
-            "snooze",
-            "unsnooze",
-            "auto-settle",
-            "pin",
-            "unpin",
-          ].includes(item.id),
-      )
-    : menuItems;
+  const availableItems = state.isCoordinator ? coordinatorActions(menuItems) : menuItems;
   const items = withShortcutDetails(availableItems, state.shortcutLabel);
   return state.canOperate ? items : lockForReadOnly(items, state.canTriage === true);
 }

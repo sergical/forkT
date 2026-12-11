@@ -2,10 +2,9 @@
 
 forkT opens the [main coordinator](./t3-fork.md) on first launch. Its Welcome page lists the agents on your computer, recent projects from your Claude Code, Codex, and Pi history, and the T3 Code mobile app.
 
-- On a fresh desktop install, it first offers an optional sign-in to T3 Connect. Signing in opens T3 Connect setup, where you choose what to share. **Skip for now** goes straight to agent setup, and you can sign in later from the bottom of the Settings sidebar.
 - Reopen it anytime from **Settings → About → Welcome page → Open**.
 - To import more projects later, open **Settings → Projects → Import projects and their threads**. It scans the environment shown there and opens the full project list; pick another environment in Settings to import from it.
-- Hosted `app.t3.codes` skips this page and prompts you to sign in to T3 Connect and run `t3 connect` on your computer instead.
+- To pair a browser with your computer, run `t3 pair` on the computer and choose **Add pairing link** in the browser.
 
 ## Agents
 

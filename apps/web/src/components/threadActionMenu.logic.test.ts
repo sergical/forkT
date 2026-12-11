@@ -84,6 +84,20 @@ describe("buildThreadActionMenuItems", () => {
   });
 });
 
+it("keeps coordinators active and exposes their recording consent in both menus", () => {
+  const state = { ...baseState, isCoordinator: true, captureSentryText: false };
+  for (const items of [
+    buildThreadActionMenuItems(state),
+    buildSidebarThreadMenuItems({ ...state, confirmsDelete: true }),
+  ]) {
+    const ids = items.map((item) => item.id);
+    for (const action of ["pin", "snooze", "settle", "auto-settle", "archive", "delete"]) {
+      expect(ids).not.toContain(action);
+    }
+    expect(items.find((item) => item.id === "capture-sentry-text")?.checked).toBe(false);
+  }
+});
+
 describe("buildSidebarThreadMenuItems", () => {
   it("keeps guest sharing, copying and triage open to read-only clients", () => {
     const items = buildSidebarThreadMenuItems({
