@@ -466,11 +466,14 @@ function useInboxDecision(threadRef: ScopedThreadRef, requestKey: string, descri
       description: `${action} · ${description}`,
       failureMessage,
       restoreFocus: () => {
+        const card = slot.current;
         const active = document.activeElement;
         if (
-          slot.current &&
+          card &&
           focused instanceof HTMLElement &&
-          (slot.current.contains(active) || active?.closest('[data-slot="toast-viewport"]'))
+          (card.contains(active) ||
+            active === card.closest("[data-inbox-decisions]") ||
+            active?.closest('[data-slot="toast-viewport"]'))
         ) {
           requestAnimationFrame(() => focused.focus({ preventScroll: true }));
         }
@@ -478,7 +481,7 @@ function useInboxDecision(threadRef: ScopedThreadRef, requestKey: string, descri
       beforeCommit: (undoFocused) => {
         const card = slot.current;
         if (undoFocused || card?.contains(document.activeElement)) {
-          card?.focus({ preventScroll: true });
+          card?.closest<HTMLElement>("[data-inbox-decisions]")?.focus({ preventScroll: true });
         }
       },
       commit: async () => {
