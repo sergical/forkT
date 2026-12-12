@@ -92,7 +92,7 @@ async function reply(params, turn) {
       if (!project) throw Error("Warehouse is missing from Main's list of projects.");
       const handoffInput = {
         projectId: project.id,
-        task: "Weigh the parcels in the incoming packing list.",
+        task: "Weigh the parcels in the incoming packing list. Include the packing guide link.",
         title: "Packing list",
         taskType: "build",
       };
@@ -120,7 +120,35 @@ async function reply(params, turn) {
       );
     } else if (prompt.includes("Weigh the parcels in the incoming packing list.")) {
       publish("Waiting for the packing list.", "commentary");
-      publish(await manifest(params.cwd ?? connection.thread.cwd));
+      const report = await manifest(params.cwd ?? connection.thread.cwd);
+      if (prompt.includes("Include the packing guide link.")) {
+        // Codex can leave a final-answer stream open when a replacement stops
+        // mid-link. The adapter flushes the draft when the turn ends.
+        publish(
+          `${report}\n\n**Packed and checked.** See the [packing guide](https://example.com/packing-guide).`,
+        );
+        const draftId = NodeCrypto.randomUUID();
+        send({
+          method: "item/started",
+          params: {
+            threadId,
+            turnId: turn.id,
+            item: { type: "agentMessage", id: draftId, text: "", phase: "final_answer" },
+            startedAtMs: Date.now() + 1,
+          },
+        });
+        send({
+          method: "item/agentMessage/delta",
+          params: {
+            threadId,
+            turnId: turn.id,
+            itemId: draftId,
+            delta: "See the [packing guide](https://example.com/packing",
+          },
+        });
+      } else {
+        publish(report);
+      }
     } else if (prompt.includes("3 parcels weigh 17 kg.") && !prompt.includes("Record shipment")) {
       publish("Request: Packing list. Warehouse weighed the shipment.");
     } else if (prompt.trim() === "Confirm that Main is available again.") {

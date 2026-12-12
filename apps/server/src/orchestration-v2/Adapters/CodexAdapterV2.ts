@@ -4539,6 +4539,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             readonly text: string;
             readonly interrupted?: boolean;
             readonly discarded?: boolean;
+            readonly completedByTurnFlush?: boolean;
           },
           completed: boolean,
         ) {
@@ -4611,6 +4612,9 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             completedAt,
             updatedAt,
             type: "assistant_message",
+            ...(item.completedByTurnFlush === undefined
+              ? {}
+              : { completedByTurnFlush: item.completedByTurnFlush }),
             ...(context.messagePhases.has(item.id)
               ? { phase: context.messagePhases.get(item.id) }
               : {}),
@@ -4753,6 +4757,9 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 id: update.itemId,
                 text: update.text,
                 ...(update.discarded ? { discarded: true } : {}),
+                ...(update.completed
+                  ? { completedByTurnFlush: update.completedByTurnFlush === true }
+                  : {}),
                 interrupted:
                   update.completed &&
                   (yield* Ref.get(terminalizedNonCompletedNativeTurns)).has(update.turnId),
