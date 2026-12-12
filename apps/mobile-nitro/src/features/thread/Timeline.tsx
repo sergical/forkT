@@ -941,16 +941,16 @@ function WorkRowDetail(props: {
       </View>
     );
   }
+  const shown = fetchedItem ?? row.projectedItem.item;
   if (
-    fetchedItem?.type === "notification" &&
-    fetchedItem.detail &&
+    shown.type === "notification" &&
+    shown.detail &&
     row.projectedItem.visibility === "local" &&
-    (forkProjectReturnRunId(fetchedItem) !== null || isForkProjectBlockerItem(fetchedItem))
+    (forkProjectReturnRunId(shown) !== null || isForkProjectBlockerItem(shown))
   ) {
-    return <MessageMarkdown threadRef={threadRef} text={fetchedItem.detail} />;
+    return <MessageMarkdown threadRef={threadRef} text={shown.detail} />;
   }
   const isRead = toolGroupAction(row.workEntry) === "read";
-  const shown = fetchedItem ?? row.projectedItem.item;
   const call =
     !isRead && shown.type === "command_execution"
       ? toolCallLines({ command: shown.input })

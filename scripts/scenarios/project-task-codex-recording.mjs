@@ -149,7 +149,10 @@ async function reply(params, turn) {
       const handoffWorker = response.structuredContent ?? JSON.parse(response.content[0].text);
       if (!handoffWorker.childThreadId) throw Error("The packing list worker did not start.");
       publish("I started the packing list worker.");
-    } else if (prompt.startsWith("Delegated task ") && prompt.includes("3 parcels weigh 17 kg.")) {
+    } else if (
+      prompt.trimStart().startsWith("Delegated task ") &&
+      prompt.includes("3 parcels weigh 17 kg.")
+    ) {
       const report = "3 parcels weigh 17 kg.";
 
       // Codex can leave a final-answer stream open when a replacement stops
