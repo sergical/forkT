@@ -118,37 +118,67 @@ async function reply(params, turn) {
           ? `Warehouse is checking the shipment.\n\n${receipt.link}`
           : "Warehouse is checking the shipment.",
       );
+    } else if (prompt.includes("Handoff message ID:") && prompt.includes("Weigh the parcels")) {
+      await callMcp(
+        connection,
+        "initialize",
+        {
+          protocolVersion: "2025-06-18",
+          capabilities: {},
+          clientInfo: { name: "warehouse", version: "1" },
+        },
+        1,
+      );
+      await callMcp(connection, "notifications/initialized", {});
+      const response = await callMcp(
+        connection,
+        "tools/call",
+        {
+          name: "delegate_task",
+          arguments: {
+            title: "Packing list",
+            task: "Weigh the parcels in the incoming packing list.",
+            taskType: "build",
+            isolation: "shared",
+            handoffMessageId: /^Handoff message ID: (\S+)$/m.exec(prompt)?.[1],
+            clientRequestId: "warehouse-packing-list",
+          },
+        },
+        2,
+      );
+      const handoffWorker = response.structuredContent ?? JSON.parse(response.content[0].text);
+      if (!handoffWorker.childThreadId) throw Error("The packing list worker did not start.");
+      publish("I started the packing list worker.");
+    } else if (prompt.startsWith("Delegated task ") && prompt.includes("3 parcels weigh 17 kg.")) {
+      const report = "3 parcels weigh 17 kg.";
+
+      // Codex can leave a final-answer stream open when a replacement stops
+      // mid-link. The adapter flushes the draft when the turn ends.
+      publish(
+        `${report}\n\n**Packed and checked.** See the [packing guide](https://example.com/packing-guide).`,
+      );
+      const draftId = NodeCrypto.randomUUID();
+      send({
+        method: "item/started",
+        params: {
+          threadId,
+          turnId: turn.id,
+          item: { type: "agentMessage", id: draftId, text: "", phase: "final_answer" },
+          startedAtMs: Date.now() + 1,
+        },
+      });
+      send({
+        method: "item/agentMessage/delta",
+        params: {
+          threadId,
+          turnId: turn.id,
+          itemId: draftId,
+          delta: "See the [packing guide](https://example.com/packing",
+        },
+      });
     } else if (prompt.includes("Weigh the parcels in the incoming packing list.")) {
       publish("Waiting for the packing list.", "commentary");
-      const report = await manifest(params.cwd ?? connection.thread.cwd);
-      if (prompt.includes("Include the packing guide link.")) {
-        // Codex can leave a final-answer stream open when a replacement stops
-        // mid-link. The adapter flushes the draft when the turn ends.
-        publish(
-          `${report}\n\n**Packed and checked.** See the [packing guide](https://example.com/packing-guide).`,
-        );
-        const draftId = NodeCrypto.randomUUID();
-        send({
-          method: "item/started",
-          params: {
-            threadId,
-            turnId: turn.id,
-            item: { type: "agentMessage", id: draftId, text: "", phase: "final_answer" },
-            startedAtMs: Date.now() + 1,
-          },
-        });
-        send({
-          method: "item/agentMessage/delta",
-          params: {
-            threadId,
-            turnId: turn.id,
-            itemId: draftId,
-            delta: "See the [packing guide](https://example.com/packing",
-          },
-        });
-      } else {
-        publish(report);
-      }
+      publish(await manifest(params.cwd ?? connection.thread.cwd));
     } else if (prompt.includes("3 parcels weigh 17 kg.") && !prompt.includes("Record shipment")) {
       publish("Request: Packing list. Warehouse weighed the shipment.");
     } else if (prompt.trim() === "Confirm that Main is available again.") {

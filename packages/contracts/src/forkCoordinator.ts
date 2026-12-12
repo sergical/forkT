@@ -74,6 +74,23 @@ export function forkProjectReturnRunId(item: OrchestrationV2TurnItem): RunId | n
   }
 }
 
+const projectBlockerPrefix = "message:project-handoff-blocker:";
+export const forkProjectBlockerMessageId = (runId: RunId, threadId: ThreadId, key: string) =>
+  MessageId.make(`${projectBlockerPrefix}${runId}:${threadId}:${key}`);
+
+export const isForkProjectHandoffReturnMessageId = (id: MessageId): boolean =>
+  id.startsWith(projectReturnPrefix) || id.startsWith(projectBlockerPrefix);
+
+export function isForkProjectBlockerItem(item: OrchestrationV2TurnItem): boolean {
+  return (
+    item.type === "notification" &&
+    item.source.kind === "system" &&
+    item.outcome === "updated" &&
+    isForkMainCoordinatorThreadId(item.threadId) &&
+    item.id.startsWith(`turn-item:message:${encodeURIComponent(projectBlockerPrefix)}`)
+  );
+}
+
 /** Coordinator identity takes precedence over a legacy ordinary pin. */
 export function forkSidebarThreadRole(thread: { id: string; pinnedAt?: string | null }) {
   if (isForkCoordinatorThreadId(thread.id)) return "coordinator";

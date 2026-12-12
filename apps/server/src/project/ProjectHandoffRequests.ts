@@ -9,6 +9,7 @@ import {
   type RunId,
   type ThreadId,
 } from "@t3tools/contracts";
+import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -36,6 +37,7 @@ export class ProjectHandoffRequests extends Context.Service<
       readonly legacyThreadId: ThreadId;
       readonly legacyCommandId: CommandId;
       readonly sourceThreadId: ThreadId;
+      readonly sourceMessageId: MessageId;
       readonly environmentId: EnvironmentId;
       readonly input: OrchestratorMcpProjectHandoffInput;
       readonly limits: DispatchModes;
@@ -87,6 +89,7 @@ const make = Effect.gen(function* () {
       legacyCommandId,
       legacyThreadId,
       sourceThreadId,
+      sourceMessageId,
       environmentId,
       input,
       limits,
@@ -148,8 +151,9 @@ const make = Effect.gen(function* () {
       const text = [
         `Main handed you a project request: ${input.title}`,
         `Handoff message ID: ${messageId}`,
+        `Original source: ${formatThreadLink({ threadId: sourceThreadId, environmentId }, "Main")} (message ${sourceMessageId})`,
         `Worker checkout: ${checkout.checkoutPath}`,
-        "Plan the work here before starting workers. For each worker, use delegate_task with this handoffMessageId and a stable clientRequestId for that worker. The server starts workers in the selected checkout. Use async mode and let worker results wake you. Include worker thread links in the final reply. Your final reply or blocker returns to Main automatically.",
+        "Use project context to decide scope before starting workers. Keep changes with one outcome in one thread. Start a separate worker for each independently deliverable outcome. Give each worker a taskType, the decisions it needs, and a completion check. Call delegate_task in async mode with this handoffMessageId and a stable clientRequestId for each worker. A selected alternate checkout stays shared. Otherwise you can use the project Workspace setting or request isolation. Worker results wake you to verify and report back. Include the worker thread links and any unresolved blockers in your final reply. The server delivers it to Main.",
         `Requested task type: ${input.taskType}`,
         ...(input.target === undefined
           ? []

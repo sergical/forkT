@@ -43,6 +43,8 @@ import {
 } from "@t3tools/client-runtime/work-log/presentation";
 import {
   type AssistantCitation,
+  forkProjectReturnRunId,
+  isForkProjectBlockerItem,
   type EnvironmentId,
   isThreadMoveMessage,
   MessageId,
@@ -938,6 +940,14 @@ function WorkRowDetail(props: {
         {status ? <DetailText text={status} /> : null}
       </View>
     );
+  }
+  if (
+    fetchedItem?.type === "notification" &&
+    fetchedItem.detail &&
+    row.projectedItem.visibility === "local" &&
+    (forkProjectReturnRunId(fetchedItem) !== null || isForkProjectBlockerItem(fetchedItem))
+  ) {
+    return <MessageMarkdown threadRef={threadRef} text={fetchedItem.detail} />;
   }
   const isRead = toolGroupAction(row.workEntry) === "read";
   const shown = fetchedItem ?? row.projectedItem.item;

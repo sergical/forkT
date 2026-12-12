@@ -10,6 +10,7 @@ import {
   forkProjectReturnRunId,
   isForkMainCoordinatorThreadId,
   type RuntimeMode,
+  type RunId,
 } from "@t3tools/contracts";
 import { expect } from "e2e";
 import * as Clock from "effect/Clock";
@@ -200,6 +201,7 @@ test(
       };
 
       let coordinatorId: ThreadId | undefined;
+      const planningRunIds: RunId[] = [];
       for (const [index, journey] of journeys.entries()) {
         const baseline = new Set((await projectThreads()).map((thread) => thread.id));
         const newWorkers = async () =>
@@ -222,6 +224,7 @@ test(
         const planningRun = coordinator.runs.find((run) => run.userMessageId === inbound?.id);
         if (!planningRun)
           throw Error("The coordinator did not start a run for the inbound request.");
+        planningRunIds.push(planningRun.id);
         expect(await newWorkers()).toHaveLength(0);
         await NodeFSP.writeFile(NodePath.join(home, `launch-${index}`), "");
 
@@ -255,7 +258,8 @@ test(
           expect(await newWorkers()).toHaveLength(1);
           await screen.getByRole("link", "Thread, Shipment summary", { exact: true }).click();
           await expect(screen.getByText(shipmentQuestion, { exact: true })).toBeVisible();
-          await screen.getByRole("button", "Use kilograms", { exact: true }).tap();
+          await screen.getByRole("button", /^Use kilograms/).tap();
+          await screen.getByRole("button", /^Submit( answer)?$/).tap();
           await openMain();
         } else {
           await send("How is the Dispatch Desk work going?");
@@ -268,8 +272,11 @@ test(
             workers.map((worker) => worker.id).toSorted(),
           );
         }
+        await NodeFSP.writeFile(NodePath.join(home, `idle-${index}`), "");
         await NodeFSP.writeFile(NodePath.join(home, `finish-${index}`), "");
+      }
 
+      for (const [index, journey] of journeys.entries()) {
         for (const [, result] of journey.workers) {
           await expect(screen.getByText(result, { exact: true })).toBeVisible({
             timeout: 40_000,
@@ -278,14 +285,16 @@ test(
         }
         for (const [title] of journey.workers) {
           const cwd = await NodeFSP.readFile(NodePath.join(home, `cwd-${title}`), "utf8");
-          expect(cwd).toBe(receipt.checkoutPath);
+          expect(cwd).toBe(selectedCheckout);
         }
         if (index === 0) {
           await expect(screen.getByText(shipmentQuestion, { exact: true })).toHaveCount(1);
         }
         const mainResult = await read(main.id);
         expect(
-          mainResult.turnItems.filter((item) => forkProjectReturnRunId(item) === planningRun.id),
+          mainResult.turnItems.filter(
+            (item) => forkProjectReturnRunId(item) === planningRunIds[index],
+          ),
         ).toHaveLength(1);
         for (const [title, result] of journey.workers) {
           await screen.getByRole("link", `Thread, ${title}`, { exact: true }).last().click();

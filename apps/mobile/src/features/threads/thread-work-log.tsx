@@ -52,6 +52,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import {
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
   forkProjectReturnRunId,
+  isForkProjectBlockerItem,
   type EnvironmentId,
   type RunId,
   type ScopedThreadRef,
@@ -1080,7 +1081,8 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
     row.projectedItem.item.type === "command_execution";
   const projectReturn =
     row.projectedItem.visibility === "local" &&
-    forkProjectReturnRunId(row.projectedItem.item) !== null;
+    (forkProjectReturnRunId(row.projectedItem.item) !== null ||
+      isForkProjectBlockerItem(row.projectedItem.item));
   const resume = use(ThreadResumeContext);
   const fetchedDetail = useTurnItemDetail(
     projectReturn || (expanded && row.fetchesDetail && !streamsOutput)

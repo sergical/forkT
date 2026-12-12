@@ -10,6 +10,7 @@ import {
 import {
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
   forkProjectReturnRunId,
+  isForkProjectBlockerItem,
   type OrchestrationV2ProjectedTurnItem,
   type EnvironmentId,
   type ThreadId,
@@ -383,7 +384,7 @@ export const SimpleWorkEntryRow = memo(function SimpleWorkEntryRow(props: WorkEn
   const item = row?.item;
   if (
     row?.visibility === "local" &&
-    forkProjectReturnRunId(row.item) !== null &&
+    (forkProjectReturnRunId(row.item) !== null || isForkProjectBlockerItem(row.item)) &&
     use(TimelineRowCtx).turnItemSource === undefined
   ) {
     return <ProjectReturnRow row={row} fallback={<WorkEntryLogRow {...props} />} />;

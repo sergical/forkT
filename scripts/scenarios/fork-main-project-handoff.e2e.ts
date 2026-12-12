@@ -131,19 +131,23 @@ test(
       const receipt = JSON.parse(
         await NodeFSP.readFile(NodePath.join(home, "dispatch.json"), "utf8"),
       );
-      const projectThreadId = ThreadId.make(receipt.threadId);
-      const task = await read(projectThreadId);
-      const owner = await read(task.thread.lineage.parentThreadId!);
-      expect(owner.thread.id).toMatch(/^fork:project:/);
-      expect(owner.thread.projectId).toBe(task.thread.projectId);
-      expect(task.thread.lineage.rootThreadId).toBe(owner.thread.id);
-      expect(receipt.link).toContain(`/${projectThreadId})`);
+      const ownerId = ThreadId.make(receipt.threadId);
+      expect(ownerId).toMatch(/^fork:project:/);
       expect((await read(main.threadId)).subagents).toHaveLength(0);
       await expect(screen.getByText(/Waiting on .*subagent/)).toHaveCount(0);
       const sidebarRow = screen.getByRole("button", /^Packing list, .*Warehouse$/);
       await expect(sidebarRow).toHaveCount(1);
       await sidebarRow.press("Enter");
       await expect(browser).toHaveURL(/project-handoff/);
+      const owner = await read(ownerId);
+      const projectThreadId = owner.subagents.find(
+        (worker) => worker.title === "Packing list",
+      )?.childThreadId;
+      if (!projectThreadId) throw Error("The coordinator did not start the packing list worker.");
+      const task = await read(projectThreadId);
+      expect(owner.thread.projectId).toBe(task.thread.projectId);
+      expect(task.thread.lineage.parentThreadId).toBe(ownerId);
+      expect(task.thread.lineage.rootThreadId).toBe(ownerId);
       await expect(screen.getByText("Waiting for the packing list.")).toBeVisible();
       await app.screenshot("project-owned-packing-list");
       await t3.open(main);
@@ -163,7 +167,7 @@ test(
       );
       expect(returns).toHaveLength(1);
       const result = returns[0];
-      expect(result?.type === "notification" && result.detail).toBe(
+      expect(result?.type === "notification" && result.detail).toContain(
         `Project handoff completed from ${receipt.link}.\n\n3 parcels weigh 17 kg.\n\n**Packed and checked.** See the [packing guide](https://example.com/packing-guide).`,
       );
       await expect(screen.getByRole("link", { name: "packing guide" })).toHaveAttribute(

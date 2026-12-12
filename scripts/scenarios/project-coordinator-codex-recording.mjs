@@ -193,25 +193,54 @@ async function reply(params, turn) {
       const messageId = /^Handoff message ID: (\S+)$/m.exec(prompt)?.[1];
       if (!messageId) throw Error("Main did not receive the coordinator's handoff message ID.");
       const tool = await connectTools(connection);
-      const outcomes = await Promise.all(
+      await Promise.all(
         request.workers.map(async ([title, task], workerIndex) => {
           const result = await tool("delegate_task", {
             title,
             task,
             taskType: "build",
             isolation: "shared",
-            mode: "wait",
-            timeoutMs: 45_000,
             handoffMessageId: messageId,
             clientRequestId: `dispatch-desk-${index}-${workerIndex}`,
           });
-          if (result.status !== "completed" || !result.summary || !result.link) {
-            throw Error(`Worker ${title} did not return a completed result and link.`);
-          }
-          return `${result.summary}\n\n${result.link}`;
+          if (!result.taskId || !result.childThreadId)
+            throw Error(`Worker ${title} did not start.`);
         }),
       );
-      publish(`Dispatch Desk completed ${request.title}.\n\n${outcomes.join("\n\n")}`);
+      await waitForFile(`idle-${index}`);
+      publish("The workers are handling the request.");
+    } else if (
+      prompt.startsWith("Delegated task ") &&
+      prompt.includes("is blocked on a question")
+    ) {
+      publish("The worker is waiting for the shipment units.");
+    } else if (prompt.startsWith("Delegated task ")) {
+      const tool = await connectTools(connection);
+      const finished = [...prompt.matchAll(/^Delegated task (\S+) \(([^)]+)\)/gm)];
+      const finishedRequest = requests.findIndex((item) =>
+        item.workers.some(([title]) => finished.some(([, , name]) => name === title)),
+      );
+      if (finishedRequest < 0) throw Error("The completion wake did not identify a worker.");
+      const owners = requests[finishedRequest].workers;
+      for (const [, taskId, title] of finished) {
+        const result = await tool("task_status", { taskId });
+        if (result.status !== "completed" || !result.summary || !result.link) {
+          throw Error(`Worker ${title} did not return a completed result and link.`);
+        }
+        NodeFS.writeFileSync(
+          NodePath.join(home, `outcome-${title}`),
+          `${result.summary}\n\n${result.link}`,
+        );
+      }
+      const files = owners.map(([title]) => NodePath.join(home, `outcome-${title}`));
+      if (files.every((file) => NodeFS.existsSync(file))) {
+        const results = files.map((file) => NodeFS.readFileSync(file, "utf8"));
+        publish(
+          `Dispatch Desk completed ${requests[finishedRequest].title}.\n\n${results.join("\n\n")}`,
+        );
+      } else {
+        publish("This worker finished. The other work is still running.");
+      }
     } else if (prompt === statusQuestion) {
       const { threadId: coordinatorId } = JSON.parse(NodeFS.readFileSync(receipts, "utf8")).at(-1);
       const tool = await connectTools(connection);
@@ -268,6 +297,8 @@ for await (const line of NodeReadline.createInterface({ input: process.stdin }))
     send({ id, result: { turn } });
     send({ method: "turn/started", params: { threadId: params.threadId, turn } });
     void reply(params, turn);
+  } else if (method === "turn/steer") {
+    send({ id, result: { turnId: params.expectedTurnId } });
   } else if (method === "account/rateLimits/read") {
     const primary = JSON.parse(
       NodeFS.readFileSync(NodePath.join(home, "session-window.json"), "utf8"),

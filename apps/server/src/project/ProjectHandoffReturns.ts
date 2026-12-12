@@ -1,16 +1,16 @@
 import {
   CommandId,
   EventId,
+  type MessageId,
   type OrchestrationV2Notification,
   type OrchestrationV2Run,
   type OrchestrationV2ThreadProjection,
-  MessageId,
-  type RuntimeRequestId,
   isOrchestrationV2WorkActive,
   isForkProjectHandoffThreadId,
   isForkProjectHandoffWorkerThreadId,
   forkCoordinatorProjectId,
   forkProjectReturnMessageId,
+  forkProjectBlockerMessageId,
   type EnvironmentId,
   type RunId,
   type ProviderThreadId,
@@ -64,11 +64,11 @@ function projectReturnForRun(
       item.runId === run.id &&
       item.status === "completed" &&
       !item.streaming &&
-      !item.completedByTurnFlush &&
       item.delivery !== "async" &&
       item.text.trim().length > 0,
   );
-  const finals = answers.filter((item) => item.phase === "final_answer");
+  const confirmed = answers.filter((item) => !item.completedByTurnFlush);
+  const finals = confirmed.filter((item) => item.phase === "final_answer");
   // Older records lack the flush marker. The draft can have a later ordinal
   // than the answer that replaced it, so use start time for tagged finals.
   const answer =
@@ -81,7 +81,12 @@ function projectReturnForRun(
           (left.startedAt === null ? 0 : DateTime.toEpochMillis(left.startedAt)) ||
         right.ordinal - left.ordinal,
     )[0] ??
-    answers.filter((item) => item.phase === undefined).toSorted((a, b) => b.ordinal - a.ordinal)[0];
+    confirmed
+      .filter((item) => item.phase === undefined)
+      .toSorted((a, b) => b.ordinal - a.ordinal)[0] ??
+    answers
+      .filter((item) => item.completedByTurnFlush && item.phase !== "commentary")
+      .toSorted((a, b) => b.ordinal - a.ordinal)[0];
   const projectedMessageIds = new Set(replies.map((item) => item.messageId));
   return subagentResultForRun(
     {
@@ -105,23 +110,39 @@ const pendingDecisions = Effect.fn("ProjectHandoffReturns.pendingDecisions")(fun
   runIds?: ReadonlyArray<RunId>,
 ) {
   const engine = yield* OrchestratorV2;
-  const { runtimeRequests } = yield* engine.getThreadRecords(threadId, ["runtimeRequests"], {
-    runtimeRequestStatuses: ["pending"],
-  });
-  if (runtimeRequests.length === 0) return [];
+  const scope = runIds === undefined ? {} : { turnItemRunIds: runIds };
+  const { runtimeRequests, turnItems: secretRequests } = yield* engine.getThreadRecords(
+    threadId,
+    ["runtimeRequests", "turnItems"],
+    {
+      ...scope,
+      runtimeRequestStatuses: ["pending"],
+      turnItemTypes: ["secret_request"],
+      turnItemStatuses: ["waiting"],
+    },
+  );
+  const blockers: Array<{ threadId: ThreadId; key: string; detail: string }> = secretRequests.map(
+    (item) => ({
+      threadId,
+      key: item.id,
+      detail: "Open the linked thread to supply the requested credential.",
+    }),
+  );
+  if (runtimeRequests.length === 0) return blockers;
   const { turnItems } = yield* engine.getThreadRecords(threadId, ["turnItems"], {
-    ...(runIds === undefined ? {} : { turnItemRunIds: runIds }),
+    ...scope,
     turnItemRequestIds: runtimeRequests.map((request) => request.id),
     turnItemTypes: ["approval_request", "user_input_request"],
   });
-  return turnItems.flatMap((item) => {
-    if (item.type !== "user_input_request" && item.type !== "approval_request") return [];
+  for (const item of turnItems) {
+    if (item.type !== "user_input_request" && item.type !== "approval_request") continue;
     const detail =
       item.type === "user_input_request"
         ? item.questions.map((question) => question.question).join("\n")
         : (item.prompt ?? item.reason ?? item.title ?? "Open the thread to respond.");
-    return [{ threadId, requestId: item.requestId, detail }];
-  });
+    blockers.push({ threadId, key: item.requestId, detail });
+  }
+  return blockers;
 });
 
 const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handoff: Handoff) {
@@ -355,14 +376,14 @@ const postReturn = Effect.fn("ProjectHandoffReturns.postReturn")(function* (
     readonly summary: string;
     readonly outcome: OrchestrationV2Notification["outcome"];
     readonly detail: string;
-    readonly requestId?: RuntimeRequestId;
+    readonly blockerKey?: string;
     readonly workerIds?: ReadonlyArray<ThreadId>;
   },
 ) {
   const commandId = CommandId.make(
-    result.requestId === undefined
+    result.blockerKey === undefined
       ? `project-handoff-return:${row.run_id}`
-      : `project-handoff-blocker:${row.run_id}:${threadId}:${result.requestId}`,
+      : `project-handoff-blocker:${row.run_id}:${threadId}:${result.blockerKey}`,
   );
   const receipt = yield* (yield* CommandReceipts.CommandReceiptStoreV2).getByCommandId(commandId);
   if (
@@ -397,9 +418,9 @@ const postReturn = Effect.fn("ProjectHandoffReturns.postReturn")(function* (
     commandId,
     threadId: row.source_thread_id,
     messageId:
-      result.requestId === undefined
+      result.blockerKey === undefined
         ? forkProjectReturnMessageId(row.run_id)
-        : MessageId.make(`message:${commandId}`),
+        : forkProjectBlockerMessageId(row.run_id, threadId, result.blockerKey),
     text,
     notification: {
       source: { kind: "system" },
@@ -434,7 +455,7 @@ const deliver = Effect.fn("ProjectHandoffReturns.deliver")(function* (row: Hando
       yield* postReturn(row, blocker.threadId, {
         summary: "Project needs your input",
         outcome: "updated",
-        requestId: blocker.requestId,
+        blockerKey: blocker.key,
         detail: blocker.detail,
       });
     }
@@ -463,7 +484,10 @@ export const layer = Layer.effectDiscard(
     const changed = engine.streamDomainEvents.pipe(
       Stream.filter((event) => {
         const pendingRequest =
-          event.type === "runtime-request.updated" && event.payload.status === "pending";
+          (event.type === "runtime-request.updated" && event.payload.status === "pending") ||
+          (event.type === "turn-item.updated" &&
+            event.payload.type === "secret_request" &&
+            event.payload.secretStatus === "pending");
         if (isForkProjectHandoffWorkerThreadId(event.threadId)) return pendingRequest;
         return (
           (isForkProjectHandoffThreadId(event.threadId) ||

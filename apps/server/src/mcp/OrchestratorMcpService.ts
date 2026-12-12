@@ -43,6 +43,7 @@ import {
   forkProjectHandoffThreadId,
   ForkCoordinatorError,
   isForkProjectHandoffThreadId,
+  isForkProjectHandoffReturnMessageId,
   type OrchestratorMcpDelegateTaskResult,
   type OrchestratorMcpDeleteScheduledTaskInput,
   type OrchestratorMcpRequestSecretInput,
@@ -3557,6 +3558,12 @@ const make = Effect.gen(function* () {
           }
           requestRun = previous;
         }
+        if (isForkProjectHandoffReturnMessageId(requestRun.userMessageId)) {
+          return yield* failure(
+            "invalid_request",
+            "A project return cannot start another handoff.",
+          );
+        }
         // Provider sessions and continuation prompts can change when Main restarts.
         const requestScope = { ...scope, requestNamespace: caller.thread.id };
         const key = [requestRun.userMessageId, input.projectId, input.clientRequestId ?? ""]
@@ -3585,6 +3592,7 @@ const make = Effect.gen(function* () {
             ),
             environmentId: scope.environmentId,
             sourceThreadId: caller.thread.id,
+            sourceMessageId: requestRun.userMessageId,
             input,
             limits: caller.thread,
           })
@@ -3697,10 +3705,8 @@ const make = Effect.gen(function* () {
           ? awaitTask(scope, taskId, taskId, input.timeoutMs)
           : readTask(scope, taskId, false, false);
       }
-      if (
-        handoffCheckout !== null &&
-        (input.isolation === "worktree" || input.repositories !== undefined)
-      ) {
+      const fixedCheckout = handoffCheckout?.worktreePath != null;
+      if (fixedCheckout && (input.isolation === "worktree" || input.repositories !== undefined)) {
         return yield* failure(
           "invalid_request",
           "This handoff already has a checkout. Use isolation 'shared' or omit isolation.",
@@ -3733,17 +3739,20 @@ const make = Effect.gen(function* () {
         | Extract<OrchestrationV2ThreadLaunchWorkspaceStrategy, { type: "worktree" }>
         | undefined;
       const useWorktree =
-        handoffCheckout === null &&
+        !fixedCheckout &&
         !isRetryOfAcceptedDelegation &&
         (input.isolation === undefined
           ? (yield* ownsProjectWork(parent.thread)) &&
             (yield* projectUsesWorktree(parent.thread.projectId))
           : input.isolation === "worktree");
+      const parentWorktreePath =
+        handoffCheckout === null ? parent.thread.worktreePath : handoffCheckout.worktreePath;
+      const parentBranch = handoffCheckout === null ? parent.thread.branch : handoffCheckout.branch;
       if (useWorktree && (yield* threadLaunch.isNonGitProject(parent.thread.projectId))) {
         const repositories = yield* threadLaunch
           .childWorktreeRepositories({
             projectId: parent.thread.projectId,
-            parentWorktreePath: parent.thread.worktreePath,
+            parentWorktreePath,
           })
           .pipe(
             Effect.mapError((error) =>
@@ -3762,7 +3771,7 @@ const make = Effect.gen(function* () {
         ) {
           workspaceStrategy = {
             type: "worktree",
-            baseRef: parent.thread.branch ?? "HEAD",
+            baseRef: parentBranch ?? "HEAD",
             ...(repositories == null ? {} : { repositories }),
           };
         }
@@ -3770,7 +3779,7 @@ const make = Effect.gen(function* () {
         const project = yield* requireProject(parent.thread.projectId);
         const base = yield* gitDriver
           .resolveCommit({
-            cwd: parent.thread.worktreePath ?? project.workspaceRoot,
+            cwd: handoffCheckout?.checkoutPath ?? parentWorktreePath ?? project.workspaceRoot,
             revision: "HEAD",
           })
           .pipe(
@@ -3781,7 +3790,7 @@ const make = Effect.gen(function* () {
         // Launch preparation creates the worktree from the project root, so a
         // parent checkout in another repository (such as a Git folder inside
         // Scratch) would hand it a commit it cannot find.
-        if (parent.thread.worktreePath !== null) {
+        if (parentWorktreePath !== null) {
           yield* gitDriver
             .resolveCommit({ cwd: project.workspaceRoot, revision: base.commitSha })
             .pipe(
@@ -3795,7 +3804,7 @@ const make = Effect.gen(function* () {
         }
         // Other repositories in the project can only match a branch name, so name the
         // parent's branch when it still points at the parent's commit.
-        const branch = parent.thread.branch;
+        const branch = parentBranch;
         const branchAtBase =
           branch !== null &&
           (yield* gitDriver
