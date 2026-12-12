@@ -1957,10 +1957,18 @@ const make = Effect.gen(function* () {
       const identities = repositoryIdentities.value;
       const identity = yield* identities.resolve(checkoutPath, { refresh: true });
       if (identity === null) return yield* invalid();
+      const keys = new Set([identity.canonicalKey, identity.origin?.canonicalKey]);
       const matchingRemote = yield* Effect.findFirst(folders, (folder) =>
         identities
           .resolve(folder, { refresh: true })
-          .pipe(Effect.map((candidate) => candidate?.canonicalKey === identity.canonicalKey)),
+          .pipe(
+            Effect.map(
+              (candidate) =>
+                candidate !== null &&
+                (keys.has(candidate.canonicalKey) ||
+                  (candidate.origin !== undefined && keys.has(candidate.origin.canonicalKey))),
+            ),
+          ),
       );
       if (Option.isNone(matchingRemote)) return yield* invalid();
     }
