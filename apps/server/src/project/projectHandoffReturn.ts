@@ -1,4 +1,10 @@
-import type { CommandId, EnvironmentId, ThreadId } from "@t3tools/contracts";
+import {
+  forkProjectHandoffThreadId,
+  type CommandId,
+  type EnvironmentId,
+  type ThreadId,
+} from "@t3tools/contracts";
+import { hashTelemetryId } from "@t3tools/shared/telemetryId";
 import * as Context from "effect/Context";
 
 export const PROJECT_HANDOFF_NEXT =
@@ -14,3 +20,11 @@ export class ProjectHandoffRegistration extends Context.Reference<
     }
   | undefined
 >("fork/ProjectHandoffRegistration", { defaultValue: () => undefined }) {}
+
+export const ProjectHandoffWorker = Context.Reference<CommandId | undefined>(
+  "fork/ProjectHandoffWorker",
+  { defaultValue: () => undefined },
+);
+
+export const projectHandoffWorkerThreadId = (commandId: CommandId) =>
+  forkProjectHandoffThreadId(`worker:${hashTelemetryId(commandId)}`);

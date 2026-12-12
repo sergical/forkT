@@ -1,4 +1,8 @@
-import { ProjectHandoffRegistration } from "../project/projectHandoffReturn.ts";
+import {
+  ProjectHandoffRegistration,
+  ProjectHandoffWorker,
+  projectHandoffWorkerThreadId,
+} from "../project/projectHandoffReturn.ts";
 import { hashTelemetryId } from "@t3tools/shared/telemetryId";
 import { privateForkTraces } from "../observability/forkAgentMetadata.ts";
 import type {
@@ -10990,9 +10994,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const taskNodeId = idAllocator.derive.delegatedTaskNode({
         commandId: command.commandId,
       });
-      const childThreadId = idAllocator.derive.delegatedTaskThread({
-        commandId: command.commandId,
-      });
+      const isHandoffWorker = (yield* ProjectHandoffWorker) === command.commandId;
+      const childThreadId = isHandoffWorker
+        ? projectHandoffWorkerThreadId(command.commandId)
+        : idAllocator.derive.delegatedTaskThread({ commandId: command.commandId });
       const childMessageId = idAllocator.derive.delegatedTaskMessage({
         commandId: command.commandId,
       });
@@ -11005,28 +11010,29 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ...(command.title === undefined ? {} : { title: command.title }),
         ordinal: (yield* subagentCount(command.parentThreadId)) + 1,
       });
+      const child = makeSubagentChildThread({
+        parentThread:
+          command.projectId === undefined || command.projectId === parentProjection.thread.projectId
+            ? parentProjection.thread
+            : {
+                ...parentProjection.thread,
+                projectId: command.projectId,
+                branch: null,
+                worktreePath: null,
+              },
+        childThreadId,
+        parentNodeId: taskNodeId,
+        activeProviderThreadId: null,
+        providerInstanceId: command.modelSelection.instanceId,
+        modelSelection: command.modelSelection,
+        title: taskTitle,
+        now,
+        createdBy: command.createdBy,
+        creationSource: command.creationSource,
+      });
       const childThread: OrchestrationV2AppThread = {
-        ...makeSubagentChildThread({
-          parentThread:
-            command.projectId === undefined ||
-            command.projectId === parentProjection.thread.projectId
-              ? parentProjection.thread
-              : {
-                  ...parentProjection.thread,
-                  projectId: command.projectId,
-                  branch: null,
-                  worktreePath: null,
-                },
-          childThreadId,
-          parentNodeId: taskNodeId,
-          activeProviderThreadId: null,
-          providerInstanceId: command.modelSelection.instanceId,
-          modelSelection: command.modelSelection,
-          title: taskTitle,
-          now,
-          createdBy: command.createdBy,
-          creationSource: command.creationSource,
-        }),
+        ...child,
+        ...(isHandoffWorker ? { lineage: { ...child.lineage, projectHandoffWorker: true } } : {}),
         runtimeMode: command.runtimeMode,
         interactionMode: command.interactionMode,
         ...(command.workspaceStrategy === undefined ? {} : { branch: null, worktreePath: null }),

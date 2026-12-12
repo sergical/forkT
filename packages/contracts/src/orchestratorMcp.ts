@@ -234,6 +234,10 @@ export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
   timeoutMs: Schema.optional(Schema.Finite).annotate({
     description: "Mode 'wait' only. At most 45 s. A timeout does not cancel the child.",
   }),
+  handoffMessageId: Schema.optional(MessageId).annotate({
+    description:
+      "For a project handoff, use the inbound message ID from Main and a stable clientRequestId per worker.",
+  }),
   clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
   runtimeMode: Schema.optional(
     OrchestratorMcpRuntimeMode.annotate({
@@ -347,6 +351,8 @@ export type OrchestratorMcpProjectHandoffInput = typeof OrchestratorMcpProjectHa
 
 export const OrchestratorMcpProjectHandoffResult = Schema.Struct({
   threadId: ThreadId,
+  messageId: Schema.optional(MessageId),
+  runId: Schema.optional(RunId),
   link: Schema.String,
   next: Schema.String,
 });

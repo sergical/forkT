@@ -48,6 +48,9 @@ export const forkProjectHandoffThreadId = (handoffKey: string): ThreadId =>
 export const isForkProjectHandoffThreadId = (threadId: string): boolean =>
   threadId.startsWith(projectHandoffThreadPrefix);
 
+export const isForkProjectHandoffWorkerThreadId = (threadId: string): boolean =>
+  threadId.startsWith(projectHandoffThreadPrefix + "worker:");
+
 const projectReturnPrefix = "message:project-handoff-return:";
 const projectReturnItemPrefix = `turn-item:message:${encodeURIComponent(projectReturnPrefix)}`;
 

@@ -4,6 +4,8 @@ import {
   type OrchestrationV2Notification,
   type MessageId,
   isForkProjectHandoffThreadId,
+  isForkProjectHandoffWorkerThreadId,
+  forkCoordinatorProjectId,
   forkProjectReturnMessageId,
   type EnvironmentId,
   type RunId,
@@ -342,16 +344,31 @@ const reconcile = Effect.fn("ProjectHandoffReturns.reconcile")(function* (thread
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
     const engine = yield* OrchestratorV2;
+    const threads = yield* ThreadManagementService;
     const changed = engine.streamDomainEvents.pipe(
-      Stream.filter(
-        (event) =>
-          isForkProjectHandoffThreadId(event.threadId) &&
-          ((event.type === "run.updated" && isTerminalRunStatus(event.payload.status)) ||
+      Stream.filter((event) => {
+        const pendingRequest =
+          event.type === "runtime-request.updated" && event.payload.status === "pending";
+        if (isForkProjectHandoffWorkerThreadId(event.threadId)) return pendingRequest;
+        return (
+          (isForkProjectHandoffThreadId(event.threadId) ||
+            forkCoordinatorProjectId(event.threadId) !== null) &&
+          (pendingRequest ||
+            (event.type === "run.updated" && isTerminalRunStatus(event.payload.status)) ||
             event.type === "subagent.updated" ||
-            (event.type === "runtime-request.updated" && event.payload.status === "pending") ||
-            event.type === "provider-thread.updated"),
+            event.type === "provider-thread.updated")
+        );
+      }),
+      Stream.mapEffect(
+        Effect.fnUntraced(
+          function* (event) {
+            if (!isForkProjectHandoffWorkerThreadId(event.threadId)) return event.threadId;
+            return (yield* threads.getThreadShell(event.threadId))?.lineage.parentThreadId ?? null;
+          },
+          Effect.orElseSucceed(() => null),
+        ),
       ),
-      Stream.map((event) => event.threadId),
+      Stream.filter((id) => id !== null),
     );
     // Live events handle the normal path. The sweep recovers missed events and failed deliveries.
     const recover = Stream.make(undefined).pipe(Stream.repeat(Schedule.spaced("1 minute")));
