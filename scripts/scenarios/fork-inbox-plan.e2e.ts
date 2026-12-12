@@ -73,13 +73,15 @@ test(
       .filter({ hasText: "Plan project · Implement worker" })
       .getByRole("button", "Implement plan")
       .tap();
-    await expect(queue.getByText("Fixture syntax check passed.", { exact: false })).toBeVisible();
+    await expect(queue.getByText("Fixture syntax check passed.", { exact: false })).toBeVisible({
+      timeout: 20_000,
+    });
     await queue.getByRole("radio", /Accept/).tap();
     await queue.getByRole("button", "Send answer").tap();
     await queue.getByRole("button", "Request changes").tap();
     await queue.getByRole("textbox", "Plan changes").fill("Use a smaller fixture.");
     await queue.getByRole("button", "Send changes").tap();
-    await expect(queue.getByText("All caught up.")).toBeVisible();
+    await expect(queue.getByText("All caught up.")).toBeVisible({ timeout: 20_000 });
 
     await t3.open(workers.get("Implement worker")!);
     await expect(

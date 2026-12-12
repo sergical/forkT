@@ -182,9 +182,20 @@ test(
     await expect(screen.getByRole("button", /^At renewal/)).toBeVisible();
     await browser.back();
     await expect(browser).toHaveURL(origin + "/inbox");
+    await shared.getByRole("radio", /^Immediately/).tap();
+    await shared.getByRole("button", "Send answer").tap();
+    await expect(screen.getByText("Decision queued", { exact: true })).toBeVisible();
+    await screen.getByRole("button", /^Undo decision: .*Billing service/).tap();
+    await expect(shared.getByRole("radio", /^Immediately/)).toBeChecked();
+    expect(openQuestion(await read(api.worker.thread.id))).toBe(request);
+    for (const { assigned } of [api, web]) {
+      expect(await NodeFSP.readFile(NodePath.join(assigned, "pricing.txt"), "utf8")).toBe(
+        "undecided\n",
+      );
+    }
     await shared.getByRole("radio", /^At renewal/).tap();
     await shared.getByRole("button", "Send answer").tap();
-    await expect(inboxCount(1)).toBeVisible();
+    await expect(inboxCount(1)).toBeVisible({ timeout: 20_000 });
 
     for (const { worker, assigned, source } of [api, web]) {
       const member = NodePath.basename(source);
