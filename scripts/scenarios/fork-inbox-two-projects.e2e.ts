@@ -93,6 +93,7 @@ test(
     await expect(firstForm.getByRole("radio", /Strict schemas/)).toBeChecked();
     await firstForm.getByRole("button", "Send answer").tap();
     await secondForm.getByRole("button", "Send answer").tap();
+    await screen.getByRole("button", /^Undo decision: .*Settings form/).hover();
     await screen.getByRole("button", /^Undo decision: .*Validation review/).tap();
     await expect(firstForm.getByRole("button", "Send answer")).toBeEnabled();
     expect(await browser.evaluate(() => document.activeElement?.textContent?.trim() ?? null)).toBe(
