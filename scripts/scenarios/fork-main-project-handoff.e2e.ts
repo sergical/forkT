@@ -158,11 +158,18 @@ test(
       await expect(report).toBeVisible();
       await expect(report).toHaveCount(1);
       const final = await read(main.threadId);
-      expect(
-        final.turnItems.filter(
-          (item) => item.type === "notification" && item.detail?.includes("3 parcels weigh 17 kg."),
-        ),
-      ).toHaveLength(1);
+      const returns = final.turnItems.filter(
+        (item) => item.type === "notification" && item.detail?.includes(receipt.link),
+      );
+      expect(returns).toHaveLength(1);
+      const result = returns[0];
+      expect(result?.type === "notification" && result.detail).toBe(
+        `Project handoff completed from ${receipt.link}.\n\n3 parcels weigh 17 kg.\n\n**Packed and checked.** See the [packing guide](https://example.com/packing-guide).`,
+      );
+      await expect(screen.getByRole("link", { name: "packing guide" })).toHaveAttribute(
+        "href",
+        "https://example.com/packing-guide",
+      );
       expect((await read(projectThreadId)).runs).toHaveLength(1);
       await app.screenshot("main-project-result");
       await screen.getByRole("link", "Thread, Packing list", { exact: true }).last().click();

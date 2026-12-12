@@ -2,6 +2,8 @@ import {
   CommandId,
   EventId,
   type OrchestrationV2Notification,
+  type OrchestrationV2Run,
+  type OrchestrationV2ThreadProjection,
   type MessageId,
   isForkProjectHandoffThreadId,
   forkProjectReturnMessageId,
@@ -46,6 +48,52 @@ interface Handoff {
   readonly source_thread_id: ThreadId;
   readonly project_thread_id: ThreadId;
   readonly environment_id: EnvironmentId;
+}
+
+function projectReturnForRun(
+  report: Pick<OrchestrationV2ThreadProjection, "messages" | "turnItems" | "providerTurns">,
+  run: OrchestrationV2Run,
+) {
+  const replies = report.turnItems.filter((item) => item.type === "assistant_message");
+  const answers = replies.filter(
+    (item) =>
+      item.runId === run.id &&
+      item.status === "completed" &&
+      !item.streaming &&
+      !item.completedByTurnFlush &&
+      item.delivery !== "async" &&
+      item.text.trim().length > 0,
+  );
+  const finals = answers.filter((item) => item.phase === "final_answer");
+  // Older records lack the flush marker. The draft can have a later ordinal
+  // than the answer that replaced it, so use start time for tagged finals.
+  const answer =
+    finals
+      .filter((item) => item.completedByTurnFlush === false)
+      .toSorted((a, b) => b.ordinal - a.ordinal)[0] ??
+    finals.toSorted(
+      (left, right) =>
+        (right.startedAt === null ? 0 : DateTime.toEpochMillis(right.startedAt)) -
+          (left.startedAt === null ? 0 : DateTime.toEpochMillis(left.startedAt)) ||
+        right.ordinal - left.ordinal,
+    )[0] ??
+    answers.filter((item) => item.phase === undefined).toSorted((a, b) => b.ordinal - a.ordinal)[0];
+  const projectedMessageIds = new Set(replies.map((item) => item.messageId));
+  return subagentResultForRun(
+    {
+      ...report,
+      messages:
+        answer === undefined
+          ? report.messages.filter(
+              (message) => !message.streaming && !projectedMessageIds.has(message.id),
+            )
+          : [],
+      turnItems: report.turnItems.filter(
+        (item) => item.type !== "assistant_message" || item.id === answer?.id,
+      ),
+    },
+    run,
+  );
 }
 
 const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handoff: Handoff) {
@@ -121,7 +169,7 @@ const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handof
       providerTurnAttemptIds: run.activeAttemptId === null ? [] : [run.activeAttemptId],
     },
   );
-  const result = subagentResultForRun(report, run);
+  const result = projectReturnForRun(report, run);
   const status = runOutcome(run);
   if (status === "completed" && result.messageId === null && result.turnItemId === null) {
     return {
