@@ -13158,13 +13158,10 @@
   "ba30c99f384b47e2": ["'", ["path"], "' existiert nicht."],
   "889dc706634b035f": "Ordner kann nicht geladen werden.",
   "5b1c5de444b1e917": "Datei konnte nicht heruntergeladen werden",
-  "8436a342ac84ad62": "Antwort zum Plan gespeichert",
   "29eac2887fdb40b7": "Antwort zum Plan konnte nicht gesendet werden.",
   "93323724083559a8": "Planänderungen",
   "00b2a0f192deea6a": "Änderungen senden",
   "0521b5748d7f17ca": "Änderungen anfordern",
-  "d1bbaca52705e885": "Entscheidung gespeichert",
-  "e6c2cc64249cd908": "Antwort gespeichert",
   "a7a134dc8f88fe27": "Antwort eingeben",
   "c5fe18909514cb76": "Keine Entscheidungen erfordern deine Aufmerksamkeit.",
   "1c2ea845d5cef071": [
@@ -13177,7 +13174,6 @@
   ],
   "75814e75a6cc6350": "Öffne den Thread, um auf diese Anfrage zu antworten.",
   "b0a7a1902e8c29fe": "Plan umsetzen",
-  "3554fbab5a8480ce": "Genehmigung erforderlich",
   "6bf21baf07ab5778": "Diese Anfrage kann hier nicht mehr beantwortet werden.",
   "5536b6ffc0e02e95": "Antwort senden",
   "6e306a548d85a78f": "Zurück zur Dream-Auswertung",
@@ -23674,5 +23670,7 @@
   "d77a3978c557f05f": ["Entscheidung rückgängig machen: ", ["description"]],
   "0453231e75eb176a": "Wird nach 12 Sekunden gesendet. Wenn du vorher neu lädst, wird die Entscheidung verworfen.",
   "baf3a82a18b6dca4": "Anfrage ansehen",
-  "f510356291976f4f": "Rückgängig"
+  "f510356291976f4f": "Rückgängig",
+  "ef2f3cd95f739947": "Plan umsetzen",
+  "e72fde0355deef79": "Antwort senden"
 }

@@ -13066,13 +13066,10 @@
   "ba30c99f384b47e2": ["'", ["path"], "' não existe."],
   "889dc706634b035f": "Não foi possível carregar a pasta.",
   "5b1c5de444b1e917": "Não foi possível baixar o arquivo",
-  "8436a342ac84ad62": "Resposta ao plano registrada",
   "29eac2887fdb40b7": "Não foi possível enviar a resposta ao plano.",
   "93323724083559a8": "Alterações no plano",
   "00b2a0f192deea6a": "Enviar alterações",
   "0521b5748d7f17ca": "Solicitar alterações",
-  "d1bbaca52705e885": "Decisão registrada",
-  "e6c2cc64249cd908": "Resposta registrada",
   "a7a134dc8f88fe27": "Digite uma resposta",
   "c5fe18909514cb76": "Nenhuma decisão precisa da sua atenção.",
   "1c2ea845d5cef071": [
@@ -13085,7 +13082,6 @@
   ],
   "75814e75a6cc6350": "Abra a conversa para responder a esta solicitação.",
   "b0a7a1902e8c29fe": "Executar plano",
-  "3554fbab5a8480ce": "Aprovação necessária",
   "6bf21baf07ab5778": "Esta solicitação não pode mais ser respondida aqui.",
   "5536b6ffc0e02e95": "Enviar resposta",
   "6e306a548d85a78f": "Voltar à revisão do Dream",
@@ -23611,5 +23607,7 @@
   "d77a3978c557f05f": ["Desfazer decisão: ", ["description"]],
   "0453231e75eb176a": "O envio ocorre após 12 segundos. Recarregar antes disso cancela a decisão.",
   "baf3a82a18b6dca4": "Ver solicitação",
-  "f510356291976f4f": "Desfazer"
+  "f510356291976f4f": "Desfazer",
+  "ef2f3cd95f739947": "Executar plano",
+  "e72fde0355deef79": "Enviar resposta"
 }

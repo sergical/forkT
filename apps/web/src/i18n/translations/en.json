@@ -12822,13 +12822,10 @@
   "ba30c99f384b47e2": ["'", ["path"], "' does not exist."],
   "889dc706634b035f": "Unable to load folder.",
   "5b1c5de444b1e917": "Could not download file",
-  "8436a342ac84ad62": "Plan response recorded",
   "29eac2887fdb40b7": "Failed to submit plan response.",
   "93323724083559a8": "Plan changes",
   "00b2a0f192deea6a": "Send changes",
   "0521b5748d7f17ca": "Request changes",
-  "d1bbaca52705e885": "Decision recorded",
-  "e6c2cc64249cd908": "Answer recorded",
   "a7a134dc8f88fe27": "Type an answer",
   "c5fe18909514cb76": "No decisions need your attention.",
   "1c2ea845d5cef071": [
@@ -12841,7 +12838,6 @@
   ],
   "75814e75a6cc6350": "Open the thread to respond to this request.",
   "b0a7a1902e8c29fe": "Implement plan",
-  "3554fbab5a8480ce": "Approval needed",
   "6bf21baf07ab5778": "This request can no longer be answered here.",
   "5536b6ffc0e02e95": "Send answer",
   "6e306a548d85a78f": "Back to Dream review",
@@ -23291,5 +23287,7 @@
   "d77a3978c557f05f": ["Undo decision: ", ["description"]],
   "0453231e75eb176a": "Sends after 12 seconds. Reloading before then cancels the decision.",
   "baf3a82a18b6dca4": "View request",
-  "f510356291976f4f": "Undo"
+  "f510356291976f4f": "Undo",
+  "ef2f3cd95f739947": "Implement plan",
+  "e72fde0355deef79": "Send answer"
 }

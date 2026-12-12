@@ -12965,13 +12965,10 @@
   "ba30c99f384b47e2": ["'", ["path"], "' finns inte."],
   "889dc706634b035f": "Det gick inte att läsa in mappen.",
   "5b1c5de444b1e917": "Det gick inte att ladda ned filen",
-  "8436a342ac84ad62": "Plansvar sparat",
   "29eac2887fdb40b7": "Det gick inte att skicka svaret på planen.",
   "93323724083559a8": "Planändringar",
   "00b2a0f192deea6a": "Skicka ändringar",
   "0521b5748d7f17ca": "Begär ändringar",
-  "d1bbaca52705e885": "Beslut sparat",
-  "e6c2cc64249cd908": "Svar sparat",
   "a7a134dc8f88fe27": "Skriv ett svar",
   "c5fe18909514cb76": "Inga beslut behöver din uppmärksamhet.",
   "1c2ea845d5cef071": [
@@ -12984,7 +12981,6 @@
   ],
   "75814e75a6cc6350": "Öppna tråden för att svara på den här begäran.",
   "b0a7a1902e8c29fe": "Genomför planen",
-  "3554fbab5a8480ce": "Godkännande krävs",
   "6bf21baf07ab5778": "Det går inte längre att svara på den här begäran här.",
   "5536b6ffc0e02e95": "Skicka svar",
   "6e306a548d85a78f": "Tillbaka till Dream-granskningen",
@@ -23427,5 +23423,7 @@
   "d77a3978c557f05f": ["Ångra beslut: ", ["description"]],
   "0453231e75eb176a": "Skickas efter 12 sekunder. Om du laddar om innan dess avbryts beslutet.",
   "baf3a82a18b6dca4": "Visa begäran",
-  "f510356291976f4f": "Ångra"
+  "f510356291976f4f": "Ångra",
+  "ef2f3cd95f739947": "Genomför planen",
+  "e72fde0355deef79": "Skicka svar"
 }
