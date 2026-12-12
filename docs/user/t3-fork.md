@@ -20,6 +20,8 @@ When asking Main to hand work to a project, name the checkout if the work needs 
 
 Your project coordinator uses the project’s **Workspace** setting when it hands work to a worker. Choose **New worktree** for a separate checkout or **Current checkout** to share the coordinator’s working files. In a project with several repositories, forkT prepares the selected repositories. A plain folder with no repositories stays shared. You can override the setting for one task, for example by asking a reviewer to use the current checkout to see your uncommitted edits.
 
+When you ask Main to do work for one project, it sends your request to that project’s coordinator. The coordinator uses the project’s context, keeps related work together, and starts separate project threads for work that can finish independently. You can keep using Main while those threads run. Ask for status in Main, and follow the links in the result or blocker to see the project work.
+
 The [delegation guide](t3-fork-model-routing.md) explains how coordinators choose an account and model for child tasks.
 
 Answer questions, review plans, and approve or decline requests in **Inbox**. The sidebar shows the number of decisions waiting. Each item links to the thread that asked, and Back returns to your place in the queue. A recorded answer clears the item unless the agent asks for another decision. When the agent that asked marks one option as its recommendation, Inbox labels it **Recommended** and starts with it selected; nothing is sent until you press Send. Memory and coordinator state live on the project's environment; they are not synchronized between machines.

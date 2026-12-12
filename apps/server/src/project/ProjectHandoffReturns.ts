@@ -4,7 +4,9 @@ import {
   type OrchestrationV2Notification,
   type OrchestrationV2Run,
   type OrchestrationV2ThreadProjection,
-  type MessageId,
+  MessageId,
+  type RuntimeRequestId,
+  isOrchestrationV2WorkActive,
   isForkProjectHandoffThreadId,
   isForkProjectHandoffWorkerThreadId,
   forkCoordinatorProjectId,
@@ -15,7 +17,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
-import { formatThreadLink } from "@t3tools/shared/threadLinks";
+import { formatThreadLink, hasThreadLinks, threadLinkRefs } from "@t3tools/shared/threadLinks";
 import {
   SUBAGENT_RESULT_TURN_ITEM_TYPES,
   subagentResultForRun,
@@ -98,6 +100,30 @@ function projectReturnForRun(
   );
 }
 
+const pendingDecisions = Effect.fn("ProjectHandoffReturns.pendingDecisions")(function* (
+  threadId: ThreadId,
+  runIds?: ReadonlyArray<RunId>,
+) {
+  const engine = yield* OrchestratorV2;
+  const { runtimeRequests } = yield* engine.getThreadRecords(threadId, ["runtimeRequests"], {
+    runtimeRequestStatuses: ["pending"],
+  });
+  if (runtimeRequests.length === 0) return [];
+  const { turnItems } = yield* engine.getThreadRecords(threadId, ["turnItems"], {
+    ...(runIds === undefined ? {} : { turnItemRunIds: runIds }),
+    turnItemRequestIds: runtimeRequests.map((request) => request.id),
+    turnItemTypes: ["approval_request", "user_input_request"],
+  });
+  return turnItems.flatMap((item) => {
+    if (item.type !== "user_input_request" && item.type !== "approval_request") return [];
+    const detail =
+      item.type === "user_input_request"
+        ? item.questions.map((question) => question.question).join("\n")
+        : (item.prompt ?? item.reason ?? item.title ?? "Open the thread to respond.");
+    return [{ threadId, requestId: item.requestId, detail }];
+  });
+});
+
 const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handoff: Handoff) {
   const engine = yield* OrchestratorV2;
   const threadId = handoff.project_thread_id;
@@ -136,30 +162,27 @@ const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handof
   const runs = projection.runs.filter((run) => owned.has(run.id));
   const run = delegatedTaskResultRun(runs);
   if (run === undefined) return;
-  const runIds = [...owned];
-  const requests = yield* engine.getThreadRecords(threadId, ["runtimeRequests"], {
-    runtimeRequestStatuses: ["pending"],
-  });
-  const blockingIds = requests.runtimeRequests.flatMap((r) =>
-    r.responseCapability.type === "live" ? [r.id] : [],
+  const workers = projection.subagents.filter(
+    (task) =>
+      task.runId !== null &&
+      owned.has(task.runId) &&
+      task.childThreadId !== null &&
+      isForkProjectHandoffWorkerThreadId(task.childThreadId),
   );
-  if (blockingIds.length > 0) {
-    const { turnItems } = yield* engine.getThreadRecords(threadId, ["turnItems"], {
-      turnItemRunIds: runIds,
-      turnItemRequestIds: blockingIds,
-      turnItemTypes: ["approval_request", "user_input_request"],
-    });
-    const item = turnItems.at(-1);
-    if (item?.type === "user_input_request" || item?.type === "approval_request") {
-      const detail =
-        item.type === "user_input_request"
-          ? item.questions.map((q) => q.question).join("\n")
-          : (item.prompt ?? item.reason ?? item.title);
-      return { summary: "Project needs your input", outcome: "updated" as const, detail };
+  const blockers = yield* pendingDecisions(threadId, [...owned]);
+  for (const task of workers) {
+    if (task.childThreadId !== null && isOrchestrationV2WorkActive(task.status)) {
+      blockers.push(...(yield* pendingDecisions(task.childThreadId)));
     }
   }
-  if (!isTerminalRunStatus(run.status) || (yield* engine.restartContinuationPending(run))) return;
-  if (delegatedTaskAwaitsWork(runs, projection)) return;
+  if (
+    blockers.length > 0 ||
+    !isTerminalRunStatus(run.status) ||
+    (yield* engine.restartContinuationPending(run)) ||
+    delegatedTaskAwaitsWork(runs, projection)
+  )
+    return { blockers };
+  const workerIds = [...new Set(workers.flatMap((task) => task.childThreadId ?? []))];
   const report = yield* engine.getThreadRecords(
     threadId,
     ["messages", "turnItems", "providerTurns"],
@@ -178,12 +201,14 @@ const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handof
       summary: "Project finished without a report",
       outcome: "failed" as const,
       detail: result.text,
+      workerIds,
     };
   }
   return {
     summary: `Project handoff ${status.replace("_", " ")}`,
     outcome: status === "completed" || status === "failed" ? status : ("cancelled" as const),
     detail: result.text,
+    workerIds,
   };
 });
 
@@ -323,36 +348,58 @@ const recordDisabledReturn = Effect.fn("ProjectHandoffReturns.recordDisabledRetu
   );
 });
 
-const deliver = Effect.fn("ProjectHandoffReturns.deliver")(function* (row: Handoff) {
-  const sql = yield* SqlClient.SqlClient;
-  const markDelivered = sql`UPDATE fork_project_thread_returns SET delivered = 1 WHERE run_id = ${row.run_id}`;
-  const commandId = CommandId.make(`project-handoff-return:${row.run_id}`);
+const postReturn = Effect.fn("ProjectHandoffReturns.postReturn")(function* (
+  row: Handoff,
+  threadId: ThreadId,
+  result: {
+    readonly summary: string;
+    readonly outcome: OrchestrationV2Notification["outcome"];
+    readonly detail: string;
+    readonly requestId?: RuntimeRequestId;
+    readonly workerIds?: ReadonlyArray<ThreadId>;
+  },
+) {
+  const commandId = CommandId.make(
+    result.requestId === undefined
+      ? `project-handoff-return:${row.run_id}`
+      : `project-handoff-blocker:${row.run_id}:${threadId}:${result.requestId}`,
+  );
   const receipt = yield* (yield* CommandReceipts.CommandReceiptStoreV2).getByCommandId(commandId);
   if (
     Option.isSome(receipt) &&
     receipt.value.status === "accepted" &&
     receipt.value.threadId === row.source_thread_id
-  ) {
-    yield* markDelivered;
-    return;
-  }
+  )
+    return true;
   const threads = yield* ThreadManagementService;
-  const source = yield* threads.getThreadShell(row.source_thread_id);
-  if (source === null || source.deletedAt !== null || source.archivedAt !== null) return;
-  const result = yield* sql.withTransaction(resultFor(row)).pipe(NodeSqliteClient.readOnly);
-  if (result === undefined) return;
-  const project = yield* threads.getThreadShell(row.project_thread_id);
-  if (project === null) return;
-  const link = formatThreadLink(
-    { environmentId: row.environment_id, threadId: row.project_thread_id },
-    project.title,
+  const linkFor = (id: ThreadId, title?: string) =>
+    formatThreadLink({ environmentId: row.environment_id, threadId: id }, title);
+  const project = yield* threads.getThreadShell(threadId);
+  if (project === null) return false;
+  const workerIds = result.workerIds ?? [];
+  const linked = new Set(
+    workerIds.length > 0 && hasThreadLinks(result.detail)
+      ? threadLinkRefs(result.detail, row.environment_id)
+          .filter((ref) => ref.environmentId === row.environment_id)
+          .map((ref) => ref.threadId)
+      : [],
   );
-  const text = `${result.summary} from ${link}.\n\n${result.detail}`;
+  const links: string[] = [];
+  for (const workerId of workerIds) {
+    if (linked.has(workerId)) continue;
+    const worker = yield* threads.getThreadShell(workerId);
+    if (worker !== null) links.push(linkFor(workerId, worker.title));
+  }
+  const workers = links.length > 0 ? `\n\nWork threads: ${links.join(", ")}` : "";
+  const text = `${result.summary} from ${linkFor(threadId, project.title)}.\n\n${result.detail}${workers}`;
   const command = {
     type: "message.dispatch",
     commandId,
     threadId: row.source_thread_id,
-    messageId: forkProjectReturnMessageId(row.run_id),
+    messageId:
+      result.requestId === undefined
+        ? forkProjectReturnMessageId(row.run_id)
+        : MessageId.make(`message:${commandId}`),
     text,
     notification: {
       source: { kind: "system" },
@@ -360,20 +407,40 @@ const deliver = Effect.fn("ProjectHandoffReturns.deliver")(function* (row: Hando
       summary: result.summary,
       detail: text,
     },
-    senderThreadId: row.project_thread_id,
+    senderThreadId: threadId,
     attachments: [],
     dispatchMode: { type: "queue_after_active" },
     createdBy: "agent",
     creationSource: "server",
   } as const;
-  const saved = yield* threads.dispatch(command).pipe(
+  return yield* threads.dispatch(command).pipe(
     Effect.as(true),
     Effect.catchTags({
       ThreadManagementProviderInstanceDisabledError: (cause) =>
         recordDisabledReturn(command, cause),
     }),
   );
-  if (saved) yield* markDelivered;
+});
+
+const deliver = Effect.fn("ProjectHandoffReturns.deliver")(function* (row: Handoff) {
+  const threads = yield* ThreadManagementService;
+  const source = yield* threads.getThreadShell(row.source_thread_id);
+  if (source === null || source.deletedAt !== null || source.archivedAt !== null) return;
+  const sql = yield* SqlClient.SqlClient;
+  const result = yield* sql.withTransaction(resultFor(row)).pipe(NodeSqliteClient.readOnly);
+  if (result === undefined) return;
+  if ("blockers" in result) {
+    for (const blocker of result.blockers) {
+      yield* postReturn(row, blocker.threadId, {
+        summary: "Project needs your input",
+        outcome: "updated",
+        requestId: blocker.requestId,
+        detail: blocker.detail,
+      });
+    }
+  } else if (yield* postReturn(row, row.project_thread_id, result)) {
+    yield* sql`UPDATE fork_project_thread_returns SET delivered = 1 WHERE run_id = ${row.run_id}`;
+  }
 });
 
 const reconcile = Effect.fn("ProjectHandoffReturns.reconcile")(function* (threadId?: ThreadId) {
