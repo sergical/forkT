@@ -25248,5 +25248,16 @@
   "8a7fde7c3ead39fc": "Przewodnik przeglądu gotowy",
   "6d7f7e9d1c304fbf": "Przewodnik przeglądu nie powiódł się",
   "3c0251c48f1b09b1": "Otwórz przewodnik",
-  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu"
+  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu",
+  "5ed6563257423538": "Nie udało się potwierdzić wysłania. Sprawdź rozmowę przed ponowną próbą.",
+  "58ea339f16fbe157": "Decyzja w skrzynce odbiorczej",
+  "fe1aa7aa7dfa7496": "Decyzja oczekuje na wysłanie. Odświeżenie przed wysłaniem ją anuluje.",
+  "ac8c3c1d92f0c07d": "Wysyłanie decyzji…",
+  "fd4226260dd2c00c": "Decyzja wysłana",
+  "55ab6a1927ee8890": "Cofnięto decyzję",
+  "6d6ac50c91c2ef65": "Decyzja oczekuje na wysłanie",
+  "d77a3978c557f05f": ["Cofnij decyzję: ", ["description"]],
+  "0453231e75eb176a": "Wysłanie nastąpi po 12 sekundach. Wcześniejsze odświeżenie anuluje decyzję.",
+  "baf3a82a18b6dca4": "Zobacz prośbę",
+  "f510356291976f4f": "Cofnij"
 }

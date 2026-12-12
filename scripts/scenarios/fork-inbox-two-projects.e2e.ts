@@ -59,6 +59,7 @@ test(
     await expect(browser).toHaveURL(/\/inbox$/);
     const queue = screen.getByRole("main", { exact: true });
     const firstForm = browser.locator("form").filter({ hasText: "Validation review" });
+    const secondForm = browser.locator("form").filter({ hasText: "Settings form" });
     await expect(queue.getByText("API client · Validation review")).toBeVisible();
     await expect(queue.getByText(validationContext)).toBeVisible();
     await expect(queue.getByText("Web dashboard · Settings form")).toBeVisible();
@@ -91,7 +92,20 @@ test(
     await expect(firstForm.getByText("Recommended", { exact: true })).toBeVisible();
     await expect(firstForm.getByRole("radio", /Strict schemas/)).toBeChecked();
     await firstForm.getByRole("button", "Send answer").tap();
-    await expect(queue.getByText("Answer recorded")).toBeVisible();
+    await secondForm.getByRole("button", "Send answer").tap();
+    await screen.getByRole("button", /^Undo decision: .*Validation review/).tap();
+    await expect(firstForm.getByRole("button", "Send answer")).toBeEnabled();
+    expect(await browser.evaluate(() => document.activeElement?.textContent?.trim() ?? null)).toBe(
+      "Send answer",
+    );
+    await expect(screen.getByRole("link", "Inbox 2", { exact: true })).toBeVisible();
+    await browser.reload();
+    await expect(firstForm.getByRole("button", "Send answer")).toBeEnabled();
+    await expect(secondForm.getByRole("button", "Send answer")).toBeEnabled();
+    await firstForm.getByRole("button", "Send answer").tap();
+    await expect(screen.getByText("Decision sent", { exact: true })).toBeVisible({
+      timeout: 20_000,
+    });
     await expect(screen.getByRole("link", "Inbox 1", { exact: true })).toBeVisible();
     await expect(queue.getByText("API client · Validation review")).toHaveCount(0);
     await expect(queue.getByText("Web dashboard · Settings form")).toBeVisible();
@@ -142,7 +156,7 @@ test(
     );
     await app.open("/inbox");
     await expect(screen.getByRole("link", "Inbox", { exact: true })).toBeVisible();
-    await expect(queue.getByText("All caught up.")).toBeVisible();
+    await expect(queue.getByText("All caught up.")).toBeVisible({ timeout: 20_000 });
     await app.screenshot("dark-inbox-empty");
     await browser.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
     await browser.setViewport({ width: 390, height: 800 });

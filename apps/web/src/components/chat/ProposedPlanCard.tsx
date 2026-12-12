@@ -47,6 +47,7 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
   cwd,
   workspaceRoot,
   findActive = false,
+  scrollable = false,
   citationSource,
 }: {
   planMarkdown: string;
@@ -55,6 +56,7 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
   cwd: string | undefined;
   workspaceRoot: string | undefined;
   findActive?: boolean;
+  scrollable?: boolean;
   citationSource?: Omit<ComponentProps<typeof AssistantCitationSource>, "children">;
 }) {
   const gt = useGT();
@@ -98,7 +100,7 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
   });
   const title = proposedPlanTitle(planMarkdown) ?? gt`Proposed plan`;
   const lineCount = planMarkdown.split(/\r\n?|\n/).length;
-  const canCollapse = planMarkdown.length > 900 || lineCount > 20;
+  const canCollapse = !scrollable && (planMarkdown.length > 900 || lineCount > 20);
   const displayedPlanMarkdown = stripDisplayedPlanMarkdown(planMarkdown);
   const collapsedPreview = canCollapse
     ? buildCollapsedProposedPlanPreviewMarkdown(planMarkdown, { maxLines: 10 }, messages)
@@ -216,7 +218,13 @@ export const ProposedPlanCard = memo(function ProposedPlanCard({
       <div className="mt-4">
         <div
           ref={revealRef}
-          className={cn("relative", isCollapsed && "max-h-104 overflow-hidden")}
+          className={cn(
+            "relative",
+            isCollapsed && "max-h-104 overflow-hidden",
+            scrollable && "h-48 overflow-y-auto overscroll-contain",
+          )}
+          tabIndex={scrollable ? 0 : undefined}
+          aria-label={scrollable ? title : undefined}
           data-thread-find-text="true"
           data-thread-find-fold={isCollapsed ? "" : undefined}
         >

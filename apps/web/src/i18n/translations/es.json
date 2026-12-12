@@ -23588,5 +23588,16 @@
   "8a7fde7c3ead39fc": "Guía de revisión lista",
   "6d7f7e9d1c304fbf": "Falló la guía de revisión",
   "3c0251c48f1b09b1": "Abrir guía",
-  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión"
+  "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión",
+  "5ed6563257423538": "No se pudo confirmar el envío. Revisa la conversación antes de volver a intentarlo.",
+  "58ea339f16fbe157": "Decisión de la bandeja de entrada",
+  "fe1aa7aa7dfa7496": "Decisión en cola. Si recargas antes del envío, se cancela.",
+  "ac8c3c1d92f0c07d": "Enviando decisión…",
+  "fd4226260dd2c00c": "Decisión enviada",
+  "55ab6a1927ee8890": "Decisión deshecha",
+  "6d6ac50c91c2ef65": "Decisión en cola",
+  "d77a3978c557f05f": ["Deshacer decisión: ", ["description"]],
+  "0453231e75eb176a": "Se envía después de 12 segundos. Si recargas antes, se cancela la decisión.",
+  "baf3a82a18b6dca4": "Ver solicitud",
+  "f510356291976f4f": "Deshacer"
 }

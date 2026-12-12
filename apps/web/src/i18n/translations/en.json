@@ -23280,5 +23280,16 @@
   "8a7fde7c3ead39fc": "Review guide ready",
   "6d7f7e9d1c304fbf": "Review guide failed",
   "3c0251c48f1b09b1": "Open guide",
-  "f105ebba00bd4f07": "Could not start a review guide"
+  "f105ebba00bd4f07": "Could not start a review guide",
+  "5ed6563257423538": "Delivery could not be confirmed. Check the conversation before retrying.",
+  "58ea339f16fbe157": "Inbox decision",
+  "fe1aa7aa7dfa7496": "Decision queued. Reloading before it sends cancels it.",
+  "ac8c3c1d92f0c07d": "Sending decision…",
+  "fd4226260dd2c00c": "Decision sent",
+  "55ab6a1927ee8890": "Decision undone",
+  "6d6ac50c91c2ef65": "Decision queued",
+  "d77a3978c557f05f": ["Undo decision: ", ["description"]],
+  "0453231e75eb176a": "Sends after 12 seconds. Reloading before then cancels the decision.",
+  "baf3a82a18b6dca4": "View request",
+  "f510356291976f4f": "Undo"
 }

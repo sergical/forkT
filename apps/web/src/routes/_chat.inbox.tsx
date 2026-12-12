@@ -29,11 +29,12 @@ function InboxPage() {
       </WorkspacePageHeader>
       <div
         data-scroll-restoration-id="fork-inbox"
-        className="scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto"
+        className="scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]"
       >
-        <div className="mx-auto w-full max-w-3xl px-5 py-4">
+        <div className="mx-auto w-full max-w-3xl px-3 py-5 sm:px-6 sm:py-8">
           {environmentId !== null && (
             <ForkDecisionInbox
+              key={environmentId}
               environmentId={environmentId}
               projectId={null}
               emptyState={<InboxEmptyState />}
@@ -47,7 +48,7 @@ function InboxPage() {
 
 function InboxEmptyState() {
   return (
-    <div className="flex flex-col items-center gap-4 pt-16 sm:pt-24 lg:pt-28 text-center">
+    <div className="flex flex-col items-center rounded-xl border border-border bg-card px-4 py-12 text-center sm:py-16">
       <div aria-hidden="true" className="relative h-24 w-32">
         <div className="absolute inset-x-4 bottom-1 h-4 rounded-full bg-black/8 blur-sm dark:bg-black/35" />
         <div className="absolute inset-x-0 bottom-2 h-9 rounded-lg inbox-tray-back" />
@@ -62,8 +63,11 @@ function InboxEmptyState() {
           <div className="mx-auto mt-1.5 h-1 w-6 rounded-full inbox-tray-handle" />
         </div>
       </div>
-      <p className="text-sm font-medium text-foreground">
+      <h2 className="mt-4 text-lg font-semibold tracking-tight">
         <T>All caught up.</T>
+      </h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        <T>No decisions need your attention.</T>
       </p>
     </div>
   );

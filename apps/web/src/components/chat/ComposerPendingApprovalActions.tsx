@@ -21,6 +21,7 @@ interface ComposerPendingApprovalActionsProps {
   onRespondToApproval: (
     requestId: RuntimeRequestId,
     decision: ProviderApprovalDecision,
+    label: string,
   ) => Promise<unknown>;
 }
 
@@ -69,7 +70,7 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
           "aria-description": option.warning,
           onClick: () => {
             if (!disabled && !isResponding && canRespond) {
-              void onRespondToApproval(requestId, option.decision);
+              void onRespondToApproval(requestId, option.decision, option.label);
             }
           },
         };
@@ -114,7 +115,7 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
                   aria-description={option.warning}
                   onClick={() => {
                     if (!disabled && !isResponding && canRespond)
-                      void onRespondToApproval(requestId, option.decision);
+                      void onRespondToApproval(requestId, option.decision, option.label);
                   }}
                 >
                   {option.warning ? <TriangleAlertIcon className="size-3 text-warning" /> : null}
