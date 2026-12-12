@@ -339,6 +339,12 @@ export const OrchestratorMcpProjectHandoffInput = Schema.Struct({
   task: OrchestratorMcpPrompt,
   title: OrchestratorMcpTitle,
   taskType: OrchestratorMcpTaskType,
+  checkoutPath: Schema.optional(
+    TrimmedNonEmptyString.annotate({
+      description:
+        "Absolute path to an existing checkout of a project repository. Omit to use the project's handoff default, then its root.",
+    }),
+  ),
   target: Schema.optional(OrchestratorMcpTarget),
   escalationReason: Schema.optionalKey(OrchestratorMcpEscalationReason),
   clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
@@ -348,6 +354,7 @@ export type OrchestratorMcpProjectHandoffInput = typeof OrchestratorMcpProjectHa
 export const OrchestratorMcpProjectHandoffResult = Schema.Struct({
   threadId: ThreadId,
   link: Schema.String,
+  checkoutPath: Schema.String,
   next: Schema.String,
 });
 export type OrchestratorMcpProjectHandoffResult = typeof OrchestratorMcpProjectHandoffResult.Type;

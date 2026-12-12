@@ -111,10 +111,10 @@ import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import type * as FileSystem from "effect/FileSystem";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import type * as Path from "effect/Path";
+import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -151,6 +151,7 @@ import { isSnoozed } from "../orchestration-v2/ThreadSettlementService.ts";
 import { userFacingDispatchErrorMessage } from "../orchestration-v2/UserFacingErrors.ts";
 import * as ForkCoordinatorService from "../project/ForkCoordinatorService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import * as T3ProjectFileLoader from "../project/T3ProjectFileLoader.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
@@ -1534,12 +1535,17 @@ function timelineItemsWithinBudget(
 
 const make = Effect.gen(function* () {
   const traceFork = yield* privateForkTraces;
+  const path = yield* Path.Path;
+  const fileSystem = yield* FileSystem.FileSystem;
   const random = yield* SecureRandom.SecureRandom;
   const threadManagement = yield* ThreadManagementService.ThreadManagementService;
   const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
   const providerAdapters = yield* ProviderAdapterRegistry.ProviderAdapterRegistryV2;
   const scheduledTasks = yield* ScheduledTaskService.ScheduledTaskService;
   const projects = yield* ProjectService.ProjectService;
+  const repositoryIdentities = yield* Effect.serviceOption(
+    RepositoryIdentityResolver.RepositoryIdentityResolver,
+  );
   const projectFiles = yield* T3ProjectFileLoader.T3ProjectFileLoader;
   const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
   const gitDriver = yield* GitVcsDriver.GitVcsDriver;
@@ -1883,6 +1889,77 @@ const make = Effect.gen(function* () {
             : main.thread.runtimeMode,
       },
     };
+  });
+
+  const resolveProjectHandoffCheckout = Effect.fn(
+    "OrchestratorMcpService.resolveProjectHandoffCheckout",
+  )(function* (project: Effect.Success<ReturnType<typeof requireProject>>, explicit?: string) {
+    const settings = yield* serverSettings.getSettings.pipe(
+      Effect.mapError(() => failure("orchestration_error", "Unable to read server settings.")),
+    );
+    const requested =
+      explicit ?? settings.projectSettingsOverrides[project.id]?.projectHandoffCheckout;
+    if (requested === undefined) {
+      return { checkoutPath: project.workspaceRoot, worktreePath: null, branch: null };
+    }
+
+    const invalid = () =>
+      failure(
+        "invalid_request",
+        `Choose an existing checkout of a project repository: ${requested}`,
+      );
+    if (!path.isAbsolute(requested)) return yield* invalid();
+    const checkoutPath = yield* fileSystem.realPath(requested).pipe(Effect.mapError(invalid));
+    const projectRoot = yield* fileSystem
+      .realPath(project.workspaceRoot)
+      .pipe(Effect.orElseSucceed(() => project.workspaceRoot));
+    if (checkoutPath === projectRoot) {
+      const stats = yield* fileSystem.stat(checkoutPath).pipe(Effect.mapError(invalid));
+      if (stats.type !== "Directory") return yield* invalid();
+      return { checkoutPath: project.workspaceRoot, worktreePath: null, branch: null };
+    }
+
+    const gitPath = (cwd: string, flag: "--show-toplevel" | "--git-common-dir") =>
+      gitDriver
+        .execute({
+          operation: "OrchestratorMcpService.resolveProjectHandoffCheckout",
+          cwd,
+          args: ["rev-parse", "--path-format=absolute", flag],
+        })
+        .pipe(
+          Effect.flatMap(({ stdout }) => fileSystem.realPath(stdout.replace(/\r?\n$/, ""))),
+          Effect.option,
+        );
+
+    const root = yield* gitPath(checkoutPath, "--show-toplevel");
+    if (Option.getOrNull(root) !== checkoutPath) return yield* invalid();
+    const repository = yield* gitPath(checkoutPath, "--git-common-dir");
+    if (Option.isNone(repository)) return yield* invalid();
+
+    const folders = [
+      project.workspaceRoot,
+      ...(project.trackedFolders ?? []).map(({ path }) => path),
+    ];
+    const member = yield* Effect.findFirst(folders, (folder) =>
+      gitPath(folder, "--git-common-dir").pipe(
+        Effect.map((candidate) => Option.getOrNull(candidate) === repository.value),
+      ),
+    );
+    if (Option.isNone(member)) {
+      if (Option.isNone(repositoryIdentities)) return yield* invalid();
+      const identities = repositoryIdentities.value;
+      const identity = yield* identities.resolve(checkoutPath, { refresh: true });
+      if (identity === null) return yield* invalid();
+      const matchingRemote = yield* Effect.findFirst(folders, (folder) =>
+        identities
+          .resolve(folder, { refresh: true })
+          .pipe(Effect.map((candidate) => candidate?.canonicalKey === identity.canonicalKey)),
+      );
+      if (Option.isNone(matchingRemote)) return yield* invalid();
+    }
+
+    const branch = yield* gitDriver.readCurrentBranch(checkoutPath).pipe(Effect.mapError(invalid));
+    return { checkoutPath, worktreePath: checkoutPath, branch };
   });
 
   /** The folder the composer's model picker scans for this thread. */
@@ -3459,11 +3536,21 @@ const make = Effect.gen(function* () {
             .getThreadShell(threadId)
             .pipe(Effect.mapError(threadManagementFailure));
           if (existing?.projectId === input.projectId) {
-            return { ...accepted, link: threadLinkFor(scope, threadId, existing.title) };
+            return {
+              ...accepted,
+              link: threadLinkFor(scope, threadId, existing.title),
+              checkoutPath:
+                existing.worktreePath ?? (yield* requireProject(existing.projectId)).workspaceRoot,
+            };
           }
           return yield* failure("invalid_request", "This handoff request ID is already in use.");
         }
 
+        const project = yield* requireProject(input.projectId);
+        const { checkoutPath, worktreePath, branch } = yield* resolveProjectHandoffCheckout(
+          project,
+          input.checkoutPath,
+        );
         const parent = yield* projectTaskParent(caller, input.projectId);
         const target = yield* resolveForkDispatch({
           parent,
@@ -3473,7 +3560,7 @@ const make = Effect.gen(function* () {
           escalationReason: input.escalationReason,
           task: input.task,
           providers: yield* loadProviders,
-          cwd: yield* parentWorkspaceCwd(parent),
+          cwd: checkoutPath,
         });
         const runtimeMode = yield* resolveRuntimeMode(parent.thread.runtimeMode, undefined, target);
         yield* assertTargetEnabledForProject(parent, commandId, target);
@@ -3507,8 +3594,8 @@ const make = Effect.gen(function* () {
             modelSelection: target.modelSelection,
             runtimeMode,
             interactionMode: parent.thread.interactionMode,
-            branch: null,
-            worktreePath: null,
+            branch,
+            worktreePath,
             initialMessage: {
               senderThreadId: coordinatorThreadId,
               messageId: stableMessageId({
@@ -3516,7 +3603,10 @@ const make = Effect.gen(function* () {
                 requestKey: `project-handoff:${key}`,
                 index: 0,
               }),
-              text: input.task,
+              text:
+                worktreePath === null
+                  ? input.task
+                  : `${input.task}\n\nStarting checkout: ${checkoutPath}`,
               attachments: [],
             },
           })
@@ -3529,7 +3619,7 @@ const make = Effect.gen(function* () {
             }),
             Effect.mapError(threadManagementFailure),
           );
-        return accepted;
+        return { ...accepted, checkoutPath };
       },
     ),
     delegateTask: Effect.fn("OrchestratorMcpService.delegateTask")(function* (callerScope, input) {
