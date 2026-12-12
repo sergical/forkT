@@ -21,12 +21,15 @@ import { DispatchModeLimit, type DispatchModes } from "../orchestration-v2/Dispa
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as ForkCoordinator from "./ForkCoordinatorService.ts";
 import * as ProjectService from "./ProjectService.ts";
-import { ProjectHandoffRegistration, type ProjectHandoffCheckout } from "./projectHandoffReturn.ts";
+import {
+  ProjectHandoffRegistration,
+  projectHandoffMessagePrefix,
+  type ProjectHandoffCheckout,
+} from "./projectHandoffReturn.ts";
 
 const encodeTarget = Schema.encodeEffect(Schema.fromJsonString(OrchestratorMcpTarget));
 const isCoordinatorError = Schema.is(ForkCoordinatorError);
 
-const messagePrefix = "message:project-handoff:";
 const error = (message: string) => new ForkCoordinatorError({ message });
 
 export class ProjectHandoffRequests extends Context.Service<
@@ -68,7 +71,10 @@ const make = Effect.gen(function* () {
   const projects = yield* ProjectService.ProjectService;
   const checkoutForMessage = Effect.fn("ProjectHandoffRequests.checkoutForMessage")(
     function* (threadId: ThreadId, runId: RunId, messageId: MessageId) {
-      if (forkCoordinatorProjectId(threadId) === null || !messageId.startsWith(messagePrefix))
+      if (
+        forkCoordinatorProjectId(threadId) === null ||
+        !messageId.startsWith(projectHandoffMessagePrefix)
+      )
         return null;
       const [checkout] = yield* sql<ProjectHandoffCheckout>`
       SELECT checkout_path AS checkoutPath, checkout_worktree_path AS worktreePath,
@@ -95,7 +101,7 @@ const make = Effect.gen(function* () {
       limits,
       resolveCheckout,
     }) {
-      const messageId = MessageId.make(messagePrefix + commandId);
+      const messageId = MessageId.make(projectHandoffMessagePrefix + commandId);
       const accepted = Effect.gen(function* () {
         const current = yield* receipts.getByCommandId(commandId);
         const receipt = Option.isSome(current)
@@ -147,7 +153,10 @@ const make = Effect.gen(function* () {
       if (saved !== undefined) return saved;
 
       const checkout = yield* resolveCheckout;
-      const { threadId } = yield* coordinators.open({ projectId: input.projectId, global: false });
+      const { threadId } = yield* coordinators.open(
+        { projectId: input.projectId, global: false },
+        limits,
+      );
       const text = [
         `Main handed you a project request: ${input.title}`,
         `Handoff message ID: ${messageId}`,

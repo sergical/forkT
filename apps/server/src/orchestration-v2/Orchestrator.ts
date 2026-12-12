@@ -1,5 +1,7 @@
 import {
   ProjectHandoffRegistration,
+  ProjectHandoffRunModeBound,
+  readProjectHandoffModeBound,
   ProjectHandoffWorker,
   projectHandoffWorkerThreadId,
 } from "../project/projectHandoffReturn.ts";
@@ -208,6 +210,7 @@ import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import {
   DispatchModeLimit,
   exceededDispatchModeLimit,
+  restrictDispatchModes,
   narrowToCeiling,
   type RuntimeModeCeiling,
   runtimeModeCeilingRefusal,
@@ -8071,6 +8074,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     command: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
     events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
     effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
+    workerBound?: OrchestrationV2Run["projectHandoffModeBound"],
   ) {
     yield* ensureWithinTurnInputLimit(command, command.text);
     const keepRunIds = [
@@ -8079,6 +8083,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       command.usageLimitContinuationOfRunId,
       command.steerFollowUpOfRunId,
       command.delegatedCompletion?.parentRunId,
+      command.notification?.sourceRunId,
       ...(command.dispatchMode.type === "steer_active" ||
       command.dispatchMode.type === "restart_active"
         ? [command.dispatchMode.targetRunId]
@@ -8632,6 +8637,38 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         taskIds: delivery.taskIds,
       };
     }
+    const registration = yield* ProjectHandoffRegistration;
+    const requestedBound = yield* ProjectHandoffRunModeBound;
+    const callerLimit = yield* DispatchModeLimit;
+    const agentBound =
+      requestedBound?.messageId === command.messageId
+        ? requestedBound.modes
+        : command.createdBy === "agent" &&
+            command.creationSource === "mcp" &&
+            callerLimit?.persistForProjectHandoff === true
+          ? restrictDispatchModes(projection.thread, callerLimit)
+          : undefined;
+    const modeSourceId =
+      continuedRunId ??
+      delegatedCompletion?.parentRunId ??
+      command.notification?.sourceRunId ??
+      command.steerFollowUpOfRunId;
+    const modeBound =
+      registration?.commandId === command.commandId
+        ? {
+            runtimeMode: projection.thread.runtimeMode,
+            interactionMode: projection.thread.interactionMode,
+          }
+        : (workerBound ??
+          agentBound ??
+          (modeSourceId === undefined
+            ? undefined
+            : yield* readProjectHandoffModeBound(
+                projection.runs.find((run) => run.id === modeSourceId),
+                projectionStore.getThreadRecords,
+              ).pipe(mapDispatchError(command))));
+    const handoffModes = modeBound === undefined ? {} : { projectHandoffModeBound: modeBound };
+
     // A steer that switches provider needs a new turn. A provider that cannot restart its
     // turn for new input takes it after the turn, like a provider that cannot steer at all.
     // An explicit steer that Stop reached still fails below.
@@ -8696,6 +8733,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         (command.notification?.source.kind === "monitor" &&
           command.notification.source.pullRequest !== undefined));
     if (
+      modeBound === undefined &&
       !freshContext &&
       // A steer follow-up was declined by the active turn; steering it again loses it.
       command.steerFollowUpOfRunId === undefined &&
@@ -8802,6 +8840,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             payload: { ...sourcePlan, status: "completed" },
           });
 
+    if (
+      agentBound !== undefined &&
+      (dispatchMode.type === "steer_active" || dispatchMode.type === "restart_active")
+    ) {
+      dispatchMode = { type: "queue_after_active" };
+    }
     let steerWhenReadyRunId: RunId | undefined;
     if (dispatchMode.type === "steer_active") {
       const targetRunId = dispatchMode.targetRunId;
@@ -9150,6 +9194,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ...(continuedTaskId === undefined ? {} : { delegatedTaskId: continuedTaskId }),
         ...(freshContext ? { freshContext: true } : {}),
         ...output,
+        ...handoffModes,
       };
       const attempt: OrchestrationV2RunAttempt = {
         id: attemptId,
@@ -9581,6 +9626,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ...wakeWorkStartedAt(projection, command),
         ...(freshContext ? { freshContext: true } : {}),
         ...output,
+        ...handoffModes,
       };
       const attempt: OrchestrationV2RunAttempt = {
         id: attemptId,
@@ -10432,6 +10478,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ...(continuedTaskId === undefined ? {} : { delegatedTaskId: continuedTaskId }),
       ...wakeWorkStartedAt(projection, command),
       ...output,
+      ...handoffModes,
     };
     const attempt: OrchestrationV2RunAttempt = {
       id: attemptId,
@@ -11168,7 +11215,31 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             ? { type: "start_immediately" }
             : { type: "defer_start", workspaceStrategy: command.workspaceStrategy },
       } satisfies Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>;
-      yield* dispatchMessage(childMessageCommand, events, effects);
+      const parentBound = yield* readProjectHandoffModeBound(
+        parentRun,
+        projectionStore.getThreadRecords,
+      ).pipe(mapDispatchError(command));
+      if (
+        parentBound !== undefined &&
+        exceededDispatchModeLimit(parentBound, childThread) !== undefined
+      ) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: "The worker modes exceed the project handoff limit.",
+        });
+      }
+      yield* dispatchMessage(
+        childMessageCommand,
+        events,
+        effects,
+        parentBound === undefined
+          ? undefined
+          : {
+              runtimeMode: childThread.runtimeMode,
+              interactionMode: childThread.interactionMode,
+            },
+      );
 
       const childProjection = yield* getProjectionWithPendingEvents(childThreadId, events);
       const childRun = childProjection.runs[0];
@@ -13595,6 +13666,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         commandId: command.commandId,
         commandType: command.type,
         cause: "Automatic completion deliveries cannot be promoted to Steer.",
+      });
+    }
+
+    const modeBound = yield* readProjectHandoffModeBound(
+      queuedRun,
+      projectionStore.getThreadRecords,
+      queuedMessage,
+    ).pipe(mapDispatchError(command));
+    if (modeBound !== undefined) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: "A project handoff must run in its own turn.",
       });
     }
 

@@ -1,3 +1,4 @@
+import { ProjectHandoffRunModeBound } from "../../../project/projectHandoffReturn.ts";
 import * as Clock from "effect/Clock";
 import {
   forkRoutedThreadId,
@@ -340,7 +341,7 @@ const notifyWhenLaunchEnds = Effect.fn("mcp.notifyWhenLaunchEnds")(
 
 const launchesThread = McpToolAccess.startsThreads(
   (input: Tool.Parameters<typeof ProjectToolkit.tools.t3_thread_launch>) => input,
-  (input, { runtimeMode, interactionMode, linkOrigin }) =>
+  (input, { runtimeMode, interactionMode, linkOrigin, projectHandoffBound }) =>
     Effect.gen(function* () {
       const scope = yield* McpInvocationContext.McpInvocationContext;
       const context = yield* readCaller();
@@ -715,6 +716,12 @@ const launchesThread = McpToolAccess.startsThreads(
           ? {}
           : { workflowRun: input.workflowRun }),
       }).pipe(
+        Effect.provideService(
+          ProjectHandoffRunModeBound,
+          projectHandoffBound === undefined
+            ? undefined
+            : { messageId, modes: { runtimeMode: startedRuntimeMode, interactionMode } },
+        ),
         Effect.mapError((error) => {
           if (error._tag === "AttachmentClaimError") {
             return new OrchestratorMcpFailure({

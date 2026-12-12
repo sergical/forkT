@@ -6,6 +6,8 @@ import {
   CommandId,
   type EnvironmentId,
   isProviderNativeSubagentThread,
+  forkCoordinatorProjectId,
+  type OrchestrationV2Run,
   isRuntimeModeAbove,
   OrchestratorMcpFailure,
   orchestratorMcpReadOnlySubagentSend,
@@ -26,6 +28,11 @@ import { hasPendingBackgroundSubagent } from "@t3tools/shared/orchestrationV2Pen
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 
+import {
+  restrictDispatchModes,
+  type DispatchModes,
+} from "../orchestration-v2/DispatchModeLimit.ts";
+import { readProjectHandoffModeBound } from "../project/projectHandoffReturn.ts";
 import type { OrchestratorV2Error } from "../orchestration-v2/Orchestrator.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import { resolveInteractionMode, resolveRuntimeMode } from "./delegatedTaskModes.ts";
@@ -164,6 +171,7 @@ export interface Caller {
   readonly threads: ThreadManagement.ThreadManagementService["Service"];
   readonly caller: OrchestrationV2ThreadShell | undefined;
   readonly limits: CallerLimits;
+  readonly projectHandoffBound: DispatchModes | undefined;
 }
 
 export const readCaller = Effect.fn("mcp.readCaller")(function* () {
@@ -177,6 +185,24 @@ export const readCaller = Effect.fn("mcp.readCaller")(function* () {
   return yield* loadCaller();
 });
 
+export const callerProjectHandoffBound = Effect.fn("mcp.callerProjectHandoffBound")(function* (
+  threads: ThreadManagement.ThreadManagementService["Service"],
+  caller: Pick<OrchestrationV2ThreadShell, "id" | "creationSource">,
+  providerInstanceId: ProviderInstanceId,
+  activeRuns?: ReadonlyArray<OrchestrationV2Run>,
+) {
+  if (forkCoordinatorProjectId(caller.id) === null && caller.creationSource !== "mcp") return;
+  const runs =
+    activeRuns ??
+    (yield* threads.getThreadRecords(caller.id, ["runs"], {
+      runStatuses: ThreadManagement.ACTIVE_RUN_STATUSES,
+    })).runs;
+  const run = ThreadManagement.latestActiveRun({
+    runs: runs.filter((run) => run.providerInstanceId === providerInstanceId),
+  });
+  return yield* readProjectHandoffModeBound(run, threads.getThreadRecords);
+}, Effect.mapError(unavailable));
+
 export const loadCaller = Effect.fn("mcp.loadCaller")(function* () {
   const scope = yield* McpInvocationContext.McpInvocationContext;
   const threads = yield* ThreadManagement.ThreadManagementService;
@@ -185,6 +211,7 @@ export const loadCaller = Effect.fn("mcp.loadCaller")(function* () {
       scope,
       threads,
       caller: undefined,
+      projectHandoffBound: undefined,
       limits: McpInvocationContext.clientModeCeiling(scope.client),
     } satisfies Caller;
   }
@@ -197,11 +224,16 @@ export const loadCaller = Effect.fn("mcp.loadCaller")(function* () {
       message: "The calling thread was not found.",
     });
   }
+  const bound = yield* callerProjectHandoffBound(threads, caller, scope.thread.providerInstanceId);
   return {
     scope,
     threads,
     caller,
-    limits: { runtimeMode: caller.runtimeMode, interactionMode: caller.interactionMode },
+    projectHandoffBound: bound,
+    limits:
+      bound === undefined
+        ? { runtimeMode: caller.runtimeMode, interactionMode: caller.interactionMode }
+        : restrictDispatchModes(caller, bound),
   } satisfies Caller;
 });
 
