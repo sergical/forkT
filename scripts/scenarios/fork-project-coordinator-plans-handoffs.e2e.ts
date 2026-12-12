@@ -22,6 +22,8 @@ import { T3_HOME } from "../e2e.config.ts";
 import { run } from "./shell.ts";
 import { rpcClient, runPromise, test, WEB } from "./t3.ts";
 
+const shipmentQuestion = "Should the shipment summary use kilograms or pounds?";
+
 const journeys = [
   {
     request: "For Dispatch Desk, check the packing list and write one shipment summary.",
@@ -239,6 +241,9 @@ test(
           expect(worker.lineage.rootThreadId).toBe(destination);
         }
         if (index === 0) {
+          const question = screen.getByText(shipmentQuestion, { exact: true });
+          await expect(question).toBeVisible({ timeout: 40_000 });
+          await expect(question).toHaveCount(1);
           await send(journeys[1].request);
           const queued = await waitForReceipt(1);
           expect(queued.threadId).toBe(destination);
@@ -248,6 +253,10 @@ test(
               ?.status,
           ).toBe("queued");
           expect(await newWorkers()).toHaveLength(1);
+          await screen.getByRole("link", "Thread, Shipment summary", { exact: true }).click();
+          await expect(screen.getByText(shipmentQuestion, { exact: true })).toBeVisible();
+          await screen.getByRole("button", "Use kilograms", { exact: true }).tap();
+          await openMain();
         } else {
           await send("How is the Dispatch Desk work going?");
           await expect(
@@ -271,12 +280,15 @@ test(
           const cwd = await NodeFSP.readFile(NodePath.join(home, `cwd-${title}`), "utf8");
           expect(cwd).toBe(receipt.checkoutPath);
         }
+        if (index === 0) {
+          await expect(screen.getByText(shipmentQuestion, { exact: true })).toHaveCount(1);
+        }
         const mainResult = await read(main.id);
         expect(
           mainResult.turnItems.filter((item) => forkProjectReturnRunId(item) === planningRun.id),
         ).toHaveLength(1);
         for (const [title, result] of journey.workers) {
-          await screen.getByRole("link", `Thread, ${title}`, { exact: true }).click();
+          await screen.getByRole("link", `Thread, ${title}`, { exact: true }).last().click();
           await expect(screen.getByText(result, { exact: true })).toBeVisible();
           await openMain();
         }

@@ -26,6 +26,8 @@ const recorded = (method) =>
   transcript.find((row) => row.label === method && row.frame.id)?.frame.result;
 const send = (frame) => process.stdout.write(JSON.stringify(frame) + "\n");
 const threads = new Map();
+const questions = new Map();
+const shipmentQuestion = "Should the shipment summary use kilograms or pounds?";
 const model = "gpt-6.2-sol";
 
 const requests = [
@@ -103,6 +105,37 @@ async function connectTools(connection) {
   };
 }
 
+function askUnits(threadId, turnId) {
+  const id = NodeCrypto.randomUUID();
+  return new Promise((resolve) => {
+    questions.set(id, resolve);
+    send({
+      method: "item/tool/requestUserInput",
+      id,
+      params: {
+        threadId,
+        turnId,
+        itemId: NodeCrypto.randomUUID(),
+        questions: [
+          {
+            id: "units",
+            header: "Shipment units",
+            question: shipmentQuestion,
+            isOther: false,
+            isSecret: false,
+            options: ["Use kilograms", "Use pounds"].map((label) => ({
+              label,
+              description: label,
+            })),
+          },
+        ],
+        isBlocking: true,
+        autoResolutionMs: null,
+      },
+    });
+  });
+}
+
 async function reply(params, turn) {
   const { threadId } = params;
   const connection = threads.get(threadId);
@@ -127,6 +160,12 @@ async function reply(params, turn) {
     if (workerRequest >= 0) {
       const worker = requests[workerRequest].workers.find(([, task]) => prompt.includes(task));
       NodeFS.writeFileSync(NodePath.join(home, `cwd-${worker[0]}`), actualCwd);
+      if (workerRequest === 0) {
+        const answer = await askUnits(threadId, turn.id);
+        if (answer?.answers?.units?.answers?.[0] !== "Use kilograms") {
+          throw Error("The worker did not receive the selected shipment units.");
+        }
+      }
       await waitForFile(`finish-${workerRequest}`);
       publish(worker[2]);
     } else if (request && prompt === request.text) {
@@ -151,7 +190,7 @@ async function reply(params, turn) {
     } else if (request) {
       publish(request.plan, "commentary");
       await waitForFile(`launch-${index}`);
-      const { messageId } = JSON.parse(NodeFS.readFileSync(receipts, "utf8"))[index];
+      const messageId = /^Handoff message ID: (\S+)$/m.exec(prompt)?.[1];
       if (!messageId) throw Error("Main did not receive the coordinator's handoff message ID.");
       const tool = await connectTools(connection);
       const outcomes = await Promise.all(
@@ -179,7 +218,7 @@ async function reply(params, turn) {
       const { thread } = await tool("t3_thread_read", { threadId: coordinatorId });
       if (!thread.activeRunId) throw Error("The coordinator has no active work to report.");
       publish("Dispatch Desk is still working on the open request.");
-    } else if (input.includes("Dispatch Desk completed")) {
+    } else if (input.includes("Dispatch Desk completed") || input.includes(shipmentQuestion)) {
       publish("The project result is available above.");
     } else {
       throw Error("Unexpected provider turn: " + prompt.slice(-250));
@@ -204,7 +243,12 @@ async function reply(params, turn) {
 }
 
 for await (const line of NodeReadline.createInterface({ input: process.stdin })) {
-  const { id, method, params } = JSON.parse(line);
+  const { id, method, params, result } = JSON.parse(line);
+  if (id !== undefined && method === undefined) {
+    questions.get(id)?.(result);
+    questions.delete(id);
+    continue;
+  }
   if (id === undefined || !method) continue;
   if (method === "thread/start" || method === "thread/resume") {
     const threadId = params.threadId ?? NodeCrypto.randomUUID();
