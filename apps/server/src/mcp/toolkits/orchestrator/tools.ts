@@ -109,7 +109,7 @@ const DelegateTaskTool = Tool.make("delegate_task", {
 
 const ProjectHandoffTool = Tool.make("t3_project_handoff", {
   description:
-    "From Main, queue a request for the destination project coordinator. Its result or blocker returns here automatically. Reply with the returned link and end the turn.",
+    "From Main, queue a request for the destination project coordinator. Its result or blocker returns here automatically. Reply with the returned link and starting folder, then end the turn.",
   parameters: OrchestratorMcpProjectHandoffInput,
   success: OrchestratorMcpProjectHandoffResult,
   failure: OrchestratorMcpFailure,

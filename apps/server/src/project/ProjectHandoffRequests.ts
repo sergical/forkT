@@ -19,7 +19,8 @@ import * as CommandReceipts from "../orchestration-v2/CommandReceiptStore.ts";
 import { DispatchModeLimit, type DispatchModes } from "../orchestration-v2/DispatchModeLimit.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as ForkCoordinator from "./ForkCoordinatorService.ts";
-import { ProjectHandoffRegistration } from "./projectHandoffReturn.ts";
+import * as ProjectService from "./ProjectService.ts";
+import { ProjectHandoffRegistration, type ProjectHandoffCheckout } from "./projectHandoffReturn.ts";
 
 const encodeTarget = Schema.encodeEffect(Schema.fromJsonString(OrchestratorMcpTarget));
 const isCoordinatorError = Schema.is(ForkCoordinatorError);
@@ -33,24 +34,27 @@ export class ProjectHandoffRequests extends Context.Service<
     readonly submit: (request: {
       readonly commandId: CommandId;
       readonly legacyThreadId: ThreadId;
+      readonly legacyCommandId: CommandId;
       readonly sourceThreadId: ThreadId;
       readonly environmentId: EnvironmentId;
       readonly input: OrchestratorMcpProjectHandoffInput;
       readonly limits: DispatchModes;
+      readonly resolveCheckout: Effect.Effect<ProjectHandoffCheckout, ForkCoordinatorError>;
     }) => Effect.Effect<
       {
         readonly threadId: ThreadId;
         readonly title: string;
+        readonly checkoutPath: string;
         readonly messageId?: MessageId;
         readonly runId?: RunId;
       },
       ForkCoordinatorError
     >;
-    readonly ownsMessage: (
+    readonly checkoutForMessage: (
       threadId: ThreadId,
       runId: RunId,
       messageId: MessageId,
-    ) => Effect.Effect<boolean, ForkCoordinatorError>;
+    ) => Effect.Effect<ProjectHandoffCheckout | null, ForkCoordinatorError>;
   }
 >()("t3/project/ProjectHandoffRequests") {}
 
@@ -59,14 +63,41 @@ const make = Effect.gen(function* () {
   const receipts = yield* CommandReceipts.CommandReceiptStoreV2;
   const threads = yield* ThreadManagement.ThreadManagementService;
   const sql = yield* SqlClient.SqlClient;
+  const projects = yield* ProjectService.ProjectService;
+  const checkoutForMessage = Effect.fn("ProjectHandoffRequests.checkoutForMessage")(
+    function* (threadId: ThreadId, runId: RunId, messageId: MessageId) {
+      if (forkCoordinatorProjectId(threadId) === null || !messageId.startsWith(messagePrefix))
+        return null;
+      const [checkout] = yield* sql<ProjectHandoffCheckout>`
+      SELECT checkout_path AS checkoutPath, checkout_worktree_path AS worktreePath,
+        checkout_branch AS branch
+      FROM fork_project_thread_returns WHERE run_id = ${runId}
+        AND project_thread_id = ${threadId} AND checkout_path IS NOT NULL
+    `;
+      return checkout ?? null;
+    },
+    Effect.mapError(() => error("Could not read the project handoff checkout. Retry.")),
+  );
 
   const submit: ProjectHandoffRequests["Service"]["submit"] = Effect.fn(
     "ProjectHandoffRequests.submit",
   )(
-    function* ({ commandId, legacyThreadId, sourceThreadId, environmentId, input, limits }) {
+    function* ({
+      commandId,
+      legacyCommandId,
+      legacyThreadId,
+      sourceThreadId,
+      environmentId,
+      input,
+      limits,
+      resolveCheckout,
+    }) {
       const messageId = MessageId.make(messagePrefix + commandId);
       const accepted = Effect.gen(function* () {
-        const receipt = yield* receipts.getByCommandId(commandId);
+        const current = yield* receipts.getByCommandId(commandId);
+        const receipt = Option.isSome(current)
+          ? current
+          : yield* receipts.getByCommandId(legacyCommandId);
         if (Option.isNone(receipt)) return;
         const { threadId, commandType, status } = receipt.value;
         const legacy = threadId === legacyThreadId && commandType === "thread.create";
@@ -87,8 +118,23 @@ const make = Effect.gen(function* () {
             ? undefined
             : yield* threads.getThreadRecords(threadId, ["messages"], { messageIds: [messageId] });
         const runId = records?.messages[0]?.runId ?? undefined;
+        const checkout =
+          runId === undefined ? null : yield* checkoutForMessage(threadId, runId, messageId);
+        const project =
+          legacy && shell?.worktreePath == null
+            ? yield* projects.getById(input.projectId)
+            : Option.none();
+        const checkoutPath =
+          checkout?.checkoutPath ??
+          (legacy
+            ? (shell?.worktreePath ??
+              Option.map(project, (project) => project.workspaceRoot).pipe(Option.getOrUndefined))
+            : undefined);
+        if (checkoutPath === undefined)
+          return yield* error("Could not read the checkout for this handoff.");
         return {
           threadId,
+          checkoutPath,
           ...(runId === undefined ? {} : { runId }),
           title: shell?.title ?? input.title,
           ...(legacy ? {} : { messageId }),
@@ -97,11 +143,13 @@ const make = Effect.gen(function* () {
       const saved = yield* accepted;
       if (saved !== undefined) return saved;
 
+      const checkout = yield* resolveCheckout;
       const { threadId } = yield* coordinators.open({ projectId: input.projectId, global: false });
       const text = [
         `Main handed you a project request: ${input.title}`,
         `Handoff message ID: ${messageId}`,
-        "Plan the work here before starting workers. For each worker, use delegate_task with this handoffMessageId and a stable clientRequestId for that worker. Use async mode and let worker results wake you. Include worker thread links in the final reply. Your final reply or blocker returns to Main automatically.",
+        `Worker checkout: ${checkout.checkoutPath}`,
+        "Plan the work here before starting workers. For each worker, use delegate_task with this handoffMessageId and a stable clientRequestId for that worker. The server starts workers in the selected checkout. Use async mode and let worker results wake you. Include worker thread links in the final reply. Your final reply or blocker returns to Main automatically.",
         `Requested task type: ${input.taskType}`,
         ...(input.target === undefined
           ? []
@@ -131,6 +179,7 @@ const make = Effect.gen(function* () {
           coordinatorThreadId: threadId,
           environmentId,
           sourceThreadId,
+          checkout,
         }),
         // Another retry can commit first, including against a replaced coordinator generation.
         Effect.catch((cause) =>
@@ -165,20 +214,7 @@ const make = Effect.gen(function* () {
     ),
   );
 
-  const ownsMessage = Effect.fn("ProjectHandoffRequests.ownsMessage")(
-    function* (threadId: ThreadId, runId: RunId, messageId: MessageId) {
-      if (forkCoordinatorProjectId(threadId) === null || !messageId.startsWith(messagePrefix))
-        return false;
-      const rows = yield* sql`
-      SELECT run_id FROM fork_project_thread_returns WHERE run_id = ${runId}
-        AND project_thread_id = ${threadId}
-    `;
-      return rows.length > 0;
-    },
-    Effect.mapError(() => error("Could not read the project handoff receipt. Retry.")),
-  );
-
-  return ProjectHandoffRequests.of({ submit, ownsMessage });
+  return ProjectHandoffRequests.of({ submit, checkoutForMessage });
 });
 
 export const layer = Layer.effect(ProjectHandoffRequests, make).pipe(

@@ -990,8 +990,14 @@ const layerBase: Layer.Layer<
             const run = normalized.find((event) => event.type === "run.created");
             if (run === undefined) return yield* Effect.die("Project handoff has no run");
             yield* sql`
-              INSERT INTO fork_project_thread_returns (run_id, project_thread_id, source_thread_id, environment_id)
-              VALUES (${run.payload.id}, ${input.threadId}, ${handoff.sourceThreadId}, ${handoff.environmentId})
+              INSERT INTO fork_project_thread_returns (
+                run_id, project_thread_id, source_thread_id, environment_id,
+                checkout_path, checkout_worktree_path, checkout_branch
+              ) VALUES (
+                ${run.payload.id}, ${input.threadId}, ${handoff.sourceThreadId}, ${handoff.environmentId},
+                ${handoff.checkout?.checkoutPath ?? null}, ${handoff.checkout?.worktreePath ?? null},
+                ${handoff.checkout?.branch ?? null}
+              )
             `;
           }
           yield* effectOutbox.enqueue(input.effects);

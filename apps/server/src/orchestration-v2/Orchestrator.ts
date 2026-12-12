@@ -10994,10 +10994,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       const taskNodeId = idAllocator.derive.delegatedTaskNode({
         commandId: command.commandId,
       });
-      const isHandoffWorker = (yield* ProjectHandoffWorker) === command.commandId;
-      const childThreadId = isHandoffWorker
-        ? projectHandoffWorkerThreadId(command.commandId)
-        : idAllocator.derive.delegatedTaskThread({ commandId: command.commandId });
+      const worker = yield* ProjectHandoffWorker;
+      const checkout = worker?.commandId === command.commandId ? worker.checkout : undefined;
+      const childThreadId =
+        checkout !== undefined
+          ? projectHandoffWorkerThreadId(command.commandId)
+          : idAllocator.derive.delegatedTaskThread({ commandId: command.commandId });
       const childMessageId = idAllocator.derive.delegatedTaskMessage({
         commandId: command.commandId,
       });
@@ -11032,7 +11034,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       });
       const childThread: OrchestrationV2AppThread = {
         ...child,
-        ...(isHandoffWorker ? { lineage: { ...child.lineage, projectHandoffWorker: true } } : {}),
+        ...(checkout === undefined
+          ? {}
+          : {
+              branch: checkout.branch,
+              worktreePath: checkout.worktreePath,
+              lineage: { ...child.lineage, projectHandoffWorker: true },
+            }),
         runtimeMode: command.runtimeMode,
         interactionMode: command.interactionMode,
         ...(command.workspaceStrategy === undefined ? {} : { branch: null, worktreePath: null }),
