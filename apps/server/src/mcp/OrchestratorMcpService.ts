@@ -99,7 +99,6 @@ import {
   PROJECT_HANDOFF_NEXT,
   ProjectHandoffWorker,
   projectHandoffWorkerThreadId,
-  type ProjectHandoffCheckout,
 } from "../project/projectHandoffReturn.ts";
 import * as ProjectHandoffRequests from "../project/ProjectHandoffRequests.ts";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
@@ -1874,6 +1873,35 @@ const make = Effect.gen(function* () {
     return shell !== null && shell.projectId !== thread.projectId;
   });
 
+  const activeProjectHandoff = Effect.fn("OrchestratorMcpService.activeProjectHandoff")(function* (
+    threadId: ThreadId,
+    activeRun: OrchestrationV2Run | undefined,
+  ) {
+    if (forkCoordinatorProjectId(threadId) === null || Option.isNone(projectHandoffs)) return;
+    let run = activeRun;
+    while (run !== undefined) {
+      const checkout = yield* projectHandoffs.value
+        .checkoutForMessage(threadId, run.id, run.userMessageId)
+        .pipe(Effect.mapError((error) => failure("orchestration_error", error.message)));
+      if (checkout !== null) return { checkout, messageId: run.userMessageId };
+      let previousRunId =
+        run.restartContinuationOfRunId ??
+        run.usageLimitContinuationOfRunId ??
+        run.manualContinuationOfRunId;
+      if (previousRunId === undefined) {
+        const { messages } = yield* loadThreadRecords(threadId, ["messages"], {
+          messageIds: [run.userMessageId],
+        });
+        previousRunId = messages[0]?.delegatedCompletion?.parentRunId;
+      }
+      if (previousRunId === undefined) return;
+      const { runs } = yield* loadThreadRecords(threadId, ["runs"], { runIds: [previousRunId] });
+      const previous = runs[0];
+      if (previous === undefined || previous.ordinal >= run.ordinal) return;
+      run = previous;
+    }
+  });
+
   const projectTaskParent = Effect.fn("OrchestratorMcpService.projectTaskParent")(function* <
     Main extends Pick<OrchestrationV2ThreadProjection, "thread">,
   >(main: Main, projectId: ProjectId) {
@@ -3576,14 +3604,19 @@ const make = Effect.gen(function* () {
           ? undefined
           : PeerForwarding.remoteTarget(callerScope, input.target.environmentId);
       if (input.target !== undefined && environmentId !== undefined) {
-        if (input.handoffMessageId !== undefined) {
+        const { scope, parent } = yield* loadThreadCaller(callerScope, "delegate_task");
+        if (
+          input.handoffMessageId !== undefined ||
+          (yield* activeProjectHandoff(
+            parent.thread.id,
+            ThreadManagementService.latestActiveRun(parent),
+          )) !== undefined
+        ) {
           return yield* failure(
             "invalid_request",
             "A project handoff worker must run in the coordinator’s environment.",
           );
         }
-        yield* requireCapability(callerScope);
-        const { scope, parent } = yield* loadThreadCaller(callerScope, "delegate_task");
         if ((yield* forkRoutingSettings(parent)) !== undefined)
           return yield* failure(
             "invalid_request",
@@ -3636,35 +3669,9 @@ const make = Effect.gen(function* () {
           "Delegated tasks require an active run owned by this MCP provider session.",
         );
       }
-      let handoffMessageId: MessageId | undefined;
-      let handoffCheckout: ProjectHandoffCheckout | null = null;
-      if (forkCoordinatorProjectId(caller.thread.id) !== null && Option.isSome(projectHandoffs)) {
-        let requestRun = parentRun;
-        for (;;) {
-          handoffCheckout = yield* projectHandoffs.value
-            .checkoutForMessage(caller.thread.id, requestRun.id, requestRun.userMessageId)
-            .pipe(Effect.mapError((error) => failure("orchestration_error", error.message)));
-          if (handoffCheckout !== null) {
-            handoffMessageId = requestRun.userMessageId;
-            break;
-          }
-          const { messages } = yield* loadThreadRecords(caller.thread.id, ["messages"], {
-            messageIds: [requestRun.userMessageId],
-          });
-          const previousRunId =
-            requestRun.restartContinuationOfRunId ??
-            requestRun.usageLimitContinuationOfRunId ??
-            requestRun.manualContinuationOfRunId ??
-            messages[0]?.delegatedCompletion?.parentRunId;
-          if (previousRunId === undefined) break;
-          const { runs } = yield* loadThreadRecords(caller.thread.id, ["runs"], {
-            runIds: [previousRunId],
-          });
-          const previous = runs[0];
-          if (previous === undefined || previous.ordinal >= requestRun.ordinal) break;
-          requestRun = previous;
-        }
-      }
+      const handoff = yield* activeProjectHandoff(caller.thread.id, parentRun);
+      const handoffMessageId = handoff?.messageId;
+      const handoffCheckout = handoff?.checkout ?? null;
       if (input.handoffMessageId !== undefined && input.handoffMessageId !== handoffMessageId) {
         return yield* failure(
           "invalid_request",
