@@ -29,18 +29,20 @@ function InboxDecisionSlot({ children }: { children: ReactNode }) {
   );
 }
 
-/** Retains vacated rows until leaving the Inbox so another control cannot slide into their place. */
+/** Retains vacated rows until the list refills or unmounts so controls stay in place. */
 export function InboxDecisionSlots({
   entries,
 }: {
   entries: ReadonlyArray<readonly [key: string, content: ReactNode]>;
 }) {
-  const [keys, setKeys] = useState(() => entries.map(([key]) => key));
+  const empty = entries.length === 0;
+  const [slots, setSlots] = useState(() => ({ keys: entries.map(([key]) => key), empty }));
+  const keys = slots.empty && !empty ? [] : slots.keys;
   const current = new Map(entries);
   const previous = new Set(keys);
   const additions = entries.flatMap(([key]) => (previous.has(key) ? [] : [key]));
   const order = [...keys, ...additions];
-  if (additions.length > 0) setKeys(order);
+  if (empty !== slots.empty || additions.length > 0) setSlots({ keys: order, empty });
 
   return order.map((key) => <InboxDecisionSlot key={key}>{current.get(key)}</InboxDecisionSlot>);
 }

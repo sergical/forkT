@@ -569,9 +569,12 @@ function InboxPlan({
   const [requestingChanges, setRequestingChanges] = useState(false);
   const [changes, setChanges] = useState("");
   const changesField = useRef<HTMLTextAreaElement>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- focus the newly opened fixed-size plan editor
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- focus the newly opened plan editor
   useLayoutEffect(() => {
-    if (requestingChanges) changesField.current?.focus({ preventScroll: true });
+    const field = changesField.current;
+    if (!requestingChanges || !field) return;
+    field.closest("form")?.scrollIntoView({ block: "nearest", behavior: "instant" });
+    field.focus({ preventScroll: true });
   }, [requestingChanges]);
   const gt = useGT();
   const state = useInboxDecision(threadRef, `plan:${plan.id}`, thread.title);
