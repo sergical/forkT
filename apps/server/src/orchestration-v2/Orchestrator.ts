@@ -17632,6 +17632,38 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ),
     });
 
+  const awaitsRecoveredQuestion = Effect.fn("Orchestrator.awaitsRecoveredQuestion")(function* (
+    run: OrchestrationV2Run,
+  ) {
+    if (run.status !== "cancelled") return false;
+    const { runtimeRequests, turnItems } = yield* projectionStore.getThreadRecords(
+      run.threadId,
+      ["runtimeRequests", "turnItems"],
+      {
+        runtimeRequestStatuses: ["pending"],
+        turnItemRunIds: [run.id],
+        turnItemTypes: ["system_notice", "user_input_request", "run_interrupt_request"],
+      },
+    );
+    const recoveryId = idAllocator.derive.runSignalTurnItem({
+      runId: run.id,
+      signal: "server-recovery",
+    });
+    if (
+      !turnItems.some((item) => item.id === recoveryId && item.type === "system_notice") ||
+      turnItems.some((item) => item.type === "run_interrupt_request" && item.status === "completed")
+    )
+      return false;
+    return runtimeRequests.some(
+      (request) =>
+        request.kind === "user_input" &&
+        request.responseCapability.type === "message" &&
+        turnItems.some(
+          (item) => item.type === "user_input_request" && item.requestId === request.id,
+        ),
+    );
+  });
+
   const finalizeAppOwnedSubagent = Effect.fn("Orchestrator.finalizeAppOwnedSubagent")(function* (
     childThreadId: ThreadId,
     options?: { readonly settledContinuationOf?: RunId; readonly syncRunId?: RunId },
@@ -17670,8 +17702,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ),
       },
     );
+    const { resultRun } = progress;
+    const resultTaskId = resultRun?.delegatedTaskId ?? forkedFrom.nodeId;
+    // Recovery closes the lost provider turn, but a reconstructed question still owns the worker.
+    const keepQuestion =
+      resultRun !== undefined &&
+      openTasks.some((task) => task.id === resultTaskId && task.cancelledRunId === undefined) &&
+      (yield* awaitsRecoveredQuestion(resultRun));
     const cancelAwaitsWork = progress.state === "working" && !progress.onlyAwaitsUserRun;
     for (const task of openTasks) {
+      if (keepQuestion && task.id === resultTaskId) continue;
       // A cancelled task does not wait for the work its cancel is stopping.
       const cancelled = task.cancelledRunId !== undefined;
       if (
@@ -17688,8 +17728,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
 
     // Only the run a cancelled task settled from ends with it. The row read above has no
     // such run yet when this call settled the task, from the same result run.
-    const { resultRun } = progress;
-    const resultTaskId = resultRun?.delegatedTaskId ?? forkedFrom.nodeId;
+    if (keepQuestion) return;
     const resultTask = parent.subagents.find((task) => task.id === resultTaskId);
     const taskCancelled =
       resultRun !== undefined &&

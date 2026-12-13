@@ -337,8 +337,10 @@ for await (const line of NodeReadline.createInterface({ input: process.stdin }))
   if (method === "thread/start" || method === "thread/resume") {
     const threadId = params.threadId ?? NodeCrypto.randomUUID();
     const template = recorded("thread/start");
+    const selectedModel = params.model ?? threads.get(threadId)?.thread.model ?? model;
     const thread = {
       ...template.thread,
+      model: selectedModel,
       id: threadId,
       cwd: params.cwd ?? threads.get(threadId)?.thread.cwd,
     };
@@ -346,7 +348,7 @@ for await (const line of NodeReadline.createInterface({ input: process.stdin }))
       thread,
       server: params.config?.["mcp_servers.t3-code"] ?? threads.get(threadId)?.server,
     });
-    send({ id, result: { ...template, thread } });
+    send({ id, result: { ...template, model: selectedModel, thread } });
   } else if (method === "turn/start") {
     const turn = { ...recorded(method).turn, id: NodeCrypto.randomUUID() };
     send({ id, result: { turn } });
