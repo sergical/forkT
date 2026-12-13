@@ -16,7 +16,6 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import * as Ref from "effect/Ref";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as ServerSettings from "../serverSettings.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
@@ -44,13 +43,12 @@ export function buildCapturePrompt(input: {
   return `You keep forkT's memory for ${input.scope}. A coding agent run just finished. Decide whether it taught something durable that future agents in this scope need. Default to no change: return {"changes": []} unless the run clearly established something worth keeping.
 
 Rules:
-- When the run extends or corrects an existing note, update that note instead of adding a near-duplicate. For update or archive, use the note's exact memoryId and revision as expectedRevision, and keep its kind.
+- Save only new notes. Leave extensions, corrections and conflicting claims about an existing note for Dream review.
 - lesson: a reusable how-to or pitfall learned by doing the work. fact: a stable fact about the project. decision: a rule the user stated for future work, such as "from now on" or "never", even when the task itself was routine. preference: how the user wants work done.
 - A decision or preference needs userQuote: the user's exact words, copied from a cited user message. Never infer one from what the agent did. Otherwise userQuote is "".
-- archive only a note this run shows is wrong or obsolete.
 - Never save secrets, credentials, task status, or anything true only for this run.
 - Cite sourceMessageIds from the run messages below. At most ${CAPTURE_MAX_CHANGES} changes.
-- title: a short subject line. body: the complete, self-contained note, at most 1200 characters. reason: one sentence on why.
+- Give one durable claim a short title. In the body, state when it applies, what to do or verify, and any known exception. Use at most 1200 characters. Give a one-sentence reason.
 - For add, choose a short kebab-case memoryId and expectedRevision 0.
 
 Thread: ${JSON.stringify(input.threadTitle)}
@@ -85,16 +83,8 @@ export function planCapture(input: {
       return message ? [message] : [];
     });
     if (cited.length === 0 || cited.length !== new Set(change.sourceMessageIds).size) continue;
-    const note = input.notes.find((candidate) => candidate.id === change.memoryId);
-    const kind = change.action === "add" ? change.kind : note?.kind;
-    if (kind === undefined) continue;
-    if (
-      change.action !== "add" &&
-      (note === undefined || note.revision !== change.expectedRevision)
-    )
-      continue;
-    if (change.action === "add" && (note !== undefined || change.expectedRevision !== 0)) continue;
-    if (change.action === "update" && change.kind !== kind) continue;
+    if (change.action !== "add" || change.expectedRevision !== 0) continue;
+    const { kind } = change;
     if (kind === "decision" || kind === "preference") {
       const quote = collapse(change.userQuote);
       if (
@@ -103,18 +93,21 @@ export function planCapture(input: {
       )
         continue;
     }
-    const id =
-      change.action === "add"
-        ? change.memoryId
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/gu, "-")
-            .replace(/^-|-$/gu, "")
-            .slice(0, 80)
-        : change.memoryId;
-    if (id === "" || used.has(id)) continue;
-    const title = change.action === "archive" ? note!.title : change.title.trim().slice(0, 160);
-    const body = change.action === "archive" ? note!.body : change.body.trim().slice(0, 8000);
-    if (title === "" || body === "") continue;
+    const id = change.memoryId
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/gu, "-")
+      .replace(/^-|-$/gu, "")
+      .slice(0, 80);
+    const title = change.title.trim().slice(0, 160);
+    const body = change.body.trim().slice(0, 1200);
+    if (!id || !title || !body || used.has(id)) continue;
+    if (
+      input.notes.some(
+        (note) =>
+          note.id === id || (note.kind === kind && collapse(note.title) === collapse(title)),
+      )
+    )
+      continue;
     used.add(id);
     planned.push({
       projectId: input.projectId,
@@ -124,7 +117,6 @@ export function planCapture(input: {
       kind,
       title,
       body,
-      ...(change.action === "archive" && { archived: true }),
       reason: (change.reason.trim() || "Learned during a completed run.").slice(0, 1000),
       sources: cited.map((message) => ({
         threadId: input.threadId,
@@ -138,7 +130,7 @@ export function planCapture(input: {
 export class ForkMemoryCaptureService extends Context.Service<
   ForkMemoryCaptureService,
   {
-    /** Captures the oldest finished run waiting in the queue, and once a day expires unused notes. */
+    /** Captures the oldest finished run waiting in the queue. */
     readonly runDue: Effect.Effect<void>;
   }
 >()("t3/project/ForkMemoryCaptureService") {}
@@ -151,7 +143,6 @@ export const layer = Layer.effect(
     const textGeneration = yield* TextGeneration.TextGeneration;
     const serverSettings = yield* ServerSettings.ServerSettingsService;
     const fileSystem = yield* FileSystem.FileSystem;
-    const lastExpiry = yield* Ref.make("");
 
     const capture = Effect.fn("fork.memory.capture")(function* (pending: {
       readonly run_id: string;
@@ -238,37 +229,15 @@ export const layer = Layer.effect(
       });
       let applied = 0;
       for (const save of planned) {
-        // Keep the evidence an update already had alongside the new sources.
-        const current =
-          save.expectedRevision === 0
-            ? null
-            : yield* memories.get({ projectId: scope, id: save.id });
-        const sources = [
-          ...save.sources,
-          ...(current?.sources ?? []).map(({ threadId, messageId }) => ({ threadId, messageId })),
-        ]
-          .filter(
-            (source, index, list) =>
-              list.findIndex((other) => other.messageId === source.messageId) === index,
-          )
-          .slice(0, 10);
+        if (!(yield* serverSettings.getSettings).forkAutomaticMemoryCapture) break;
         yield* memories
-          .save(
-            {
-              ...save,
-              sources,
-              ...(current?.citations && {
-                citations: current.citations.map(({ text: _text, ...ref }) => ref),
-              }),
+          .save(save, {
+            automatic: {
+              origin: "capture",
+              batchId: `capture:${pending.run_id}`,
+              threadId: pending.thread_id,
             },
-            {
-              automatic: {
-                origin: "capture",
-                batchId: `capture:${pending.run_id}`,
-                threadId: pending.thread_id,
-              },
-            },
-          )
+          })
           .pipe(
             Effect.tap(() => Effect.sync(() => (applied += 1))),
             // Someone else changed the note first; their version wins.
@@ -284,11 +253,6 @@ export const layer = Layer.effect(
     const runDue = Effect.fn("fork.memory.runDue", { attributes: routineSpan })(function* () {
       const settings = yield* serverSettings.getSettings;
       const now = yield* DateTime.now;
-      const today = DateTime.formatIso(now).slice(0, 10);
-      if ((yield* Ref.get(lastExpiry)) !== today) {
-        yield* Ref.set(lastExpiry, today);
-        yield* memories.expire;
-      }
       if (!settings.forkAutomaticMemoryCapture) {
         // Turning capture back on starts from new work, not a backlog.
         yield* sql`DELETE FROM fork_memory_capture_pending`;

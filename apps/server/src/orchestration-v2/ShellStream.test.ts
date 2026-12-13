@@ -183,6 +183,12 @@ describe("omitIdleSubagentShells", () => {
     const threads = [
       row("root", null),
       row("idle", "root"),
+      row("handoff-worker", "root", {
+        lineage: {
+          ...row("handoff-worker", "root").lineage,
+          projectHandoffWorker: true,
+        },
+      }),
       row("running", "root", { activityRunStatus: "running" }),
       row("queued", "root", { status: "queued" }),
       row("asking", "root", {
@@ -204,6 +210,7 @@ describe("omitIdleSubagentShells", () => {
     ];
     expect(omitIdleSubagentShells(threads).map((thread) => thread.id)).toEqual([
       "root",
+      "handoff-worker",
       "running",
       "queued",
       "asking",

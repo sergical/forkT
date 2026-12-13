@@ -1,4 +1,10 @@
 import {
+  ProjectHandoffRunModeBound,
+  projectHandoffMessagePrefix,
+  readProjectHandoffModeBound,
+} from "../project/projectHandoffReturn.ts";
+import { restrictDispatchModes, type DispatchModes } from "./DispatchModeLimit.ts";
+import {
   CommandId,
   type MessageId,
   type OrchestrationV2ThreadProjection,
@@ -244,6 +250,22 @@ export const layer = Layer.effectDiscard(
             ordinal: projection.messages.length + 1,
           }));
         const commandId = CommandId.make(`provider-continuation:${messageId}`);
+        let bound: DispatchModes | undefined;
+        if (request.notification?.sourceRunId === undefined) {
+          // A provider can combine background results without identifying their runs.
+          // Keep every handoff limit that could govern this wake on that conversation.
+          for (const run of projection.runs) {
+            if (
+              run.providerThreadId !== request.providerThreadId ||
+              (run.projectHandoffModeBound === undefined &&
+                !run.userMessageId.startsWith(projectHandoffMessagePrefix))
+            )
+              continue;
+            const modes = yield* readProjectHandoffModeBound(run, threads.getThreadRecords);
+            if (modes !== undefined)
+              bound = bound === undefined ? modes : restrictDispatchModes(bound, modes);
+          }
+        }
         const dispatch = threads
           .dispatch({
             type: "message.dispatch",
@@ -262,7 +284,13 @@ export const layer = Layer.effectDiscard(
             // Only buffered wakes use creationSource "provider"; Claude would drain an empty buffer instead of prompting message_text.
             creationSource: request.delivery === "message_text" ? "server" : "provider",
           })
-          .pipe(Effect.tap((dispatched) => releaseIfNeverStarted(request, messageId, dispatched)));
+          .pipe(
+            Effect.provideService(
+              ProjectHandoffRunModeBound,
+              bound === undefined ? undefined : { messageId, modes: bound },
+            ),
+            Effect.tap((dispatched) => releaseIfNeverStarted(request, messageId, dispatched)),
+          );
         // Catch after dispatchIfCurrent so adapters see raw failures first; clearIfCurrent is idempotent and covers others.
         const logInstanceDisabled = (
           error: ThreadManagementService.ThreadManagementProviderInstanceDisabledError,

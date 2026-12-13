@@ -22,6 +22,9 @@ import ProjectHandoffReturns from "./ForkMigrations/003_ProjectHandoffReturns.ts
 import DreamReviews from "./ForkMigrations/004_DreamReviews.ts";
 import AutomaticDreams from "./ForkMigrations/005_AutomaticDreams.ts";
 import DropProjectHandoffReturns from "./ForkMigrations/006_DropProjectHandoffReturns.ts";
+import AgenticMemory from "./ForkMigrations/007_AgenticMemory.ts";
+import RoutedThreads from "./ForkMigrations/008_RoutedThreads.ts";
+import ProjectThreadReturns from "./ForkMigrations/009_ProjectThreadReturns.ts";
 import * as DatabaseMigrationProgress from "./DatabaseMigrationProgress.ts";
 
 import { migrationManifest, runMigrations } from "./Migrations.ts";
@@ -41,6 +44,9 @@ const forkReleaseThrough = (count: number) =>
       "4_DreamReviews": DreamReviews,
       "5_AutomaticDreams": AutomaticDreams,
       "6_DropProjectHandoffReturns": DropProjectHandoffReturns,
+      "7_AgenticMemory": AgenticMemory,
+      "8_RoutedThreads": RoutedThreads,
+      "9_ProjectThreadReturns": ProjectThreadReturns,
     }).slice(0, count);
     yield* Migrator.make({})({
       loader: Migrator.fromRecord(Object.fromEntries(earlier)),
@@ -118,6 +124,51 @@ describe("runMigrations", () => {
       assert.deepStrictEqual(
         yield* sql`SELECT name FROM fork_sql_migrations WHERE migration_id = 6`,
         [{ name: "DropProjectHandoffReturns" }],
+      );
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
+  it.effect("adds project thread returns to the previous forkT release", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* forkReleaseThrough(8);
+      yield* runMigrations();
+      assert.deepStrictEqual(
+        yield* sql`SELECT name FROM sqlite_master WHERE name = 'fork_project_thread_returns'`,
+        [{ name: "fork_project_thread_returns" }],
+      );
+      assert.deepStrictEqual(yield* sql`SELECT * FROM fork_project_thread_returns`, []);
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
+  it.effect("preserves legacy handoff returns when adding checkout selection", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* forkReleaseThrough(9);
+      yield* sql`
+        INSERT INTO orchestration_v2_projection_runs
+          (run_id, thread_id, ordinal, provider, status, requested_at, payload_json)
+        VALUES ('legacy-run', 'legacy-project-thread', 1, 'codex', 'completed', '2026-12-11T00:00:00Z', '{}')
+      `;
+      yield* sql`
+        INSERT INTO fork_project_thread_returns (run_id, project_thread_id, source_thread_id, environment_id)
+        VALUES ('legacy-run', 'legacy-project-thread', 'main-thread', 'local')
+      `;
+      yield* runMigrations();
+      assert.deepStrictEqual(
+        yield* sql`
+          SELECT run_id, delivered, checkout_path, checkout_worktree_path, checkout_branch
+          FROM fork_project_thread_returns
+        `,
+        [
+          {
+            run_id: "legacy-run",
+            delivered: 0,
+            checkout_path: null,
+            checkout_worktree_path: null,
+            checkout_branch: null,
+          },
+        ],
       );
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
@@ -210,6 +261,10 @@ describe("runMigrations", () => {
         { migration_id: 6, name: "DropProjectHandoffReturns" },
         { migration_id: 7, name: "AgenticMemory" },
         { migration_id: 8, name: "RoutedThreads" },
+        { migration_id: 9, name: "ProjectThreadReturns" },
+        { migration_id: 10, name: "ProjectHandoffCheckout" },
+        { migration_id: 11, name: "DreamRecovery" },
+        { migration_id: 12, name: "BackfillDreamRecovery" },
       ]);
 
       // query_only rejects BEGIN IMMEDIATE, which CLI startup would otherwise take on the live database.

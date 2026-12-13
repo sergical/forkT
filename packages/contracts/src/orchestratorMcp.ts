@@ -234,6 +234,10 @@ export const OrchestratorMcpDelegateTaskInput = Schema.Struct({
   timeoutMs: Schema.optional(Schema.Finite).annotate({
     description: "Mode 'wait' only. At most 45 s. A timeout does not cancel the child.",
   }),
+  handoffMessageId: Schema.optional(MessageId).annotate({
+    description:
+      "For a project handoff, use the inbound message ID from Main and a stable clientRequestId per worker.",
+  }),
   clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
   runtimeMode: Schema.optional(
     OrchestratorMcpRuntimeMode.annotate({
@@ -333,6 +337,33 @@ export const OrchestratorMcpDelegateTaskResult = Schema.Struct({
   next: Schema.optional(OrchestratorMcpRunningTaskNext),
 });
 export type OrchestratorMcpDelegateTaskResult = typeof OrchestratorMcpDelegateTaskResult.Type;
+
+export const OrchestratorMcpProjectHandoffInput = Schema.Struct({
+  projectId: ProjectId,
+  task: OrchestratorMcpPrompt,
+  title: OrchestratorMcpTitle,
+  taskType: OrchestratorMcpTaskType,
+  checkoutPath: Schema.optional(
+    TrimmedNonEmptyString.annotate({
+      description:
+        "Absolute path to an existing checkout of a project repository. Omit to use the project's handoff default, then its root.",
+    }),
+  ),
+  target: Schema.optional(OrchestratorMcpTarget),
+  escalationReason: Schema.optionalKey(OrchestratorMcpEscalationReason),
+  clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
+});
+export type OrchestratorMcpProjectHandoffInput = typeof OrchestratorMcpProjectHandoffInput.Type;
+
+export const OrchestratorMcpProjectHandoffResult = Schema.Struct({
+  threadId: ThreadId,
+  messageId: Schema.optional(MessageId),
+  runId: Schema.optional(RunId),
+  link: Schema.String,
+  checkoutPath: Schema.String,
+  next: Schema.String,
+});
+export type OrchestratorMcpProjectHandoffResult = typeof OrchestratorMcpProjectHandoffResult.Type;
 
 export const OrchestratorMcpTaskStatusInput = Schema.Struct({
   taskId: NodeId,

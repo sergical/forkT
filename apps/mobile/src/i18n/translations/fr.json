@@ -13422,24 +13422,9 @@
   "c76878d80e0b0727": "Leçon",
   "8ab5eb6aa1f4a1cf": "Fait",
   "a88a5f313dac798f": "Enregistré",
-  "525ffa3dc9a2d575": "Conservé en l’état",
-  "a7bdf7d90f66961f": "Ce souvenir a changé depuis l’examen. Cette suggestion ne peut plus être enregistrée.",
   "731684d3e22c3d5f": "Lire le précédent bilan Dream",
-  "4074548675e00f0c": "Bilan Dream incomplet",
-  "c35aea94109ee62b": "Examen terminé. Aucun changement recommandé.",
-  "383c917c7022ca04": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Examiner ", ["count"], " suggestion"],
-        "other": ["Examiner ", ["count"], " suggestions"]
-      }
-    ]
-  ],
   "11dbf564c8ab3367": "Dream examine ce projet.",
   "aa93016d09c53556": "Ce précédent bilan Dream figure dans la conversation. Aucune décision n’y a été enregistrée.",
-  "5d2c45aa02375ebf": "Dream s’est arrêté avant la fin du bilan. Consultez la conversation pour plus de détails.",
   "5b799af351393238": [
     "Ces fils et tous les fils archivés sont supprimés de ",
     ["appName"],
@@ -13477,13 +13462,8 @@
   "311d5e4c6390ec10": ["Ce lien désigne un dépôt que ", ["appName"], " ne peut pas lire."],
   "5662a053fdfe56e7": "Bilan Dream",
   "b821d0c9a16ecd3d": "Révisions Dream automatiques",
-  "3d43339a7e63ffcd": "Ouvrir le bilan Dream",
   "a57739b79686a716": "Le bilan est indisponible. Consultez la conversation.",
   "68b6f1587d456670": "Chargement du bilan…",
-  "5247b8fd711426dc": "Archivage proposé",
-  "7756a4a054ab4936": ["Original · révision ", ["revision"]],
-  "18ae0a6363f87650": "Nouveau souvenir proposé",
-  "3c85e6051478b17c": ["Révision ", ["revision"], " proposée"],
   "69a36916f8f58f1c": "Ouvrir le message source",
   "512c0fd8ae5f4b68": "Archivé",
   "839e3d6568d76f4d": "Conserver en l’état",
@@ -13647,7 +13627,6 @@
   "d7607321ec3bd1a8": "Enregistrer",
   "5ada4dd68270c9ff": "Ajouté",
   "4beca993956cc147": "Mis à jour",
-  "1767a5b5acfb503e": "Ouvert comme branche",
   "9f12b7e199d2b812": [
     "Dream a modifié ",
     [
@@ -13665,8 +13644,6 @@
   "0aef1a7ae60ba5c0": "À la fin d’une exécution, votre modèle de génération de texte enregistre ce que les agents ont appris. Chaque modification est journalisée et peut être annulée.",
   "562e7caa3ec6f3aa": "Certaines notes ont de nouveau changé après Dream ; elles ont donc été laissées en l’état.",
   "c1e34dbee6fcc5d3": "Annulé",
-  "ed70d90a1abac98f": ["Ajout proposé à ", ["path"]],
-  "cc15203e02f30ac5": ["Modification proposée de ", ["path"]],
   "5b9314db5ce4fbab": "Ouvrir le fil de la branche",
   "164df411085176e9": "Ouvrir comme branche",
   "5e5d41574cb0de24": "Modifications automatiques récentes",
@@ -14292,5 +14269,38 @@
   "88ce790ab2ad728f": "S'exécute avant chaque exécution planifiée. L'agent ne démarre que si le script se termine avec 0.",
   "b751a2090c6d9411": "S'exécute avant chaque exécution planifiée. L'agent ne démarre que si le script se termine avec 0.",
   "41c31c6ea26aba37": "Organiser",
-  "cdba86ce40c29852": "Transférer"
+  "cdba86ce40c29852": "Transférer",
+  "e0843c4aaaf429aa": "Afficher les fils",
+  "15713351a8c25743": "Masquer les fils",
+  "0f9749e966e8230f": "Inchangé",
+  "435bbd372fd835a6": "Proposé",
+  "48f548ddc5f794ce": "Branche ouverte",
+  "dbfed45957cb730f": "Révision Dream interrompue",
+  "cbee6df0503e1e48": "Échec de la revue Dream",
+  "0fa43b2b4fbf7b7a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " suggestion"],
+        "other": [["count"], " suggestions"]
+      }
+    ]
+  ],
+  "a80f52243007cba2": "Aucune modification suggérée.",
+  "a163b9434657407b": "La révision Dream a été interrompue. Consultez la conversation pour les détails.",
+  "ade4ac1233ff1eb2": "La revue Dream a échoué. Consultez la conversation pour les détails.",
+  "519b1286c48e3b8b": "Historique de Dream",
+  "c4146a707ae9860e": "Annuler les modifications enregistrées",
+  "b53882454675090b": "Notes modifiées",
+  "150faade87b4e81b": ["Ajouter à ", ["path"]],
+  "691d2d3f37c95ee9": ["Modifier ", ["path"]],
+  "0d8b8cfba6415915": "Modification, motif et sources",
+  "e861546c2df47d46": "Motif",
+  "19d4a503270e719f": "Cette note a changé depuis la revue Dream.",
+  "f645ece3b0ebb6b2": "Enregistrer la note",
+  "d376473ed9d486a0": "Texte, motif et sources",
+  "74ec89327d76bcbe": "Texte actuel",
+  "593fe273ee410cbc": "Texte suggéré",
+  "690457c7f9f9ce6c": "Messages sources"
 }

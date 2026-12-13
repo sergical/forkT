@@ -145,6 +145,16 @@ const orchestratingCaller = refuseReadOnlyClient.pipe(
   Effect.tap(assertLiveCaller),
 );
 
+const assertHandoffCanForward = (caller: Caller) =>
+  caller.projectHandoffBound === undefined
+    ? Effect.void
+    : Effect.fail(
+        new OrchestratorMcpFailure({
+          code: "invalid_request",
+          message: "Project handoff work must start in the coordinator's environment.",
+        }),
+      );
+
 const requireThreadCaller = McpInvocationContext.McpInvocationContext.pipe(
   Effect.flatMap((scope) => McpInvocationContext.requireThreadScope(scope, "This tool")),
 );
@@ -251,7 +261,11 @@ export const writesThreads = <P, A, E, R>(
         // Modes can rise after this check; the orchestrator rechecks under lock and records refusal before handlers wrap errors.
         const refused = yield* Ref.make<DispatchModeRefusal | undefined>(undefined);
         return yield* handle(params).pipe(
-          Effect.provideService(DispatchModeLimit, { ...caller.limits, refused }),
+          Effect.provideService(DispatchModeLimit, {
+            ...caller.limits,
+            refused,
+            ...(caller.projectHandoffBound === undefined ? {} : { persistForProjectHandoff: true }),
+          }),
           Effect.catch((error) =>
             Effect.flatMap(Ref.get(refused), (refusal) =>
               Effect.fail<E | OrchestratorMcpFailure>(
@@ -261,7 +275,7 @@ export const writesThreads = <P, A, E, R>(
           ),
         );
       }),
-    () => writingCaller,
+    () => writingCaller.pipe(Effect.tap(assertHandoffCanForward)),
   );
 
 const escalationDenied = (refusal: DispatchModeRefusal) =>
@@ -274,6 +288,7 @@ const escalationDenied = (refusal: DispatchModeRefusal) =>
   });
 
 export interface StartedModes {
+  readonly projectHandoffBound: Caller["projectHandoffBound"];
   readonly runtimeMode: RuntimeMode;
   readonly interactionMode: ProviderInteractionMode;
   /** The linked environment the caller acts for. The thread must carry it. */
@@ -302,6 +317,7 @@ export const startsThreads = <P, A, E, R>(
         requested.interactionMode,
       ),
       linkOrigin: callerLinkOrigin(caller),
+      projectHandoffBound: caller.projectHandoffBound,
     } satisfies StartedModes;
   });
   return declare(
@@ -311,7 +327,11 @@ export const startsThreads = <P, A, E, R>(
         if (linked !== "stamped") yield* assertNotLinked(caller, linked.refused);
         return yield* handle(params, yield* started(caller, params));
       }),
-    (params: P) => Effect.flatMap(writingCaller, (caller) => started(caller, params)),
+    (params: P) =>
+      writingCaller.pipe(
+        Effect.tap(assertHandoffCanForward),
+        Effect.flatMap((caller) => started(caller, params)),
+      ),
   );
 };
 
@@ -474,6 +494,7 @@ const linksUnavailable = new OrchestratorMcpFailure({
 
 const THREAD_ONLY = new Set<unknown>([
   McpInvocationContext.dreamThreadOnly,
+  McpInvocationContext.mainCoordinatorOnly,
   McpInvocationContext.hiddenFromOutsideClients,
   McpInvocationContext.hiddenWithoutBackgroundWait,
 ]);

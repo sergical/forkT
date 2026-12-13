@@ -51,6 +51,8 @@ import {
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import {
   ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE,
+  forkProjectReturnRunId,
+  isForkProjectBlockerItem,
   type EnvironmentId,
   type RunId,
   type ScopedThreadRef,
@@ -1077,12 +1079,20 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
   const streamsOutput =
     useCommandOutputStreaming(props.environmentId) &&
     row.projectedItem.item.type === "command_execution";
+  const projectReturn =
+    row.projectedItem.visibility === "local" &&
+    (forkProjectReturnRunId(row.projectedItem.item) !== null ||
+      isForkProjectBlockerItem(row.projectedItem.item));
   const resume = use(ThreadResumeContext);
   const fetchedDetail = useTurnItemDetail(
-    expanded && row.fetchesDetail && !streamsOutput
+    projectReturn || (expanded && row.fetchesDetail && !streamsOutput)
       ? { environmentId: props.environmentId, row: row.projectedItem }
       : null,
   );
+  const report = fetchedDetail.data?.item;
+  if (projectReturn && report?.type === "notification" && report.detail) {
+    return <View>{props.renderReasoning(report.detail)}</View>;
+  }
   const failureItem = row.projectedItem.item;
   if (failureItem.type === "error" && failureItem.status === "failed") {
     const warning = failureItem.failure.class === "usage_limit";

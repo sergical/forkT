@@ -25,10 +25,12 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as ForkCoordinatorService from "./ForkCoordinatorService.ts";
 import * as ForkCoordinatorStore from "./ForkCoordinatorStore.ts";
 import * as ForkMemoryService from "./ForkMemoryService.ts";
@@ -74,6 +76,7 @@ const decodeSuggestions = Schema.decodeUnknownEffect(
   Schema.fromJsonString(Schema.Array(ForkDreamSuggestion)),
 );
 const encodeSnapshot = Schema.encodeEffect(Schema.fromJsonString(Snapshot));
+const encodeReviewedIds = Schema.encodeEffect(Schema.fromJsonString(Schema.Array(Schema.String)));
 const encodeModel = Schema.encodeEffect(Schema.fromJsonString(ModelSelection));
 const encodeSuggestions = Schema.encodeEffect(
   Schema.fromJsonString(Schema.Array(ForkDreamSuggestion)),
@@ -82,6 +85,8 @@ const encodeSuggestions = Schema.encodeEffect(
 const dreamBatch = (threadId: ThreadId) => `dream:${threadId}`;
 const editCommand = (threadId: ThreadId, editId: string) =>
   CommandId.make(`dream-edit:${JSON.stringify([threadId, editId])}`);
+const housekeepingCommand = (threadId: ThreadId, memoryId: string) =>
+  CommandId.make(`dream-housekeeping:${JSON.stringify([threadId, memoryId])}`);
 const decisionCommand = (threadId: ThreadId, suggestionId: string) =>
   CommandId.make(`dream-decision:${JSON.stringify([threadId, suggestionId])}`);
 const decodeModel = Schema.decodeUnknownEffect(Schema.fromJsonString(ModelSelection));
@@ -118,14 +123,15 @@ function dreamPrompt(projectId: ProjectId, cutoff: string | null, snapshot: Snap
 You may investigate read-only: read files in this checkout, run git log, git show and git blame, and search threads with t3_thread_search. Do not edit files, run anything that writes, or request approval.
 
 Work in four passes:
-1. Tidy memory: find duplicate lesson or fact notes, relative dates ("yesterday", "last week") and lesson or fact notes that the current code contradicts. flagged:true marks a note whose cited code no longer matches.
+1. Review saved notes even when the recent work is unrelated. flagged:true means the citation needs checking. Find duplicates, ambiguous dates, outdated claims and conflicting instructions. Verify against the original source or current code before proposing a change.
 2. Repeated corrections: where the user corrected agents more than once about the same thing, propose a durable note.
 3. Failures: use the failure counts and excerpts to find causes worth a lesson.
 4. Codify: when a lesson keeps applying, propose a small edit to AGENTS.md, CLAUDE.md or a skill's SKILL.md so agents follow it without memory.
 
-Then call t3_dream_submit once:
-- housekeeping (applied now, the user can undo; only sourced lesson and fact notes, so propose decision changes as suggestions): merge duplicates into one memoryId with mergeIds and the full merged title and body; date: rewrite relative dates as calendar dates with the full revised title and body; archive: retire a lesson or fact that the code contradicts, citing the contradicting lines as citations [{path,startLine,endLine}]. Never change a note's meaning in housekeeping.
-- suggestions (the user decides): new notes (expectedRevision:0), revised decisions at their exact revision, or retire:true when the evidence withdraws a rule with no replacement. Age, silence, a question, or a one-off exception alone are insufficient. Include kind, title and complete body for new or revised text.
+Before giving any summary, call the t3_dream_submit tool. In Codex use t3-code-direct. This tool records the review while you stay in Plan mode. If the tool rejects the arguments, correct them and submit again:
+- reviewedIds: list only the IDs of saved notes you actually inspected, including notes that should stay unchanged. Omit notes you did not inspect.
+- housekeeping (optional, one exact duplicate in an automatically scheduled Dream): submit merge with the keeper's unchanged title and body and one mergeIds entry. Both must be sourced lesson or fact notes with identical wording and the keeper must already contain every source of the duplicate. The duplicate is archived and can be restored. Use suggestions for changes in wording or meaning.
+- suggestions (the user decides): use expectedRevision:0 for a new note or the exact revision of a saved note. Explain conflicts and cite the evidence for each interpretation. Use retire:true when evidence shows the note is no longer valid. Age and silence alone are insufficient. Write one durable claim per note. Give it a short title and a self-contained body that states when it applies, what to do or verify, and any known exception. Include kind, title and complete body for new or revised text.
 ${
   projectId === MAIN_COORDINATOR_MEMORY_SCOPE
     ? "- edits: Main has no project checkout, so leave edits empty."
@@ -155,6 +161,8 @@ interface ReviewRow {
   readonly legacy_prompt: string | null;
   readonly suggestions_json: string | null;
   readonly edits_json?: string | null;
+  readonly launch_attempts?: number | null;
+  readonly reviewed_ids_json?: string | null;
 }
 
 export class ForkDreamService extends Context.Service<
@@ -194,6 +202,9 @@ export const layer = Layer.effect(
   ForkDreamService,
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
+    const settings = Option.getOrUndefined(
+      yield* Effect.serviceOption(ServerSettings.ServerSettingsService),
+    );
     const coordinators = yield* ForkCoordinatorService.ForkCoordinatorService;
     const store = yield* ForkCoordinatorStore.ForkCoordinatorStore;
     const routedThreads = yield* ForkRoutedThreads.optional;
@@ -205,159 +216,49 @@ export const layer = Layer.effect(
       sql<ReviewRow>`SELECT * FROM fork_dream_reviews WHERE thread_id = ${threadId}`.pipe(
         Effect.map((rows) => rows[0]),
       );
+    const stopRequested = sql`EXISTS (
+      SELECT 1 FROM orchestration_v2_projection_turn_items stop
+      WHERE stop.thread_id = r.thread_id AND stop.run_id = r.run_id AND stop.type = 'run_interrupt_request')`;
+    // Runtime reconciliation marks interrupted provider work with this run signal.
+    const serverStopped = sql`EXISTS (
+      SELECT 1 FROM orchestration_v2_projection_turn_items notice
+      WHERE notice.thread_id = r.thread_id AND notice.run_id = r.run_id
+        AND notice.type = 'system_notice' AND notice.turn_item_id LIKE '%:signal:server-recovery')`;
+    const cancelledByUser = sql`(${stopRequested} OR (r.status = 'cancelled' AND NOT ${serverStopped}))`;
     const originalRun = (threadId: ThreadId) =>
-      sql<{ status: string; run_id: RunId }>`
-    SELECT run_id,status FROM orchestration_v2_projection_runs WHERE thread_id = ${threadId} AND ordinal = 1
-  `.pipe(Effect.map((rows) => rows[0]));
+      sql<{ status: string; run_id: RunId; stopped: number }>`
+        SELECT r.run_id, r.status, ${cancelledByUser} AS stopped
+        FROM orchestration_v2_projection_runs r WHERE r.thread_id = ${threadId} AND r.ordinal = 1
+      `.pipe(Effect.map((rows) => rows[0]));
     const current = (projectId: ProjectId, item: ForkDreamSuggestion) =>
       memories.matchesRevision({ projectId, id: item.memoryId }, item.expectedRevision);
 
-    const startReview = Effect.fn("fork.dream.start")(function* (
-      input: ForkDreamInput,
-      requester?: ThreadId,
-      automatic?: { coordinatorId: ThreadId; global: boolean },
+    const launchReview = Effect.fn("fork.dream.launch")(function* (
+      row: ReviewRow,
+      coordinatorId: ThreadId,
+      automatic: boolean,
+      now: string,
     ) {
-      if (!automatic) yield* coordinators.open({ projectId: input.projectId, global: false });
-      const global = automatic?.global ?? false;
-      const memoryScope = global ? MAIN_COORDINATOR_MEMORY_SCOPE : input.projectId;
-      const coordinator = yield* store.get({ projectId: input.projectId, global });
-      if (!coordinator || (automatic && coordinator.threadId !== automatic.coordinatorId))
-        return yield* error("Open the project coordinator first.");
-      const shell = yield* threads.getThreadShell(coordinator.threadId);
-      const model = shell?.modelSelection ?? coordinator.modelSelection;
-      const cutoff = DateTime.formatIso(yield* DateTime.now);
-      const choose = Effect.gen(function* () {
-        const [prior] = yield* sql<ReviewRow>`
-          SELECT * FROM fork_dream_reviews WHERE thread_id IN (
-            SELECT dream_id FROM fork_dream_requests WHERE project_id = ${input.projectId} AND command_id = ${input.commandId}
-            UNION ALL SELECT thread_id FROM fork_dream_reviews WHERE project_id = ${input.projectId} AND command_id = ${input.commandId}
-          ) AND COALESCE(memory_scope,project_id)=${memoryScope} LIMIT 1`;
-        const previous =
-          prior ??
-          (yield* sql<ReviewRow>`
-        SELECT * FROM fork_dream_reviews WHERE project_id = ${input.projectId} AND COALESCE(memory_scope, project_id) = ${memoryScope} ORDER BY rowid DESC LIMIT 1`)[0];
-        if (previous) {
-          const [thread] = yield* sql<{
-            deleted_at: string | null;
-          }>`SELECT deleted_at FROM orchestration_v2_projection_threads WHERE thread_id = ${previous.thread_id}`;
-          if (!thread) {
-            const model_json = yield* encodeModel(model);
-            yield* sql`UPDATE fork_dream_reviews SET model_json = ${model_json} WHERE thread_id = ${previous.thread_id}`;
-            return { row: { ...previous, model_json }, snapshot: "resume_launch" } as const;
-          }
-          if (prior && thread.deleted_at !== null)
-            return yield* error("The requested Dream was deleted.");
-          if (prior) return { row: previous, snapshot: "same_request" } as const;
-          if (
-            thread.deleted_at === null &&
-            !terminal((yield* originalRun(previous.thread_id))?.status)
-          ) {
-            return { row: previous, snapshot: "active" } as const;
-          }
-        }
-        const sources = yield* sql`
-        SELECT m.thread_id AS threadId, m.message_id AS messageId, m.role, r.status AS runStatus,
-          substr(json_extract(m.payload_json, '$.text'), 1, 1000) AS text, m.updated_at AS updatedAt
-        FROM orchestration_v2_projection_messages m
-        JOIN orchestration_v2_projection_threads t ON t.thread_id = m.thread_id
-        JOIN orchestration_v2_projection_runs r ON r.run_id = m.run_id
-        WHERE t.project_id = ${input.projectId} AND t.deleted_at IS NULL AND m.streaming = 0
-          AND r.status IN ('completed', 'failed', 'interrupted') AND m.role IN ('user', 'assistant')
-          AND m.created_at <= ${cutoff} AND t.thread_id NOT LIKE 'fork:dream:%'
-          AND ((t.thread_id LIKE 'fork:global:%') = ${global ? 1 : 0})
-          AND length(json_extract(m.payload_json, '$.text')) > 0
-        ORDER BY m.created_at DESC, m.message_id LIMIT 60`.pipe(Effect.flatMap(decodeEvidence));
-        if (!sources.length) {
-          yield* Effect.annotateCurrentSpan({
-            "fork.dream.snapshot": "no_sources",
-            "fork.dream.source_count": 0,
-          });
-          return null;
-        }
-        const index = yield* memories.dreamMemories(memoryScope, sources);
-        const failures = yield* sql`
-        SELECT t.thread_id AS threadId, t.title,
-          SUM(r.status = 'failed') AS failed, SUM(r.status = 'interrupted') AS interrupted
-        FROM orchestration_v2_projection_runs r
-        JOIN orchestration_v2_projection_threads t ON t.thread_id = r.thread_id
-        WHERE t.project_id = ${input.projectId} AND t.deleted_at IS NULL
-          AND t.thread_id NOT LIKE 'fork:dream:%' AND ((t.thread_id LIKE 'fork:global:%') = ${global ? 1 : 0})
-          AND r.requested_at >= strftime('%Y-%m-%dT%H:%M:%fZ', ${cutoff}, '-14 days')
-          AND r.status IN ('failed', 'interrupted')
-        GROUP BY t.thread_id ORDER BY failed DESC, interrupted DESC, t.thread_id LIMIT 10`.pipe(
-          Effect.flatMap(decodeFailures),
-        );
-        const snapshot = yield* encodeSnapshot({
-          sources,
-          memories: index,
-          ...(failures.length > 0 && { failures }),
-        });
-        if (previous?.snapshot_json === snapshot && previous.suggestions_json !== null) {
-          const live =
-            yield* sql`SELECT 1 FROM orchestration_v2_projection_threads WHERE thread_id = ${previous.thread_id} AND deleted_at IS NULL`;
-          if (live.length) return { row: previous, snapshot: "unchanged" } as const;
-        }
-        const row: ReviewRow = {
-          thread_id: ThreadId.make(`fork:dream:${input.commandId}`),
-          command_id: input.commandId,
-          project_id: input.projectId,
-          model_json: yield* encodeModel(model),
-          source_count: sources.length,
-          memory_scope: memoryScope,
-          cutoff,
-          snapshot_json: snapshot,
-          legacy_prompt: null,
-          suggestions_json: null,
-        };
-        const occupied =
-          yield* sql`SELECT 1 FROM orchestration_v2_projection_threads WHERE thread_id = ${row.thread_id}`;
-        if (occupied.length)
-          return yield* error("This request ID is already in use. Start a new Dream request.");
-        yield* sql`INSERT INTO fork_dream_reviews ${sql.insert({ ...row })}`;
-        yield* Effect.annotateCurrentSpan("fork.dream.indexed_memory_count", index.length);
-        return { row, snapshot: "new" } as const;
-      });
-      const selection = yield* sql.withTransaction(
-        Effect.gen(function* () {
-          const selected = yield* choose;
-          const [pending] = yield* sql<{
-            run_id: RunId;
-            completed_at: string;
-          }>`SELECT run_id,completed_at FROM fork_dream_pending WHERE coordinator_id=${coordinator.threadId}`;
-          if (!selected) {
-            if (automatic && pending && input.commandId === `dream:auto:${pending.run_id}`) {
-              yield* sql`DELETE FROM fork_dream_pending WHERE coordinator_id=${coordinator.threadId} AND run_id=${pending.run_id}`;
-            }
-            return null;
-          }
-          const covered =
-            pending &&
-            ((selected.snapshot === "unchanged" && pending.completed_at <= cutoff) ||
-              (selected.snapshot === "same_request" &&
-                input.commandId === `dream:auto:${pending.run_id}`) ||
-              (selected.row.cutoff !== null && pending.completed_at <= selected.row.cutoff));
-          if (!automatic || covered || selected.row.command_id === input.commandId) {
-            yield* sql`INSERT OR IGNORE INTO fork_dream_requests(project_id,command_id,requester_id,dream_id,automatic)
-              VALUES (${input.projectId},${input.commandId},${requester ?? coordinator.threadId},${selected.row.thread_id},${automatic ? 1 : 0})`;
-            if (automatic && !global) {
-              yield* sql`INSERT OR IGNORE INTO fork_dream_requests(project_id,command_id,requester_id,dream_id,automatic)
-                SELECT ${input.projectId},${input.commandId},thread_id,${selected.row.thread_id},1 FROM fork_coordinators WHERE scope='global'`;
-            }
-          }
-          return { ...selected, coveredRun: covered ? pending.run_id : null };
-        }),
-      );
-      if (!selection) return null;
-      const { row, snapshot, coveredRun } = selection;
-      yield* Effect.annotateCurrentSpan({
-        "fork.dream.snapshot": snapshot,
-        "fork.dream.source_count": row.source_count,
-        "fork.dream.thread_ref": hashTelemetryId(row.thread_id),
-      });
       const messageId = MessageId.make(row.command_id);
-      const runStatus = (yield* originalRun(row.thread_id))?.status;
-      if (runStatus === undefined || runStatus === "preparing") {
-        yield* routedThreads.get(coordinator.threadId).pipe(
+      const original = yield* originalRun(row.thread_id);
+      if (!original || (original.status === "preparing" && !original.stopped)) {
+        if (row.launch_attempts != null) {
+          const claimed = yield* sql`UPDATE fork_dream_reviews
+            SET launch_attempts = launch_attempts + 1,
+              launch_after = strftime('%Y-%m-%dT%H:%M:%fZ', ${now}, '+15 minutes')
+            WHERE thread_id = ${row.thread_id} AND launch_attempts < 2
+              AND (launch_after IS NULL OR launch_after <= ${now})
+              AND NOT EXISTS (
+                SELECT 1 FROM orchestration_v2_projection_runs r
+                WHERE r.thread_id = ${row.thread_id} AND r.ordinal = 1
+                  AND (r.status <> 'preparing' OR ${stopRequested}))
+              AND NOT EXISTS (
+                SELECT 1 FROM orchestration_v2_projection_threads
+                WHERE thread_id = ${row.thread_id} AND (deleted_at IS NOT NULL OR archived_at IS NOT NULL))
+            RETURNING thread_id`;
+          if (!claimed.length) return;
+        }
+        yield* routedThreads.get(coordinatorId).pipe(
           Effect.flatMap((route) =>
             route ? routedThreads.record(row.thread_id, route) : Effect.void,
           ),
@@ -395,6 +296,163 @@ export const layer = Layer.effect(
             "fork.dream.run_status_at_launch": run.status,
           });
       }
+    });
+
+    const startReview = Effect.fn("fork.dream.start")(function* (
+      input: ForkDreamInput,
+      requester?: ThreadId,
+      automatic?: { coordinatorId: ThreadId; global: boolean },
+    ) {
+      if (!automatic) yield* coordinators.open({ projectId: input.projectId, global: false });
+      const global = automatic?.global ?? false;
+      const memoryScope = global ? MAIN_COORDINATOR_MEMORY_SCOPE : input.projectId;
+      const coordinator = yield* store.get({ projectId: input.projectId, global });
+      if (!coordinator || (automatic && coordinator.threadId !== automatic.coordinatorId))
+        return yield* error("Open the project coordinator first.");
+      const shell = yield* threads.getThreadShell(coordinator.threadId);
+      const model = shell?.modelSelection ?? coordinator.modelSelection;
+      const cutoff = DateTime.formatIso(yield* DateTime.now);
+      const choose = Effect.gen(function* () {
+        const [prior] = yield* sql<ReviewRow>`
+          SELECT * FROM fork_dream_reviews WHERE thread_id IN (
+            SELECT dream_id FROM fork_dream_requests WHERE project_id = ${input.projectId} AND command_id = ${input.commandId}
+            UNION ALL SELECT thread_id FROM fork_dream_reviews WHERE project_id = ${input.projectId} AND command_id = ${input.commandId}
+          ) AND COALESCE(memory_scope,project_id)=${memoryScope} LIMIT 1`;
+        const previous =
+          prior ??
+          (yield* sql<ReviewRow>`
+        SELECT * FROM fork_dream_reviews WHERE project_id = ${input.projectId} AND COALESCE(memory_scope, project_id) = ${memoryScope} ORDER BY rowid DESC LIMIT 1`)[0];
+        if (previous) {
+          const [thread] = yield* sql<{
+            deleted_at: string | null;
+          }>`SELECT deleted_at FROM orchestration_v2_projection_threads WHERE thread_id = ${previous.thread_id}`;
+          if (!thread && (prior || previous.launch_attempts == null)) {
+            const model_json = yield* encodeModel(model);
+            yield* sql`UPDATE fork_dream_reviews SET model_json = ${model_json} WHERE thread_id = ${previous.thread_id}`;
+            return { row: { ...previous, model_json }, snapshot: "resume_launch" } as const;
+          }
+          if (prior && thread && thread.deleted_at !== null)
+            return yield* error("The requested Dream was deleted.");
+          if (prior) return { row: previous, snapshot: "same_request" } as const;
+          if (
+            thread?.deleted_at === null &&
+            !terminal((yield* originalRun(previous.thread_id))?.status)
+          ) {
+            return { row: previous, snapshot: "active" } as const;
+          }
+        }
+        const sources = yield* sql`
+        SELECT m.thread_id AS threadId, m.message_id AS messageId, m.role, r.status AS runStatus,
+          substr(json_extract(m.payload_json, '$.text'), 1, 1000) AS text, m.updated_at AS updatedAt
+        FROM orchestration_v2_projection_messages m
+        JOIN orchestration_v2_projection_threads t ON t.thread_id = m.thread_id
+        JOIN orchestration_v2_projection_runs r ON r.run_id = m.run_id
+        WHERE t.project_id = ${input.projectId} AND t.deleted_at IS NULL AND m.streaming = 0
+          AND r.status IN ('completed', 'failed', 'interrupted') AND m.role IN ('user', 'assistant')
+          AND m.created_at <= ${cutoff} AND t.thread_id NOT LIKE 'fork:dream:%'
+          AND ((t.thread_id LIKE 'fork:global:%') = ${global ? 1 : 0})
+          AND length(json_extract(m.payload_json, '$.text')) > 0
+        ORDER BY m.created_at DESC, m.message_id LIMIT 60`.pipe(Effect.flatMap(decodeEvidence));
+        if (!sources.length) {
+          yield* Effect.annotateCurrentSpan({
+            "fork.dream.snapshot": "no_sources",
+            "fork.dream.source_count": 0,
+          });
+          return null;
+        }
+        const index = yield* memories.dreamMemories(memoryScope, sources, true);
+        const failures = yield* sql`
+        SELECT t.thread_id AS threadId, t.title,
+          SUM(r.status = 'failed') AS failed, SUM(r.status = 'interrupted') AS interrupted
+        FROM orchestration_v2_projection_runs r
+        JOIN orchestration_v2_projection_threads t ON t.thread_id = r.thread_id
+        WHERE t.project_id = ${input.projectId} AND t.deleted_at IS NULL
+          AND t.thread_id NOT LIKE 'fork:dream:%' AND ((t.thread_id LIKE 'fork:global:%') = ${global ? 1 : 0})
+          AND r.requested_at >= strftime('%Y-%m-%dT%H:%M:%fZ', ${cutoff}, '-14 days')
+          AND r.status IN ('failed', 'interrupted')
+        GROUP BY t.thread_id ORDER BY failed DESC, interrupted DESC, t.thread_id LIMIT 10`.pipe(
+          Effect.flatMap(decodeFailures),
+        );
+        const snapshot = yield* encodeSnapshot({
+          sources,
+          memories: index,
+          ...(failures.length > 0 && { failures }),
+        });
+        if (previous?.snapshot_json === snapshot && previous.suggestions_json !== null) {
+          const live =
+            yield* sql`SELECT 1 FROM orchestration_v2_projection_threads WHERE thread_id = ${previous.thread_id} AND deleted_at IS NULL`;
+          if (live.length) return { row: previous, snapshot: "unchanged" } as const;
+        }
+        const row: ReviewRow = {
+          thread_id: ThreadId.make(`fork:dream:${input.commandId}`),
+          command_id: input.commandId,
+          project_id: input.projectId,
+          model_json: yield* encodeModel(model),
+          source_count: sources.length,
+          memory_scope: memoryScope,
+          cutoff,
+          snapshot_json: snapshot,
+          legacy_prompt: null,
+          suggestions_json: null,
+          launch_attempts: automatic ? 0 : null,
+        };
+        const occupied =
+          yield* sql`SELECT 1 FROM orchestration_v2_projection_threads WHERE thread_id = ${row.thread_id}`;
+        if (occupied.length)
+          return yield* error("This request ID is already in use. Start a new Dream request.");
+        yield* sql`INSERT INTO fork_dream_reviews ${sql.insert({ ...row })}`;
+        yield* sql`UPDATE fork_memories SET dream_offered_revision = revision, dream_offered_at = ${cutoff}
+          WHERE scope = ${`project:${memoryScope}`} AND EXISTS (
+            SELECT 1 FROM json_each(${snapshot}, '$.memories') AS note
+            WHERE json_extract(note.value, '$.id') = memory_id
+              AND json_extract(note.value, '$.revision') = revision)`;
+        yield* Effect.annotateCurrentSpan("fork.dream.indexed_memory_count", index.length);
+        return { row, snapshot: "new" } as const;
+      });
+      const selection = yield* sql.withTransaction(
+        Effect.gen(function* () {
+          const selected = yield* choose;
+          const [pending] = yield* sql<{
+            run_id: RunId;
+            completed_at: string;
+          }>`SELECT run_id,completed_at FROM fork_dream_pending WHERE coordinator_id=${coordinator.threadId}`;
+          if (!selected) {
+            if (automatic && pending && input.commandId === `dream:auto:${pending.run_id}`) {
+              yield* sql`DELETE FROM fork_dream_pending WHERE coordinator_id=${coordinator.threadId} AND run_id=${pending.run_id}`;
+            }
+            return null;
+          }
+          const covered =
+            pending &&
+            ((selected.snapshot === "unchanged" && pending.completed_at <= cutoff) ||
+              (selected.snapshot === "same_request" &&
+                input.commandId === `dream:auto:${pending.run_id}`) ||
+              (selected.row.cutoff !== null && pending.completed_at <= selected.row.cutoff));
+          if (!automatic || covered || selected.row.command_id === input.commandId) {
+            yield* sql`INSERT OR IGNORE INTO fork_dream_requests(project_id,command_id,requester_id,dream_id,automatic)
+              VALUES (${input.projectId},${input.commandId},${requester ?? coordinator.threadId},${selected.row.thread_id},${automatic ? 1 : 0})`;
+            if (automatic && !global) {
+              yield* sql`INSERT OR IGNORE INTO fork_dream_requests(project_id,command_id,requester_id,dream_id,automatic)
+                SELECT ${input.projectId},${input.commandId},thread_id,${selected.row.thread_id},1 FROM fork_coordinators WHERE scope='global'`;
+            }
+          }
+          if (covered && selected.row.launch_attempts != null) {
+            yield* sql`DELETE FROM fork_dream_pending WHERE coordinator_id=${coordinator.threadId} AND run_id=${pending.run_id}`;
+          }
+          return {
+            ...selected,
+            coveredRun: covered && selected.row.launch_attempts == null ? pending.run_id : null,
+          };
+        }),
+      );
+      if (!selection) return null;
+      const { row, snapshot, coveredRun } = selection;
+      yield* Effect.annotateCurrentSpan({
+        "fork.dream.snapshot": snapshot,
+        "fork.dream.source_count": row.source_count,
+        "fork.dream.thread_ref": hashTelemetryId(row.thread_id),
+      });
+      yield* launchReview(row, coordinator.threadId, automatic !== undefined, cutoff);
       if (coveredRun) {
         yield* sql`DELETE FROM fork_dream_pending WHERE coordinator_id=${coordinator.threadId} AND run_id=${coveredRun}`;
       }
@@ -411,9 +469,13 @@ export const layer = Layer.effect(
         Effect.gen(function* () {
           const row = yield* record(threadId);
           const run = yield* originalRun(threadId);
-          if (!row?.snapshot_json || run?.run_id !== runId || terminal(run.status))
+          if (!row?.snapshot_json || run?.run_id !== runId || run.stopped || terminal(run.status))
             return yield* error("Only the original active Dream can submit its review.");
           const snapshot = yield* decodeSnapshot(row.snapshot_json);
+          const reviewedIds = [...new Set(input.reviewedIds)].sort();
+          if (reviewedIds.some((id) => !snapshot.memories.some((note) => note.id === id)))
+            return yield* error("A reviewed note must be in this Dream's snapshot.");
+          const reviewedIdsJson = yield* encodeReviewedIds(reviewedIds);
           const scope = row.memory_scope ?? row.project_id;
           const claimed = new Set<string>();
           const claim = (memoryId: string) =>
@@ -441,11 +503,15 @@ export const layer = Layer.effect(
                     substr(json_extract(m.payload_json, '$.text'), 1, 4000) AS text
                   FROM orchestration_v2_projection_messages m
                   JOIN orchestration_v2_projection_threads t ON t.thread_id = m.thread_id
+                  JOIN orchestration_v2_projection_runs r ON r.run_id = m.run_id
                   WHERE m.message_id = ${ref.messageId} AND m.thread_id = ${ref.threadId}
                     AND m.streaming = 0 AND t.deleted_at IS NULL AND t.thread_id NOT LIKE 'fork:dream:%'
                     AND json_type(m.payload_json, '$.text') = 'text'
-                    AND (t.project_id = ${scope}
-                      OR (${scope} = ${MAIN_COORDINATOR_MEMORY_SCOPE} AND t.thread_id LIKE 'fork:global:%'))`)[0];
+                    AND m.created_at <= ${row.cutoff}
+                    AND r.status IN ('completed', 'failed', 'interrupted')
+                    AND m.role IN ('user', 'assistant')
+                    AND t.project_id = ${row.project_id}
+                    AND ((t.thread_id LIKE 'fork:global:%') = ${scope === MAIN_COORDINATOR_MEMORY_SCOPE ? 1 : 0})`)[0];
               if (!source)
                 return yield* error(
                   "Cite a threadId and messageId together from this Dream's source excerpts.",
@@ -531,14 +597,25 @@ export const layer = Layer.effect(
               item.memoryId,
               ...(item.mergeIds ?? []).map((merged) => merged.memoryId),
             ]);
+            const appliedIds = applied
+              .map((change) => change.id)
+              .toSorted()
+              .join("\n");
+            const duplicates = (input.housekeeping ?? []).flatMap((item) =>
+              (item.mergeIds ?? []).map((merged) => merged.memoryId),
+            );
             if (
               row.suggestions_json !== encoded ||
+              (row.reviewed_ids_json ?? "[]") !== reviewedIdsJson ||
               (row.edits_json ?? "[]") !== encodedEdits ||
-              requested.toSorted().join("\n") !==
-                applied
-                  .map((change) => change.id)
-                  .toSorted()
-                  .join("\n")
+              (requested.toSorted().join("\n") !== appliedIds &&
+                !(
+                  applied.length === 1 &&
+                  input.housekeeping?.length === 1 &&
+                  input.housekeeping[0]?.action === "merge" &&
+                  duplicates.length === 1 &&
+                  duplicates[0] === appliedIds
+                ))
             )
               return yield* error("This Dream has already submitted a different review.");
             return {
@@ -549,131 +626,107 @@ export const layer = Layer.effect(
           }
 
           // Housekeeping keeps each note's meaning and evidence, so it applies without review.
-          const writes: Array<{
-            input: ForkMemorySaveInput;
-            sources: ReadonlyArray<ForkDreamSuggestion["sources"][number]>;
-          }> = [];
-          const command = (memoryId: string) =>
-            CommandId.make(`dream-housekeeping:${JSON.stringify([threadId, memoryId])}`);
-          const currentOf = Effect.fn("ForkDreamService.currentOf")(function* (
-            base: Snapshot["memories"][number],
-          ) {
-            const memory = yield* memories.get({ projectId: scope, id: base.id });
-            if (!memory || memory.archived || memory.revision !== base.revision)
-              return yield* error(`Memory ${base.id} changed after this Dream's snapshot.`);
-            if (memory.sources.length === 0 && !memory.citations?.length)
-              return yield* error("Housekeeping only changes notes that have sources.");
-            return memory;
-          });
-          const refsOf = (memory: ForkMemory) => ({
-            sources: memory.sources.map(({ threadId, messageId }) => ({ threadId, messageId })),
-            // A flagged note's citations no longer match the code, so housekeeping drops them.
-            ...(memory.citations &&
-              !memory.flagged && {
-                citations: memory.citations.map(({ text: _text, ...ref }) => ref),
-              }),
-          });
-          for (const item of input.housekeeping ?? []) {
+          const housekeeping = input.housekeeping ?? [];
+          if (housekeeping.length > 1)
+            return yield* error("Archive at most one exact duplicate per Dream.");
+          for (const item of housekeeping) {
+            const [request] = yield* sql`
+              SELECT 1 FROM fork_dream_requests WHERE dream_id = ${threadId} AND automatic = 1
+                AND command_id = ${row.command_id}
+            `;
+            if (!request || !settings || !(yield* settings.getSettings).forkAutomaticDreams)
+              return yield* error("Submit maintenance as suggestions in a manual Dream.");
+            const duplicate = item.mergeIds?.[0];
+            if (item.action !== "merge" || item.mergeIds?.length !== 1 || !duplicate)
+              return yield* error("Submit wording changes and retirements as suggestions.");
             yield* claim(item.memoryId);
+            yield* claim(duplicate.memoryId);
             const base = yield* snapshotMemory(item.memoryId, item.expectedRevision);
-            if (base.kind !== "lesson" && base.kind !== "fact")
-              return yield* error(
-                "Change decisions and preferences with a suggestion, not housekeeping.",
-              );
-            const current = yield* currentOf(base);
-            const key = { projectId: scope, id: item.memoryId, expectedRevision: base.revision };
-            if (item.action === "archive") {
-              if (!item.citations)
-                return yield* error("Cite the code that contradicts the note to archive it.");
-              writes.push({
-                input: {
-                  ...key,
-                  commandId: command(item.memoryId),
-                  kind: base.kind,
-                  title: base.title,
-                  body: base.body,
-                  archived: true,
-                  reason: item.reason,
-                  sources: refsOf(current).sources,
-                  citations: [...item.citations, ...(refsOf(current).citations ?? [])].slice(0, 5),
-                },
-                sources: current.sources,
-              });
-              continue;
-            }
-            if (item.body === undefined)
-              return yield* error("Supply the full revised body for merge or date housekeeping.");
-            const title = item.title ?? base.title;
-            if (item.action === "date" && title === base.title && item.body === base.body)
-              return yield* error("The proposed wording is already saved.");
-            const merged: Array<ForkMemory> = [];
-            if (item.action === "merge") {
-              if (!item.mergeIds) return yield* error("Name the duplicates to merge in mergeIds.");
-              for (const duplicate of item.mergeIds) {
-                yield* claim(duplicate.memoryId);
-                const other = yield* snapshotMemory(duplicate.memoryId, duplicate.expectedRevision);
-                if (other.kind !== base.kind)
-                  return yield* error("Merge only notes of the same kind.");
-                merged.push(yield* currentOf(other));
-              }
-            }
-            const allSources = [current, ...merged]
-              .flatMap((memory) => memory.sources)
-              .filter(
-                (source, index, list) =>
-                  list.findIndex((other) => other.messageId === source.messageId) === index,
+            yield* snapshotMemory(duplicate.memoryId, duplicate.expectedRevision);
+            const [keeper, redundant] = yield* Effect.all([
+              memories.get({ projectId: scope, id: base.id }),
+              memories.get({ projectId: scope, id: duplicate.memoryId }),
+            ]);
+            if (
+              !keeper ||
+              !redundant ||
+              keeper.archived ||
+              redundant.archived ||
+              keeper.revision !== base.revision ||
+              redundant.revision !== duplicate.expectedRevision
+            )
+              return yield* error("The duplicate or keeper changed after this Dream's snapshot.");
+            if (
+              (keeper.kind !== "lesson" && keeper.kind !== "fact") ||
+              redundant.kind !== keeper.kind ||
+              redundant.title !== keeper.title ||
+              redundant.body !== keeper.body ||
+              (item.title ?? keeper.title) !== keeper.title ||
+              item.body !== keeper.body ||
+              keeper.flagged ||
+              redundant.flagged ||
+              (!redundant.sources.length && !redundant.citations?.length) ||
+              redundant.sources.some(
+                (source) =>
+                  !keeper.sources.some(
+                    (other) =>
+                      other.threadId === source.threadId &&
+                      other.messageId === source.messageId &&
+                      other.text === source.text,
+                  ),
+              ) ||
+              redundant.citations?.some(
+                (citation) =>
+                  !keeper.citations?.some(
+                    (other) =>
+                      other.path === citation.path &&
+                      other.commit === citation.commit &&
+                      other.startLine === citation.startLine &&
+                      other.endLine === citation.endLine &&
+                      other.text === citation.text,
+                  ),
               )
-              .slice(0, 10);
-            writes.push({
-              input: {
-                ...key,
-                commandId: command(item.memoryId),
-                kind: base.kind,
-                title,
-                body: item.body,
+            )
+              return yield* error(
+                "The keeper must have identical wording and include all evidence from the duplicate. Use a suggestion for other changes.",
+              );
+            yield* memories.save(
+              {
+                projectId: scope,
+                id: redundant.id,
+                expectedRevision: redundant.revision,
+                commandId: housekeepingCommand(threadId, redundant.id),
+                kind: redundant.kind,
+                title: redundant.title,
+                body: redundant.body,
                 reason: item.reason,
-                sources: allSources.map(({ threadId, messageId }) => ({ threadId, messageId })),
-                ...(refsOf(current).citations && { citations: refsOf(current).citations }),
+                archived: true,
+                sources: redundant.sources,
+                ...(redundant.citations && { citations: redundant.citations }),
               },
-              sources: allSources,
-            });
-            for (const duplicate of merged) {
-              writes.push({
-                input: {
-                  projectId: scope,
-                  id: duplicate.id,
-                  expectedRevision: duplicate.revision,
-                  commandId: command(duplicate.id),
-                  kind: duplicate.kind,
-                  title: duplicate.title,
-                  body: duplicate.body,
-                  archived: true,
-                  reason: `Merged into "${title}". ${item.reason}`.slice(0, 1000),
-                  ...refsOf(duplicate),
-                },
-                sources: duplicate.sources,
-              });
-            }
+              {
+                automatic: { origin: "dream", batchId: dreamBatch(threadId), threadId },
+              },
+            );
           }
 
           const result = {
             suggestionCount: suggestions.length,
-            changeCount: writes.length,
+            changeCount: housekeeping.length,
             editCount: edits.length,
           };
-          yield* sql`UPDATE fork_dream_reviews SET suggestions_json = ${encoded}, edits_json = ${encodedEdits} WHERE thread_id = ${threadId}`;
-          for (const write of writes) {
-            yield* memories
-              .save(write.input, {
-                snapshotSources: write.sources,
-                automatic: { origin: "dream", batchId: dreamBatch(threadId), threadId },
-              })
-              .pipe(
-                Effect.mapError((cause) =>
-                  error(`Housekeeping for ${write.input.id} failed: ${cause.message}`),
-                ),
-              );
+          if (reviewedIds.length) {
+            const reviewedAt = DateTime.formatIso(yield* DateTime.now);
+            yield* sql`UPDATE fork_memories
+              SET dream_reviewed_revision = revision, dream_reviewed_at = ${reviewedAt}
+              WHERE scope = ${`project:${scope}`} AND EXISTS (
+                SELECT 1 FROM json_each(${row.snapshot_json}, '$.memories') AS note
+                JOIN json_each(${reviewedIdsJson}) AS reviewed ON reviewed.value = json_extract(note.value, '$.id')
+                WHERE reviewed.value = memory_id AND json_extract(note.value, '$.revision') = revision)`;
           }
+          yield* sql`UPDATE fork_dream_reviews
+            SET suggestions_json = ${encoded}, edits_json = ${encodedEdits}, reviewed_ids_json = ${reviewedIdsJson}
+            WHERE thread_id = ${threadId}`;
           yield* Effect.annotateCurrentSpan({
             "fork.dream.suggestion_count": result.suggestionCount,
             "fork.dream.change_count": result.changeCount,
@@ -692,10 +745,11 @@ export const layer = Layer.effect(
       if (!thread) return null;
       const row = yield* record(threadId);
       if (row && thread.project_id !== row.project_id) return null;
-      const finished = terminal((yield* originalRun(threadId))?.status);
+      const run = yield* originalRun(threadId);
+      const status = run?.status;
       const state = !row?.snapshot_json
         ? "legacy"
-        : !finished
+        : !terminal(status)
           ? "running"
           : row.suggestions_json === null
             ? "incomplete"
@@ -716,6 +770,7 @@ export const layer = Layer.effect(
         threadId,
         projectId: thread.project_id,
         state,
+        ...(state === "incomplete" && run?.stopped ? { cancelled: true as const } : {}),
         sourceCount: row?.source_count ?? 0,
         suggestions,
         changes,
@@ -724,20 +779,31 @@ export const layer = Layer.effect(
     }, mapError("Could not read the Dream review."));
 
     const results = Effect.fn("fork.dream.results")(function* (requester: ThreadId) {
-      return yield* sql<ForkDreamResult>`
+      const rows = yield* sql<ForkDreamResult & { stopped: number }>`
       SELECT d.thread_id AS threadId, d.project_id AS projectId,
-        CASE WHEN d.snapshot_json IS NULL THEN 'legacy' WHEN d.suggestions_json IS NULL THEN 'incomplete' ELSE 'ready' END AS state,
+        CASE WHEN d.snapshot_json IS NULL THEN 'legacy' WHEN d.suggestions_json IS NOT NULL THEN 'ready' ELSE 'incomplete' END AS state,
+        ${cancelledByUser} AS stopped,
         COALESCE(json_array_length(d.suggestions_json), 0) + COALESCE(json_array_length(d.edits_json), 0) AS suggestionCount,
         (SELECT COUNT(*) FROM fork_memory_changes c WHERE c.batch_id = 'dream:' || d.thread_id) AS changeCount,
         COALESCE(r.completed_at, r.requested_at) AS completedAt
       FROM fork_dream_reviews d JOIN orchestration_v2_projection_threads t ON t.thread_id = d.thread_id
       JOIN orchestration_v2_projection_runs r ON r.thread_id = d.thread_id AND r.ordinal = 1
       WHERE d.thread_id IN (SELECT dream_id FROM fork_dream_requests WHERE requester_id = ${requester}
-          AND (automatic = 0 OR d.suggestions_json IS NULL OR json_array_length(d.suggestions_json) > 0
+          AND NOT EXISTS (
+            SELECT 1 FROM fork_dream_reviews retry
+            JOIN orchestration_v2_projection_threads rt ON rt.thread_id = retry.thread_id
+              AND rt.project_id = retry.project_id AND rt.deleted_at IS NULL
+            JOIN orchestration_v2_projection_runs rr ON rr.thread_id = retry.thread_id AND rr.ordinal = 1
+            WHERE retry.retry_of = d.thread_id
+              AND rr.status IN ('completed','interrupted','failed','cancelled','rolled_back'))
+          AND (automatic = 0 OR d.retry_of IS NOT NULL OR d.suggestions_json IS NULL OR json_array_length(d.suggestions_json) > 0
             OR json_array_length(d.edits_json) > 0
             OR EXISTS (SELECT 1 FROM fork_memory_changes c WHERE c.batch_id = 'dream:' || d.thread_id)))
         AND t.project_id = d.project_id AND t.deleted_at IS NULL AND r.status IN ('completed','interrupted','failed','cancelled','rolled_back')
       ORDER BY completedAt DESC, d.rowid DESC`;
+      return rows.map(({ stopped, ...result }) =>
+        stopped && result.state === "incomplete" ? { ...result, cancelled: true as const } : result,
+      );
     }, mapError("Could not read this conversation's Dream results."));
 
     const decideEdit = Effect.fn("fork.dream.decideEdit")(function* (
@@ -802,18 +868,32 @@ export const layer = Layer.effect(
           )
             return detail;
           if (input.decision === "save") {
+            const projectId = (yield* record(input.threadId))?.memory_scope ?? detail.projectId;
+            const previous =
+              item.expectedRevision > 0
+                ? yield* memories.get({ projectId, id: item.memoryId })
+                : null;
+            const sources = [...item.sources, ...(previous?.sources ?? [])]
+              .filter(
+                (source, index, all) =>
+                  all.findIndex(
+                    (other) =>
+                      other.threadId === source.threadId && other.messageId === source.messageId,
+                  ) === index,
+              )
+              .slice(0, 10);
             yield* memories.saveReviewed(
               {
                 commandId: decisionCommand(input.threadId, input.suggestionId),
-                projectId: (yield* record(input.threadId))?.memory_scope ?? detail.projectId,
+                projectId,
                 id: item.memoryId,
                 expectedRevision: item.expectedRevision,
                 ...item.proposed,
                 ...(item.action === "retire" && { archived: true }),
                 reason: item.reason,
-                sources: item.sources,
+                sources,
               },
-              item.sources,
+              sources,
             );
           }
           const status = input.decision === "save" ? ("saved" as const) : ("kept" as const);
@@ -826,8 +906,71 @@ export const layer = Layer.effect(
       );
     }, mapError("Could not record the Dream decision. Reopen the review and try again."));
 
+    const recover = Effect.fn("fork.dream.recover")(function* (now: string) {
+      const candidate = yield* sql.withTransaction(
+        Effect.gen(function* () {
+          const [row] = yield* sql<ReviewRow & { coordinator_id: ThreadId; status: string | null }>`
+            SELECT d.*, c.thread_id AS coordinator_id, r.status
+            FROM fork_dream_reviews d
+            JOIN fork_coordinators c ON c.project_id = d.project_id
+              AND COALESCE(d.memory_scope, d.project_id) =
+                CASE WHEN c.scope = 'global' THEN ${MAIN_COORDINATOR_MEMORY_SCOPE} ELSE c.project_id END
+            JOIN projection_projects p ON p.project_id = d.project_id
+            JOIN orchestration_v2_projection_threads owner ON owner.thread_id = c.thread_id
+            LEFT JOIN orchestration_v2_projection_threads t ON t.thread_id = d.thread_id
+            LEFT JOIN orchestration_v2_projection_runs r ON r.thread_id = d.thread_id AND r.ordinal = 1
+            WHERE d.launch_attempts IS NOT NULL AND d.suggestions_json IS NULL
+              AND NOT ${stopRequested}
+              AND t.deleted_at IS NULL AND t.archived_at IS NULL
+              AND owner.deleted_at IS NULL AND owner.archived_at IS NULL
+              AND p.deleted_at IS NULL AND p.archived_at IS NULL
+              AND (
+                (d.launch_attempts < 2 AND (d.launch_after IS NULL OR d.launch_after <= ${now})
+                  AND (r.run_id IS NULL OR r.status = 'preparing'))
+                OR (d.retry_of IS NULL
+                  AND (r.status IN ('completed', 'failed', 'interrupted')
+                    OR (r.status = 'cancelled' AND ${serverStopped}))
+                  AND COALESCE(r.completed_at, r.requested_at) <= strftime('%Y-%m-%dT%H:%M:%fZ', ${now}, '-15 minutes')
+                  AND NOT EXISTS (SELECT 1 FROM fork_dream_reviews retry WHERE retry.retry_of = d.thread_id))
+              )
+              AND NOT EXISTS (
+                SELECT 1 FROM orchestration_v2_projection_threads other
+                JOIN orchestration_v2_projection_runs active ON active.thread_id = other.thread_id
+                WHERE other.project_id = d.project_id AND other.deleted_at IS NULL
+                  AND other.thread_id <> d.thread_id
+                  AND active.status IN ('preparing', 'queued', 'starting', 'running')
+                  AND ((c.scope = 'global' AND other.thread_id LIKE 'fork:global:%')
+                    OR (c.scope <> 'global' AND other.thread_id NOT LIKE 'fork:global:%'
+                      AND other.thread_id NOT LIKE 'fork:dream:%')
+                    OR EXISTS (SELECT 1 FROM fork_dream_reviews other_dream
+                      WHERE other_dream.thread_id = other.thread_id
+                        AND COALESCE(other_dream.memory_scope, other_dream.project_id) =
+                          COALESCE(d.memory_scope, d.project_id))))
+              ORDER BY COALESCE(d.launch_after, d.cutoff), d.thread_id LIMIT 1`;
+          if (!row || !terminal(row.status)) return row;
+          const commandId = CommandId.make(`dream:retry:${row.command_id}`);
+          const retryId = ThreadId.make(`fork:dream:${commandId}`);
+          yield* sql`INSERT INTO fork_dream_reviews
+            (thread_id, project_id, command_id, model_json, source_count, memory_scope,
+             cutoff, snapshot_json, retry_of, launch_attempts)
+            SELECT ${retryId}, project_id, ${commandId}, model_json, source_count, memory_scope,
+              cutoff, snapshot_json, thread_id, 0
+            FROM fork_dream_reviews WHERE thread_id = ${row.thread_id}`;
+          yield* sql`INSERT INTO fork_dream_requests(project_id, command_id, requester_id, dream_id, automatic)
+            SELECT project_id, ${commandId}, requester_id, ${retryId}, MIN(automatic)
+            FROM fork_dream_requests WHERE dream_id = ${row.thread_id}
+            GROUP BY project_id, requester_id`;
+          return { ...row, thread_id: retryId, command_id: commandId, launch_attempts: 0 };
+        }),
+      );
+      if (!candidate) return false;
+      yield* launchReview(candidate, candidate.coordinator_id, true, now);
+      return true;
+    });
+
     const runDue = Effect.fn("fork.dream.runDue", { attributes: routineSpan })(function* () {
       const now = DateTime.formatIso(yield* DateTime.now);
+      if (yield* recover(now)) return;
       const [due] = yield* sql<{
         coordinator_id: ThreadId;
         run_id: RunId;
@@ -855,7 +998,7 @@ export const layer = Layer.effect(
               AND r.status IN ('preparing','queued','starting','running'))
         ORDER BY q.due_at LIMIT 1`;
       if (!due) return;
-      // A failed or interrupted launch can resume under the same ID without retrying every scheduler tick.
+      // Delay another claim if the scheduler stops before the review row is saved.
       const claimed =
         yield* sql`UPDATE fork_dream_pending SET due_at=strftime('%Y-%m-%dT%H:%M:%fZ',${now},'+30 minutes')
         WHERE coordinator_id=${due.coordinator_id} AND run_id=${due.run_id} AND due_at<=${now} RETURNING run_id`;

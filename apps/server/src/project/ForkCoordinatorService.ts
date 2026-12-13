@@ -4,6 +4,7 @@ import {
   MessageId,
   type ModelSelection,
   type RuntimeMode,
+  type ProviderInteractionMode,
   type ThreadId,
   type ProjectId,
   type ForkCoordinator,
@@ -27,6 +28,10 @@ import * as ForkCoordinatorStore from "./ForkCoordinatorStore.ts";
 import * as ForkRoutedThreads from "./ForkRoutedThreads.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
+import {
+  restrictDispatchModes,
+  type DispatchModes,
+} from "../orchestration-v2/DispatchModeLimit.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 
@@ -38,6 +43,7 @@ export class ForkCoordinatorService extends Context.Service<
   {
     readonly open: (
       input: ForkCoordinatorOpenInput,
+      modeLimit?: DispatchModes,
     ) => Effect.Effect<ForkCoordinator, ForkCoordinatorError>;
     /**
      * Gives a project a coordinator when it has none, so its work gets automatic memory reviews.
@@ -49,7 +55,7 @@ export class ForkCoordinatorService extends Context.Service<
       readonly runtimeMode: RuntimeMode;
       /** How routing chose the account, when it did. */
       readonly route?: ForkRoutedThreads.ForkRoutedThread;
-    }) => Effect.Effect<void, ForkCoordinatorError>;
+    }) => Effect.Effect<ThreadId, ForkCoordinatorError>;
   }
 >()("t3/project/ForkCoordinatorService") {}
 
@@ -85,6 +91,7 @@ export const layer = Layer.effect(
         readonly runtimeMode: RuntimeMode;
       },
       global: boolean,
+      interactionMode: ProviderInteractionMode = "default",
     ) =>
       launches.launch({
         commandId: CommandId.make(`open:${claimed.threadId}`),
@@ -93,7 +100,7 @@ export const layer = Layer.effect(
         title: ForkCoordinatorStore.defaultCoordinatorTitle(global),
         modelSelection: claimed.modelSelection,
         runtimeMode: claimed.runtimeMode,
-        interactionMode: "default",
+        interactionMode,
         workspaceStrategy: { type: "root" },
         createdBy: "user",
         creationSource: "web",
@@ -107,6 +114,7 @@ export const layer = Layer.effect(
     });
     const ensure = Effect.fn("ForkCoordinatorService.ensure")(function* (
       input: ForkCoordinatorOpenInput & { readonly projectId: ProjectId },
+      modeLimit?: DispatchModes,
     ) {
       const { existing, shell } = yield* live(input);
       if (existing !== null && shell !== null) {
@@ -222,10 +230,22 @@ export const layer = Layer.effect(
         return yield* new ForkCoordinatorError({
           message: "Configure a provider in Settings before opening a coordinator.",
         });
+      const defaults: DispatchModes = {
+        runtimeMode: settings.defaultRuntimeMode,
+        interactionMode: "default",
+      };
+      const ceiling = settingsService.managedPolicy?.limits?.maxRuntimeMode;
+      const modes =
+        modeLimit === undefined
+          ? defaults
+          : restrictDispatchModes(restrictDispatchModes(defaults, modeLimit), {
+              runtimeMode: ceiling ?? modeLimit.runtimeMode,
+              interactionMode: modeLimit.interactionMode,
+            });
       const claimed = yield* store.claim({
         ...input,
         modelSelection,
-        runtimeMode: settings.defaultRuntimeMode,
+        runtimeMode: modes.runtimeMode,
       });
       if (routing?.selection)
         yield* saveRoute(claimed.threadId, {
@@ -233,7 +253,7 @@ export const layer = Layer.effect(
           taskType: routing.taskType ?? null,
           reason: routing.reason,
         });
-      yield* launch(claimed, input.global);
+      yield* launch(claimed, input.global, modes.interactionMode);
       return {
         projectId: claimed.projectId,
         global: input.global,
@@ -242,7 +262,7 @@ export const layer = Layer.effect(
       };
     }, creating.withPermits(1));
     const open = Effect.fn("ForkCoordinatorService.open")(
-      function* (input: ForkCoordinatorOpenInput) {
+      function* (input: ForkCoordinatorOpenInput, modeLimit?: DispatchModes) {
         const projectId =
           input.projectId ??
           (input.global
@@ -265,7 +285,7 @@ export const layer = Layer.effect(
           return yield* new ForkCoordinatorError({
             message: "Choose a project for its coordinator.",
           });
-        const coordinator = yield* ensure({ ...input, projectId });
+        const coordinator = yield* ensure({ ...input, projectId }, modeLimit);
         // Delivered under its own command, never the launch's, so a retry replays it and
         // concurrent first sends each land.
         if (input.message !== undefined) {
@@ -297,11 +317,13 @@ export const layer = Layer.effect(
     )(
       function* (input) {
         const scope = { projectId: input.projectId, global: false };
-        if ((yield* live(scope)).shell !== null) return;
+        const { shell } = yield* live(scope);
+        if (shell !== null) return shell.id;
         const { route, ...coordinator } = input;
         const claimed = yield* store.claim({ ...scope, ...coordinator });
         if (route) yield* saveRoute(claimed.threadId, route);
         yield* launch(claimed, false);
+        return claimed.threadId;
       },
       creating.withPermits(1),
       Effect.mapError((error) =>

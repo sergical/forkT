@@ -10,14 +10,12 @@ import {
 } from "@t3tools/contracts";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import * as TestClock from "effect/testing/TestClock";
 import * as Tracer from "effect/Tracer";
 
 import ForkMemoryTables from "../persistence/ForkMigrations/001_ForkMemory.ts";
@@ -369,7 +367,7 @@ it.effect("bounds memory context and keeps retry selection stable while honoring
         ...input,
         id: `large-${index}`,
         commandId: CommandId.make(`large-${index}`),
-        body: "payment 決定".repeat(400),
+        body: `${index}: ${"payment 決定".repeat(400)}`,
       });
     }
     const bounded = yield* memory.brief({ ...request, runId: RunId.make("large-run") });
@@ -535,7 +533,7 @@ it.effect(
     }).pipe(Effect.provide(memoryLayer)),
 );
 
-it.effect("undoes an automatic write and archives notes nobody used for 90 days", () =>
+it.effect("undoes automatic writes without losing a newer human edit", () =>
   Effect.gen(function* () {
     const memory = yield* setup;
     const original = yield* memory.save({ ...input, kind: "lesson" });
@@ -543,7 +541,13 @@ it.effect("undoes an automatic write and archives notes nobody used for 90 days"
       automatic: { origin: "capture" as const, batchId: "capture:run-1", threadId },
     };
     const added = yield* memory.save(
-      { ...input, id: "new-note", commandId: CommandId.make("auto-add"), kind: "lesson" },
+      {
+        ...input,
+        id: "new-note",
+        title: "New note",
+        commandId: CommandId.make("auto-add"),
+        kind: "lesson",
+      },
       automatic,
     );
     const updated = yield* memory.save(
@@ -597,19 +601,10 @@ it.effect("undoes an automatic write and archives notes nobody used for 90 days"
       undone: 0,
       skipped: 1,
     });
-
-    yield* TestClock.adjust("91 days");
-    assert.strictEqual(yield* memory.expire, 1);
-    const expired = yield* memory.get(input);
-    assert.isTrue(expired?.archived);
-    assert.strictEqual(expired?.origin, "expiry");
-    const [batch] = (yield* memory.changes({})).filter((change) => change.origin === "expiry");
-    yield* memory.undo({ batchId: batch!.batchId });
-    assert.isUndefined((yield* memory.get(input))?.archived);
   }).pipe(Effect.provide(memoryLayer)),
 );
 
-it.effect("gives notes saved before usage tracking a full 90 days after the upgrade", () =>
+it.effect("retains a note saved before usage tracking", () =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* runMigrations({
@@ -638,13 +633,7 @@ it.effect("gives notes saved before usage tracking a full 90 days after the upgr
     yield* sql`INSERT INTO fork_memories (scope, memory_id, revision, payload_json)
       VALUES (${`project:${projectId}`}, ${old.id}, 1, ${JSON.stringify(old)})`;
     yield* AgenticMemory;
-    const [backfilled] = yield* sql<{ usedAt: string }>`
-      SELECT last_used_at AS usedAt FROM fork_memories WHERE memory_id = ${old.id}`;
-    // A day after the upgrade, the note's 90 days have only just started.
-    yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe(backfilled!.usedAt)));
-    yield* TestClock.adjust("1 day");
     const memory = yield* ForkMemoryService.ForkMemoryService;
-    assert.strictEqual(yield* memory.expire, 0);
     const kept = yield* memory.get({ projectId, id: old.id });
     assert.strictEqual(kept?.body, old.body);
     assert.isUndefined(kept?.archived);

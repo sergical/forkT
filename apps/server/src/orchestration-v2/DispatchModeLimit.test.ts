@@ -2,6 +2,7 @@ import { assert, it } from "@effect/vitest";
 import {
   CommandId,
   EventId,
+  EnvironmentId,
   MessageId,
   ProjectId,
   ProviderDriverKind,
@@ -12,9 +13,11 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Layer from "effect/Layer";
+import { ProjectHandoffRegistration } from "../project/projectHandoffReturn.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import { CodexProviderCapabilitiesV2 } from "./Adapters/CodexAdapterV2.ts";
 import { DispatchModeLimit } from "./DispatchModeLimit.ts";
+import * as EffectWorker from "./EffectWorker.ts";
 import * as EventSink from "./EventSink.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
@@ -174,6 +177,98 @@ const sendMessage = (threadId: ThreadId, id: string) => ({
   dispatchMode: { type: "start_immediately" as const },
   createdBy: "user" as const,
   creationSource: "web" as const,
+});
+
+it.layer(layerTest)("project handoff mode limits", (it) => {
+  it.effect(
+    "fails a queued Plan handoff before opening a provider after the coordinator mode is raised",
+    () =>
+      Effect.gen(function* () {
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+        const threadId = ThreadId.make("fork:project:project:dispatch-mode-limit:1");
+        yield* createThread(threadId);
+        yield* orchestrator.dispatch({
+          type: "thread.interaction-mode.set",
+          commandId: CommandId.make("coordinator-plan"),
+          threadId,
+          interactionMode: "plan",
+        });
+        const active = yield* orchestrator.dispatch({
+          ...sendMessage(threadId, "current-work"),
+          dispatchMode: { type: "defer_start" },
+        });
+        const activeRunId = active.storedEvents.find(({ event }) => event.type === "run.created")
+          ?.event.runId;
+        assert.isDefined(activeRunId);
+        const sourceThreadId = ThreadId.make("fork:global:1");
+        const command = {
+          ...sendMessage(threadId, "project-handoff:restricted"),
+          senderThreadId: sourceThreadId,
+          createdBy: "agent",
+          creationSource: "mcp",
+          dispatchMode: { type: "queue_after_active" },
+        } as const;
+        const accepted = yield* orchestrator.dispatch(command).pipe(
+          Effect.provideService(DispatchModeLimit, { ...supervised, interactionMode: "plan" }),
+          Effect.provideService(ProjectHandoffRegistration, {
+            commandId: command.commandId,
+            coordinatorThreadId: threadId,
+            environmentId: EnvironmentId.make("local"),
+            sourceThreadId,
+          }),
+        );
+        const queued = accepted.storedEvents.find(
+          ({ event }) => event.type === "run.created",
+        )?.event;
+        assert.ok(queued?.type === "run.created");
+        assert.equal(queued.payload.status, "queued");
+        yield* orchestrator.dispatch({
+          type: "queued-run.edit",
+          commandId: CommandId.make("retarget-queued-handoff"),
+          threadId,
+          runId: queued.payload.id,
+          text: command.text,
+          modelSelection: { instanceId, model: "gpt-5-mini" },
+        });
+        yield* orchestrator.dispatch({
+          type: "thread.interaction-mode.set",
+          commandId: CommandId.make("coordinator-default"),
+          threadId,
+          interactionMode: "default",
+        });
+        yield* orchestrator.dispatch({
+          type: "run.interrupt",
+          commandId: CommandId.make("stop-current-work"),
+          threadId,
+          runId: activeRunId,
+          holdQueue: true,
+        });
+        yield* orchestrator.dispatch({
+          type: "queued-run.start",
+          commandId: CommandId.make("start-queued-handoff"),
+          threadId,
+          runId: queued.payload.id,
+        });
+        yield* worker.drain();
+        const { runs, turnItems } = yield* orchestrator.getThreadRecords(
+          threadId,
+          ["runs", "turnItems"],
+          {
+            runIds: [queued.payload.id],
+            turnItemRunIds: [queued.payload.id],
+          },
+        );
+        assert.equal(runs[0]?.modelSelection.model, "gpt-5-mini");
+        assert.equal(runs[0]?.status, "failed");
+        assert.isNull(runs[0]?.startedAt);
+        assert.ok(
+          turnItems.some(
+            (item) => item.type === "error" && item.failure.code === "project_handoff_mode_raised",
+          ),
+        );
+      }),
+  );
 });
 
 /** A thread that ran in full access before the policy arrived, as an import or an older build leaves it. */

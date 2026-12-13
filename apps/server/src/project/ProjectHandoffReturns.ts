@@ -1,0 +1,545 @@
+import {
+  CommandId,
+  EventId,
+  type MessageId,
+  type OrchestrationV2Notification,
+  type OrchestrationV2Run,
+  type OrchestrationV2ThreadProjection,
+  isOrchestrationV2WorkActive,
+  isForkProjectHandoffThreadId,
+  isForkProjectHandoffWorkerThreadId,
+  forkCoordinatorProjectId,
+  forkProjectReturnMessageId,
+  forkProjectBlockerMessageId,
+  type EnvironmentId,
+  type PlanId,
+  type RunId,
+  type ProviderThreadId,
+  type ThreadId,
+} from "@t3tools/contracts";
+import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import { formatThreadLink, hasThreadLinks, threadLinkRefs } from "@t3tools/shared/threadLinks";
+import {
+  SUBAGENT_RESULT_TURN_ITEM_TYPES,
+  subagentResultForRun,
+} from "@t3tools/provider-core/server/subagentProjection";
+import { derive } from "@t3tools/provider-core/server/IdAllocator";
+import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Schedule from "effect/Schedule";
+import * as SqlClient from "effect/sql/SqlClient";
+import * as Stream from "effect/Stream";
+import * as CommandReceipts from "../orchestration-v2/CommandReceiptStore.ts";
+import * as EventSink from "../orchestration-v2/EventSink.ts";
+import * as ThreadCommandExecutor from "../orchestration-v2/ThreadCommandExecutor.ts";
+import { OrchestratorV2 } from "../orchestration-v2/Orchestrator.ts";
+import {
+  delegatedTaskAwaitsWork,
+  delegatedTaskResultRun,
+  runOutcome,
+} from "../orchestration-v2/RestartBackgroundNote.ts";
+import {
+  ThreadManagementService,
+  type ThreadManagementProviderInstanceDisabledError,
+  isTerminalRunStatus,
+} from "../orchestration-v2/ThreadManagementService.ts";
+import { forkParked } from "../serverActivation.ts";
+
+interface Handoff {
+  readonly run_id: RunId;
+  readonly source_thread_id: ThreadId;
+  readonly project_thread_id: ThreadId;
+  readonly environment_id: EnvironmentId;
+}
+
+function projectReturnForRun(
+  report: Pick<OrchestrationV2ThreadProjection, "messages" | "turnItems" | "providerTurns">,
+  run: OrchestrationV2Run,
+) {
+  const replies = report.turnItems.filter((item) => item.type === "assistant_message");
+  const answers = replies.filter(
+    (item) =>
+      item.runId === run.id &&
+      item.status === "completed" &&
+      !item.streaming &&
+      item.delivery !== "async" &&
+      item.text.trim().length > 0,
+  );
+  const confirmed = answers.filter((item) => !item.completedByTurnFlush);
+  const finals = confirmed.filter((item) => item.phase === "final_answer");
+  // Older records lack the flush marker. The draft can have a later ordinal
+  // than the answer that replaced it, so use start time for tagged finals.
+  const answer =
+    finals
+      .filter((item) => item.completedByTurnFlush === false)
+      .toSorted((a, b) => b.ordinal - a.ordinal)[0] ??
+    finals.toSorted(
+      (left, right) =>
+        (right.startedAt === null ? 0 : DateTime.toEpochMillis(right.startedAt)) -
+          (left.startedAt === null ? 0 : DateTime.toEpochMillis(left.startedAt)) ||
+        right.ordinal - left.ordinal,
+    )[0] ??
+    confirmed
+      .filter((item) => item.phase === undefined)
+      .toSorted((a, b) => b.ordinal - a.ordinal)[0] ??
+    answers
+      .filter((item) => item.completedByTurnFlush && item.phase !== "commentary")
+      .toSorted((a, b) => b.ordinal - a.ordinal)[0];
+  const projectedMessageIds = new Set(replies.map((item) => item.messageId));
+  return subagentResultForRun(
+    {
+      ...report,
+      messages:
+        answer === undefined
+          ? report.messages.filter(
+              (message) => !message.streaming && !projectedMessageIds.has(message.id),
+            )
+          : [],
+      turnItems: report.turnItems.filter(
+        (item) => item.type !== "assistant_message" || item.id === answer?.id,
+      ),
+    },
+    run,
+  );
+}
+
+const pendingDecisions = Effect.fn("ProjectHandoffReturns.pendingDecisions")(function* (
+  threadId: ThreadId,
+  runIds?: ReadonlyArray<RunId>,
+) {
+  const engine = yield* OrchestratorV2;
+  const scope = runIds === undefined ? {} : { turnItemRunIds: runIds };
+  const { runtimeRequests, turnItems: secretRequests } = yield* engine.getThreadRecords(
+    threadId,
+    ["runtimeRequests", "turnItems"],
+    {
+      ...scope,
+      runtimeRequestStatuses: ["pending"],
+      turnItemTypes: ["secret_request"],
+      turnItemStatuses: ["waiting"],
+    },
+  );
+  const blockers: Array<{ threadId: ThreadId; key: string; detail: string }> = secretRequests.map(
+    (item) => ({
+      threadId,
+      key: item.id,
+      detail: "Open the linked thread to supply the requested credential.",
+    }),
+  );
+  if (runtimeRequests.length === 0) return blockers;
+  const { turnItems } = yield* engine.getThreadRecords(threadId, ["turnItems"], {
+    ...scope,
+    turnItemRequestIds: runtimeRequests.map((request) => request.id),
+    turnItemTypes: ["approval_request", "user_input_request"],
+  });
+  for (const item of turnItems) {
+    if (item.type !== "user_input_request" && item.type !== "approval_request") continue;
+    const detail =
+      item.type === "user_input_request"
+        ? item.questions.map((question) => question.question).join("\n")
+        : (item.prompt ?? item.reason ?? item.title ?? "Open the thread to respond.");
+    blockers.push({ threadId, key: item.requestId, detail });
+  }
+  return blockers;
+});
+
+const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handoff: Handoff) {
+  const engine = yield* OrchestratorV2;
+  const threadId = handoff.project_thread_id;
+  const sql = yield* SqlClient.SqlClient;
+  const candidates = yield* sql<{ run_id: RunId; provider_thread_id: ProviderThreadId | null }>`
+    SELECT run_id, provider_thread_id FROM orchestration_v2_projection_runs
+    WHERE thread_id = ${threadId} AND ordinal >=
+      (SELECT ordinal FROM orchestration_v2_projection_runs WHERE run_id = ${handoff.run_id})
+  `;
+  const candidateIds = candidates.map((r) => r.run_id);
+  const projection = yield* engine.getThreadRecords(
+    threadId,
+    ["runs", "messages", "subagents", "providerThreads"],
+    {
+      delegatedTaskMessagesOnly: true,
+      runIds: candidateIds,
+      messageRunIds: candidateIds,
+      subagentRunIds: candidateIds,
+      providerThreadIds: candidates.flatMap((r) => r.provider_thread_id ?? []),
+    },
+  );
+  const plans = yield* sql<{ plan_id: PlanId; run_id: RunId; status: string }>`
+    SELECT plan.plan_id, plan.run_id, plan.status FROM orchestration_v2_projection_plans AS plan
+    JOIN orchestration_v2_projection_runs AS run ON run.run_id = plan.run_id
+    WHERE plan.thread_id = ${threadId} AND plan.kind = 'proposed_plan' AND run.ordinal >=
+      (SELECT ordinal FROM orchestration_v2_projection_runs WHERE run_id = ${handoff.run_id})
+  `;
+  const planParents = new Map(plans.map((plan) => [plan.plan_id, plan.run_id]));
+  const owned = new Set([handoff.run_id]);
+  const wakeParents = new Map(
+    projection.messages.map((m) => [m.id, m.delegatedCompletion?.parentRunId]),
+  );
+  // A plan response, continuation, or worker wake follows its parent in run order.
+  for (const run of projection.runs) {
+    const plan = run.sourcePlanRef;
+    const parent =
+      run.restartContinuationOfRunId ??
+      run.usageLimitContinuationOfRunId ??
+      run.manualContinuationOfRunId ??
+      (plan?.threadId === threadId ? planParents.get(plan.planId) : undefined) ??
+      wakeParents.get(run.userMessageId);
+    if (parent !== undefined && owned.has(parent)) owned.add(run.id);
+  }
+  const runs = projection.runs.filter((run) => owned.has(run.id));
+  const answeredPlans = new Set(
+    runs.flatMap(({ sourcePlanRef }) =>
+      sourcePlanRef?.threadId === threadId ? [sourcePlanRef.planId] : [],
+    ),
+  );
+  const run = delegatedTaskResultRun(runs);
+  if (run === undefined) return;
+  const workers = projection.subagents.filter(
+    (task) =>
+      task.runId !== null &&
+      owned.has(task.runId) &&
+      task.childThreadId !== null &&
+      isForkProjectHandoffWorkerThreadId(task.childThreadId),
+  );
+  const blockers = yield* pendingDecisions(threadId, [...owned]);
+  for (const task of workers) {
+    if (task.childThreadId !== null && isOrchestrationV2WorkActive(task.status)) {
+      blockers.push(...(yield* pendingDecisions(task.childThreadId)));
+    }
+  }
+  if (
+    blockers.length > 0 ||
+    plans.some(
+      (plan) =>
+        plan.status === "active" && owned.has(plan.run_id) && !answeredPlans.has(plan.plan_id),
+    ) ||
+    !isTerminalRunStatus(run.status) ||
+    (yield* engine.restartContinuationPending(run)) ||
+    delegatedTaskAwaitsWork(runs, projection)
+  )
+    return { blockers };
+  const workerIds = [...new Set(workers.flatMap((task) => task.childThreadId ?? []))];
+  const report = yield* engine.getThreadRecords(
+    threadId,
+    ["messages", "turnItems", "providerTurns"],
+    {
+      messageRoles: ["assistant"],
+      messageRunIds: [run.id],
+      turnItemRunIds: [run.id],
+      turnItemTypes: [...SUBAGENT_RESULT_TURN_ITEM_TYPES],
+      providerTurnAttemptIds: run.activeAttemptId === null ? [] : [run.activeAttemptId],
+    },
+  );
+  const result = projectReturnForRun(report, run);
+  const status = runOutcome(run);
+  if (status === "completed" && result.messageId === null && result.turnItemId === null) {
+    return {
+      summary: "Project finished without a report",
+      outcome: "failed" as const,
+      detail: result.text,
+      workerIds,
+    };
+  }
+  return {
+    summary: `Project handoff ${status.replace("_", " ")}`,
+    outcome: status === "completed" || status === "failed" ? status : ("cancelled" as const),
+    detail: result.text,
+    workerIds,
+  };
+});
+
+// A disabled Main provider refuses dispatch before its message exists. Commit the same
+// receipt and input as a failed run, without creating a provider session or a start effect.
+const recordDisabledReturn = Effect.fn("ProjectHandoffReturns.recordDisabledReturn")(function* (
+  command: {
+    commandId: CommandId;
+    threadId: ThreadId;
+    messageId: MessageId;
+    senderThreadId: ThreadId;
+    text: string;
+    notification: OrchestrationV2Notification;
+  },
+  cause: ThreadManagementProviderInstanceDisabledError,
+) {
+  const { threadId, commandId, messageId, notification } = command;
+  const executor = yield* ThreadCommandExecutor.ThreadCommandExecutor;
+  return yield* executor.withLock(
+    threadId,
+    Effect.gen(function* () {
+      const thread = yield* (yield* OrchestratorV2).getThreadShell(threadId);
+      if (
+        !thread ||
+        thread.deletedAt ||
+        thread.archivedAt ||
+        thread.modelSelection.instanceId !== cause.instanceId
+      )
+        return false;
+      const sql = yield* SqlClient.SqlClient;
+      const [next] = yield* sql<{ ordinal: number }>`SELECT COALESCE(MAX(ordinal), 0) + 1 AS ordinal
+      FROM orchestration_v2_projection_runs WHERE thread_id = ${threadId}`;
+      const ordinal = next!.ordinal;
+      const runId = derive.run({ threadId, ordinal });
+      const now = yield* DateTime.now;
+      const event = { threadId, runId, occurredAt: now, providerInstanceId: cause.instanceId };
+      const item = {
+        threadId,
+        runId,
+        nodeId: null,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        startedAt: now,
+        completedAt: now,
+        updatedAt: now,
+      };
+      const { receipt } = yield* (yield* EventSink.EventSinkV2).commitCommand({
+        threadId,
+        commandId,
+        commandType: "message.dispatch",
+        acceptedAt: now,
+        effects: [],
+        events: [
+          {
+            ...event,
+            id: EventId.make(`${commandId}:run`),
+            type: "run.created",
+            payload: {
+              id: runId,
+              threadId,
+              ordinal,
+              providerInstanceId: cause.instanceId,
+              modelSelection: thread.modelSelection,
+              userMessageId: messageId,
+              providerThreadId: null,
+              rootNodeId: null,
+              activeAttemptId: null,
+              status: "failed",
+              requestedAt: now,
+              startedAt: null,
+              completedAt: now,
+              checkpointId: null,
+              contextHandoffId: null,
+            },
+          },
+          {
+            ...event,
+            id: EventId.make(`${commandId}:message`),
+            type: "message.updated",
+            payload: {
+              threadId,
+              runId,
+              id: messageId,
+              nodeId: null,
+              role: "user",
+              createdBy: "agent",
+              creationSource: "server",
+              senderThreadId: command.senderThreadId,
+              text: command.text,
+              notification,
+              attachments: [],
+              streaming: false,
+              createdAt: now,
+              updatedAt: now,
+            },
+          },
+          {
+            ...event,
+            id: EventId.make(`${commandId}:notice`),
+            type: "turn-item.updated",
+            payload: {
+              ...item,
+              id: derive.userTurnItem({ messageId }),
+              type: "notification",
+              ordinal: 1,
+              status: "completed",
+              title: notification.summary,
+              detail: command.text,
+              ...notification,
+            },
+          },
+          {
+            ...event,
+            id: EventId.make(`${commandId}:error`),
+            type: "turn-item.updated",
+            payload: {
+              ...item,
+              id: derive.runSignalTurnItem({ runId, signal: "project-provider-disabled" }),
+              type: "error",
+              ordinal: 2,
+              status: "failed",
+              title: "Provider disabled for this project",
+              failure: makeProviderFailure({
+                class: "provider_error",
+                code: "project_provider_disabled",
+                retryable: true,
+                message: `${cause.message} Enable this provider or choose an enabled provider, then retry.`,
+              }),
+            },
+          },
+        ],
+      });
+      return receipt.status === "accepted" && receipt.threadId === threadId;
+    }),
+  );
+});
+
+const postReturn = Effect.fn("ProjectHandoffReturns.postReturn")(function* (
+  row: Handoff,
+  threadId: ThreadId,
+  result: {
+    readonly summary: string;
+    readonly outcome: OrchestrationV2Notification["outcome"];
+    readonly detail: string;
+    readonly blockerKey?: string;
+    readonly workerIds?: ReadonlyArray<ThreadId>;
+  },
+) {
+  const commandId = CommandId.make(
+    result.blockerKey === undefined
+      ? `project-handoff-return:${row.run_id}`
+      : `project-handoff-blocker:${row.run_id}:${threadId}:${result.blockerKey}`,
+  );
+  const receipt = yield* (yield* CommandReceipts.CommandReceiptStoreV2).getByCommandId(commandId);
+  if (
+    Option.isSome(receipt) &&
+    receipt.value.status === "accepted" &&
+    receipt.value.threadId === row.source_thread_id
+  )
+    return true;
+  const threads = yield* ThreadManagementService;
+  const linkFor = (id: ThreadId, title?: string) =>
+    formatThreadLink({ environmentId: row.environment_id, threadId: id }, title);
+  const project = yield* threads.getThreadShell(threadId);
+  if (project === null) return false;
+  const workerIds = result.workerIds ?? [];
+  const linked = new Set(
+    workerIds.length > 0 && hasThreadLinks(result.detail)
+      ? threadLinkRefs(result.detail, row.environment_id)
+          .filter((ref) => ref.environmentId === row.environment_id)
+          .map((ref) => ref.threadId)
+      : [],
+  );
+  const links: string[] = [];
+  for (const workerId of workerIds) {
+    if (linked.has(workerId)) continue;
+    const worker = yield* threads.getThreadShell(workerId);
+    if (worker !== null) links.push(linkFor(workerId, worker.title));
+  }
+  const workers = links.length > 0 ? `\n\nWork threads: ${links.join(", ")}` : "";
+  const text = `${result.summary} from ${linkFor(threadId, project.title)}.\n\n${result.detail}${workers}`;
+  const command = {
+    type: "message.dispatch",
+    commandId,
+    threadId: row.source_thread_id,
+    messageId:
+      result.blockerKey === undefined
+        ? forkProjectReturnMessageId(row.run_id)
+        : forkProjectBlockerMessageId(row.run_id, threadId, result.blockerKey),
+    text,
+    notification: {
+      source: { kind: "system" },
+      outcome: result.outcome,
+      summary: result.summary,
+      detail: text,
+    },
+    senderThreadId: threadId,
+    attachments: [],
+    dispatchMode: { type: "queue_after_active" },
+    createdBy: "agent",
+    creationSource: "server",
+  } as const;
+  return yield* threads.dispatch(command).pipe(
+    Effect.as(true),
+    Effect.catchTags({
+      ThreadManagementProviderInstanceDisabledError: (cause) =>
+        recordDisabledReturn(command, cause),
+    }),
+  );
+});
+
+const deliver = Effect.fn("ProjectHandoffReturns.deliver")(function* (row: Handoff) {
+  const threads = yield* ThreadManagementService;
+  const source = yield* threads.getThreadShell(row.source_thread_id);
+  if (source === null || source.deletedAt !== null || source.archivedAt !== null) return;
+  const sql = yield* SqlClient.SqlClient;
+  const result = yield* sql.withTransaction(resultFor(row)).pipe(NodeSqliteClient.readOnly);
+  if (result === undefined) return;
+  if ("blockers" in result) {
+    for (const blocker of result.blockers) {
+      yield* postReturn(row, blocker.threadId, {
+        summary: "Project needs your input",
+        outcome: "updated",
+        blockerKey: blocker.key,
+        detail: blocker.detail,
+      });
+    }
+  } else if (yield* postReturn(row, row.project_thread_id, result)) {
+    yield* sql`UPDATE fork_project_thread_returns SET delivered = 1 WHERE run_id = ${row.run_id}`;
+  }
+});
+
+const reconcile = Effect.fn("ProjectHandoffReturns.reconcile")(function* (threadId?: ThreadId) {
+  const sql = yield* SqlClient.SqlClient;
+  const pending = yield* sql<Handoff>`SELECT * FROM fork_project_thread_returns WHERE delivered = 0
+    ${threadId === undefined ? sql`` : sql`AND project_thread_id = ${threadId}`}`;
+  for (const row of pending) {
+    yield* deliver(row).pipe(
+      Effect.catch((cause) =>
+        Effect.logWarning("Could not deliver project handoff", { runId: row.run_id, cause }),
+      ),
+    );
+  }
+});
+
+export const layer = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const engine = yield* OrchestratorV2;
+    const threads = yield* ThreadManagementService;
+    const changed = engine.streamDomainEvents.pipe(
+      Stream.filter((event) => {
+        const pendingRequest =
+          (event.type === "runtime-request.updated" && event.payload.status === "pending") ||
+          (event.type === "turn-item.updated" &&
+            event.payload.type === "secret_request" &&
+            event.payload.secretStatus === "pending");
+        if (isForkProjectHandoffWorkerThreadId(event.threadId)) return pendingRequest;
+        return (
+          (isForkProjectHandoffThreadId(event.threadId) ||
+            forkCoordinatorProjectId(event.threadId) !== null) &&
+          (pendingRequest ||
+            (event.type === "run.updated" && isTerminalRunStatus(event.payload.status)) ||
+            (event.type === "plan.updated" && event.payload.kind === "proposed_plan") ||
+            event.type === "subagent.updated" ||
+            event.type === "provider-thread.updated")
+        );
+      }),
+      Stream.mapEffect(
+        Effect.fnUntraced(
+          function* (event) {
+            if (!isForkProjectHandoffWorkerThreadId(event.threadId)) return event.threadId;
+            return (yield* threads.getThreadShell(event.threadId))?.lineage.parentThreadId ?? null;
+          },
+          Effect.orElseSucceed(() => null),
+        ),
+      ),
+      Stream.filter((id) => id !== null),
+    );
+    // Live events handle the normal path. The sweep recovers missed events and failed deliveries.
+    const recover = Stream.make(undefined).pipe(Stream.repeat(Schedule.spaced("1 minute")));
+    yield* forkParked(
+      Stream.merge(changed, recover).pipe(
+        Stream.runForEach((id) =>
+          reconcile(id).pipe(
+            Effect.catch((cause) =>
+              Effect.logWarning("Could not read pending handoffs", { cause }),
+            ),
+          ),
+        ),
+      ),
+    );
+  }),
+).pipe(Layer.provide(Layer.merge(CommandReceipts.layer, ThreadCommandExecutor.layer)));

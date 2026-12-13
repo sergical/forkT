@@ -12,6 +12,8 @@ import {
   OrchestratorMcpCreateThreadsInput,
   OrchestratorMcpCreateThreadsResult,
   OrchestratorMcpDelegateTaskInput,
+  OrchestratorMcpProjectHandoffInput,
+  OrchestratorMcpProjectHandoffResult,
   OrchestratorMcpDelegateTaskResult,
   OrchestratorMcpDeleteScheduledTaskInput,
   OrchestratorMcpDeleteScheduledTaskResult,
@@ -104,6 +106,20 @@ const DelegateTaskTool = Tool.make("delegate_task", {
   .annotate(Tool.Destructive, true)
   .annotate(Tool.OpenWorld, true)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+
+const ProjectHandoffTool = Tool.make("t3_project_handoff", {
+  description:
+    "From Main, queue a request for the destination project coordinator. Its result or blocker returns here automatically. Reply with the returned link and starting folder, then end the turn.",
+  parameters: OrchestratorMcpProjectHandoffInput,
+  success: OrchestratorMcpProjectHandoffResult,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies,
+})
+  .annotate(Tool.Title, "Hand off to a project")
+  .annotate(Tool.Destructive, true)
+  .annotate(Tool.OpenWorld, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.mainCoordinatorOnly);
 
 const TaskStatusTool = Tool.make("task_status", {
   description:
@@ -400,6 +416,7 @@ const EnvironmentUnlinkTool = Tool.make("t3_environment_unlink", {
 export const OrchestratorToolkit = Toolkit.make(
   OrchestratorCapabilitiesTool,
   DelegateTaskTool,
+  ProjectHandoffTool,
   TaskStatusTool,
   TaskCancelTool,
   WorkflowStopTool,

@@ -10,6 +10,7 @@ import type {
 } from "@t3tools/contracts";
 import {
   isListedThreadLineage,
+  isForkProjectHandoffThreadId,
   isProviderNativeSubagentThread,
   type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts";
@@ -75,8 +76,9 @@ export function isShownUnderParent(
   delegatedUnderParent: ReadonlySet<string>,
 ): boolean {
   return (
-    !isListedThreadLineage(lineage) ||
-    (delegatedUnderParent.size > 0 && delegatedUnderParent.has(threadKey(ref)))
+    !isForkProjectHandoffThreadId(ref.threadId) &&
+    (!isListedThreadLineage(lineage) ||
+      (delegatedUnderParent.size > 0 && delegatedUnderParent.has(threadKey(ref))))
   );
 }
 
@@ -137,6 +139,7 @@ export function findListedAncestorThreadRef(
   let current = ref;
   let thread = findThread(current);
   while (thread != null) {
+    if (isForkProjectHandoffThreadId(thread.id)) return current;
     let parent: ScopedThreadRef;
     if (!isListedThreadLineage(thread.lineage)) {
       if (thread.lineage.parentThreadId === null) return ref;

@@ -163,6 +163,7 @@ export function ProjectFolderHeader(props: {
 
 export function ProjectFolderMoreRow(props: {
   readonly hiddenCount: number;
+  readonly threadDisclosure: boolean;
   readonly onPress: () => void;
   readonly sidebarPane?: boolean;
 }) {
@@ -185,11 +186,15 @@ export function ProjectFolderMoreRow(props: {
     >
       <Icon name={count === 0 ? "chevron.up" : "chevron.down"} size={13} color={color} />
       <Text fontSize={14} color={color} layout={{ flex: 1 }}>
-        {count > 0
-          ? m(
-              msg`${plural({ count }, { one: part`Show ${{ count }} more`, other: part`Show ${{ count }} more` })}`,
-            )
-          : m(msg("Show less"))}
+        {props.threadDisclosure
+          ? count > 0
+            ? m(msg("Show threads"))
+            : m(msg("Hide threads"))
+          : count > 0
+            ? m(
+                msg`${plural({ count }, { one: part`Show ${{ count }} more`, other: part`Show ${{ count }} more` })}`,
+              )
+            : m(msg("Show less"))}
       </Text>
     </Pressable>
   );

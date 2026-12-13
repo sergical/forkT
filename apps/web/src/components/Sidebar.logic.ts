@@ -29,6 +29,7 @@ import {
   type ContextMenuItem,
   type EnvironmentId,
   forkSidebarThreadRole,
+  isForkProjectHandoffThreadId,
   isForkCoordinatorThreadId,
   type ProjectId,
   type ResolvedKeybindingsConfig,
@@ -1252,10 +1253,17 @@ export function resolveSidebarFolderThreads(
   const coordinator = folderThreads.find((thread) => isForkCoordinatorThreadId(thread.id));
   const workers = folderThreads.filter((thread) => !isForkCoordinatorThreadId(thread.id));
   if (options.collapsed || !options.drilled) {
+    const handoffs = options.collapsed
+      ? EMPTY_FOLDER_THREADS
+      : workers
+          .filter((thread) => isForkProjectHandoffThreadId(thread.id))
+          .slice(0, PROJECT_FOLDER_PREVIEW_COUNT);
     return {
       coordinator: options.collapsed ? undefined : coordinator,
-      threads: EMPTY_FOLDER_THREADS,
-      hiddenThreads: options.collapsed ? folderThreads : workers,
+      threads: handoffs,
+      hiddenThreads: options.collapsed
+        ? folderThreads
+        : workers.filter((thread) => !handoffs.includes(thread)),
       canShowLess: false,
     };
   }

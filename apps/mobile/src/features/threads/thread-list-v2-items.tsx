@@ -626,6 +626,7 @@ const ThreadListV2ProjectFolderHeader = memo(function ThreadListV2ProjectFolderH
 
 const ThreadListV2ProjectFolderMoreRow = memo(function ThreadListV2ProjectFolderMoreRow(props: {
   readonly folderKey: string;
+  readonly threadDisclosure?: boolean;
   readonly hiddenCount: number;
   readonly pane?: "screen" | "sidebar";
   readonly onPress: (folderKey: string) => void;
@@ -633,14 +634,18 @@ const ThreadListV2ProjectFolderMoreRow = memo(function ThreadListV2ProjectFolder
   const gt = useGT();
   const sidebarPane = props.pane === "sidebar";
   const count = props.hiddenCount;
-  const label =
-    count > 0
+  const label = props.threadDisclosure
+    ? count > 0
+      ? gt`Show threads`
+      : gt`Hide threads`
+    : count > 0
       ? gt`${plural({ count }, { one: part`Show ${{ count }} more`, other: part`Show ${{ count }} more` })}`
       : gt`Show less`;
   return (
     <Pressable
       accessibilityLabel={label}
       accessibilityRole="button"
+      accessibilityState={props.threadDisclosure ? { expanded: count === 0 } : undefined}
       onPress={() => props.onPress(props.folderKey)}
       className={cn(
         "min-h-9 flex-row items-center gap-2",
@@ -681,6 +686,7 @@ export function renderThreadListV2ProjectFolderRow(input: {
   if (input.item.type === "v2-project-folder-more") {
     return (
       <ThreadListV2ProjectFolderMoreRow
+        threadDisclosure={input.item.threadDisclosure === true}
         folderKey={input.item.folderKey}
         hiddenCount={input.item.hiddenCount}
         onPress={input.onToggleShowAll}

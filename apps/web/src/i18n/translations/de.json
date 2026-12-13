@@ -3315,12 +3315,9 @@
   "c76878d80e0b0727": "Erkenntnis",
   "8ab5eb6aa1f4a1cf": "Fakt",
   "a88a5f313dac798f": "Gespeichert",
-  "525ffa3dc9a2d575": "Unverändert beibehalten",
-  "a7bdf7d90f66961f": "Diese Erinnerung wurde nach der Prüfung geändert. Der Vorschlag kann nicht mehr gespeichert werden.",
   "5ada4dd68270c9ff": "Hinzugefügt",
   "4beca993956cc147": "Aktualisiert",
   "512c0fd8ae5f4b68": "Archiviert",
-  "1767a5b5acfb503e": "Als Branch geöffnet",
   "9f12b7e199d2b812": [
     "Dream hat ",
     [
@@ -3334,21 +3331,8 @@
     " geändert"
   ],
   "731684d3e22c3d5f": "Frühere Dream-Auswertung lesen",
-  "4074548675e00f0c": "Dream-Auswertung unvollständig",
-  "383c917c7022ca04": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Vorschlag prüfen"],
-        "other": [["count"], " Vorschläge prüfen"]
-      }
-    ]
-  ],
-  "c35aea94109ee62b": "Geprüft. Keine Änderungen empfohlen.",
   "11dbf564c8ab3367": "Dream prüft dieses Projekt.",
   "aa93016d09c53556": "Diese frühere Dream-Auswertung steht im Gespräch. Es wurden keine Entscheidungen festgehalten.",
-  "5d2c45aa02375ebf": "Dream wurde ohne vollständige Auswertung beendet. Einzelheiten stehen im Gespräch.",
   "e97081b544864b59": "Committen",
   "e7b903477a595cf7": "Pushen",
   "f6a09d428343a9b9": [["shortLabel"], " anzeigen"],
@@ -13158,13 +13142,10 @@
   "ba30c99f384b47e2": ["'", ["path"], "' existiert nicht."],
   "889dc706634b035f": "Ordner kann nicht geladen werden.",
   "5b1c5de444b1e917": "Datei konnte nicht heruntergeladen werden",
-  "8436a342ac84ad62": "Antwort zum Plan gespeichert",
   "29eac2887fdb40b7": "Antwort zum Plan konnte nicht gesendet werden.",
   "93323724083559a8": "Planänderungen",
   "00b2a0f192deea6a": "Änderungen senden",
   "0521b5748d7f17ca": "Änderungen anfordern",
-  "d1bbaca52705e885": "Entscheidung gespeichert",
-  "e6c2cc64249cd908": "Antwort gespeichert",
   "a7a134dc8f88fe27": "Antwort eingeben",
   "c5fe18909514cb76": "Keine Entscheidungen erfordern deine Aufmerksamkeit.",
   "1c2ea845d5cef071": [
@@ -13177,7 +13158,6 @@
   ],
   "75814e75a6cc6350": "Öffne den Thread, um auf diese Anfrage zu antworten.",
   "b0a7a1902e8c29fe": "Plan umsetzen",
-  "3554fbab5a8480ce": "Genehmigung erforderlich",
   "6bf21baf07ab5778": "Diese Anfrage kann hier nicht mehr beantwortet werden.",
   "5536b6ffc0e02e95": "Antwort senden",
   "6e306a548d85a78f": "Zurück zur Dream-Auswertung",
@@ -13187,19 +13167,12 @@
   "3d43339a7e63ffcd": "Dream-Auswertung öffnen",
   "5662a053fdfe56e7": "Dream-Auswertung",
   "3c666277c908e986": "Gespräch anzeigen",
-  "5247b8fd711426dc": "Zur Archivierung vorgeschlagen",
-  "7756a4a054ab4936": ["Original · Revision ", ["revision"]],
-  "18ae0a6363f87650": "Vorgeschlagene neue Erinnerung",
-  "3c85e6051478b17c": ["Vorgeschlagene Revision ", ["revision"]],
   "69a36916f8f58f1c": "Quellnachricht öffnen",
   "3da73251e71a30f9": "Archivieren",
-  "727ac32a020068ba": "Speichern",
   "839e3d6568d76f4d": "Unverändert lassen",
   "562e7caa3ec6f3aa": "Einige Notizen wurden nach Dream erneut geändert und blieben deshalb unverändert.",
   "54e38561ac3d6523": "Änderungen durch Dream",
   "c1e34dbee6fcc5d3": "Rückgängig gemacht",
-  "ed70d90a1abac98f": ["Vorgeschlagene Ergänzung für ", ["path"]],
-  "cc15203e02f30ac5": ["Vorgeschlagene Änderung an ", ["path"]],
   "5b9314db5ce4fbab": "Branch-Thread öffnen",
   "164df411085176e9": "Als Branch öffnen",
   "92e1a99c04d971e5": "Fragt vor allem Großen oder schwer Umkehrbaren. Kleine Entscheidungen trifft er selbst und sagt dir Bescheid.",
@@ -22163,10 +22136,6 @@
   "4845d80ee1fe19a3": "Bis es behoben ist",
   "8ecce321b138f497": "Für 1 Stunde",
   "ade891d044b9530c": "Bis morgen",
-  "7737f15cc36390b8": ", braucht dich",
-  "47b0ec14afc8d78e": ", fehlgeschlagen",
-  "d65c42826207b5ea": ", fertig",
-  "ed6d7d499e49f776": ", arbeitet",
   "29e3590bd428ad75": "Ein ausgeblendeter Thread hat ein ungelesenes Ergebnis.",
   "2a75a0477e58f02c": ["Projekte: ", ["projects"]],
   "a39800db88f2d5c6": ["Projekteinstellungen für ", ["project"]],
@@ -23663,5 +23632,62 @@
   "8a7fde7c3ead39fc": "Review-Leitfaden bereit",
   "6d7f7e9d1c304fbf": "Review-Leitfaden fehlgeschlagen",
   "3c0251c48f1b09b1": "Leitfaden öffnen",
-  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden"
+  "f105ebba00bd4f07": "Review-Leitfaden konnte nicht gestartet werden",
+  "5ed6563257423538": "Die Übermittlung konnte nicht bestätigt werden. Prüfe die Unterhaltung, bevor du es erneut versuchst.",
+  "58ea339f16fbe157": "Entscheidung im Posteingang",
+  "fe1aa7aa7dfa7496": "Entscheidung vorgemerkt. Wenn du vorher neu lädst, wird sie verworfen.",
+  "ac8c3c1d92f0c07d": "Entscheidung wird gesendet…",
+  "fd4226260dd2c00c": "Entscheidung gesendet",
+  "55ab6a1927ee8890": "Entscheidung rückgängig gemacht",
+  "6d6ac50c91c2ef65": "Entscheidung vorgemerkt",
+  "d77a3978c557f05f": ["Entscheidung rückgängig machen: ", ["description"]],
+  "0453231e75eb176a": "Wird nach 12 Sekunden gesendet. Wenn du vorher neu lädst, wird die Entscheidung verworfen.",
+  "baf3a82a18b6dca4": "Anfrage ansehen",
+  "f510356291976f4f": "Rückgängig",
+  "ef2f3cd95f739947": "Plan umsetzen",
+  "e72fde0355deef79": "Antwort senden",
+  "435bbd372fd835a6": "Vorgeschlagen",
+  "222febaf80bd2401": "Veraltet",
+  "48f548ddc5f794ce": "Branch geöffnet",
+  "dbfed45957cb730f": "Dream-Überprüfung abgebrochen",
+  "cbee6df0503e1e48": "Dream-Prüfung fehlgeschlagen",
+  "0fa43b2b4fbf7b7a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Vorschlag"],
+        "other": [["count"], " Vorschläge"]
+      }
+    ]
+  ],
+  "a80f52243007cba2": "Keine Änderungen vorgeschlagen.",
+  "a163b9434657407b": "Dream-Überprüfung abgebrochen. Details stehen in der Unterhaltung.",
+  "ade4ac1233ff1eb2": "Die Dream-Prüfung ist fehlgeschlagen. Details stehen im Gespräch.",
+  "519b1286c48e3b8b": "Dream-Verlauf",
+  "19d4a503270e719f": "Diese Notiz wurde seit der Dream-Prüfung geändert.",
+  "f645ece3b0ebb6b2": "Notiz speichern",
+  "d376473ed9d486a0": "Wortlaut, Grund und Quellen",
+  "74ec89327d76bcbe": "Aktueller Wortlaut",
+  "593fe273ee410cbc": "Vorgeschlagener Wortlaut",
+  "e861546c2df47d46": "Grund",
+  "690457c7f9f9ce6c": "Quellnachrichten",
+  "c4146a707ae9860e": "Gespeicherte Änderungen rückgängig machen",
+  "b53882454675090b": "Geänderte Notizen",
+  "150faade87b4e81b": ["Hinzufügen zu ", ["path"]],
+  "691d2d3f37c95ee9": ["Bearbeiten: ", ["path"]],
+  "0d8b8cfba6415915": "Änderung, Grund und Quellen",
+  "9587f6b9d8420303": "Ein ausgeblendeter Thread benötigt deine Eingabe.",
+  "4b9ac01944c7b2a0": "Ein ausgeblendeter Thread ist fehlgeschlagen.",
+  "4fae0e48505c7322": "Ein ausgeblendeter Thread ist in Arbeit.",
+  "c3ab6b10bfd4d0de": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ausgeblendeter Thread"],
+        "other": [["count"], " ausgeblendete Threads"]
+      }
+    ]
+  ]
 }

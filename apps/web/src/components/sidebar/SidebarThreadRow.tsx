@@ -1,3 +1,4 @@
+import { isForkProjectHandoffThreadId } from "@t3tools/contracts";
 import { formatModelSlugName } from "@t3tools/shared/model";
 import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
@@ -918,6 +919,17 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     ? resolveThreadCurrentPullRequestLink(thread.pullRequests)
     : null;
 
+  const handoffOutcome = isForkProjectHandoffThreadId(thread.id)
+    ? thread.latestRun?.status
+    : undefined;
+  const handoffOutcomeLabel =
+    handoffOutcome === "completed"
+      ? gt({ context: "thread status" })`Done`
+      : handoffOutcome === "failed"
+        ? gt({ context: "thread status" })`Failed`
+        : handoffOutcome === "interrupted" || handoffOutcome === "cancelled"
+          ? gt`Stopped`
+          : null;
   const isUnread = hasUnseenCompletion({ ...thread, lastVisitedAt });
   const status = resolveThreadListRowStatus({ ...thread, lastVisitedAt });
   const lastVisitedDate = lastVisitedAt === undefined ? null : parseTimestampDate(lastVisitedAt);
@@ -1234,7 +1246,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
 
   const accessibility = resolveSidebarRowAccessibility({
     title: thread.title,
-    statusLabel: pendingSync ? gt`Pending` : (topStatus?.label ?? null),
+    statusLabel: pendingSync ? gt`Pending` : (topStatus?.label ?? handoffOutcomeLabel),
     projectDisplayName: props.projectDisplayName,
     isActive: props.isActive,
   });
@@ -1949,6 +1961,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                         </>
                       }
                     />
+                  ) : inFolder && handoffOutcomeLabel && !topStatus ? (
+                    <span className="text-xs">{handoffOutcomeLabel}</span>
                   ) : inFolder && topStatus ? (
                     // Folder rows have no status line, so the status takes the time slot.
                     // Outline rows keep the room for the title and show the icon alone.

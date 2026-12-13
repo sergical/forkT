@@ -9,6 +9,7 @@ export interface ProviderTextDeltaUpdate {
   readonly itemId: string;
   readonly text: string;
   readonly completed: boolean;
+  readonly completedByTurnFlush?: true;
   readonly discarded?: true;
 }
 
@@ -72,6 +73,7 @@ export const makeProviderTextDeltaCoalescer = Effect.fn("makeProviderTextDeltaCo
               itemId: message.itemId,
               text: discarded ? "" : message.text,
               completed: options.completed,
+              ...(options.completed ? { completedByTurnFlush: true as const } : {}),
               ...(discarded ? { discarded: true as const } : {}),
             });
           }

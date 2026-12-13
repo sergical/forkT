@@ -145,7 +145,13 @@ describe("CodexAdapterV2 assistant message streaming", () => {
       assert.equal(completedText, "item final");
       assert.deepEqual(yield* Ref.get(updates), [
         { turnId: "turn-1", itemId: "message-1", text: "item final", completed: true },
-        { turnId: "turn-1", itemId: "message-2", text: "turn final", completed: true },
+        {
+          turnId: "turn-1",
+          itemId: "message-2",
+          text: "turn final",
+          completed: true,
+          completedByTurnFlush: true,
+        },
       ]);
       yield* Effect.yieldNow;
       yield* TestClock.adjust("50 millis");
@@ -2784,7 +2790,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
               url: "http://127.0.0.1:43123/mcp",
               tool_timeout_sec: 3_900,
               http_headers: { Authorization: "Bearer secret-codex-token" },
-              disabled_tools: ["t3_thread_wait", "delegate_task"],
+              disabled_tools: ["t3_thread_wait", "delegate_task", "t3_dream_submit"],
             },
             "mcp_servers.t3-code-direct": {
               url: "http://127.0.0.1:43123/mcp",
@@ -2793,7 +2799,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
                 Authorization: "Bearer secret-codex-token",
                 "t3-direct-tools": "1",
               },
-              enabled_tools: ["t3_thread_wait", "delegate_task"],
+              enabled_tools: ["t3_thread_wait", "delegate_task", "t3_dream_submit"],
               omit_tools_from: ["code_mode", "deferred"],
             },
           },

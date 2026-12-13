@@ -13377,24 +13377,9 @@
   "c76878d80e0b0727": "Lección",
   "8ab5eb6aa1f4a1cf": "Hecho",
   "a88a5f313dac798f": "Guardado",
-  "525ffa3dc9a2d575": "Sin cambios",
-  "a7bdf7d90f66961f": "Este recuerdo cambió después de la revisión. Ya no se puede guardar esta sugerencia.",
   "731684d3e22c3d5f": "Leer la revisión anterior de Dream",
-  "4074548675e00f0c": "Revisión de Dream incompleta",
-  "c35aea94109ee62b": "Revisión completada. No se recomiendan cambios.",
-  "383c917c7022ca04": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Revisar ", ["count"], " sugerencia"],
-        "other": ["Revisar ", ["count"], " sugerencias"]
-      }
-    ]
-  ],
   "11dbf564c8ab3367": "Dream está revisando este proyecto.",
   "aa93016d09c53556": "Esta revisión anterior de Dream está en la conversación. No hay decisiones registradas.",
-  "5d2c45aa02375ebf": "Dream terminó sin completar la revisión. Consulta la conversación para ver los detalles.",
   "5b799af351393238": [
     "Esos hilos y los hilos archivados se eliminan de ",
     ["appName"],
@@ -13436,13 +13421,8 @@
   "311d5e4c6390ec10": ["Este enlace apunta a un repositorio que ", ["appName"], " no puede leer."],
   "5662a053fdfe56e7": "Revisión de Dream",
   "b821d0c9a16ecd3d": "Revisiones automáticas de Dream",
-  "3d43339a7e63ffcd": "Abrir la revisión de Dream",
   "a57739b79686a716": "Los detalles de la revisión no están disponibles. Consulta la conversación.",
   "68b6f1587d456670": "Cargando revisión…",
-  "5247b8fd711426dc": "Se propone archivar",
-  "7756a4a054ab4936": ["Original · revisión ", ["revision"]],
-  "18ae0a6363f87650": "Nuevo recuerdo propuesto",
-  "3c85e6051478b17c": ["Revisión propuesta ", ["revision"]],
   "69a36916f8f58f1c": "Abrir el mensaje original",
   "512c0fd8ae5f4b68": "Archivado",
   "839e3d6568d76f4d": "Dejar como está",
@@ -13606,7 +13586,6 @@
   "d7607321ec3bd1a8": "Guardar",
   "5ada4dd68270c9ff": "Añadido",
   "4beca993956cc147": "Actualizado",
-  "1767a5b5acfb503e": "Abierto como rama",
   "9f12b7e199d2b812": [
     "Dream cambió ",
     [
@@ -13624,8 +13603,6 @@
   "0aef1a7ae60ba5c0": "Cuando termina una ejecución, tu modelo de generación de texto guarda lo que aprendieron los agentes. Cada cambio queda registrado y se puede deshacer.",
   "562e7caa3ec6f3aa": "Algunas notas cambiaron de nuevo después de Dream, así que se dejaron como están.",
   "c1e34dbee6fcc5d3": "Deshecho",
-  "ed70d90a1abac98f": ["Adición propuesta a ", ["path"]],
-  "cc15203e02f30ac5": ["Edición propuesta de ", ["path"]],
   "5b9314db5ce4fbab": "Abrir el hilo de la rama",
   "164df411085176e9": "Abrir como rama",
   "5e5d41574cb0de24": "Cambios automáticos recientes",
@@ -14255,5 +14232,38 @@
   "88ce790ab2ad728f": "Se ejecuta antes de cada ejecución programada. El agente solo empieza si termina con 0.",
   "b751a2090c6d9411": "Se ejecuta antes de cada ejecución programada. El agente solo empieza si termina con 0.",
   "41c31c6ea26aba37": "Organizar",
-  "cdba86ce40c29852": "Transferir"
+  "cdba86ce40c29852": "Transferir",
+  "e0843c4aaaf429aa": "Mostrar hilos",
+  "15713351a8c25743": "Ocultar hilos",
+  "0f9749e966e8230f": "Sin cambios",
+  "435bbd372fd835a6": "Propuesto",
+  "48f548ddc5f794ce": "Rama abierta",
+  "dbfed45957cb730f": "Revisión de Dream detenida",
+  "cbee6df0503e1e48": "Falló la revisión de Dream",
+  "0fa43b2b4fbf7b7a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " sugerencia"],
+        "other": [["count"], " sugerencias"]
+      }
+    ]
+  ],
+  "a80f52243007cba2": "No se sugieren cambios.",
+  "a163b9434657407b": "Se detuvo la revisión de Dream. Consulta la conversación para más detalles.",
+  "ade4ac1233ff1eb2": "Falló la revisión de Dream. Consulta la conversación para ver los detalles.",
+  "519b1286c48e3b8b": "Historial de Dream",
+  "c4146a707ae9860e": "Deshacer cambios guardados",
+  "b53882454675090b": "Notas modificadas",
+  "150faade87b4e81b": ["Añadir a ", ["path"]],
+  "691d2d3f37c95ee9": ["Editar ", ["path"]],
+  "0d8b8cfba6415915": "Edición, motivo y fuentes",
+  "e861546c2df47d46": "Motivo",
+  "19d4a503270e719f": "Esta nota cambió después de la revisión de Dream.",
+  "f645ece3b0ebb6b2": "Guardar nota",
+  "d376473ed9d486a0": "Texto, motivo y fuentes",
+  "74ec89327d76bcbe": "Texto actual",
+  "593fe273ee410cbc": "Texto sugerido",
+  "690457c7f9f9ce6c": "Mensajes de origen"
 }

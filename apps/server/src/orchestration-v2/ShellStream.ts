@@ -232,7 +232,10 @@ function shellTrimFacts(rows: ReadonlyArray<ShellTrimRow>): ShellTrimFacts {
   const settledTimes: Array<number> = [];
   for (const row of rows) {
     if (row.hasRemoteTasks === true) remoteTaskParentIds.add(row.id);
-    if (row.lineage.relationshipToParent === "subagent") {
+    if (
+      row.lineage.relationshipToParent === "subagent" &&
+      row.lineage.projectHandoffWorker !== true
+    ) {
       subagentThreadIds.add(row.id);
       if (row.lineage.parentThreadId) subagentParentIds.add(row.lineage.parentThreadId);
     } else if (
@@ -312,7 +315,10 @@ function omitIdleSubagentShellsWith(
     (thread) => isLiveSubagentShell(thread) || facts.remoteTaskParentIds.has(thread.id),
   );
   return threads.filter(
-    (thread) => thread.lineage.relationshipToParent !== "subagent" || kept.has(thread.id),
+    (thread) =>
+      thread.lineage.relationshipToParent !== "subagent" ||
+      thread.lineage.projectHandoffWorker === true ||
+      kept.has(thread.id),
   );
 }
 
@@ -609,7 +615,10 @@ export function shouldPublishShellApplicationEvent(
   if ("aggregateKind" in stored) return true;
   const { event } = stored;
   if (event.type === "thread.created") {
-    if (event.payload.lineage.relationshipToParent === "subagent") {
+    if (
+      event.payload.lineage.relationshipToParent === "subagent" &&
+      event.payload.lineage.projectHandoffWorker !== true
+    ) {
       subagentThreadIds.add(event.threadId);
     }
     return true;
