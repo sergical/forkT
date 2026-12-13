@@ -1453,7 +1453,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     isCompacting: compactionAwaitingRow,
     isRevertingCheckpoint,
     backgroundWorktreeSetup,
-    awaitingUser: awaitingUser !== null,
+    awaitingUser,
     isPreparingWorktree,
     providerStartingLabel,
     providerStarting,

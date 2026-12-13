@@ -3,7 +3,13 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodeSqlite from "node:sqlite";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
-import { CommandId, ProviderDriverKind, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import {
+  CommandId,
+  MAIN_COORDINATOR_MEMORY_SCOPE,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  ThreadId,
+} from "@t3tools/contracts";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 
@@ -261,5 +267,50 @@ test(
     const releaseDay = await getMemory("release-day-copy");
     expect(releaseDay?.body).toBe("Releases run on Fridays.");
     expect(releaseDay?.archived).toBeFalsy();
+
+    const legacyDream = ThreadId.make("fork:dream:scenario-previous-main-review");
+    const mainProject = await runPromise(
+      Effect.gen(function* () {
+        const client = yield* rpcClient(T3_HOME, origin);
+        const main = yield* client["forkCoordinator.open"]({ global: true });
+        const { thread } = yield* client["orchestration.getThreadProjection"]({
+          threadId: main.threadId,
+        });
+        yield* client["orchestration.dispatchCommand"]({
+          type: "thread.create",
+          commandId: CommandId.make("scenario:previous-main-review"),
+          threadId: legacyDream,
+          projectId: thread.projectId,
+          title: "forkT · Dream review",
+          createdBy: "system",
+          creationSource: "server",
+          modelSelection,
+          runtimeMode: "approval-required",
+          interactionMode: "plan",
+          branch: null,
+          worktreePath: null,
+        });
+        return thread.projectId;
+      }).pipe(Effect.scoped),
+    );
+    {
+      // A previously installed review has a generic title and Main stored separately.
+      using db = new NodeSqlite.DatabaseSync(NodePath.join(T3_HOME, "userdata/statev2.sqlite"));
+      db.prepare(`INSERT INTO fork_dream_reviews
+        (thread_id, project_id, command_id, model_json, source_count, memory_scope, legacy_prompt)
+        VALUES (?, ?, ?, ?, 0, ?, ?)`).run(
+        legacyDream,
+        mainProject,
+        "scenario:previous-main-review",
+        JSON.stringify(modelSelection),
+        MAIN_COORDINATOR_MEMORY_SCOPE,
+        "Review completed work.",
+      );
+    }
+    await t3.open({ threadId: legacyDream });
+    const breadcrumb = screen.getByRole("navigation", { name: "Thread breadcrumb" });
+    await expect(breadcrumb.getByText("Main", { exact: true })).toBeVisible();
+    await expect(breadcrumb.getByText("No project", { exact: true })).not.toBeVisible();
+    await app.screenshot("main-dream-conversation");
   },
 );

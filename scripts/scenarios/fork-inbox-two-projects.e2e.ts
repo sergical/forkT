@@ -316,6 +316,9 @@ test(
     await appCard.getByRole("button", "Approve", { exact: true }).tap();
     await readerLinks.first().tap();
     const appRequests = screen.getByRole("group", "App access approval", { exact: true });
+    await expect(screen.getByText("Waiting for a decision", { exact: true })).toBeVisible();
+    await expect(screen.getByText(/^Working for /)).not.toBeVisible();
+    await app.screenshot("waiting-conversation");
     await expect(
       appRequests.getByRole("button", "Approve", { exact: true }).first(),
     ).toBeDisabled();

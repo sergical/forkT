@@ -34,6 +34,8 @@ import { toastManager } from "../ui/toast";
 import { useThreadActionMenu } from "~/hooks/useThreadActionMenu";
 import { readLocalApi } from "~/localApi";
 import { useProjects } from "../../state/entities";
+import { forkMemory } from "../../state/forkMemory";
+import { useEnvironmentQueryData } from "../../state/query";
 import { threadEnvironment } from "../../state/threads";
 import { canShareWithGuestAtom } from "./guestShareAvailability";
 import { shortcutLabelForCommand } from "../../keybindings";
@@ -95,6 +97,21 @@ export const ChatHeader = memo(function ChatHeader({
   onFindInThread,
 }: ChatHeaderProps) {
   const gt = useGT();
+  const dreamThread = activeThreadId.startsWith("fork:dream:");
+  const canReadDream = useAtomValue(
+    forkMemory.dreamReview.permissionAtom(activeThreadEnvironmentId),
+  );
+  const dream = useEnvironmentQueryData(
+    dreamThread && canReadDream
+      ? forkMemory.dreamReview.query(
+          {
+            environmentId: activeThreadEnvironmentId,
+            input: { threadId: activeThreadId },
+          },
+          "conversation",
+        )
+      : null,
+  );
   const projects = useProjects();
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
   const activeProjectName = activeProject
@@ -287,7 +304,18 @@ export const ChatHeader = memo(function ChatHeader({
         ariaLabel={gt`Thread breadcrumb`}
         className="flex-1 overflow-clip [overflow-clip-margin:2px]"
       >
-        {activeProject && !isForkMainCoordinatorThreadId(activeThreadId) ? (
+        {dream?.main ? (
+          <>
+            <WorkspaceBreadcrumbItem>
+              <WorkspaceBreadcrumbText>{gt`Main`}</WorkspaceBreadcrumbText>
+            </WorkspaceBreadcrumbItem>
+            <WorkspaceBreadcrumbSeparator>
+              <WorkspaceBreadcrumbText>/</WorkspaceBreadcrumbText>
+            </WorkspaceBreadcrumbSeparator>
+          </>
+        ) : activeProject &&
+          (!dreamThread || dream) &&
+          !isForkMainCoordinatorThreadId(activeThreadId) ? (
           <>
             <WorkspaceBreadcrumbItem className="shrink">
               <SharedTooltipTrigger
