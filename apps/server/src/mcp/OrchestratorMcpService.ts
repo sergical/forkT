@@ -38,6 +38,12 @@ import {
   type OrchestratorMcpCreateThreadsResult,
   type OrchestratorMcpCreatedThread,
   OrchestratorMcpDelegateTaskInput,
+  type OrchestratorMcpProjectHandoffInput,
+  type OrchestratorMcpProjectHandoffResult,
+  forkProjectHandoffThreadId,
+  ForkCoordinatorError,
+  isForkProjectHandoffThreadId,
+  isForkProjectHandoffReturnMessageId,
   type OrchestratorMcpDelegateTaskResult,
   type OrchestratorMcpDeleteScheduledTaskInput,
   type OrchestratorMcpRequestSecretInput,
@@ -90,6 +96,14 @@ import { getProviderOptionCurrentValue, withLegacyUltracodeEffort } from "@t3too
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import {
+  PROJECT_HANDOFF_NEXT,
+  ProjectHandoffWorker,
+  ProjectHandoffRunModeBound,
+  readProjectHandoffModeBound,
+  projectHandoffWorkerThreadId,
+} from "../project/projectHandoffReturn.ts";
+import * as ProjectHandoffRequests from "../project/ProjectHandoffRequests.ts";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import { threadPullRequestUpdatedAtMs } from "@t3tools/shared/threadPullRequests";
 import {
@@ -103,10 +117,10 @@ import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import type * as FileSystem from "effect/FileSystem";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import type * as Path from "effect/Path";
+import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -122,6 +136,7 @@ import {
 } from "@t3tools/provider-core/server/subagentProjection";
 import {
   DispatchModeLimit,
+  restrictDispatchModes,
   type DispatchModeRefusal,
 } from "../orchestration-v2/DispatchModeLimit.ts";
 import type {
@@ -143,6 +158,7 @@ import { isSnoozed } from "../orchestration-v2/ThreadSettlementService.ts";
 import { userFacingDispatchErrorMessage } from "../orchestration-v2/UserFacingErrors.ts";
 import * as ForkCoordinatorService from "../project/ForkCoordinatorService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import * as T3ProjectFileLoader from "../project/T3ProjectFileLoader.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
@@ -169,6 +185,7 @@ import {
 import {
   assertSendableThread,
   assertTargetWithinLimits,
+  callerProjectHandoffBound,
   isLiveCallerShell,
   readableDelegatedTaskId,
   threadNotFound,
@@ -237,6 +254,10 @@ export interface OrchestratorMcpServiceShape {
     scope: McpInvocationScope,
     input: OrchestratorMcpDelegateTaskInput,
   ) => Effect.Effect<OrchestratorMcpDelegateTaskResult, OrchestratorMcpFailure>;
+  readonly handoffProject: (
+    scope: McpInvocationScope,
+    input: OrchestratorMcpProjectHandoffInput,
+  ) => Effect.Effect<OrchestratorMcpProjectHandoffResult, OrchestratorMcpFailure>;
   readonly taskStatus: (
     scope: McpInvocationScope,
     taskId: NodeId,
@@ -1522,12 +1543,17 @@ function timelineItemsWithinBudget(
 
 const make = Effect.gen(function* () {
   const traceFork = yield* privateForkTraces;
+  const path = yield* Path.Path;
+  const fileSystem = yield* FileSystem.FileSystem;
   const random = yield* SecureRandom.SecureRandom;
   const threadManagement = yield* ThreadManagementService.ThreadManagementService;
   const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
   const providerAdapters = yield* ProviderAdapterRegistry.ProviderAdapterRegistryV2;
   const scheduledTasks = yield* ScheduledTaskService.ScheduledTaskService;
   const projects = yield* ProjectService.ProjectService;
+  const repositoryIdentities = yield* Effect.serviceOption(
+    RepositoryIdentityResolver.RepositoryIdentityResolver,
+  );
   const projectFiles = yield* T3ProjectFileLoader.T3ProjectFileLoader;
   const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
   const gitDriver = yield* GitVcsDriver.GitVcsDriver;
@@ -1536,6 +1562,9 @@ const make = Effect.gen(function* () {
   // Optional so upstream's test layers stay unchanged. The MCP server provides it alongside the
   // memory tools, which require it.
   const coordinators = yield* Effect.serviceOption(ForkCoordinatorService.ForkCoordinatorService);
+  const projectHandoffs = yield* Effect.serviceOption(
+    ProjectHandoffRequests.ProjectHandoffRequests,
+  );
   const routedThreads = yield* ForkRoutedThreads.optional;
 
   const requireProject = (projectId: ProjectId) =>
@@ -1633,15 +1662,26 @@ const make = Effect.gen(function* () {
       return {
         parent: undefined,
         limits: clientModeCeiling(scope.client),
+        projectHandoffBound: undefined,
       } as const;
     }
     const parent = yield* loadCallerRecords(scope.thread.threadId, fields);
+    const bound = yield* callerProjectHandoffBound(
+      threadManagement,
+      parent.thread,
+      scope.thread.providerInstanceId,
+      "runs" in parent ? (parent.runs as ReadonlyArray<OrchestrationV2Run>) : undefined,
+    );
     return {
       parent,
-      limits: {
-        runtimeMode: parent.thread.runtimeMode,
-        interactionMode: parent.thread.interactionMode,
-      },
+      projectHandoffBound: bound,
+      limits:
+        bound === undefined
+          ? {
+              runtimeMode: parent.thread.runtimeMode,
+              interactionMode: parent.thread.interactionMode,
+            }
+          : restrictDispatchModes(parent.thread, bound),
     } as const;
   });
 
@@ -1831,7 +1871,11 @@ const make = Effect.gen(function* () {
   const ownsProjectWork = Effect.fn("OrchestratorMcpService.ownsProjectWork")(function* (
     thread: OrchestrationV2ThreadProjection["thread"],
   ) {
-    if (forkCoordinatorProjectId(thread.id) === thread.projectId) return true;
+    if (
+      (isForkProjectHandoffThreadId(thread.id) && thread.lineage.relationshipToParent === "fork") ||
+      forkCoordinatorProjectId(thread.id) === thread.projectId
+    )
+      return true;
     const main = thread.lineage?.parentThreadId;
     if (
       thread.lineage?.relationshipToParent !== "subagent" ||
@@ -1843,6 +1887,15 @@ const make = Effect.gen(function* () {
       .getThreadShell(main)
       .pipe(Effect.orElseSucceed(() => null));
     return shell !== null && shell.projectId !== thread.projectId;
+  });
+
+  const activeProjectHandoff = Effect.fn("OrchestratorMcpService.activeProjectHandoff")(function* (
+    activeRun: OrchestrationV2Run | undefined,
+  ) {
+    if (Option.isNone(projectHandoffs)) return;
+    return yield* projectHandoffs.value
+      .checkoutForRun(activeRun)
+      .pipe(Effect.mapError((error) => failure("orchestration_error", error.message)));
   });
 
   const projectTaskParent = Effect.fn("OrchestratorMcpService.projectTaskParent")(function* <
@@ -1867,6 +1920,85 @@ const make = Effect.gen(function* () {
             : main.thread.runtimeMode,
       },
     };
+  });
+
+  const resolveProjectHandoffCheckout = Effect.fn(
+    "OrchestratorMcpService.resolveProjectHandoffCheckout",
+  )(function* (project: Effect.Success<ReturnType<typeof requireProject>>, explicit?: string) {
+    const settings = yield* serverSettings.getSettings.pipe(
+      Effect.mapError(() => failure("orchestration_error", "Unable to read server settings.")),
+    );
+    const requested =
+      explicit ?? settings.projectSettingsOverrides[project.id]?.projectHandoffCheckout;
+    if (requested === undefined) {
+      return { checkoutPath: project.workspaceRoot, worktreePath: null, branch: null };
+    }
+
+    const invalid = () =>
+      failure(
+        "invalid_request",
+        `Choose an existing checkout of a project repository: ${requested}`,
+      );
+    if (!path.isAbsolute(requested)) return yield* invalid();
+    const checkoutPath = yield* fileSystem.realPath(requested).pipe(Effect.mapError(invalid));
+    const projectRoot = yield* fileSystem
+      .realPath(project.workspaceRoot)
+      .pipe(Effect.orElseSucceed(() => project.workspaceRoot));
+    if (checkoutPath === projectRoot) {
+      const stats = yield* fileSystem.stat(checkoutPath).pipe(Effect.mapError(invalid));
+      if (stats.type !== "Directory") return yield* invalid();
+      return { checkoutPath: project.workspaceRoot, worktreePath: null, branch: null };
+    }
+
+    const gitPath = (cwd: string, flag: "--show-toplevel" | "--git-common-dir") =>
+      gitDriver
+        .execute({
+          operation: "OrchestratorMcpService.resolveProjectHandoffCheckout",
+          cwd,
+          args: ["rev-parse", "--path-format=absolute", flag],
+        })
+        .pipe(
+          Effect.flatMap(({ stdout }) => fileSystem.realPath(stdout.replace(/\r?\n$/, ""))),
+          Effect.option,
+        );
+
+    const root = yield* gitPath(checkoutPath, "--show-toplevel");
+    if (Option.getOrNull(root) !== checkoutPath) return yield* invalid();
+    const repository = yield* gitPath(checkoutPath, "--git-common-dir");
+    if (Option.isNone(repository)) return yield* invalid();
+
+    const folders = [
+      project.workspaceRoot,
+      ...(project.trackedFolders ?? []).map(({ path }) => path),
+    ];
+    const member = yield* Effect.findFirst(folders, (folder) =>
+      gitPath(folder, "--git-common-dir").pipe(
+        Effect.map((candidate) => Option.getOrNull(candidate) === repository.value),
+      ),
+    );
+    if (Option.isNone(member)) {
+      if (Option.isNone(repositoryIdentities)) return yield* invalid();
+      const identities = repositoryIdentities.value;
+      const identity = yield* identities.resolve(checkoutPath, { refresh: true });
+      if (identity === null) return yield* invalid();
+      const keys = new Set([identity.canonicalKey, identity.origin?.canonicalKey]);
+      const matchingRemote = yield* Effect.findFirst(folders, (folder) =>
+        identities
+          .resolve(folder, { refresh: true })
+          .pipe(
+            Effect.map(
+              (candidate) =>
+                candidate !== null &&
+                (keys.has(candidate.canonicalKey) ||
+                  (candidate.origin !== undefined && keys.has(candidate.origin.canonicalKey))),
+            ),
+          ),
+      );
+      if (Option.isNone(matchingRemote)) return yield* invalid();
+    }
+
+    const branch = yield* gitDriver.readCurrentBranch(checkoutPath).pipe(Effect.mapError(invalid));
+    return { checkoutPath, worktreePath: checkoutPath, branch };
   });
 
   /** The folder the composer's model picker scans for this thread. */
@@ -3376,6 +3508,108 @@ const make = Effect.gen(function* () {
         },
       };
     }),
+    handoffProject: Effect.fn("OrchestratorMcpService.handoffProject")(
+      function* (callerScope, input) {
+        const { scope, parent: caller } = yield* loadThreadCaller(
+          callerScope,
+          "t3_project_handoff",
+        );
+        if (!isForkMainCoordinatorThreadId(caller.thread.id) || Option.isNone(projectHandoffs)) {
+          return yield* failure("invalid_request", "Project handoffs must start in Main.");
+        }
+        if (
+          (input.target?.projectId !== undefined && input.target.projectId !== input.projectId) ||
+          (input.target?.environmentId !== undefined &&
+            PeerForwarding.remoteTarget(scope, input.target.environmentId) !== undefined)
+        ) {
+          return yield* failure("invalid_request", "Choose one project in this environment.");
+        }
+        const activeRun = ThreadManagementService.latestActiveRun(caller);
+        if (
+          activeRun === undefined ||
+          activeRun.providerInstanceId !== scope.thread.providerInstanceId
+        ) {
+          return yield* failure(
+            "parent_not_active",
+            "Project handoffs require an active Main turn.",
+          );
+        }
+        let requestRun = activeRun;
+        for (;;) {
+          const previousRunId =
+            requestRun.restartContinuationOfRunId ??
+            requestRun.usageLimitContinuationOfRunId ??
+            requestRun.manualContinuationOfRunId;
+          if (previousRunId === undefined) break;
+          const { runs } = yield* loadThreadRecords(caller.thread.id, ["runs"], {
+            runIds: [previousRunId],
+          });
+          const previous = runs[0];
+          if (previous === undefined || previous.ordinal >= requestRun.ordinal) {
+            return yield* failure(
+              "orchestration_error",
+              "Unable to identify the original Main request.",
+            );
+          }
+          requestRun = previous;
+        }
+        if (isForkProjectHandoffReturnMessageId(requestRun.userMessageId)) {
+          return yield* failure(
+            "invalid_request",
+            "A project return cannot start another handoff.",
+          );
+        }
+        // Provider sessions and continuation prompts can change when Main restarts.
+        const requestScope = { ...scope, requestNamespace: caller.thread.id };
+        const key = [requestRun.userMessageId, input.projectId, input.clientRequestId ?? ""]
+          .map(stablePart)
+          .join(":");
+        const legacyCommandId = stableCommandId({
+          scope: requestScope,
+          requestKey: key,
+          operation: "project-handoff",
+        });
+        const commandId = stableCommandId({
+          scope: requestScope,
+          requestKey: [requestRun.userMessageId, input.projectId].map(stablePart).join(":"),
+          operation: "project-coordinator-handoff",
+        });
+        const startedModes =
+          activeRun.activeAttemptId === null
+            ? undefined
+            : (yield* loadThreadRecords(caller.thread.id, ["attempts"], {
+                attemptIds: [activeRun.activeAttemptId],
+              })).attempts[0]?.startedModes;
+        const limits = restrictDispatchModes(
+          caller.thread,
+          startedModes ?? { runtimeMode: "approval-required", interactionMode: "plan" },
+        );
+        const { threadId, title, ...receipt } = yield* projectHandoffs.value
+          .submit({
+            commandId,
+            legacyCommandId,
+            legacyThreadId: forkProjectHandoffThreadId(hashTelemetryId(legacyCommandId)),
+            resolveCheckout: requireProject(input.projectId).pipe(
+              Effect.flatMap((project) =>
+                resolveProjectHandoffCheckout(project, input.checkoutPath),
+              ),
+              Effect.mapError((cause) => new ForkCoordinatorError({ message: cause.message })),
+            ),
+            environmentId: scope.environmentId,
+            sourceThreadId: caller.thread.id,
+            sourceMessageId: requestRun.userMessageId,
+            input,
+            limits,
+          })
+          .pipe(Effect.mapError((error) => failure("orchestration_error", error.message)));
+        return {
+          threadId,
+          link: threadLinkFor(scope, threadId, title),
+          next: PROJECT_HANDOFF_NEXT,
+          ...receipt,
+        };
+      },
+    ),
     delegateTask: Effect.fn("OrchestratorMcpService.delegateTask")(function* (callerScope, input) {
       const title = firstLineTitle(input.title);
       const environmentId =
@@ -3383,8 +3617,24 @@ const make = Effect.gen(function* () {
           ? undefined
           : PeerForwarding.remoteTarget(callerScope, input.target.environmentId);
       if (input.target !== undefined && environmentId !== undefined) {
-        yield* requireCapability(callerScope);
         const { scope, parent } = yield* loadThreadCaller(callerScope, "delegate_task");
+        const bound = yield* callerProjectHandoffBound(
+          threadManagement,
+          parent.thread,
+          scope.thread.providerInstanceId,
+          parent.runs,
+        );
+        if (
+          bound !== undefined ||
+          input.handoffMessageId !== undefined ||
+          (yield* activeProjectHandoff(ThreadManagementService.latestActiveRun(parent))) !==
+            undefined
+        ) {
+          return yield* failure(
+            "invalid_request",
+            "A project handoff worker must run in the coordinator’s environment.",
+          );
+        }
         if ((yield* forkRoutingSettings(parent)) !== undefined)
           return yield* failure(
             "invalid_request",
@@ -3437,20 +3687,50 @@ const make = Effect.gen(function* () {
           "Delegated tasks require an active run owned by this MCP provider session.",
         );
       }
-      const providers = yield* loadProviders;
-      // Main's retry of a project task without a clientRequestId replays the first one.
+      const bound = yield* readProjectHandoffModeBound(
+        parentRun,
+        threadManagement.getThreadRecords,
+      ).pipe(Effect.mapError(threadManagementFailure));
+      const modes =
+        bound === undefined ? parent.thread : restrictDispatchModes(parent.thread, bound);
+      const handoff = yield* activeProjectHandoff(parentRun);
+      const handoffMessageId = handoff?.messageId;
+      const handoffCheckout = handoff?.checkout ?? null;
+      if (input.handoffMessageId !== undefined && input.handoffMessageId !== handoffMessageId) {
+        return yield* failure(
+          "invalid_request",
+          "This handoff ID does not belong to the current coordinator request.",
+        );
+      }
       const key =
-        input.clientRequestId === undefined && taskProjectId !== undefined
-          ? `project-task:${parentRun.id}:${hashTelemetryId(yield* encodeDelegateTaskInput(input))}`
-          : yield* requestKey(input.clientRequestId);
+        handoffMessageId !== undefined
+          ? (input.clientRequestId ?? hashTelemetryId(yield* encodeDelegateTaskInput(input)))
+          : input.clientRequestId === undefined && taskProjectId !== undefined
+            ? `project-task:${parentRun.id}:${hashTelemetryId(yield* encodeDelegateTaskInput(input))}`
+            : yield* requestKey(input.clientRequestId);
       const commandId = stableCommandId({
-        scope,
+        scope:
+          handoffMessageId === undefined ? scope : { ...scope, requestNamespace: handoffMessageId },
         requestKey: key,
         operation: "delegate-task",
       });
       const isRetryOfAcceptedDelegation = yield* threadManagement.hasReceipt(commandId);
+      if (handoffMessageId !== undefined && isRetryOfAcceptedDelegation) {
+        const taskId = deriveId.delegatedTaskNode({ commandId });
+        return yield* input.mode === "wait"
+          ? awaitTask(scope, taskId, taskId, input.timeoutMs)
+          : readTask(scope, taskId, false, false);
+      }
+      const fixedCheckout = handoffCheckout?.worktreePath != null;
+      if (fixedCheckout && (input.isolation === "worktree" || input.repositories !== undefined)) {
+        return yield* failure(
+          "invalid_request",
+          "This handoff already has a checkout. Use isolation 'shared' or omit isolation.",
+        );
+      }
+      const providers = yield* loadProviders;
       const target = yield* resolveForkDispatch({
-        parent,
+        parent: { ...parent, thread: { ...parent.thread, ...modes } },
         ...(taskProjectId === undefined ? {} : { main: caller }),
         target: input.target,
         role: input.role,
@@ -3458,33 +3738,33 @@ const make = Effect.gen(function* () {
         escalationReason: input.escalationReason,
         task: input.task,
         providers,
-        cwd: yield* parentWorkspaceCwd(parent),
+        cwd: handoffCheckout?.checkoutPath ?? (yield* parentWorkspaceCwd(parent)),
         skipProjectEnablementFilter: isRetryOfAcceptedDelegation,
         skipAgentModeRefusal: isRetryOfAcceptedDelegation,
       });
-      const runtimeMode = yield* resolveRuntimeMode(
-        parent.thread.runtimeMode,
-        input.runtimeMode,
-        target,
-      );
+      const runtimeMode = yield* resolveRuntimeMode(modes.runtimeMode, input.runtimeMode, target);
       const interactionMode = yield* resolveInteractionMode(
-        parent.thread.interactionMode,
+        modes.interactionMode,
         input.interactionMode,
       );
       let workspaceStrategy:
         | Extract<OrchestrationV2ThreadLaunchWorkspaceStrategy, { type: "worktree" }>
         | undefined;
       const useWorktree =
+        !fixedCheckout &&
         !isRetryOfAcceptedDelegation &&
         (input.isolation === undefined
           ? (yield* ownsProjectWork(parent.thread)) &&
             (yield* projectUsesWorktree(parent.thread.projectId))
           : input.isolation === "worktree");
+      const parentWorktreePath =
+        handoffCheckout === null ? parent.thread.worktreePath : handoffCheckout.worktreePath;
+      const parentBranch = handoffCheckout === null ? parent.thread.branch : handoffCheckout.branch;
       if (useWorktree && (yield* threadLaunch.isNonGitProject(parent.thread.projectId))) {
         const repositories = yield* threadLaunch
           .childWorktreeRepositories({
             projectId: parent.thread.projectId,
-            parentWorktreePath: parent.thread.worktreePath,
+            parentWorktreePath,
           })
           .pipe(
             Effect.mapError((error) =>
@@ -3503,7 +3783,7 @@ const make = Effect.gen(function* () {
         ) {
           workspaceStrategy = {
             type: "worktree",
-            baseRef: parent.thread.branch ?? "HEAD",
+            baseRef: parentBranch ?? "HEAD",
             ...(repositories == null ? {} : { repositories }),
           };
         }
@@ -3511,7 +3791,7 @@ const make = Effect.gen(function* () {
         const project = yield* requireProject(parent.thread.projectId);
         const base = yield* gitDriver
           .resolveCommit({
-            cwd: parent.thread.worktreePath ?? project.workspaceRoot,
+            cwd: handoffCheckout?.checkoutPath ?? parentWorktreePath ?? project.workspaceRoot,
             revision: "HEAD",
           })
           .pipe(
@@ -3522,7 +3802,7 @@ const make = Effect.gen(function* () {
         // Launch preparation creates the worktree from the project root, so a
         // parent checkout in another repository (such as a Git folder inside
         // Scratch) would hand it a commit it cannot find.
-        if (parent.thread.worktreePath !== null) {
+        if (parentWorktreePath !== null) {
           yield* gitDriver
             .resolveCommit({ cwd: project.workspaceRoot, revision: base.commitSha })
             .pipe(
@@ -3536,7 +3816,7 @@ const make = Effect.gen(function* () {
         }
         // Other repositories in the project can only match a branch name, so name the
         // parent's branch when it still points at the parent's commit.
-        const branch = parent.thread.branch;
+        const branch = parentBranch;
         const branchAtBase =
           branch !== null &&
           (yield* gitDriver
@@ -3586,7 +3866,12 @@ const make = Effect.gen(function* () {
         Effect.gen(function* () {
           if (target.route !== undefined)
             yield* routedThreads
-              .record(deriveId.delegatedTaskThread({ commandId }), target.route)
+              .record(
+                handoffMessageId === undefined
+                  ? deriveId.delegatedTaskThread({ commandId })
+                  : projectHandoffWorkerThreadId(commandId),
+                target.route,
+              )
               .pipe(
                 Effect.mapError(() =>
                   failure(
@@ -3623,6 +3908,10 @@ const make = Effect.gen(function* () {
               completionWake: input.mode === "wait" ? "settled_only" : "always",
             })
             .pipe(
+              Effect.provideService(
+                ProjectHandoffWorker,
+                handoffCheckout === null ? undefined : { commandId, checkout: handoffCheckout },
+              ),
               Effect.mapError((error) =>
                 error._tag === "ThreadManagementProviderInstanceDisabledError"
                   ? threadManagementFailure(error)
@@ -3930,6 +4219,12 @@ const make = Effect.gen(function* () {
             "Thread creation requires an active run owned by this MCP provider session.",
           );
         }
+        const bound = yield* readProjectHandoffModeBound(
+          parentRun,
+          threadManagement.getThreadRecords,
+        ).pipe(Effect.mapError(threadManagementFailure));
+        const modes =
+          bound === undefined ? parent.thread : restrictDispatchModes(parent.thread, bound);
         const parentNodeId = parentRun.rootNodeId;
         const providers = yield* loadProviders;
         const cwd = yield* parentWorkspaceCwd(parent);
@@ -3969,7 +4264,7 @@ const make = Effect.gen(function* () {
                     .pipe(Effect.mapError(threadManagementFailure))))
                 : null;
               const target = yield* resolveForkDispatch({
-                parent,
+                parent: { ...parent, thread: { ...parent.thread, ...modes } },
                 target:
                   committedThread === null
                     ? request.target
@@ -3985,12 +4280,12 @@ const make = Effect.gen(function* () {
                 skipAgentModeRefusal: isRetryOfAcceptedCreation,
               });
               const runtimeMode = yield* resolveRuntimeMode(
-                parent.thread.runtimeMode,
+                modes.runtimeMode,
                 request.runtimeMode,
                 target,
               );
               const interactionMode = yield* resolveInteractionMode(
-                parent.thread.interactionMode,
+                modes.interactionMode,
                 request.interactionMode,
               );
               yield* assertTargetEnabledForProject(parent, commandId, target);
@@ -4054,6 +4349,15 @@ const make = Effect.gen(function* () {
                   ...(initialMessage === undefined ? {} : { initialMessage }),
                 })
                 .pipe(
+                  Effect.provideService(
+                    ProjectHandoffRunModeBound,
+                    bound === undefined || initialMessage === undefined
+                      ? undefined
+                      : {
+                          messageId: initialMessage.messageId,
+                          modes: { runtimeMode, interactionMode },
+                        },
+                  ),
                   Effect.mapError((error) =>
                     failure(
                       "orchestration_error",
@@ -4071,6 +4375,13 @@ const make = Effect.gen(function* () {
                 !created.storedEvents.some(({ event }) => event.type === "run.created")
               ) {
                 const currentParent = (yield* loadThreadRecords(scope.thread.threadId, [])).thread;
+                const currentLimit = restrictDispatchModes(currentParent, bound ?? currentParent);
+                const dispatchId = stableCommandId({
+                  scope,
+                  requestKey: key,
+                  operation: "dispatch-thread",
+                  index,
+                });
                 const refused = yield* Ref.make<DispatchModeRefusal | undefined>(undefined);
                 yield* threadManagement
                   .dispatch({
@@ -4078,22 +4389,22 @@ const make = Effect.gen(function* () {
                     type: "message.dispatch",
                     createdBy: "agent",
                     creationSource: "mcp",
-                    commandId: stableCommandId({
-                      scope,
-                      requestKey: key,
-                      operation: "dispatch-thread",
-                      index,
-                    }),
+                    commandId: dispatchId,
                     threadId,
                     modelSelection: resolvedModelSelection,
                     dispatchMode: { type: "start_immediately" },
                   })
                   .pipe(
-                    Effect.provideService(DispatchModeLimit, {
-                      runtimeMode: currentParent.runtimeMode,
-                      interactionMode: currentParent.interactionMode,
-                      refused,
-                    }),
+                    Effect.provideService(DispatchModeLimit, { ...currentLimit, refused }),
+                    Effect.provideService(
+                      ProjectHandoffRunModeBound,
+                      bound === undefined
+                        ? undefined
+                        : {
+                            messageId: initialMessage.messageId,
+                            modes: { runtimeMode, interactionMode },
+                          },
+                    ),
                     Effect.mapError((error) =>
                       error._tag === "ThreadManagementProviderInstanceDisabledError"
                         ? threadManagementFailure(error)
@@ -4402,12 +4713,16 @@ const make = Effect.gen(function* () {
       } satisfies OrchestratorMcpThreadReadResult;
     }),
     sendToThread: Effect.fn("OrchestratorMcpService.sendToThread")(function* (scope, input) {
-      const { parent, limits, target } = yield* loadScopedThread(scope, input.threadId, ["runs"]);
+      const { parent, limits, target, projectHandoffBound } = yield* loadScopedThread(
+        scope,
+        input.threadId,
+        ["runs"],
+      );
       yield* assertLiveCallerForOtherThread(scope, parent, target);
       yield* assertTargetWithinLimits(limits, target.thread, scope.client);
       yield* assertSendableThread(target.thread, parent?.thread.id);
 
-      const mode = input.mode ?? "auto";
+      const mode = projectHandoffBound === undefined ? (input.mode ?? "auto") : "queue";
       const key = yield* requestKey(input.clientRequestId);
       const commandId = stableCommandId({ scope, requestKey: key, operation: "thread-send" });
       const routingSettings = yield* forkRoutingSettings(parent);
@@ -4455,6 +4770,12 @@ const make = Effect.gen(function* () {
           creationSource: "mcp",
         })
         .pipe(
+          Effect.provideService(
+            ProjectHandoffRunModeBound,
+            projectHandoffBound === undefined
+              ? undefined
+              : { messageId, modes: restrictDispatchModes(target.thread, limits) },
+          ),
           Effect.mapError((error) =>
             isThreadManagementError(error)
               ? threadManagementFailure(error)

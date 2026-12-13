@@ -13,6 +13,16 @@ export interface DispatchModes {
   readonly interactionMode: ProviderInteractionMode;
 }
 
+export const restrictDispatchModes = (
+  modes: DispatchModes,
+  limit: DispatchModes,
+): DispatchModes => ({
+  runtimeMode: isRuntimeModeAbove(modes.runtimeMode, limit.runtimeMode)
+    ? limit.runtimeMode
+    : modes.runtimeMode,
+  interactionMode: limit.interactionMode === "plan" ? "plan" : modes.interactionMode,
+});
+
 export interface DispatchModeRefusal extends DispatchModes {
   readonly threadId: ThreadId;
   readonly mode: "runtime" | "interaction";
@@ -21,6 +31,7 @@ export interface DispatchModeRefusal extends DispatchModes {
 /** Recheck target modes under the command lock; the user can raise them after preflight. */
 export interface DispatchModeLimitValue extends DispatchModes {
   readonly refused?: Ref.Ref<DispatchModeRefusal | undefined>;
+  readonly persistForProjectHandoff?: true;
 }
 
 export const DispatchModeLimit = Context.Reference<DispatchModeLimitValue | undefined>(

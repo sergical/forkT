@@ -245,17 +245,18 @@ export const OrchestrationV2AppThreadLineage = Schema.Struct({
   relationshipToParent: Schema.NullOr(Schema.Literals(["fork", "subagent"])),
   rootThreadId: ThreadId,
   sideChat: Schema.optional(Schema.Boolean),
+  projectHandoffWorker: Schema.optional(Schema.Boolean),
   /** An agent step of a workflow run, which the thread's `workflowRun` names. */
   workflowStep: Schema.optional(Schema.Boolean),
 });
 export type OrchestrationV2AppThreadLineage = typeof OrchestrationV2AppThreadLineage.Type;
 
 /**
- * Subagents and side chats live inside their parent's view, and a workflow run's agent steps
- * inside the run's, never in thread lists.
+ * Handoff workers also have list rows. Other subagents and side chats live in their parent’s view,
+ * and workflow agent steps live in the workflow run’s view.
  */
 export const isListedThreadLineage = (lineage: OrchestrationV2AppThreadLineage): boolean =>
-  lineage.relationshipToParent !== "subagent" &&
+  (lineage.relationshipToParent !== "subagent" || lineage.projectHandoffWorker === true) &&
   lineage.sideChat !== true &&
   lineage.workflowStep !== true;
 
@@ -944,6 +945,10 @@ export const OrchestrationV2Run = Schema.Struct({
   manualContinuationOfRunId: Schema.optional(RunId),
   usageLimitContinuationOfRunId: Schema.optional(RunId),
   delegatedTaskId: Schema.optional(NodeId),
+  /** The accepted modes stay binding across queueing, retargeting and continuation. */
+  projectHandoffModeBound: Schema.optional(
+    Schema.Struct({ runtimeMode: RuntimeMode, interactionMode: ProviderInteractionMode }),
+  ),
   workStartedAt: Schema.optional(Schema.DateTimeUtc),
   restartCancelledBackgroundWork: Schema.optional(
     Schema.Array(OrchestrationV2RestartCancelledBackgroundWork),
@@ -2156,6 +2161,7 @@ export const OrchestrationV2TurnItem = Schema.Union([
     ...OrchestrationV2TurnItemBaseFields,
     type: Schema.Literal("assistant_message"),
     phase: Schema.optional(AssistantMessagePhase),
+    completedByTurnFlush: Schema.optional(Schema.Boolean),
     /** The provider sent this mid-turn, apart from the turn's answer. */
     delivery: Schema.optional(Schema.Literal("async")),
     messageId: MessageId,
@@ -3221,6 +3227,7 @@ export const OrchestrationV2TurnItemJson = Schema.Union([
     ...OrchestrationV2TurnItemJsonBaseFields,
     type: Schema.Literal("assistant_message"),
     phase: Schema.optional(AssistantMessagePhase),
+    completedByTurnFlush: Schema.optional(Schema.Boolean),
     /** The provider sent this mid-turn, apart from the turn's answer. */
     delivery: Schema.optional(Schema.Literal("async")),
     messageId: MessageId,

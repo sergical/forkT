@@ -5,7 +5,13 @@ import {
   type ThreadGroupRow,
   adjacentGroupMembers,
 } from "./threadGroups.ts";
-import type { EnvironmentId, ProjectId, ScopedProjectRef } from "@t3tools/contracts";
+import {
+  forkCoordinatorProjectId,
+  isForkProjectHandoffThreadId,
+  type EnvironmentId,
+  type ProjectId,
+  type ScopedProjectRef,
+} from "@t3tools/contracts";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { foldSearchQuery } from "@t3tools/shared/paletteSearch";
 import { mFallback, msg, type M } from "gt-i18n";
@@ -396,6 +402,7 @@ export interface ThreadListV2ProjectFolder {
   readonly collapsed: boolean;
   readonly startIndex: number;
   readonly rowCount: number;
+  readonly threadDisclosure?: boolean;
   readonly hiddenCount: number;
   readonly dot: ProjectFolderDot | null;
   readonly canShowLess: boolean;
@@ -448,21 +455,36 @@ export function buildProjectFolderSections(input: {
     if (threads.length === 0 && !group.keepEmpty) continue;
     const collapsed = collapsedKeys.has(group.key);
     const showAll = !collapsed && showAllKeys.has(group.key);
-    const previewCount = collapsed ? 0 : PROJECT_FOLDER_PREVIEW_COUNT;
-    const tail = threads.slice(previewCount);
+    const coordinator = threads.find((thread) => forkCoordinatorProjectId(thread.id) !== null);
+    const preview = collapsed
+      ? []
+      : coordinator
+        ? [
+            coordinator,
+            ...threads
+              .filter((thread) => isForkProjectHandoffThreadId(thread.id))
+              .slice(0, PROJECT_FOLDER_PREVIEW_COUNT),
+          ]
+        : threads.slice(0, PROJECT_FOLDER_PREVIEW_COUNT);
+    const tail = coordinator
+      ? threads.filter((thread) => !preview.includes(thread))
+      : threads.slice(preview.length);
     const isSelected = (thread: EnvironmentThreadShell) =>
-      `${thread.environmentId}:${thread.id}` === input.selectedThreadKey;
+      !coordinator && `${thread.environmentId}:${thread.id}` === input.selectedThreadKey;
     const hidden = tail.filter((thread) => !isSelected(thread));
     const listsAll = showAll || hidden.length === 0;
     const shown = listsAll
-      ? threads
-      : [...threads.slice(0, previewCount), ...tail.filter(isSelected)];
+      ? coordinator
+        ? [coordinator, ...threads.filter((thread) => thread !== coordinator)]
+        : threads
+      : [...preview, ...tail.filter(isSelected)];
     const hiddenThreads = listsAll ? [] : hidden;
     folders.push({
       key: group.key,
       collapsed,
       startIndex: input.startIndex + visibleThreads.length,
       rowCount: shown.length,
+      ...(coordinator ? { threadDisclosure: true } : {}),
       hiddenCount: hiddenThreads.length,
       dot: resolveProjectFolderDot(hiddenThreads),
       canShowLess: showAll && hidden.length > 0,
@@ -561,6 +583,7 @@ export interface ThreadListV2ProjectFolderListItem {
 
 export interface ThreadListV2ProjectFolderMoreListItem {
   readonly type: "v2-project-folder-more";
+  readonly threadDisclosure?: boolean;
   readonly key: string;
   readonly folderKey: string;
   readonly hiddenCount: number;
@@ -600,6 +623,7 @@ export function spliceProjectFolderListItems<Item>(
         type: "v2-project-folder-more",
         key: `v2-project-folder-more:${folder.key}`,
         folderKey: folder.key,
+        ...(folder.threadDisclosure ? { threadDisclosure: true } : {}),
         hiddenCount: folder.collapsed ? 0 : folder.hiddenCount,
       });
     }
@@ -625,6 +649,7 @@ export function projectFolderListItemsAreEqual(
   const prev = previous as ThreadListV2ProjectFolderMoreListItem;
   return (
     prev.type === "v2-project-folder-more" &&
+    prev.threadDisclosure === item.threadDisclosure &&
     prev.folderKey === item.folderKey &&
     prev.hiddenCount === item.hiddenCount
   );
@@ -971,6 +996,21 @@ export function buildThreadListV2Items(input: {
           true,
         );
   const selectedThreadKey = input.selectedThreadKey ?? null;
+  const folderProjectKeys = new Set(
+    projectFolders?.groups.flatMap((group) =>
+      group.memberProjectRefs.map((project) => `${project.environmentId}:${project.projectId}`),
+    ),
+  );
+  const coordinatedProjectKeys = new Set(
+    folderProjectKeys.size === 0
+      ? []
+      : orderedActive
+          .filter((thread) => forkCoordinatorProjectId(thread.id) !== null)
+          .map((thread) => `${thread.environmentId}:${thread.projectId}`)
+          .filter((key) => folderProjectKeys.has(key)),
+  );
+  const isCoordinated = (thread: EnvironmentThreadShell) =>
+    coordinatedProjectKeys.has(`${thread.environmentId}:${thread.projectId}`);
   const shelves = deriveThreadListShelves({
     workingThreads: partition.workingThreads,
     snoozedThreads: partition.snoozedThreads,
@@ -1004,17 +1044,22 @@ export function buildThreadListV2Items(input: {
       });
     }
   };
-  push(orderedPinned, { variant: "card", snoozed: false, pinned: true });
+  push(
+    orderedPinned.filter((thread) => !isCoordinated(thread)),
+    { variant: "card", snoozed: false, pinned: true },
+  );
   let folders: ThreadListV2ProjectFolder[] | null = null;
   if (projectFolders !== null) {
     const built = buildProjectFolderSections({
       projectFolders,
-      activeThreads: orderedActive,
+      activeThreads: [...orderedPinned.filter(isCoordinated), ...orderedActive].filter(
+        (thread) => !thread.id.startsWith("fork:dream:"),
+      ),
       startIndex: items.length,
       selectedThreadKey,
     });
     folders = built.folders;
-    push(built.visibleThreads, { variant: "folder", snoozed: false, pinned: false });
+    push(built.visibleThreads, { variant: "folder", snoozed: false, pinned: true });
   } else {
     push(orderedActive, { variant: "card", snoozed: false, pinned: false });
   }

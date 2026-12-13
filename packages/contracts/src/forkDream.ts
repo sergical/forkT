@@ -69,6 +69,8 @@ export const ForkDreamEditProposal = Schema.Struct({
 });
 
 export const ForkDreamSubmitInput = Schema.Struct({
+  /** Snapshot IDs the Dream inspected, including notes it chose to leave unchanged. */
+  reviewedIds: Schema.optionalKey(Schema.Array(ForkMemory.fields.id).check(Schema.isMaxLength(28))),
   housekeeping: Schema.optionalKey(
     Schema.Array(ForkDreamHousekeeping).check(Schema.isMaxLength(8)),
   ),
@@ -124,6 +126,7 @@ export const ForkDreamReview = Schema.Struct({
   threadId: ThreadId,
   projectId: ProjectId,
   state: Schema.Literals(["running", "ready", "incomplete", "legacy"]),
+  cancelled: Schema.optionalKey(Schema.Literal(true)),
   sourceCount: NonNegativeInt,
   suggestions: Schema.Array(ForkDreamSuggestion),
   /** Housekeeping Dream already applied; undo with forkMemory.undo and batchId `dream:<threadId>`. */
@@ -136,6 +139,7 @@ export const ForkDreamResult = Schema.Struct({
   threadId: ThreadId,
   projectId: ProjectId,
   state: Schema.Literals(["ready", "incomplete", "legacy"]),
+  cancelled: Schema.optionalKey(Schema.Literal(true)),
   suggestionCount: NonNegativeInt,
   changeCount: NonNegativeInt,
   completedAt: IsoDateTime,

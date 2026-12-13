@@ -14403,26 +14403,9 @@
   "c76878d80e0b0727": "Wniosek",
   "8ab5eb6aa1f4a1cf": "Fakt",
   "a88a5f313dac798f": "Zapisano",
-  "525ffa3dc9a2d575": "Pozostawiono bez zmian",
-  "a7bdf7d90f66961f": "Ten wpis w pamięci zmienił się od czasu przeglądu. Nie można już zapisać tej sugestii.",
   "731684d3e22c3d5f": "Otwórz poprzedni przegląd Dream",
-  "4074548675e00f0c": "Niedokończony przegląd Dream",
-  "c35aea94109ee62b": "Przegląd zakończony. Brak zalecanych zmian.",
-  "383c917c7022ca04": [
-    [
-      "count",
-      "plural",
-      {
-        "few": ["Przejrzyj ", ["count"], " sugestie"],
-        "many": ["Przejrzyj ", ["count"], " sugestii"],
-        "one": "Przejrzyj jedną sugestię",
-        "other": ["Przejrzyj ", ["count"], " sugestii"]
-      }
-    ]
-  ],
   "11dbf564c8ab3367": "Dream przegląda ten projekt.",
   "aa93016d09c53556": "W tym wcześniejszym przebiegu Dream zapisał podsumowanie w rozmowie. Brak zapisanych decyzji.",
-  "5d2c45aa02375ebf": "Dream zakończył działanie przed ukończeniem przeglądu. Szczegóły znajdziesz w rozmowie.",
   "5b799af351393238": [
     "Te wątki i wszystkie zarchiwizowane wątki zostają usunięte z ",
     ["appName"],
@@ -14479,13 +14462,8 @@
   ],
   "5662a053fdfe56e7": "Przegląd Dream",
   "b821d0c9a16ecd3d": "Automatyczne przeglądy Dream",
-  "3d43339a7e63ffcd": "Otwórz przegląd Dream",
   "a57739b79686a716": "Szczegóły przeglądu są niedostępne. Zobacz rozmowę.",
   "68b6f1587d456670": "Wczytywanie przeglądu…",
-  "5247b8fd711426dc": "Propozycja archiwizacji",
-  "7756a4a054ab4936": ["Oryginał · wersja ", ["revision"]],
-  "18ae0a6363f87650": "Proponowany nowy wpis w pamięci",
-  "3c85e6051478b17c": ["Proponowana wersja ", ["revision"]],
   "69a36916f8f58f1c": "Otwórz wiadomość źródłową",
   "512c0fd8ae5f4b68": "Zarchiwizowano",
   "839e3d6568d76f4d": "Pozostaw bez zmian",
@@ -14676,7 +14654,6 @@
   "d7607321ec3bd1a8": "Zapisz",
   "5ada4dd68270c9ff": "Dodano",
   "4beca993956cc147": "Zaktualizowano",
-  "1767a5b5acfb503e": "Otwarto jako gałąź",
   "9f12b7e199d2b812": [
     "Dream zmienił ",
     [
@@ -14696,8 +14673,6 @@
   "0aef1a7ae60ba5c0": "Po zakończeniu przebiegu model generowania tekstu zapisuje, czego nauczyli się agenci. Każda zmiana jest rejestrowana i można ją cofnąć.",
   "562e7caa3ec6f3aa": "Niektóre notatki zmieniły się ponownie po Dream, więc pozostawiono je bez zmian.",
   "c1e34dbee6fcc5d3": "Cofnięto",
-  "ed70d90a1abac98f": ["Proponowane dodanie do ", ["path"]],
-  "cc15203e02f30ac5": ["Proponowana zmiana w ", ["path"]],
   "5b9314db5ce4fbab": "Otwórz wątek gałęzi",
   "164df411085176e9": "Otwórz jako gałąź",
   "5e5d41574cb0de24": "Ostatnie automatyczne zmiany",
@@ -15355,5 +15330,40 @@
   "88ce790ab2ad728f": "Uruchamia się przed każdym zaplanowanym uruchomieniem. Agent startuje tylko, gdy skrypt zakończy się kodem 0.",
   "b751a2090c6d9411": "Uruchamia się przed każdym zaplanowanym uruchomieniem. Agent startuje tylko, gdy skrypt zakończy się kodem 0.",
   "41c31c6ea26aba37": "Organizuj",
-  "cdba86ce40c29852": "Przekaż"
+  "cdba86ce40c29852": "Przekaż",
+  "e0843c4aaaf429aa": "Pokaż wątki",
+  "15713351a8c25743": "Ukryj wątki",
+  "0f9749e966e8230f": "Bez zmian",
+  "435bbd372fd835a6": "Propozycja",
+  "48f548ddc5f794ce": "Otwarto gałąź",
+  "dbfed45957cb730f": "Przegląd Dream zatrzymany",
+  "cbee6df0503e1e48": "Przegląd Dream nie powiódł się",
+  "0fa43b2b4fbf7b7a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " propozycję"],
+        "few": [["count"], " propozycje"],
+        "many": [["count"], " propozycji"],
+        "other": [["count"], " propozycji"]
+      }
+    ]
+  ],
+  "a80f52243007cba2": "Brak proponowanych zmian.",
+  "a163b9434657407b": "Przegląd Dream został zatrzymany. Szczegóły znajdziesz w rozmowie.",
+  "ade4ac1233ff1eb2": "Przegląd Dream nie powiódł się. Szczegóły znajdziesz w rozmowie.",
+  "519b1286c48e3b8b": "Historia Dream",
+  "c4146a707ae9860e": "Cofnij zapisane zmiany",
+  "b53882454675090b": "Zmienione notatki",
+  "150faade87b4e81b": ["Dodaj do ", ["path"]],
+  "691d2d3f37c95ee9": ["Edytuj ", ["path"]],
+  "0d8b8cfba6415915": "Edycja, powód i źródła",
+  "e861546c2df47d46": "Powód",
+  "19d4a503270e719f": "Ta notatka zmieniła się od czasu przeglądu Dream.",
+  "f645ece3b0ebb6b2": "Zapisz notatkę",
+  "d376473ed9d486a0": "Treść, powód i źródła",
+  "74ec89327d76bcbe": "Obecna treść",
+  "593fe273ee410cbc": "Proponowana treść",
+  "690457c7f9f9ce6c": "Wiadomości źródłowe"
 }

@@ -1,5 +1,13 @@
 import * as Schema from "effect/Schema";
-import { CommandId, ProjectId, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import {
+  CommandId,
+  MessageId,
+  ProjectId,
+  RunId,
+  ThreadId,
+  TrimmedNonEmptyString,
+} from "./baseSchemas.ts";
+import type { OrchestrationV2TurnItem } from "./orchestrationV2.ts";
 import { ModelSelection } from "./modelSelection.ts";
 import { ProviderDriverKind } from "./providerInstance.ts";
 
@@ -31,6 +39,57 @@ export const forkCoordinatorProjectId = (threadId: string): string | null => {
 /** The coordinator owns its descendants through their persisted root thread id. */
 export const isForkCoordinatorThreadId = (threadId: string): boolean =>
   isForkMainCoordinatorThreadId(threadId) || forkCoordinatorProjectId(threadId) !== null;
+
+const projectHandoffThreadPrefix = "fork:work:project-handoff:";
+
+export const forkProjectHandoffThreadId = (handoffKey: string): ThreadId =>
+  ThreadId.make(projectHandoffThreadPrefix + handoffKey);
+
+export const isForkProjectHandoffThreadId = (threadId: string): boolean =>
+  threadId.startsWith(projectHandoffThreadPrefix);
+
+export const isForkProjectHandoffWorkerThreadId = (threadId: string): boolean =>
+  threadId.startsWith(projectHandoffThreadPrefix + "worker:");
+
+const projectReturnPrefix = "message:project-handoff-return:";
+const projectReturnItemPrefix = `turn-item:message:${encodeURIComponent(projectReturnPrefix)}`;
+
+export const forkProjectReturnMessageId = (runId: RunId) =>
+  MessageId.make(projectReturnPrefix + runId);
+
+/** Legacy and new returns share this stable notification ID. Only the server can verify the handoff. */
+export function forkProjectReturnRunId(item: OrchestrationV2TurnItem): RunId | null {
+  if (
+    item.type !== "notification" ||
+    item.source.kind !== "system" ||
+    !isForkMainCoordinatorThreadId(item.threadId) ||
+    !item.id.startsWith(projectReturnItemPrefix)
+  )
+    return null;
+  try {
+    const id = decodeURIComponent(item.id.slice(projectReturnItemPrefix.length));
+    return id.trim() ? RunId.make(id) : null;
+  } catch {
+    return null;
+  }
+}
+
+const projectBlockerPrefix = "message:project-handoff-blocker:";
+export const forkProjectBlockerMessageId = (runId: RunId, threadId: ThreadId, key: string) =>
+  MessageId.make(`${projectBlockerPrefix}${runId}:${threadId}:${key}`);
+
+export const isForkProjectHandoffReturnMessageId = (id: MessageId): boolean =>
+  id.startsWith(projectReturnPrefix) || id.startsWith(projectBlockerPrefix);
+
+export function isForkProjectBlockerItem(item: OrchestrationV2TurnItem): boolean {
+  return (
+    item.type === "notification" &&
+    item.source.kind === "system" &&
+    item.outcome === "updated" &&
+    isForkMainCoordinatorThreadId(item.threadId) &&
+    item.id.startsWith(`turn-item:message:${encodeURIComponent(projectBlockerPrefix)}`)
+  );
+}
 
 /** Coordinator identity takes precedence over a legacy ordinary pin. */
 export function forkSidebarThreadRole(thread: { id: string; pinnedAt?: string | null }) {

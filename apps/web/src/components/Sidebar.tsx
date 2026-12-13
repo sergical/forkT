@@ -8,6 +8,7 @@ import {
   forkCoordinatorProjectId,
   forkSidebarThreadRole,
   isForkCoordinatorThreadId,
+  isForkProjectHandoffThreadId,
   isForkMainCoordinatorThreadId,
   type ScopedProjectRef,
 } from "@t3tools/contracts";
@@ -626,7 +627,9 @@ function useSidebarThreads(input: {
       ? null
       : groupSidebarThreadsByProject(
           folderGroups,
-          [...pinnedThreads, ...activeThreads, ...snoozedThreads, ...listedSettledThreads],
+          [...pinnedThreads, ...activeThreads, ...snoozedThreads, ...listedSettledThreads].filter(
+            (thread) => !thread.id.startsWith("fork:dream:"),
+          ),
           keepEmpty,
         ).map((folder) => {
           const collapsed = !resolveProjectExpanded(
@@ -758,7 +761,9 @@ function partitionSidebarThreads(input: SidebarThreadPartitionInput) {
     settlementEnvironmentIds: serverConfigs,
     workingShelfEnabled,
     sortActiveBySend,
-    isWorking: inboxObservation.isWorking,
+    isWorking: (thread) =>
+      !(sortActiveBySend && isForkProjectHandoffThreadId(thread.id)) &&
+      inboxObservation.isWorking(thread),
     inboxReturnAt: inboxObservation.returnedAt,
     overrideThread:
       optimisticDrop === null
@@ -1501,7 +1506,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     threadDrilldown,
     keepEmptyFolders: (group) =>
       scopedProjectGroups.length > 0 ||
-      (!group.archived && (group.pinned || folderCoordinatorPlaceholder(group) !== undefined)),
+      (!group.archived && !group.isScratch) ||
+      (!group.archived && group.pinned),
   });
 
   const setThreadGroups = useSetThreadGroups();
@@ -4189,16 +4195,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               </button>
                             </li>,
                           );
-                          if (!folder.drilled) continue;
                           for (const thread of folder.threads) {
                             items.push(
                               renderThreadRow(
                                 thread,
                                 sectionByThreadKey.get(threadShellKey(thread))!,
-                                workerRow,
+                                folder.drilled ? workerRow : folderRow,
                               ),
                             );
                           }
+                          if (!folder.drilled) continue;
                           const showMore = folder.hiddenThreads.length > 0;
                           if (showMore || folder.canShowLess) {
                             items.push(

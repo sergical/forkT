@@ -101,6 +101,7 @@ export function ForkThreadTools() {
           </Link>
         ) : (
           <ForkDecisionInbox
+            key={`${selected.environmentId}:${selected.projectId ?? ""}`}
             environmentId={selected.environmentId}
             projectId={selected.projectId}
           />

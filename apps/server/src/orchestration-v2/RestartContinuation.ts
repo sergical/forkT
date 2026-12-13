@@ -182,6 +182,8 @@ export function restartContinuationRun(
   >,
   now: DateTime.Utc,
 ): OrchestrationV2Run | undefined {
+  // Dream retries use their retained snapshot and a new review thread.
+  if (projection.thread.id.startsWith("fork:dream:")) return;
   const run = projection.runs.reduce<OrchestrationV2Run | undefined>(
     (latest, candidate) =>
       candidate.status !== "queued" &&
@@ -247,6 +249,7 @@ export const continueRestartedRun = Effect.fn("RestartContinuation.continueResta
     readonly processLossCount?: number;
     readonly cause?: BackgroundWorkLossCause;
   }) {
+    if (input.threadId.startsWith("fork:dream:")) return;
     const settings = yield* ServerSettings.ServerSettingsService;
     const enabled = yield* settings.getSettings.pipe(Effect.orElseSucceed(() => null));
     if (!enabled) return;

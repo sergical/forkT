@@ -13365,24 +13365,9 @@
   "c76878d80e0b0727": "Lição",
   "8ab5eb6aa1f4a1cf": "Fato",
   "a88a5f313dac798f": "Salvo",
-  "525ffa3dc9a2d575": "Mantido como estava",
-  "a7bdf7d90f66961f": "Esta memória mudou após a revisão. Não é mais possível salvar esta sugestão.",
   "731684d3e22c3d5f": "Ler revisão anterior do Dream",
-  "4074548675e00f0c": "Revisão do Dream incompleta",
-  "c35aea94109ee62b": "Revisão concluída. Nenhuma alteração recomendada.",
-  "383c917c7022ca04": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Revisar ", ["count"], " sugestão"],
-        "other": ["Revisar ", ["count"], " sugestões"]
-      }
-    ]
-  ],
   "11dbf564c8ab3367": "O Dream está revisando este projeto.",
   "aa93016d09c53556": "Esta revisão anterior do Dream está na conversa. Não há decisões registradas.",
-  "5d2c45aa02375ebf": "O Dream terminou sem concluir a revisão. Veja os detalhes na conversa.",
   "5b799af351393238": [
     "Essas threads e as threads arquivadas são excluídas do ",
     ["appName"],
@@ -13428,13 +13413,8 @@
   ],
   "5662a053fdfe56e7": "Revisão do Dream",
   "b821d0c9a16ecd3d": "Revisões automáticas do Dream",
-  "3d43339a7e63ffcd": "Abrir revisão do Dream",
   "a57739b79686a716": "Os detalhes da revisão estão indisponíveis. Veja a conversa.",
   "68b6f1587d456670": "Carregando revisão…",
-  "5247b8fd711426dc": "Arquivamento proposto",
-  "7756a4a054ab4936": ["Original · revisão ", ["revision"]],
-  "18ae0a6363f87650": "Nova memória proposta",
-  "3c85e6051478b17c": ["Revisão proposta ", ["revision"]],
   "69a36916f8f58f1c": "Abrir mensagem original",
   "512c0fd8ae5f4b68": "Arquivado",
   "839e3d6568d76f4d": "Manter como está",
@@ -13598,7 +13578,6 @@
   "d7607321ec3bd1a8": "Salvar",
   "5ada4dd68270c9ff": "Adicionado",
   "4beca993956cc147": "Atualizado",
-  "1767a5b5acfb503e": "Aberto como branch",
   "9f12b7e199d2b812": [
     "O Dream alterou ",
     [
@@ -13616,8 +13595,6 @@
   "0aef1a7ae60ba5c0": "Quando uma execução termina, seu modelo de geração de texto salva o que os agentes aprenderam. Toda alteração fica registrada e pode ser desfeita.",
   "562e7caa3ec6f3aa": "Algumas notas mudaram de novo depois do Dream, então foram mantidas como estão.",
   "c1e34dbee6fcc5d3": "Desfeito",
-  "ed70d90a1abac98f": ["Adição proposta a ", ["path"]],
-  "cc15203e02f30ac5": ["Edição proposta em ", ["path"]],
   "5b9314db5ce4fbab": "Abrir thread do branch",
   "164df411085176e9": "Abrir como branch",
   "5e5d41574cb0de24": "Alterações automáticas recentes",
@@ -14235,5 +14212,38 @@
   "88ce790ab2ad728f": "Executa antes de cada execução agendada. O agente só começa se o script terminar com 0.",
   "b751a2090c6d9411": "Executa antes de cada execução agendada. O agente só começa se o script terminar com 0.",
   "41c31c6ea26aba37": "Organizar",
-  "cdba86ce40c29852": "Transferir"
+  "cdba86ce40c29852": "Transferir",
+  "e0843c4aaaf429aa": "Mostrar conversas",
+  "15713351a8c25743": "Ocultar conversas",
+  "0f9749e966e8230f": "Sem alterações",
+  "435bbd372fd835a6": "Proposto",
+  "48f548ddc5f794ce": "Branch aberta",
+  "dbfed45957cb730f": "Revisão do Dream interrompida",
+  "cbee6df0503e1e48": "A revisão do Dream falhou",
+  "0fa43b2b4fbf7b7a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " sugestão"],
+        "other": [["count"], " sugestões"]
+      }
+    ]
+  ],
+  "a80f52243007cba2": "Nenhuma alteração sugerida.",
+  "a163b9434657407b": "A revisão do Dream foi interrompida. Veja os detalhes na conversa.",
+  "ade4ac1233ff1eb2": "A revisão do Dream falhou. Veja os detalhes na conversa.",
+  "519b1286c48e3b8b": "Histórico do Dream",
+  "c4146a707ae9860e": "Desfazer alterações salvas",
+  "b53882454675090b": "Notas alteradas",
+  "150faade87b4e81b": ["Adicionar a ", ["path"]],
+  "691d2d3f37c95ee9": ["Editar ", ["path"]],
+  "0d8b8cfba6415915": "Edição, motivo e fontes",
+  "e861546c2df47d46": "Motivo",
+  "19d4a503270e719f": "Esta nota mudou após a revisão do Dream.",
+  "f645ece3b0ebb6b2": "Salvar nota",
+  "d376473ed9d486a0": "Texto, motivo e fontes",
+  "74ec89327d76bcbe": "Texto atual",
+  "593fe273ee410cbc": "Texto sugerido",
+  "690457c7f9f9ce6c": "Mensagens de origem"
 }

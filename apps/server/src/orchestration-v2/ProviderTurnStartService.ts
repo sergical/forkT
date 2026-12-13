@@ -1,3 +1,5 @@
+import { readProjectHandoffModeBound } from "../project/projectHandoffReturn.ts";
+import { exceededDispatchModeLimit } from "./DispatchModeLimit.ts";
 import { WORKSPACE_MISSING_ERROR_CODE, missingWorkspaceMessage } from "@t3tools/contracts";
 import { classifyCodexManagedError } from "../provider/CodexManagedErrors.ts";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
@@ -989,6 +991,25 @@ export const layer: Layer.Layer<
           });
         },
       );
+      const modeBound = yield* readProjectHandoffModeBound(
+        run,
+        projectionStore.getThreadRecords,
+        message,
+      );
+      if (
+        modeBound !== undefined &&
+        exceededDispatchModeLimit(modeBound, projection.thread) !== undefined
+      ) {
+        const reason = "The thread's current modes exceed the limit for this project handoff.";
+        yield* settleStartFailure({
+          signal: "project-handoff-mode-raised",
+          title: "Project handoff modes changed",
+          error: new Error(reason),
+          message: reason,
+          code: "project_handoff_mode_raised",
+        });
+        return;
+      }
       const senderId = providerMessage.senderThreadId;
       // Scheduled deliveries retain the task author's identity.
       const sentByPerson =

@@ -3197,12 +3197,9 @@
   "c76878d80e0b0727": "Lesson",
   "8ab5eb6aa1f4a1cf": "Fact",
   "a88a5f313dac798f": "Saved",
-  "525ffa3dc9a2d575": "Kept as is",
-  "a7bdf7d90f66961f": "This memory changed after the review. This suggestion can no longer be saved.",
   "5ada4dd68270c9ff": "Added",
   "4beca993956cc147": "Updated",
   "512c0fd8ae5f4b68": "Archived",
-  "1767a5b5acfb503e": "Opened as a branch",
   "9f12b7e199d2b812": [
     "Dream changed ",
     [
@@ -3215,22 +3212,8 @@
     ]
   ],
   "731684d3e22c3d5f": "Read earlier Dream review",
-  "4074548675e00f0c": "Dream review incomplete",
-  "383c917c7022ca04": [
-    "Review ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " suggestion"],
-        "other": [["count"], " suggestions"]
-      }
-    ]
-  ],
-  "c35aea94109ee62b": "Reviewed. No changes recommended.",
   "11dbf564c8ab3367": "Dream is reviewing this project.",
   "aa93016d09c53556": "This earlier Dream wrote its review in the conversation. It has no recorded decisions.",
-  "5d2c45aa02375ebf": "Dream ended without a complete review. See the conversation for details.",
   "e97081b544864b59": "Commit",
   "e7b903477a595cf7": "Push",
   "f6a09d428343a9b9": ["View ", ["shortLabel"]],
@@ -12822,13 +12805,10 @@
   "ba30c99f384b47e2": ["'", ["path"], "' does not exist."],
   "889dc706634b035f": "Unable to load folder.",
   "5b1c5de444b1e917": "Could not download file",
-  "8436a342ac84ad62": "Plan response recorded",
   "29eac2887fdb40b7": "Failed to submit plan response.",
   "93323724083559a8": "Plan changes",
   "00b2a0f192deea6a": "Send changes",
   "0521b5748d7f17ca": "Request changes",
-  "d1bbaca52705e885": "Decision recorded",
-  "e6c2cc64249cd908": "Answer recorded",
   "a7a134dc8f88fe27": "Type an answer",
   "c5fe18909514cb76": "No decisions need your attention.",
   "1c2ea845d5cef071": [
@@ -12841,7 +12821,6 @@
   ],
   "75814e75a6cc6350": "Open the thread to respond to this request.",
   "b0a7a1902e8c29fe": "Implement plan",
-  "3554fbab5a8480ce": "Approval needed",
   "6bf21baf07ab5778": "This request can no longer be answered here.",
   "5536b6ffc0e02e95": "Send answer",
   "6e306a548d85a78f": "Back to Dream review",
@@ -12851,19 +12830,12 @@
   "3d43339a7e63ffcd": "Open Dream review",
   "5662a053fdfe56e7": "Dream review",
   "3c666277c908e986": "View conversation",
-  "5247b8fd711426dc": "Proposed for archive",
-  "7756a4a054ab4936": ["Original · revision ", ["revision"]],
-  "18ae0a6363f87650": "Proposed new memory",
-  "3c85e6051478b17c": ["Proposed revision ", ["revision"]],
   "69a36916f8f58f1c": "Open source message",
   "3da73251e71a30f9": "Archive",
-  "727ac32a020068ba": "Save",
   "839e3d6568d76f4d": "Keep as is",
   "562e7caa3ec6f3aa": "Some notes changed again after Dream, so they were left as they are.",
   "54e38561ac3d6523": "Changes Dream made",
   "c1e34dbee6fcc5d3": "Undone",
-  "ed70d90a1abac98f": ["Proposed addition to ", ["path"]],
-  "cc15203e02f30ac5": ["Proposed edit to ", ["path"]],
   "5b9314db5ce4fbab": "Open branch thread",
   "164df411085176e9": "Open as branch",
   "92e1a99c04d971e5": "Asks before anything big or hard to undo. Makes small calls and tells you.",
@@ -21804,10 +21776,6 @@
   "4845d80ee1fe19a3": "Until it clears",
   "8ecce321b138f497": "For 1 hour",
   "ade891d044b9530c": "Until tomorrow",
-  "7737f15cc36390b8": ", needs you",
-  "47b0ec14afc8d78e": ", failed",
-  "d65c42826207b5ea": ", done",
-  "ed6d7d499e49f776": ", working",
   "29e3590bd428ad75": "A hidden thread has an unread result.",
   "2a75a0477e58f02c": ["Projects: ", ["projects"]],
   "a39800db88f2d5c6": ["Project settings for ", ["project"]],
@@ -23280,5 +23248,62 @@
   "8a7fde7c3ead39fc": "Review guide ready",
   "6d7f7e9d1c304fbf": "Review guide failed",
   "3c0251c48f1b09b1": "Open guide",
-  "f105ebba00bd4f07": "Could not start a review guide"
+  "f105ebba00bd4f07": "Could not start a review guide",
+  "5ed6563257423538": "Delivery could not be confirmed. Check the conversation before retrying.",
+  "58ea339f16fbe157": "Inbox decision",
+  "fe1aa7aa7dfa7496": "Decision queued. Reloading before it sends cancels it.",
+  "ac8c3c1d92f0c07d": "Sending decision…",
+  "fd4226260dd2c00c": "Decision sent",
+  "55ab6a1927ee8890": "Decision undone",
+  "6d6ac50c91c2ef65": "Decision queued",
+  "d77a3978c557f05f": ["Undo decision: ", ["description"]],
+  "0453231e75eb176a": "Sends after 12 seconds. Reloading before then cancels the decision.",
+  "baf3a82a18b6dca4": "View request",
+  "f510356291976f4f": "Undo",
+  "ef2f3cd95f739947": "Implement plan",
+  "e72fde0355deef79": "Send answer",
+  "435bbd372fd835a6": "Proposed",
+  "222febaf80bd2401": "Out of date",
+  "48f548ddc5f794ce": "Branch opened",
+  "dbfed45957cb730f": "Dream review stopped",
+  "cbee6df0503e1e48": "Dream review failed",
+  "0fa43b2b4fbf7b7a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " suggestion"],
+        "other": [["count"], " suggestions"]
+      }
+    ]
+  ],
+  "a80f52243007cba2": "No changes suggested.",
+  "a163b9434657407b": "Dream review stopped. See the conversation for details.",
+  "ade4ac1233ff1eb2": "Dream review failed. See the conversation for details.",
+  "519b1286c48e3b8b": "Dream history",
+  "19d4a503270e719f": "This note changed since Dream reviewed it.",
+  "f645ece3b0ebb6b2": "Save note",
+  "d376473ed9d486a0": "Wording, reason and sources",
+  "74ec89327d76bcbe": "Current wording",
+  "593fe273ee410cbc": "Suggested wording",
+  "e861546c2df47d46": "Reason",
+  "690457c7f9f9ce6c": "Source messages",
+  "c4146a707ae9860e": "Undo saved changes",
+  "b53882454675090b": "Changed notes",
+  "150faade87b4e81b": ["Add to ", ["path"]],
+  "691d2d3f37c95ee9": ["Edit ", ["path"]],
+  "0d8b8cfba6415915": "Edit, reason and sources",
+  "9587f6b9d8420303": "A hidden thread needs your input.",
+  "4b9ac01944c7b2a0": "A hidden thread failed.",
+  "4fae0e48505c7322": "A hidden thread is working.",
+  "c3ab6b10bfd4d0de": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " hidden thread"],
+        "other": [["count"], " hidden threads"]
+      }
+    ]
+  ]
 }

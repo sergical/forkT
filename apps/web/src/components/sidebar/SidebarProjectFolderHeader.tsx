@@ -3,7 +3,7 @@ import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environ
 import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";
 import type { ContextMenuSource } from "@t3tools/contracts";
 import { ChevronDownIcon, PlusIcon } from "lucide-react";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { msg, part, plural, T, useGT, useMessages, Var } from "gt-react";
 import { memo } from "react";
 
 import { cn } from "~/lib/utils";
@@ -24,10 +24,10 @@ const FOLDER_DOT_CLASS_NAME = {
 } as const;
 
 const FOLDER_DOT_LABEL = {
-  attention: msg({ context: "project folder status, read after its name" })`, needs you`,
-  failed: msg({ context: "project folder status, read after its name" })`, failed`,
-  unread: msg({ context: "project folder status, read after its name" })`, done`,
-  working: msg({ context: "project folder status, read after its name" })`, working`,
+  attention: msg("A hidden thread needs your input."),
+  failed: msg("A hidden thread failed."),
+  unread: msg("A hidden thread has an unread result."),
+  working: msg("A hidden thread is working."),
 } as const;
 
 /** The folder's sidebar tree row; its thread rows name it as their parent. */
@@ -72,10 +72,18 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
       )
     : null;
   const hasCount = collapsed && hiddenThreads.length > 0;
-  const unreadHint = dot === "unread" ? gt`A hidden thread has an unread result.` : undefined;
-  const unreadTooltip = useSharedTooltip(
-    { render: () => unreadHint, contentKey: unreadHint, side: "right" },
-    unreadHint !== undefined,
+  const count = hiddenThreads.length;
+  const countLabel = hasCount
+    ? m(
+        msg`${plural({ count }, { one: part`${{ count }} hidden thread`, other: part`${{ count }} hidden threads` })}`,
+      )
+    : undefined;
+  const description = [dot ? m(FOLDER_DOT_LABEL[dot]) : undefined, countLabel]
+    .filter(Boolean)
+    .join(" · ");
+  const folderTooltip = useSharedTooltip(
+    { render: () => description, contentKey: description, side: "right" },
+    description !== "",
   );
   return (
     <li
@@ -83,11 +91,11 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
       className="group/project-folder relative mt-2 list-none first:mt-0"
     >
       <button
-        {...unreadTooltip}
+        {...folderTooltip}
         type="button"
         data-sidebar-row={rowId}
         aria-expanded={!collapsed}
-        aria-description={unreadHint}
+        aria-description={description || undefined}
         onClick={() => props.onToggle(group)}
         onContextMenu={(event) => {
           event.preventDefault();
@@ -111,9 +119,10 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
           {group.displayName}
         </span>
         {dot ? (
-          <span className={cn("size-1.5 shrink-0 rounded-full", FOLDER_DOT_CLASS_NAME[dot])}>
-            <span className="sr-only">{m(FOLDER_DOT_LABEL[dot])}</span>
-          </span>
+          <span
+            aria-hidden
+            className={cn("size-1.5 shrink-0 rounded-full", FOLDER_DOT_CLASS_NAME[dot])}
+          />
         ) : null}
         {/* Reserve the new-thread button's space so it cannot move under a pointer aimed at green. */}
         <span
@@ -126,7 +135,10 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
           )}
         >
           {hasCount ? (
-            <span className="text-xs tabular-nums text-sidebar-muted-foreground group-hover/project-folder:invisible group-has-[[data-sidebar-action-for]:focus]/project-folder:invisible pointer-coarse:invisible">
+            <span
+              aria-hidden
+              className="text-xs tabular-nums text-sidebar-muted-foreground group-hover/project-folder:invisible group-has-[[data-sidebar-action-for]:focus]/project-folder:invisible pointer-coarse:invisible"
+            >
               {hiddenThreads.length}
             </span>
           ) : null}

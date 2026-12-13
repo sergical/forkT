@@ -24,7 +24,6 @@ import {
 import { hashTelemetryId } from "@t3tools/shared/telemetryId";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
-import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -61,7 +60,7 @@ export class ForkMemoryService extends Context.Service<
       input: ForkMemorySaveInput,
       sources: ReadonlyArray<typeof ForkMemorySource.Type>,
     ) => Effect.Effect<ForkMemory, ForkMemoryError>;
-    /** Records that an agent read these memories, which keeps them from expiring. */
+    /** Records that an agent read these memories. */
     readonly touch: (keys: ReadonlyArray<ForkMemoryKey>) => Effect.Effect<void, ForkMemoryError>;
     /** Recent automatic writes, newest first. */
     readonly changes: (
@@ -71,8 +70,6 @@ export class ForkMemoryService extends Context.Service<
     readonly undo: (
       input: ForkMemoryUndoInput,
     ) => Effect.Effect<ForkMemoryUndoResult, ForkMemoryError>;
-    /** Archives project and Main notes nobody used for 90 days. */
-    readonly expire: Effect.Effect<number, ForkMemoryError>;
     readonly matchesRevision: (
       key: ForkMemoryKey,
       expected: number,
@@ -80,6 +77,7 @@ export class ForkMemoryService extends Context.Service<
     readonly dreamMemories: (
       projectId: ProjectId,
       sources: ReadonlyArray<{ readonly text: string }>,
+      maintenance?: boolean,
     ) => Effect.Effect<
       ReadonlyArray<
         Pick<ForkMemory, "id" | "kind" | "revision" | "title" | "body"> & { flagged?: true }
@@ -115,7 +113,6 @@ interface BriefInput {
   readonly checkoutRoot?: string;
 }
 
-const MEMORY_EXPIRY = Duration.days(90);
 const FOLLOW_UP_NOTES = 3;
 const RECENT_BRIEFS = 5;
 const MAX_CITED_LINES = 80;
@@ -685,6 +682,17 @@ const make = Effect.gen(function* () {
         if ((current?.revision ?? 0) !== input.expectedRevision) {
           return yield* new ForkMemoryError({ reason: "conflict" });
         }
+        if (input.expectedRevision === 0) {
+          const duplicates = yield* sql`
+            SELECT 1 FROM fork_memories
+            WHERE scope = ${scopeOf(input.projectId)}
+              AND json_extract(payload_json, '$.archived') IS NOT 1
+              AND json_extract(payload_json, '$.kind') = ${input.kind}
+              AND json_extract(payload_json, '$.title') = ${input.title}
+              AND json_extract(payload_json, '$.body') = ${input.body}
+            LIMIT 1`;
+          if (duplicates.length) return yield* new ForkMemoryError({ reason: "conflict" });
+        }
         const sources: Array<typeof ForkMemorySource.Type> = [];
         for (const ref of input.sources) {
           const retained = (options.snapshotSources ?? current?.payload?.sources)?.find(
@@ -702,8 +710,10 @@ const make = Effect.gen(function* () {
             AND m.streaming = 0 AND t.deleted_at IS NULL
             AND json_type(m.payload_json, '$.text') = 'text'
             AND (
-              ${input.projectId} IS NULL OR t.project_id = ${input.projectId}
+              ${input.projectId} IS NULL
               OR (${input.projectId} = ${MAIN_COORDINATOR_MEMORY_SCOPE} AND t.thread_id LIKE 'fork:global:%')
+              OR (${input.projectId} <> ${MAIN_COORDINATOR_MEMORY_SCOPE} AND t.project_id = ${input.projectId}
+                AND t.thread_id NOT LIKE 'fork:global:%')
             )
         `.pipe(Effect.flatMap(decodeSources));
           const source = rows[0];
@@ -866,49 +876,6 @@ const make = Effect.gen(function* () {
     return result;
   }, Effect.mapError(storageError));
 
-  const expire = Effect.fn("fork.memory.expire")(function* () {
-    const now = yield* DateTime.now;
-    const nowIso = DateTime.formatIso(now);
-    const cutoff = DateTime.formatIso(DateTime.subtractDuration(now, MEMORY_EXPIRY));
-    // Decisions and preferences are the user's standing rules; only learned lessons and facts expire.
-    const rows = yield* sql`
-      SELECT payload_json AS payload, revision FROM fork_memories
-      WHERE json_extract(payload_json, '$.kind') IN ('lesson', 'fact')
-        AND json_extract(payload_json, '$.archived') IS NOT 1
-        AND MAX(COALESCE(last_used_at, ''), json_extract(payload_json, '$.updatedAt')) < ${cutoff}
-      ORDER BY json_extract(payload_json, '$.updatedAt') LIMIT 50`.pipe(Effect.flatMap(decodeRows));
-    let expired = 0;
-    for (const row of rows) {
-      if (!row.payload) continue;
-      const memory = row.payload;
-      yield* sql.withTransaction(
-        Effect.gen(function* () {
-          const current = yield* read(memory);
-          if (current?.revision !== memory.revision) return;
-          const commandId = `expiry:${nowIso}:${scopeOf(memory.projectId)}:${memory.id}`;
-          const next: ForkMemory = {
-            ...memory,
-            archived: true,
-            origin: "expiry",
-            revision: memory.revision + 1,
-            reason: "Archived after 90 days without use.",
-            updatedAt: nowIso,
-          };
-          yield* writeRevision(next, commandId);
-          yield* journal(
-            { origin: "expiry", batchId: `expiry:${nowIso.slice(0, 10)}`, threadId: null },
-            next,
-            "archive",
-            commandId,
-          );
-          expired += 1;
-        }),
-      );
-    }
-    yield* Effect.annotateCurrentSpan("fork.memory.expired_count", expired);
-    return expired;
-  }, Effect.mapError(storageError));
-
   const matchesRevision = Effect.fn("ForkMemoryService.matchesRevision")(function* (
     key: ForkMemoryKey,
     expected: number,
@@ -922,6 +889,7 @@ const make = Effect.gen(function* () {
   const dreamMemories = Effect.fn("ForkMemoryService.dreamMemories")(function* (
     projectId: ProjectId,
     sources: ReadonlyArray<{ readonly text: string }>,
+    maintenance = false,
   ) {
     yield* checkProject(projectId);
     const scope = scopeOf(projectId);
@@ -964,12 +932,32 @@ const make = Effect.gen(function* () {
       FROM fork_memories LEFT JOIN json_each(${rankedIds}) AS hits ON hits.value = memory_id
       WHERE scope = ${scope} AND payload_json IS NOT NULL AND json_extract(payload_json, '$.archived') IS NOT 1
       ORDER BY hits.key IS NULL, hits.key, json_extract(payload_json, '$.updatedAt') DESC, memory_id LIMIT 20`;
-    let remaining = 16_000;
-    return entries.flatMap(({ id, kind, revision, title, body, flagged }) => {
-      if (body.length + title.length > remaining) return [];
-      remaining -= body.length + title.length;
-      return [{ id, kind, revision, title, body, ...(flagged ? { flagged: true as const } : {}) }];
-    });
+    const upkeep = maintenance
+      ? yield* sql<(typeof entries)[number]>`
+          SELECT memory_id AS id, revision, check_failed AS flagged,
+            json_extract(payload_json, '$.kind') AS kind,
+            json_extract(payload_json, '$.title') AS title,
+            json_extract(payload_json, '$.body') AS body
+          FROM fork_memories
+          WHERE scope = ${scope} AND payload_json IS NOT NULL
+            AND json_extract(payload_json, '$.archived') IS NOT 1
+          ORDER BY CASE WHEN dream_offered_revision = revision THEN dream_offered_at END,
+            dream_reviewed_revision IS revision, check_failed DESC,
+            CASE WHEN dream_reviewed_revision = revision THEN dream_reviewed_at END,
+            MAX(COALESCE(last_used_at, ''), json_extract(payload_json, '$.updatedAt')), memory_id
+          LIMIT 8`
+      : [];
+    const picked = new Set<string>();
+    const fit = (rows: typeof entries, budget: number) =>
+      rows.flatMap(({ id, kind, revision, title, body, flagged }) => {
+        if (picked.has(id) || body.length + title.length > budget) return [];
+        picked.add(id);
+        budget -= body.length + title.length;
+        return [
+          { id, kind, revision, title, body, ...(flagged ? { flagged: true as const } : {}) },
+        ];
+      });
+    return [...fit(upkeep, 8_500), ...fit(entries, maintenance ? 8_500 : 16_000)];
   }, Effect.mapError(storageError));
 
   return ForkMemoryService.of({
@@ -984,7 +972,6 @@ const make = Effect.gen(function* () {
     touch,
     changes,
     undo,
-    expire: expire(),
     matchesRevision,
     dreamMemories,
     forget,

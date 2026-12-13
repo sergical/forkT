@@ -3925,12 +3925,9 @@
   "c76878d80e0b0727": "Wniosek",
   "8ab5eb6aa1f4a1cf": "Fakt",
   "a88a5f313dac798f": "Zapisane",
-  "525ffa3dc9a2d575": "Pozostawiono bez zmian",
-  "a7bdf7d90f66961f": "Ten wpis w pamięci zmienił się od czasu przeglądu. Nie można już zapisać tej sugestii.",
   "5ada4dd68270c9ff": "Dodano",
   "4beca993956cc147": "Zaktualizowano",
   "512c0fd8ae5f4b68": "Zarchiwizowano",
-  "1767a5b5acfb503e": "Otwarto jako gałąź",
   "9f12b7e199d2b812": [
     "Dream zmienił ",
     [
@@ -3945,23 +3942,8 @@
     ]
   ],
   "731684d3e22c3d5f": "Otwórz poprzedni przegląd Dream",
-  "4074548675e00f0c": "Niedokończony przegląd Dream",
-  "383c917c7022ca04": [
-    [
-      "count",
-      "plural",
-      {
-        "few": ["Przejrzyj ", ["count"], " sugestie"],
-        "many": ["Przejrzyj ", ["count"], " sugestii"],
-        "one": "Przejrzyj jedną sugestię",
-        "other": ["Przejrzyj ", ["count"], " sugestii"]
-      }
-    ]
-  ],
-  "c35aea94109ee62b": "Przegląd zakończony. Brak zalecanych zmian.",
   "11dbf564c8ab3367": "Dream przegląda ten projekt.",
   "aa93016d09c53556": "W tym wcześniejszym przebiegu Dream zapisał podsumowanie w rozmowie. Brak zapisanych decyzji.",
-  "5d2c45aa02375ebf": "Dream zakończył działanie przed ukończeniem przeglądu. Szczegóły znajdziesz w rozmowie.",
   "e97081b544864b59": "Commit",
   "e7b903477a595cf7": "Push",
   "f6a09d428343a9b9": ["Wyświetl ", ["shortLabel"]],
@@ -14125,13 +14107,10 @@
   "ba30c99f384b47e2": ["'", ["path"], "' nie istnieje."],
   "889dc706634b035f": "Nie udało się wczytać folderu.",
   "5b1c5de444b1e917": "Nie udało się pobrać pliku",
-  "8436a342ac84ad62": "Zapisano odpowiedź dotyczącą planu",
   "29eac2887fdb40b7": "Nie udało się wysłać odpowiedzi dotyczącej planu.",
   "93323724083559a8": "Zmiany w planie",
   "00b2a0f192deea6a": "Wyślij zmiany",
   "0521b5748d7f17ca": "Zażądaj zmian",
-  "d1bbaca52705e885": "Zapisano decyzję",
-  "e6c2cc64249cd908": "Zapisano odpowiedź",
   "a7a134dc8f88fe27": "Wpisz odpowiedź",
   "c5fe18909514cb76": "Nie ma decyzji, które wymagają Twojej uwagi.",
   "1c2ea845d5cef071": [
@@ -14144,7 +14123,6 @@
   ],
   "75814e75a6cc6350": "Otwórz wątek, aby odpowiedzieć na tę prośbę.",
   "b0a7a1902e8c29fe": "Zrealizuj plan",
-  "3554fbab5a8480ce": "Wymagane zatwierdzenie",
   "6bf21baf07ab5778": "Nie można już tutaj odpowiedzieć na tę prośbę.",
   "5536b6ffc0e02e95": "Wyślij odpowiedź",
   "6e306a548d85a78f": "Wróć do przeglądu Dream",
@@ -14154,19 +14132,12 @@
   "3d43339a7e63ffcd": "Otwórz przegląd Dream",
   "5662a053fdfe56e7": "Przegląd Dream",
   "3c666277c908e986": "Zobacz rozmowę",
-  "5247b8fd711426dc": "Propozycja archiwizacji",
-  "7756a4a054ab4936": ["Oryginał · wersja ", ["revision"]],
-  "18ae0a6363f87650": "Proponowany nowy wpis w pamięci",
-  "3c85e6051478b17c": ["Proponowana wersja ", ["revision"]],
   "69a36916f8f58f1c": "Otwórz wiadomość źródłową",
   "3da73251e71a30f9": "Archiwizuj",
-  "727ac32a020068ba": "Zapisz",
   "839e3d6568d76f4d": "Pozostaw bez zmian",
   "562e7caa3ec6f3aa": "Niektóre notatki zmieniły się ponownie po Dream, więc pozostawiono je bez zmian.",
   "54e38561ac3d6523": "Zmiany wprowadzone przez Dream",
   "c1e34dbee6fcc5d3": "Cofnięto",
-  "ed70d90a1abac98f": ["Proponowane dodanie do ", ["path"]],
-  "cc15203e02f30ac5": ["Proponowana zmiana w ", ["path"]],
   "5b9314db5ce4fbab": "Otwórz wątek gałęzi",
   "164df411085176e9": "Otwórz jako gałąź",
   "92e1a99c04d971e5": "Pyta przed ważnymi lub trudnymi do cofnięcia działaniami. Drobne decyzje podejmuje samodzielnie i Cię o nich informuje.",
@@ -23667,10 +23638,6 @@
   "4845d80ee1fe19a3": "Do ustąpienia problemu",
   "8ecce321b138f497": "Na 1 godzinę",
   "ade891d044b9530c": "Do jutra",
-  "7737f15cc36390b8": ", potrzebuje Ciebie",
-  "47b0ec14afc8d78e": ", niepowodzenie",
-  "d65c42826207b5ea": ", gotowe",
-  "ed6d7d499e49f776": ", pracuje",
   "29e3590bd428ad75": "Ukryty wątek ma nieprzeczytany wynik.",
   "2a75a0477e58f02c": ["Projekty: ", ["projects"]],
   "a39800db88f2d5c6": ["Ustawienia projektu dla ", ["project"]],
@@ -25248,5 +25215,66 @@
   "8a7fde7c3ead39fc": "Przewodnik przeglądu gotowy",
   "6d7f7e9d1c304fbf": "Przewodnik przeglądu nie powiódł się",
   "3c0251c48f1b09b1": "Otwórz przewodnik",
-  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu"
+  "f105ebba00bd4f07": "Nie udało się rozpocząć przewodnika przeglądu",
+  "5ed6563257423538": "Nie udało się potwierdzić wysłania. Sprawdź rozmowę przed ponowną próbą.",
+  "58ea339f16fbe157": "Decyzja w skrzynce odbiorczej",
+  "fe1aa7aa7dfa7496": "Decyzja oczekuje na wysłanie. Odświeżenie przed wysłaniem ją anuluje.",
+  "ac8c3c1d92f0c07d": "Wysyłanie decyzji…",
+  "fd4226260dd2c00c": "Decyzja wysłana",
+  "55ab6a1927ee8890": "Cofnięto decyzję",
+  "6d6ac50c91c2ef65": "Decyzja oczekuje na wysłanie",
+  "d77a3978c557f05f": ["Cofnij decyzję: ", ["description"]],
+  "0453231e75eb176a": "Wysłanie nastąpi po 12 sekundach. Wcześniejsze odświeżenie anuluje decyzję.",
+  "baf3a82a18b6dca4": "Zobacz prośbę",
+  "f510356291976f4f": "Cofnij",
+  "ef2f3cd95f739947": "Zrealizuj plan",
+  "e72fde0355deef79": "Wyślij odpowiedź",
+  "435bbd372fd835a6": "Propozycja",
+  "222febaf80bd2401": "Nieaktualne",
+  "48f548ddc5f794ce": "Otwarto gałąź",
+  "dbfed45957cb730f": "Przegląd Dream zatrzymany",
+  "cbee6df0503e1e48": "Przegląd Dream nie powiódł się",
+  "0fa43b2b4fbf7b7a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " propozycję"],
+        "few": [["count"], " propozycje"],
+        "many": [["count"], " propozycji"],
+        "other": [["count"], " propozycji"]
+      }
+    ]
+  ],
+  "a80f52243007cba2": "Brak proponowanych zmian.",
+  "a163b9434657407b": "Przegląd Dream został zatrzymany. Szczegóły znajdziesz w rozmowie.",
+  "ade4ac1233ff1eb2": "Przegląd Dream nie powiódł się. Szczegóły znajdziesz w rozmowie.",
+  "519b1286c48e3b8b": "Historia Dream",
+  "19d4a503270e719f": "Ta notatka zmieniła się od czasu przeglądu Dream.",
+  "f645ece3b0ebb6b2": "Zapisz notatkę",
+  "d376473ed9d486a0": "Treść, powód i źródła",
+  "74ec89327d76bcbe": "Obecna treść",
+  "593fe273ee410cbc": "Proponowana treść",
+  "e861546c2df47d46": "Powód",
+  "690457c7f9f9ce6c": "Wiadomości źródłowe",
+  "c4146a707ae9860e": "Cofnij zapisane zmiany",
+  "b53882454675090b": "Zmienione notatki",
+  "150faade87b4e81b": ["Dodaj do ", ["path"]],
+  "691d2d3f37c95ee9": ["Edytuj ", ["path"]],
+  "0d8b8cfba6415915": "Edycja, powód i źródła",
+  "9587f6b9d8420303": "Ukryty wątek wymaga odpowiedzi.",
+  "4b9ac01944c7b2a0": "Ukryty wątek zakończył się błędem.",
+  "4fae0e48505c7322": "Ukryty wątek jest w toku.",
+  "c3ab6b10bfd4d0de": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ukryty wątek"],
+        "few": [["count"], " ukryte wątki"],
+        "many": [["count"], " ukrytych wątków"],
+        "other": [["count"], " ukryte wątki"]
+      }
+    ]
+  ]
 }

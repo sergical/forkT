@@ -13414,24 +13414,9 @@
   "c76878d80e0b0727": "Erkenntnis",
   "8ab5eb6aa1f4a1cf": "Fakt",
   "a88a5f313dac798f": "Gespeichert",
-  "525ffa3dc9a2d575": "Unverändert beibehalten",
-  "a7bdf7d90f66961f": "Diese Erinnerung wurde nach der Prüfung geändert. Der Vorschlag kann nicht mehr gespeichert werden.",
   "731684d3e22c3d5f": "Frühere Dream-Auswertung lesen",
-  "4074548675e00f0c": "Dream-Auswertung unvollständig",
-  "c35aea94109ee62b": "Geprüft. Keine Änderungen empfohlen.",
-  "383c917c7022ca04": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Vorschlag prüfen"],
-        "other": [["count"], " Vorschläge prüfen"]
-      }
-    ]
-  ],
   "11dbf564c8ab3367": "Dream prüft dieses Projekt.",
   "aa93016d09c53556": "Diese frühere Dream-Auswertung steht im Gespräch. Es wurden keine Entscheidungen festgehalten.",
-  "5d2c45aa02375ebf": "Dream wurde ohne vollständige Auswertung beendet. Einzelheiten stehen im Gespräch.",
   "5b799af351393238": [
     "Diese Threads und alle archivierten Threads werden aus ",
     ["appName"],
@@ -13477,13 +13462,8 @@
   ],
   "5662a053fdfe56e7": "Dream-Auswertung",
   "b821d0c9a16ecd3d": "Automatische Dream-Prüfungen",
-  "3d43339a7e63ffcd": "Dream-Auswertung öffnen",
   "a57739b79686a716": "Die Auswertung ist nicht verfügbar. Siehe Gespräch.",
   "68b6f1587d456670": "Auswertung wird geladen…",
-  "5247b8fd711426dc": "Zur Archivierung vorgeschlagen",
-  "7756a4a054ab4936": ["Original · Revision ", ["revision"]],
-  "18ae0a6363f87650": "Vorgeschlagene neue Erinnerung",
-  "3c85e6051478b17c": ["Vorgeschlagene Revision ", ["revision"]],
   "69a36916f8f58f1c": "Quellnachricht öffnen",
   "512c0fd8ae5f4b68": "Archiviert",
   "839e3d6568d76f4d": "Unverändert lassen",
@@ -13648,7 +13628,6 @@
   "d7607321ec3bd1a8": "Sichern",
   "5ada4dd68270c9ff": "Hinzugefügt",
   "4beca993956cc147": "Aktualisiert",
-  "1767a5b5acfb503e": "Als Branch geöffnet",
   "9f12b7e199d2b812": [
     "Dream hat ",
     [
@@ -13667,8 +13646,6 @@
   "0aef1a7ae60ba5c0": "Wenn ein Lauf endet, speichert dein Textgenerierungsmodell, was die Agenten gelernt haben. Jede Änderung wird protokolliert und kann rückgängig gemacht werden.",
   "562e7caa3ec6f3aa": "Einige Notizen wurden nach Dream erneut geändert und blieben deshalb unverändert.",
   "c1e34dbee6fcc5d3": "Rückgängig gemacht",
-  "ed70d90a1abac98f": ["Vorgeschlagene Ergänzung für ", ["path"]],
-  "cc15203e02f30ac5": ["Vorgeschlagene Änderung an ", ["path"]],
   "5b9314db5ce4fbab": "Branch-Thread öffnen",
   "164df411085176e9": "Als Branch öffnen",
   "5e5d41574cb0de24": "Letzte automatische Änderungen",
@@ -14294,5 +14271,38 @@
   "88ce790ab2ad728f": "Läuft vor jedem geplanten Lauf. Der Agent startet nur, wenn es mit 0 endet.",
   "b751a2090c6d9411": "Läuft vor jedem geplanten Lauf. Der Agent startet nur, wenn es mit 0 endet.",
   "41c31c6ea26aba37": "Organisieren",
-  "cdba86ce40c29852": "Übergeben"
+  "cdba86ce40c29852": "Übergeben",
+  "e0843c4aaaf429aa": "Threads anzeigen",
+  "15713351a8c25743": "Threads ausblenden",
+  "0f9749e966e8230f": "Unverändert",
+  "435bbd372fd835a6": "Vorgeschlagen",
+  "48f548ddc5f794ce": "Branch geöffnet",
+  "dbfed45957cb730f": "Dream-Überprüfung abgebrochen",
+  "cbee6df0503e1e48": "Dream-Prüfung fehlgeschlagen",
+  "0fa43b2b4fbf7b7a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " Vorschlag"],
+        "other": [["count"], " Vorschläge"]
+      }
+    ]
+  ],
+  "a80f52243007cba2": "Keine Änderungen vorgeschlagen.",
+  "a163b9434657407b": "Dream-Überprüfung abgebrochen. Details stehen in der Unterhaltung.",
+  "ade4ac1233ff1eb2": "Die Dream-Prüfung ist fehlgeschlagen. Details stehen im Gespräch.",
+  "519b1286c48e3b8b": "Dream-Verlauf",
+  "c4146a707ae9860e": "Gespeicherte Änderungen rückgängig machen",
+  "b53882454675090b": "Geänderte Notizen",
+  "150faade87b4e81b": ["Hinzufügen zu ", ["path"]],
+  "691d2d3f37c95ee9": ["Bearbeiten: ", ["path"]],
+  "0d8b8cfba6415915": "Änderung, Grund und Quellen",
+  "e861546c2df47d46": "Grund",
+  "19d4a503270e719f": "Diese Notiz wurde seit der Dream-Prüfung geändert.",
+  "f645ece3b0ebb6b2": "Notiz speichern",
+  "d376473ed9d486a0": "Wortlaut, Grund und Quellen",
+  "74ec89327d76bcbe": "Aktueller Wortlaut",
+  "593fe273ee410cbc": "Vorgeschlagener Wortlaut",
+  "690457c7f9f9ce6c": "Quellnachrichten"
 }
