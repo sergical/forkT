@@ -376,11 +376,17 @@ describe("MessagesTimeline work rows", () => {
       expect(distance()).toBeLessThanOrEqual(1);
     });
     const shortfalls: number[] = [];
-    // The initial pin's scroll event can still be queued; it may dispatch after the rerender
-    // grows the content but before Legend's ResizeObserver pins the end, so skip it.
-    const settledScrollTop = viewport.scrollTop;
-    viewport.addEventListener("scroll", () => {
-      if (viewport.scrollTop !== settledScrollTop) shortfalls.push(distance());
+    // Scroll fires before the list measures newly visible rows. Sample after its resize
+    // observers have adjusted the end position, when a gap would actually be painted.
+    const beforePaint = new ResizeObserver(() => {
+      beforePaint.disconnect();
+      shortfalls.push(distance());
+    });
+    const measure = () => beforePaint.observe(viewport);
+    viewport.addEventListener("scroll", measure);
+    onTestFinished(() => {
+      viewport.removeEventListener("scroll", measure);
+      beforePaint.disconnect();
     });
 
     await screen.rerender(timeline(275));
