@@ -47,6 +47,7 @@ import {
   isTerminalRunStatus,
 } from "../orchestration-v2/ThreadManagementService.ts";
 import { forkParked } from "../serverActivation.ts";
+import { projectHandoffWakeParent } from "./projectHandoffReturn.ts";
 
 interface Handoff {
   readonly run_id: RunId;
@@ -160,7 +161,7 @@ const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handof
     threadId,
     ["runs", "messages", "subagents", "providerThreads"],
     {
-      delegatedTaskMessagesOnly: true,
+      messageRoles: ["user"],
       runIds: candidateIds,
       messageRunIds: candidateIds,
       subagentRunIds: candidateIds,
@@ -175,11 +176,15 @@ const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handof
   `;
   const planParents = new Map(plans.map((plan) => [plan.plan_id, plan.run_id]));
   const owned = new Set([handoff.run_id]);
+  const taskRuns = new Map(projection.subagents.map((task) => [task.id, task.runId]));
   const wakeParents = new Map(
-    projection.messages.map((m) => [m.id, m.delegatedCompletion?.parentRunId]),
+    projection.messages.map((message) => [
+      message.id,
+      projectHandoffWakeParent(message, (id) => taskRuns.get(id)),
+    ]),
   );
   // A plan response, continuation, or worker wake follows its parent in run order.
-  for (const run of projection.runs) {
+  for (const run of projection.runs.toSorted((a, b) => a.ordinal - b.ordinal)) {
     const plan = run.sourcePlanRef;
     const parent =
       run.restartContinuationOfRunId ??

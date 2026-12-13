@@ -211,6 +211,7 @@ async function reply(params, turn) {
             title,
             task,
             taskType: "build",
+            mode: "async",
             isolation: "shared",
             handoffMessageId: messageId,
             clientRequestId: `dispatch-desk-${index}-${workerIndex}`,
@@ -220,12 +221,26 @@ async function reply(params, turn) {
         }),
       );
       await waitForFile(`idle-${index}`);
-      publish("The workers are handling the request.");
+      publish("The workers are handling the request.", "commentary");
     } else if (
       prompt.startsWith("Delegated task ") &&
       prompt.includes("is blocked on a question")
     ) {
-      publish("The worker is waiting for the shipment units.");
+      const [receipt] = JSON.parse(NodeFS.readFileSync(receipts, "utf8"));
+      const tool = await connectTools(connection);
+      const [title, task] = requests[0].workers[0];
+      const worker = await tool("delegate_task", {
+        title,
+        task,
+        taskType: "build",
+        mode: "async",
+        isolation: "shared",
+        handoffMessageId: receipt.messageId,
+        clientRequestId: "dispatch-desk-0-0",
+      });
+      if (!worker.childThreadId) throw Error("The question wake lost its handoff.");
+      NodeFS.writeFileSync(NodePath.join(home, "question-worker"), worker.childThreadId);
+      publish("The worker is waiting for the shipment units.", "commentary");
     } else if (prompt.startsWith("Delegated task ")) {
       const tool = await connectTools(connection);
       const finished = [...prompt.matchAll(/^Delegated task (\S+) \(([^)]+)\)/gm)];
@@ -248,8 +263,19 @@ async function reply(params, turn) {
       if (files.every((file) => NodeFS.existsSync(file))) {
         const results = files.map((file) => NodeFS.readFileSync(file, "utf8"));
         publish(
-          `Dispatch Desk completed ${requests[finishedRequest].title}.\n\n${results.join("\n\n")}`,
+          `Dispatch Desk completed ${requests[finishedRequest].title}.\n\n${results.join("\n\n")}\n\nVerification complete.`,
         );
+        const item = {
+          type: "agentMessage",
+          id: NodeCrypto.randomUUID(),
+          text: "",
+          phase: "final_answer",
+        };
+        send({ method: "item/started", params: { threadId, turnId: turn.id, item } });
+        send({
+          method: "item/agentMessage/delta",
+          params: { threadId, turnId: turn.id, itemId: item.id, delta: "Checking the remaining" },
+        });
       } else {
         publish("This worker finished. The other work is still running.");
       }

@@ -25,6 +25,7 @@ import * as ProjectService from "./ProjectService.ts";
 import {
   ProjectHandoffRegistration,
   projectHandoffMessagePrefix,
+  readProjectHandoffWakeParent,
   type ProjectHandoffCheckout,
 } from "./projectHandoffReturn.ts";
 
@@ -117,8 +118,11 @@ const make = Effect.gen(function* () {
           const { messages } = yield* threads.getThreadRecords(threadId, ["messages"], {
             messageIds: [current.userMessageId],
           });
-          parentId =
-            messages[0]?.delegatedCompletion?.parentRunId ?? messages[0]?.notification?.sourceRunId;
+          parentId = yield* readProjectHandoffWakeParent(
+            threadId,
+            messages[0],
+            threads.getThreadRecords,
+          );
         }
         if (parentId === undefined) return;
         const { runs } = yield* threads.getThreadRecords(threadId, ["runs"], {
@@ -211,7 +215,7 @@ const make = Effect.gen(function* () {
         `Handoff message ID: ${messageId}`,
         `Original source: ${formatThreadLink({ threadId: sourceThreadId, environmentId }, "Main")} (message ${sourceMessageId})`,
         `Worker checkout: ${checkout.checkoutPath}`,
-        "Use project context to decide scope before starting workers. Keep changes with one outcome in one thread. Start a separate worker for each independently deliverable outcome. Give each worker a taskType, the decisions it needs, and a completion check. Call delegate_task in async mode with this handoffMessageId and a stable clientRequestId for each worker. A selected alternate checkout stays shared. Otherwise you can use the project Workspace setting or request isolation. Worker results wake you to verify and report back. Include the worker thread links and any unresolved blockers in your final reply. The server delivers it to Main.",
+        "Use project context to decide scope before starting workers. Keep changes with one outcome in one thread. Start a separate worker for each independently deliverable outcome. Give each worker a taskType, the decisions it needs, and a completion check. Call delegate_task in async mode with this handoffMessageId and a stable clientRequestId for each worker. A selected alternate checkout stays shared. Otherwise you can use the project Workspace setting or request isolation. Finish planning and launch all workers needed for this request before ending your turn. When the only remaining work depends on their results, end the turn instead of waiting or polling. Worker results wake you to verify and report back. If a result arrives while other workers are still needed, end the turn again once you have done what you can. Include the worker thread links and any unresolved blockers in your final reply. The server delivers it to Main.",
         `Requested task type: ${input.taskType}`,
         ...(input.target === undefined
           ? []

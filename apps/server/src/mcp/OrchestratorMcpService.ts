@@ -2590,6 +2590,24 @@ const make = Effect.gen(function* () {
           (run) => run.providerInstanceId === scope.thread.providerInstanceId,
         ),
       });
+      if (
+        forkCoordinatorProjectId(scope.thread.threadId) !== null &&
+        task.runId !== null &&
+        observingRun?.id !== task.runId
+      ) {
+        const {
+          runs: [spawningRun],
+        } = yield* loadThreadRecords(scope.thread.threadId, ["runs"], {
+          runIds: [task.runId],
+        });
+        const handoff = yield* activeProjectHandoff(spawningRun);
+        if (
+          handoff !== undefined &&
+          (yield* activeProjectHandoff(observingRun))?.messageId !== handoff.messageId
+        ) {
+          return response;
+        }
+      }
       const acknowledgementRequestKey = yield* requestKey(undefined);
       yield* threadManagement
         .dispatch({
@@ -3717,9 +3735,17 @@ const make = Effect.gen(function* () {
       const isRetryOfAcceptedDelegation = yield* threadManagement.hasReceipt(commandId);
       if (handoffMessageId !== undefined && isRetryOfAcceptedDelegation) {
         const taskId = deriveId.delegatedTaskNode({ commandId });
-        return yield* input.mode === "wait"
-          ? awaitTask(scope, taskId, taskId, input.timeoutMs)
-          : readTask(scope, taskId, false, false);
+        return yield* readTask(scope, taskId, false, false);
+      }
+      if (
+        input.mode === "wait" &&
+        (handoff !== undefined ||
+          (bound !== undefined && forkCoordinatorProjectId(parent.thread.id) !== null))
+      ) {
+        return yield* failure(
+          "invalid_request",
+          "Use async mode for project handoff workers. Finish launching the workers you need, then end your turn when their results are all you are waiting for.",
+        );
       }
       const fixedCheckout = handoffCheckout?.worktreePath != null;
       if (fixedCheckout && (input.isolation === "worktree" || input.repositories !== undefined)) {

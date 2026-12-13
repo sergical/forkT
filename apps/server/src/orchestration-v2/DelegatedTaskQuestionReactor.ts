@@ -1,5 +1,6 @@
 import {
   CommandId,
+  forkCoordinatorProjectId,
   MessageId,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2RuntimeRequest,
@@ -52,6 +53,9 @@ const make = Effect.gen(function* () {
       notification: {
         source: { kind: "delegated_task", taskIds: [task.id], childThreadId: task.childThreadId },
         outcome: "updated",
+        ...(task.runId !== null && forkCoordinatorProjectId(task.threadId) !== null
+          ? { sourceRunId: task.runId }
+          : {}),
         summary: `Delegated task${label === undefined ? "" : ` "${label}"`} has a question`,
       },
       attachments: [],

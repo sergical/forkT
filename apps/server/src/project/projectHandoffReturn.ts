@@ -4,6 +4,8 @@ import {
   type OrchestrationV2Run,
   type MessageId,
   type OrchestrationV2ConversationMessage,
+  type NodeId,
+  type RunId,
   type CommandId,
   type EnvironmentId,
   type ThreadId,
@@ -19,6 +21,41 @@ import type { DispatchModes } from "../orchestration-v2/DispatchModeLimit.ts";
 
 export const projectHandoffMessagePrefix = "message:project-handoff:";
 
+export function projectHandoffWakeParent(
+  message: OrchestrationV2ConversationMessage | undefined,
+  taskRun: (taskId: NodeId) => RunId | null | undefined,
+): RunId | undefined {
+  const parent = message?.delegatedCompletion?.parentRunId ?? message?.notification?.sourceRunId;
+  if (parent !== undefined) return parent;
+  const source = message?.notification?.source;
+  // Older delegated question wakes recorded the worker without its spawning run.
+  if (
+    message?.id.startsWith("message:delegated-task-question:") &&
+    source?.kind === "delegated_task" &&
+    source.taskIds.length === 1
+  ) {
+    return taskRun(source.taskIds[0]!) ?? undefined;
+  }
+}
+
+type ReadHandoffRecords<E> = <K extends "runs" | "messages" | "subagents">(
+  threadId: ThreadId,
+  fields: ReadonlyArray<K>,
+  filter: ProjectionRecordFilter,
+) => Effect.Effect<ProjectionRecords<K>, E>;
+
+export const readProjectHandoffWakeParent = Effect.fn("readProjectHandoffWakeParent")(function* <E>(
+  threadId: ThreadId,
+  message: OrchestrationV2ConversationMessage | undefined,
+  read: ReadHandoffRecords<E>,
+) {
+  const parent = projectHandoffWakeParent(message, () => undefined);
+  const source = message?.notification?.source;
+  if (parent !== undefined || source?.kind !== "delegated_task") return parent;
+  const { subagents } = yield* read(threadId, ["subagents"], { subagentIds: source.taskIds });
+  return projectHandoffWakeParent(message, (id) => subagents.find((task) => task.id === id)?.runId);
+});
+
 const legacyHandoffBound: DispatchModes = {
   runtimeMode: "approval-required",
   interactionMode: "plan",
@@ -28,11 +65,7 @@ const legacyHandoffBound: DispatchModes = {
 // back to the handoff and use the most restrictive modes for that request.
 export const readProjectHandoffModeBound = Effect.fn("readProjectHandoffModeBound")(function* <E>(
   run: OrchestrationV2Run | undefined,
-  read: <K extends "runs" | "messages">(
-    threadId: ThreadId,
-    fields: ReadonlyArray<K>,
-    filter: ProjectionRecordFilter,
-  ) => Effect.Effect<ProjectionRecords<K>, E>,
+  read: ReadHandoffRecords<E>,
   currentMessage?: OrchestrationV2ConversationMessage,
 ) {
   while (run !== undefined) {
@@ -49,7 +82,7 @@ export const readProjectHandoffModeBound = Effect.fn("readProjectHandoffModeBoun
           ? currentMessage
           : (yield* read(run.threadId, ["messages"], { messageIds: [run.userMessageId] }))
               .messages[0];
-      sourceId = message?.delegatedCompletion?.parentRunId ?? message?.notification?.sourceRunId;
+      sourceId = yield* readProjectHandoffWakeParent(run.threadId, message, read);
     }
     if (sourceId === undefined) return;
     const {

@@ -8,12 +8,15 @@ import {
   ThreadId,
   forkCoordinatorProjectId,
   forkProjectReturnRunId,
+  isForkProjectBlockerItem,
+  isForkProjectHandoffReturnMessageId,
   isForkMainCoordinatorThreadId,
   type RuntimeMode,
   type RunId,
 } from "@t3tools/contracts";
 import { expect } from "e2e";
 import * as Clock from "effect/Clock";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
@@ -46,7 +49,7 @@ const journeys = [
 ] as const;
 
 test(
-  "Main sends whole requests to the project coordinator before it launches project threads",
+  "Main gets independent reports while the project coordinator has a worker waiting",
   WEB,
   async ({ t3, app, browser, screen }) => {
     const project = await t3.project("Dispatch Desk");
@@ -202,8 +205,12 @@ test(
         return { ...receipt, messageId: receipt.messageId, checkoutPath: receipt.checkoutPath };
       };
 
+      const originalMain = await read(main.id);
+      const existingNotices = new Set(originalMain.turnItems.map((item) => item.id));
+      const existingMessages = new Set(originalMain.messages.map((message) => message.id));
       let coordinatorId: ThreadId | undefined;
       const planningRunIds: RunId[] = [];
+      let shipmentCoordinatorRun: RunId | undefined;
       const workerIdsByTitle = new Map<string, ThreadId>();
       for (const [index, journey] of journeys.entries()) {
         const baseline = new Set((await projectThreads()).map((thread) => thread.id));
@@ -262,25 +269,40 @@ test(
           const question = screen.getByText(shipmentQuestion, { exact: true });
           await expect(question).toBeVisible({ timeout: 40_000 });
           await expect(question).toHaveCount(1);
+          const dispatch = await read(destination);
+          shipmentCoordinatorRun =
+            dispatch.subagents.find((worker) => worker.childThreadId === workers[0]?.id)?.runId ??
+            undefined;
+          expect(shipmentCoordinatorRun).toBeDefined();
+          expect(dispatch.runs.find((run) => run.id === shipmentCoordinatorRun)?.status).toBe(
+            "running",
+          );
           await send(journeys[1].request);
           const queued = await waitForReceipt(1);
           expect(queued.threadId).toBe(destination);
           expect(queued.messageId).not.toBe(receipt.messageId);
-          expect(
-            (await read(destination)).runs.find((run) => run.userMessageId === queued.messageId)
-              ?.status,
-          ).toBe("queued");
-          expect(await newWorkers()).toHaveLength(1);
-          const waitingRow = screen.getByRole("button", /^Shipment summary, .*Dispatch Desk$/);
-          // The queued receipt can move sidebar rows. Open this live question by keyboard.
-          await waitingRow.press("Enter");
-          await expect(browser).toHaveURL(new RegExp(`/${encodeURIComponent(workers[0]!.id)}$`));
-          await expect(screen.getByText(shipmentQuestion, { exact: true })).toBeVisible();
-          await screen.getByRole("button", /^Use kilograms/).tap();
-          await screen.getByRole("button", /^Submit( answer)?$/).tap();
-          await openMain();
-          await expect(waitingRow).toHaveCount(0);
+          const pending = await read(destination);
+          expect(pending.runs.find((run) => run.userMessageId === queued.messageId)?.status).toBe(
+            "queued",
+          );
+          expect(pending.runs.find((run) => run.id === shipmentCoordinatorRun)?.status).toBe(
+            "running",
+          );
+          await NodeFSP.writeFile(NodePath.join(home, "idle-0"), "");
+          continue;
         } else {
+          const yielded = (await read(destination)).runs.find(
+            (run) => run.id === shipmentCoordinatorRun,
+          );
+          expect(yielded?.status).toBe("completed");
+          if (planningRun.startedAt === null) throw Error("The second handoff did not start.");
+          await runPromise(
+            Effect.log("Second coordinator queue delay (ms)", {
+              milliseconds:
+                DateTime.toEpochMillis(planningRun.startedAt) -
+                DateTime.toEpochMillis(planningRun.requestedAt),
+            }),
+          );
           await send("How is the Dispatch Desk work going?");
           await expect(
             screen.getByText("Dispatch Desk is still working on the open request.", {
@@ -294,6 +316,39 @@ test(
         await NodeFSP.writeFile(NodePath.join(home, `idle-${index}`), "");
         await NodeFSP.writeFile(NodePath.join(home, `finish-${index}`), "");
       }
+
+      for (const [, result] of journeys[1].workers) {
+        await expect(screen.getByText(result, { exact: true })).toBeVisible({ timeout: 40_000 });
+      }
+      const beforeShipment = await read(main.id);
+      const shipmentWorker = workerIdsByTitle.get("Shipment summary");
+      if (shipmentWorker === undefined) throw Error("The shipment worker did not start.");
+      expect(
+        (await read(shipmentWorker)).runtimeRequests.some(
+          (request) => request.status === "pending",
+        ),
+      ).toBe(true);
+      expect(
+        beforeShipment.turnItems.filter(
+          (item) => forkProjectReturnRunId(item) === planningRunIds[0],
+        ),
+      ).toHaveLength(0);
+      expect(
+        beforeShipment.turnItems.filter(
+          (item) => forkProjectReturnRunId(item) === planningRunIds[1],
+        ),
+      ).toHaveLength(1);
+      const waitingRow = screen.getByRole("button", /^Shipment summary, .*Dispatch Desk$/);
+      await waitingRow.press("Enter");
+      await expect(browser).toHaveURL(new RegExp(`/${encodeURIComponent(shipmentWorker)}$`));
+      await expect(screen.getByText(shipmentQuestion, { exact: true })).toBeVisible();
+      expect(await NodeFSP.readFile(NodePath.join(home, "question-worker"), "utf8")).toBe(
+        shipmentWorker,
+      );
+      await screen.getByRole("button", /^Use kilograms/).tap();
+      await screen.getByRole("button", /^Submit( answer)?$/).tap();
+      await openMain();
+      await NodeFSP.writeFile(NodePath.join(home, "finish-0"), "");
 
       for (const [index, journey] of journeys.entries()) {
         for (const [, result] of journey.workers) {
@@ -310,17 +365,48 @@ test(
           await expect(screen.getByText(shipmentQuestion, { exact: true })).toHaveCount(1);
         }
         const mainResult = await read(main.id);
-        expect(
-          mainResult.turnItems.filter(
-            (item) => forkProjectReturnRunId(item) === planningRunIds[index],
+        const returns = mainResult.turnItems.filter(
+          (item) => forkProjectReturnRunId(item) === planningRunIds[index],
+        );
+        expect(returns).toHaveLength(1);
+        const [notice] = returns;
+        if (notice?.type !== "notification") throw Error("Missing project report.");
+        const workerReports = await Promise.all(
+          journey.workers.map(([title]) =>
+            NodeFSP.readFile(NodePath.join(home, `outcome-${title}`), "utf8"),
           ),
-        ).toHaveLength(1);
+        );
+        expect(notice.outcome).toBe("completed");
+        expect(
+          notice.detail?.endsWith(
+            `Dispatch Desk completed ${journey.title}.\n\n${workerReports.join("\n\n")}\n\nVerification complete.`,
+          ),
+        ).toBe(true);
         for (const [title, result] of journey.workers) {
           await screen.getByRole("link", `Thread, ${title}`, { exact: true }).last().click();
           await expect(screen.getByText(result, { exact: true })).toBeVisible();
           await openMain();
         }
       }
+      const delivered = await read(main.id);
+      const notices = delivered.turnItems.filter((item) => !existingNotices.has(item.id));
+      const reports = notices.filter((item) => forkProjectReturnRunId(item) !== null);
+      const blockers = notices.filter(isForkProjectBlockerItem);
+      const returnMessages = delivered.messages.filter(
+        (message) =>
+          !existingMessages.has(message.id) && isForkProjectHandoffReturnMessageId(message.id),
+      );
+      expect(reports).toHaveLength(2);
+      expect(blockers).toHaveLength(1);
+      expect(returnMessages).toHaveLength(3);
+      await runPromise(
+        Effect.log("Main handoff delivery counts", {
+          reports: reports.length,
+          blockers: blockers.length,
+          returnMessages: returnMessages.length,
+          planningRunIds,
+        }),
+      );
       await app.screenshot("main-project-coordinator-results");
 
       const siblingRows = journeys[1].workers.map(([title, result]) => {
