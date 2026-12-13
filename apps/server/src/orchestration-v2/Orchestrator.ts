@@ -8769,6 +8769,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       );
       if (
         active !== undefined &&
+        (noticeKind !== "delegated_task" ||
+          command.notification?.sourceRunId === undefined ||
+          command.notification.sourceRunId === active.id) &&
         activeTurn !== undefined &&
         providerThread?.providerSessionId != null &&
         (!goalNotice || providerThread.goal?.status === "active") &&

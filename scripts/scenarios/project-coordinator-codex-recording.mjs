@@ -106,6 +106,23 @@ async function connectTools(connection) {
   };
 }
 
+async function confirmShipmentWorker(connection) {
+  const [receipt] = JSON.parse(NodeFS.readFileSync(receipts, "utf8"));
+  const tool = await connectTools(connection);
+  const [title, task] = requests[0].workers[0];
+  const worker = await tool("delegate_task", {
+    title,
+    task,
+    taskType: "build",
+    mode: "async",
+    isolation: "shared",
+    handoffMessageId: receipt.messageId,
+    clientRequestId: "dispatch-desk-0-0",
+  });
+  if (!worker.childThreadId) throw Error("The question wake lost its handoff.");
+  NodeFS.writeFileSync(NodePath.join(home, "question-worker"), worker.childThreadId);
+}
+
 function askUnits(threadId, turnId) {
   const id = NodeCrypto.randomUUID();
   return new Promise((resolve) => {
@@ -239,20 +256,7 @@ async function reply(params, turn) {
       prompt.startsWith("Delegated task ") &&
       prompt.includes("is blocked on a question")
     ) {
-      const [receipt] = JSON.parse(NodeFS.readFileSync(receipts, "utf8"));
-      const tool = await connectTools(connection);
-      const [title, task] = requests[0].workers[0];
-      const worker = await tool("delegate_task", {
-        title,
-        task,
-        taskType: "build",
-        mode: "async",
-        isolation: "shared",
-        handoffMessageId: receipt.messageId,
-        clientRequestId: "dispatch-desk-0-0",
-      });
-      if (!worker.childThreadId) throw Error("The question wake lost its handoff.");
-      NodeFS.writeFileSync(NodePath.join(home, "question-worker"), worker.childThreadId);
+      await confirmShipmentWorker(connection);
       publish("The worker is waiting for the shipment units.", "commentary");
     } else if (prompt.startsWith("Delegated task ")) {
       const tool = await connectTools(connection);
@@ -359,6 +363,9 @@ for await (const line of NodeReadline.createInterface({ input: process.stdin }))
     });
   } else if (method === "turn/steer") {
     send({ id, result: { turnId: params.expectedTurnId } });
+    if (params.input.some((part) => part.text?.includes("is blocked on a question"))) {
+      await confirmShipmentWorker(threads.get(params.threadId));
+    }
   } else if (method === "account/rateLimits/read") {
     const primary = JSON.parse(
       NodeFS.readFileSync(NodePath.join(home, "session-window.json"), "utf8"),

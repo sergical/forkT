@@ -207,7 +207,7 @@ test(
 
       const originalMain = await read(main.id);
       const existingNotices = new Set(originalMain.turnItems.map((item) => item.id));
-      const existingMessages = new Set(originalMain.messages.map((message) => message.id));
+      const existingRuns = new Set(originalMain.runs.map((run) => run.id));
       let coordinatorId: ThreadId | undefined;
       const planningRunIds: RunId[] = [];
       let shipmentCoordinatorRun: RunId | undefined;
@@ -410,18 +410,20 @@ test(
       const notices = delivered.turnItems.filter((item) => !existingNotices.has(item.id));
       const reports = notices.filter((item) => forkProjectReturnRunId(item) !== null);
       const blockers = notices.filter(isForkProjectBlockerItem);
-      const returnMessages = delivered.messages.filter(
-        (message) =>
-          !existingMessages.has(message.id) && isForkProjectHandoffReturnMessageId(message.id),
+      const returnRuns = delivered.runs.filter(
+        (run) =>
+          !existingRuns.has(run.id) && isForkProjectHandoffReturnMessageId(run.userMessageId),
       );
       expect(reports).toHaveLength(2);
       expect(blockers).toHaveLength(1);
-      expect(returnMessages).toHaveLength(3);
+      expect(returnRuns.map((run) => run.id).toSorted()).toEqual(
+        [...reports, ...blockers].map((notice) => notice.runId).toSorted(),
+      );
       await runPromise(
         Effect.log("Main handoff delivery counts", {
           reports: reports.length,
           blockers: blockers.length,
-          returnMessages: returnMessages.length,
+          returnRuns: returnRuns.length,
           planningRunIds,
         }),
       );
