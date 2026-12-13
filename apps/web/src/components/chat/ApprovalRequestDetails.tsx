@@ -27,7 +27,8 @@ export function ApprovalRequestDetails({
   const m = useMessages();
   const [expanded, setExpanded] = useState(false);
   const isThreadRead = approval.mcpTool === "t3_thread_read";
-  const isCommand = approval.requestKind === "command";
+  const isAppAccess = approval.requestKind === "mcp-elicitation";
+  const showPrompt = approval.requestKind === "command" || (isAppAccess && !approval.mcpTool);
   const nearby = approval.nearbyReadTarget;
   const nearbyEnvironment = nearby?.environmentId ?? environmentId;
   const nearbyRef =
@@ -40,7 +41,7 @@ export function ApprovalRequestDetails({
     <div className="min-w-0 space-y-1.5 text-xs text-muted-foreground">
       {approval.pushHooks ? (
         <PushHooksApprovalDetails pushHooks={approval.pushHooks} />
-      ) : isCommand && approval.detail ? (
+      ) : showPrompt && approval.detail ? (
         <ApprovalText text={approval.detail} label={label} />
       ) : (
         preview && (
@@ -56,7 +57,7 @@ export function ApprovalRequestDetails({
             permission prompt does not name the target conversation.
           </T>
         </p>
-      ) : approval.requestKind === "mcp-elicitation" ? (
+      ) : isAppAccess ? (
         <p>
           <T>Approves the app request shown here. The provider may omit the target or effect.</T>
         </p>
@@ -80,7 +81,7 @@ export function ApprovalRequestDetails({
           </T>
         </p>
       )}
-      {approval.requestKind === "mcp-elicitation" && (
+      {isAppAccess && (
         <p>
           <T>Approve allows this request once. Decline refuses it.</T>
         </p>
@@ -108,14 +109,14 @@ export function ApprovalRequestDetails({
               </p>
             )}
             {approval.detail ? (
-              !isCommand && <ApprovalText text={approval.detail} label={label} fullText />
+              !showPrompt && <ApprovalText text={approval.detail} label={label} fullText />
             ) : (
               <p>
                 <T>The provider did not supply request details.</T>
               </p>
             )}
             <p>{approval.reason ?? <T>The provider did not supply a reason.</T>}</p>
-            {approval.requestKind === "mcp-elicitation" && (
+            {isAppAccess && (
               <p>
                 <T>Any longer grant is listed under More approval options.</T>
               </p>

@@ -28,6 +28,7 @@ function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
   const gt = useGT();
   const messages = useMessages();
   const { approval } = entry;
+  const isAppAccess = approval.requestKind === "mcp-elicitation" && !approval.pushHooks;
   const key = inboxApprovalKey(entry.thread, approval.requestId);
   const responding = useInboxDecisions().has(key);
   return (
@@ -45,7 +46,7 @@ function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
           <p className="mb-1">{messages(PUSH_HOOKS_APPROVAL_QUESTION)}</p>
           <PushHooksApprovalDetails pushHooks={approval.pushHooks} />
         </>
-      ) : approval.mcpTool ? (
+      ) : isAppAccess ? (
         <ApprovalRequestDetails
           approval={approval}
           label={gt`App access approval`}
@@ -60,8 +61,10 @@ function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
           <T>Provider process is gone. Interrupt or restart the child thread to respond.</T>
         </p>
       ) : null}
-      {approval.reason ? <p className="mt-2 text-muted-foreground">{approval.reason}</p> : null}
-      {approval.fullAccessOverride ? (
+      {!isAppAccess && approval.reason ? (
+        <p className="mt-2 text-muted-foreground">{approval.reason}</p>
+      ) : null}
+      {!isAppAccess && approval.fullAccessOverride ? (
         <p className="mt-2 text-muted-foreground">
           {fullAccessOverrideExplanation(approval.fullAccessOverride, messages)}
         </p>
