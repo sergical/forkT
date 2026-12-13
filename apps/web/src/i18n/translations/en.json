@@ -23302,5 +23302,26 @@
         "other": [["count"], " hidden threads"]
       }
     ]
-  ]
+  ],
+  "d3df661a77f787a3": "Lets Codex ask T3 Code to read a conversation. T3 Code still checks access. Codex did not supply the target conversation.",
+  "d54a03d87edf9e8a": "Approves the app request shown here. The provider may omit the target or effect.",
+  "b2e4d9ef9583ebf8": "Approval details",
+  "9a8ff2288dbb38ed": [
+    "Requesting workspace ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "a9e3e334bcb826d7": [
+    "App ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "5336101a9f81a872": "The provider did not supply request details.",
+  "c5d9baea66232ee7": "The provider did not supply a reason.",
+  "2da65cc8441bf2a9": "Approve answers this request once. Any longer grant is listed under More approval options.",
+  "b79147140510cbf3": "Main coordinator"
 }

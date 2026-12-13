@@ -61,6 +61,7 @@ export interface ThreadPendingApproval {
   readonly reason?: string;
   readonly fullAccessOverride?: ProviderApprovalFullAccessOverride;
   readonly appName?: string;
+  readonly mcpTool?: string;
   /** Set when T3 Code itself asks to run a repository's push hooks; `detail` is the same in one sentence. */
   readonly pushHooks?: ProviderApprovalPushHooks;
   readonly options?: ReadonlyArray<ProviderApprovalOption>;
@@ -583,6 +584,7 @@ export function derivePendingThreadRequests(
         ? { fullAccessOverride: item.fullAccessOverride }
         : {}),
       ...(item?.type === "approval_request" && item.appName ? { appName: item.appName } : {}),
+      ...(item?.type === "approval_request" && item.mcpTool ? { mcpTool: item.mcpTool } : {}),
       ...(item?.type === "approval_request" && item.pushHooks ? { pushHooks: item.pushHooks } : {}),
       ...(item?.type === "approval_request" && item.options !== undefined
         ? { options: item.options }

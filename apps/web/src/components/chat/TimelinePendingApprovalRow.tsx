@@ -4,6 +4,7 @@ import {
   PUSH_HOOKS_APPROVAL_LABEL,
   PUSH_HOOKS_APPROVAL_QUESTION,
 } from "@t3tools/client-runtime/state/thread-requests";
+import { isForkMainCoordinatorThreadId } from "@t3tools/contracts";
 import { msg, T, useMessages, type Msg } from "gt-react";
 import { ShieldIcon } from "lucide-react";
 import { memo, use } from "react";
@@ -11,6 +12,7 @@ import { type PendingApproval } from "../../session-logic";
 import { InlineButton } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { ApprovalText } from "./ApprovalText";
+import { ApprovalRequestDetails } from "./ApprovalRequestDetails";
 import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
 import { PushHooksApprovalDetails } from "./PushHooksApprovalDetails";
 import { TimelineRowCtx } from "./timelineRowContext";
@@ -32,7 +34,8 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
 }: {
   approval: PendingApproval;
 }) {
-  const { respondingRequestIds, canOperateThread, onRespondToApproval } = use(TimelineRowCtx);
+  const { respondingRequestIds, canOperateThread, onRespondToApproval, threadRef, workspaceRoot } =
+    use(TimelineRowCtx);
   const m = useMessages();
   const presentation = APPROVAL_PRESENTATION[approval.requestKind];
   // T3 Code's own question reads as the app asking: a plain sentence, then what it names.
@@ -76,25 +79,40 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
           </span>
         ) : null}
       </div>
-      <div className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-background px-2.5 py-2">
-        {pushHooks ? (
-          <>
-            <span className="block min-w-0 text-foreground select-text! wrap-anywhere">
-              {m(PUSH_HOOKS_APPROVAL_QUESTION)}
-            </span>
-            <PushHooksApprovalDetails pushHooks={pushHooks} />
-          </>
-        ) : (
-          <ApprovalText
-            text={approval.detail || m(presentation.label)}
-            label={m(presentation.detailLabel)}
-            {...(approval.requestKind === "command"
-              ? {}
-              : { className: "font-sans text-muted-foreground" })}
-          />
-        )}
-      </div>
-      {approval.reason ? (
+      {approval.mcpTool ? (
+        <ApprovalRequestDetails
+          approval={approval}
+          label={m(presentation.detailLabel)}
+          workspace={workspaceRoot}
+          scope={
+            threadRef && isForkMainCoordinatorThreadId(threadRef.threadId) ? (
+              <p>
+                <T>Main coordinator</T>
+              </p>
+            ) : undefined
+          }
+        />
+      ) : (
+        <div className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-background px-2.5 py-2">
+          {pushHooks ? (
+            <>
+              <span className="block min-w-0 text-foreground select-text! wrap-anywhere">
+                {m(PUSH_HOOKS_APPROVAL_QUESTION)}
+              </span>
+              <PushHooksApprovalDetails pushHooks={pushHooks} />
+            </>
+          ) : (
+            <ApprovalText
+              text={approval.detail || m(presentation.label)}
+              label={m(presentation.detailLabel)}
+              {...(approval.requestKind === "command"
+                ? {}
+                : { className: "font-sans text-muted-foreground" })}
+            />
+          )}
+        </div>
+      )}
+      {!approval.mcpTool && approval.reason ? (
         <p className="text-muted-foreground select-text wrap-anywhere">{approval.reason}</p>
       ) : null}
       {canRespond ? (

@@ -226,14 +226,14 @@ test(
       }),
     );
     const { cli } = makeState(T3_HOME);
-    const worker = async (project: string, title: string, command: string) => {
+    const worker = async (project: string, title: string, prompt: string) => {
       const started = await runPromise(
         cli(
           [
             "thread",
             "start",
             project,
-            "Request command approval for a " + command,
+            prompt,
             "--title",
             title,
             "--provider",
@@ -250,8 +250,21 @@ test(
     };
     const [short, long] = await (async () => {
       try {
-        const short = await worker(api, "Inspect the API workspace", "short command");
-        const long = await worker(web, "Check the dashboard", "long command");
+        const short = await worker(
+          api,
+          "Inspect the API workspace",
+          "Request command approval for a short command",
+        );
+        const long = await worker(
+          web,
+          "Check the dashboard",
+          "Request command approval for a long command",
+        );
+        await worker(
+          api,
+          "Read two conversations",
+          "Request app access approval for two conversations",
+        );
         return [short, long] as const;
       } finally {
         await withClient((client) =>
@@ -260,15 +273,90 @@ test(
       }
     })();
 
+    await browser.addInitScript(() => {
+      let offline = false;
+      const sockets = new Set<WebSocket>();
+      const NativeWebSocket = window.WebSocket;
+      window.WebSocket = class extends NativeWebSocket {
+        constructor(url: string | URL, protocols?: string | string[]) {
+          super(url, protocols);
+          if (new URL(url, location.href).pathname !== "/ws") return;
+          sockets.add(this);
+          this.addEventListener("close", () => sockets.delete(this), { once: true });
+          if (offline) this.close();
+        }
+      };
+      Object.defineProperty(navigator, "onLine", { get: () => !offline });
+      document.addEventListener("scenario-offline", () => {
+        offline = true;
+        window.dispatchEvent(new Event("offline"));
+        for (const socket of sockets) socket.close();
+      });
+      document.addEventListener("scenario-online", () => {
+        offline = false;
+        window.dispatchEvent(new Event("online"));
+      });
+    });
+
     await browser.setViewport({ width: 1280, height: 800 });
     await t3.open("/inbox");
     const queue = screen.getByRole("main", { exact: true });
     const approvals = queue.getByRole("button", "Approve", { exact: true });
     const shortUndo = screen.getByRole("button", /^Undo decision: .*Inspect the API workspace/);
     const longUndo = screen.getByRole("button", /^Undo decision: .*Check the dashboard/);
+    const readerLinks = queue.getByRole("link", /Read two conversations/);
+    const readerUndo = screen.getByRole("button", /^Undo decision: .*Read two conversations/);
+    await expect(readerLinks).toHaveCount(2);
+    const appCard = queue.getByRole("group", "Inbox decision").filter({ has: readerLinks }).first();
+    await appCard.getByText("Approval details", { exact: true }).tap();
+    await expect(appCard.getByLabel("App access approval")).toHaveText(
+      'Allow the t3-code MCP server to run tool "t3_thread_read"?',
+    );
+    await app.screenshot("app-access-details");
+    await appCard.getByRole("button", "Approve", { exact: true }).tap();
+    await readerLinks.first().tap();
+    const appRequests = screen.getByRole("group", "App access approval", { exact: true });
+    await expect(
+      appRequests.getByRole("button", "Approve", { exact: true }).first(),
+    ).toBeDisabled();
+    await appRequests.getByRole("button", "Decline", { exact: true }).last().tap();
+    await expect(readerUndo).toHaveCount(2);
+    await app.screenshot("app-access-queued-in-conversation");
+    await screen.getByRole("link", /^Inbox/).tap();
+    await expect(readerLinks).toHaveCount(0);
+    await readerUndo.first().press("Enter");
+    await expect(readerLinks).toHaveCount(1);
+    await readerLinks.first().tap();
+    await appRequests.getByRole("button", "Approve", { exact: true }).first().tap();
+    await expect(readerUndo).toHaveCount(2);
+    const appReceipts = async () => {
+      const raw = await NodeFSP.readFile(
+        NodePath.join(api, "app-access-receipt.ndjson"),
+        "utf8",
+      ).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT") return "";
+        throw error;
+      });
+      return raw
+        .trim()
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => {
+          const { id, reply } = JSON.parse(line) as { id: string; reply: unknown };
+          return { request: id.split("-").at(-1), reply };
+        });
+    };
+    expect(await appReceipts()).toEqual([]);
+    await expect.poll(appReceipts, { timeout: 20_000 }).toEqual([
+      { request: "2", reply: { action: "decline" } },
+      { request: "1", reply: { action: "accept", content: { persist: "once" } } },
+    ]);
+    await expect(screen.getByText("Worker received the decision.", { exact: true })).toBeVisible();
+    await screen.getByRole("link", /^Inbox/).tap();
+    await expect(readerLinks).toHaveCount(0);
+
     const queueAtOnePosition = async (layout: "desktop" | "phone") => {
       await expect(approvals).toHaveCount(2);
-      await expect(queue.getByText(/phase-14/)).toBeVisible();
       const position = await approvals.first().boundingBox();
       if (!position) throw new Error("First approval has no click target.");
       await browser.mouse.move(position.x + position.width / 2, position.y + position.height / 2);
@@ -283,6 +371,36 @@ test(
       await expect(shortUndo).toBeVisible();
       await expect(longUndo).toBeVisible();
     };
+
+    const commandReceipt = (folder: string) =>
+      NodeFSP.readFile(NodePath.join(folder, "approval-receipt.txt"), "utf8").catch(
+        (error: NodeJS.ErrnoException) => {
+          if (error.code === "ENOENT") return "";
+          throw error;
+        },
+      );
+    await approvals.first().tap();
+    await expect(approvals).toHaveCount(1);
+    await browser.reload();
+    await expect(approvals).toHaveCount(2);
+    await approvals.first().tap();
+    await browser.evaluate(() => {
+      document.dispatchEvent(new Event("scenario-offline"));
+      return null;
+    });
+    await expect(
+      screen.getByText("Failed to submit approval decision.", { exact: true }),
+    ).toBeVisible({
+      timeout: 45_000,
+    });
+    expect(await commandReceipt(api)).toBe("");
+    await expect(approvals).toHaveCount(2);
+    await app.screenshot("approval-restored-offline");
+    await browser.evaluate(() => {
+      document.dispatchEvent(new Event("scenario-online"));
+      return null;
+    });
+    await expect(approvals.first()).toBeEnabled({ timeout: 20_000 });
 
     await queueAtOnePosition("desktop");
     await app.screenshot("desktop-approvals-queued");
@@ -308,16 +426,9 @@ test(
       .getByRole("button", "Dismiss notification");
     await longDismiss.tap();
     await expect(longUndo).toHaveCount(0);
-    const receipt = (folder: string) =>
-      NodeFSP.readFile(NodePath.join(folder, "approval-receipt.txt"), "utf8").catch(
-        (error: NodeJS.ErrnoException) => {
-          if (error.code === "ENOENT") return "";
-          throw error;
-        },
-      );
-    expect(await receipt(web)).toBe("");
+    expect(await commandReceipt(web)).toBe("");
     await expect
-      .poll(() => Promise.all([receipt(api), receipt(web)]), { timeout: 20_000 })
+      .poll(() => Promise.all([commandReceipt(api), commandReceipt(web)]), { timeout: 20_000 })
       .toEqual(["Approved\n", "Approved\n"]);
     for (const [thread, project] of [
       [short, api],

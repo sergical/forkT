@@ -23623,5 +23623,26 @@
         "other": [["count"], " conversas ocultas"]
       }
     ]
-  ]
+  ],
+  "d3df661a77f787a3": "Permite que o Codex peça ao T3 Code para ler uma conversa. O T3 Code verifica o acesso. O Codex não informou a conversa de destino.",
+  "d54a03d87edf9e8a": "Aprova a solicitação de aplicativo exibida. O provedor pode omitir o destino ou o efeito.",
+  "b2e4d9ef9583ebf8": "Detalhes da aprovação",
+  "9a8ff2288dbb38ed": [
+    "Espaço de trabalho solicitante ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "a9e3e334bcb826d7": [
+    "Aplicativo ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "5336101a9f81a872": "O provedor não informou os detalhes da solicitação.",
+  "c5d9baea66232ee7": "O provedor não informou o motivo.",
+  "2da65cc8441bf2a9": "Aprovar responde a esta solicitação uma única vez. Permissões mais longas aparecem em Mais opções de aprovação.",
+  "b79147140510cbf3": "Coordenador principal"
 }

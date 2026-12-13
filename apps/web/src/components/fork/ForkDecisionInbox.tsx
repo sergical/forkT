@@ -1,6 +1,7 @@
 import {
   AuthFilesystemReadScope,
   AuthOrchestrationOperateScope,
+  isForkMainCoordinatorThreadId,
   type OrchestrationV2PlanArtifact,
   type EnvironmentId,
   type ProjectId,
@@ -17,7 +18,6 @@ import {
 } from "@t3tools/client-runtime/state/pending-user-input";
 import {
   derivePendingThreadRequests,
-  fullAccessOverrideExplanation,
   PUSH_HOOKS_APPROVAL_LABEL,
   sharedAnswerNotice,
   seedRecommendedSelections,
@@ -25,12 +25,7 @@ import {
   type ThreadPendingApproval,
   type ThreadPendingUserInput,
 } from "@t3tools/client-runtime/state/thread-requests";
-import {
-  isAtomCommandOutcomeUnknown,
-  squashAtomCommandFailure,
-  type AtomCommandResult,
-} from "@t3tools/client-runtime/state/runtime";
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import { findListedAncestorThreadRef } from "@t3tools/client-runtime/state/threads";
 import { resolveThreadCurrentPullRequestLink } from "@t3tools/client-runtime/thread-pull-requests";
 import { useOpenPrLink } from "~/lib/openPullRequestLink";
@@ -52,15 +47,20 @@ import {
   threadEnvironment,
 } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
-import { ApprovalText } from "../chat/ApprovalText";
-import { PushHooksApprovalDetails } from "../chat/PushHooksApprovalDetails";
+import { ApprovalRequestDetails } from "../chat/ApprovalRequestDetails";
 import { ComposerPendingApprovalActions } from "../chat/ComposerPendingApprovalActions";
 import { ProposedPlanCard } from "../chat/ProposedPlanCard";
 import { PLAN_IMPLEMENTATION_PROMPT_PREFIX } from "../../proposedPlan";
 import { Button } from "../ui/button";
 import { Textarea } from "../ui/textarea";
 
-import { inboxDecisionKey, queueInboxDecision, useInboxDecisions } from "./inboxDecisionQueue";
+import {
+  inboxApprovalKey,
+  inboxDecisionKey,
+  inboxDeliveryError,
+  queueInboxDecision,
+  useInboxDecisions,
+} from "./inboxDecisionQueue";
 
 const inboxRequestClass =
   "min-w-0 space-y-3 rounded-xl border border-border bg-card p-4 wrap-anywhere sm:p-5";
@@ -263,6 +263,7 @@ function InboxConversation({
       projectName={grouped ? undefined : projectName}
       workspaceRoot={workspaceRoot}
       workspaceLabel={projectName}
+      mainScope={isForkMainCoordinatorThreadId(owner.id)}
     />
   ));
 }
@@ -271,12 +272,14 @@ function InboxThread({
   thread,
   groupTitle,
   workspaceLabel,
+  mainScope,
   projectName,
   workspaceRoot,
 }: {
   thread: EnvironmentThreadShell;
   groupTitle: string | undefined;
   workspaceLabel: string | undefined;
+  mainScope: boolean;
   projectName: string | undefined;
   workspaceRoot: string | undefined;
 }) {
@@ -354,7 +357,7 @@ function InboxThread({
     </div>
   );
   const firstApproval = approvals.find(
-    ({ requestId }) => !queued.has(inboxDecisionKey(threadRef, `approval:${requestId}`)),
+    ({ requestId }) => !queued.has(inboxApprovalKey(threadRef, requestId)),
   );
   const groupHeading = groupTitle && (
     <h2 className="text-sm font-semibold wrap-anywhere">{groupTitle}</h2>
@@ -377,15 +380,18 @@ function InboxThread({
                       item.type === "approval_request" && item.requestId === approval.requestId,
                   )?.id ?? "",
               })}
-              {workspace && (
-                <p className="text-xs text-muted-foreground wrap-anywhere">
-                  <T>Workspace</T> <span className="font-mono">{workspace}</span>
+              {mainScope ? (
+                <p className="truncate text-xs text-muted-foreground">
+                  <T>Main coordinator</T>
                 </p>
-              )}
+              ) : groupTitle && workspaceLabel ? (
+                <p className="truncate text-xs text-muted-foreground">{workspaceLabel}</p>
+              ) : null}
             </>
           }
           threadRef={threadRef}
           threadTitle={toastTitle}
+          workspace={workspace}
           approval={approval}
         />
       ))}
@@ -435,8 +441,6 @@ function useInboxDecision(
   const key = inboxDecisionKey(threadRef, requestKey);
   const decision = useInboxDecisions().get(key);
   const slot = useRef<HTMLDivElement>(null);
-  const messages = useMessages();
-  const gt = useGT();
 
   function submit(
     action: string,
@@ -454,7 +458,6 @@ function useInboxDecision(
       const cards = [...inbox.querySelectorAll<HTMLElement>("[data-inbox-decision]")];
       (cards[cards.indexOf(card) + 1] ?? inbox).focus({ preventScroll: true });
     }
-    const unknownOutcome = gt`Delivery could not be confirmed. Check the conversation before retrying.`;
     queueInboxDecision({
       key,
       action,
@@ -477,13 +480,7 @@ function useInboxDecision(
           });
         }
       },
-      commit: async () => {
-        const result = await respond();
-        if (isAtomCommandOutcomeUnknown(result)) return unknownOutcome;
-        return result._tag === "Success"
-          ? null
-          : (thrownErrorMessage(squashAtomCommandFailure(result), messages) ?? failureMessage);
-      },
+      commit: async () => inboxDeliveryError(await respond(), failureMessage),
     });
   }
 
@@ -636,9 +633,11 @@ function InboxApproval({
   approval,
   threadTitle,
   context,
+  workspace,
 }: {
   threadRef: ScopedThreadRef;
   approval: ThreadPendingApproval;
+  workspace: string | undefined;
   threadTitle: string;
   context: ReactNode;
 }) {
@@ -649,7 +648,7 @@ function InboxApproval({
   const live = approval.responseCapability === "live";
   const m = useMessages();
   const gt = useGT();
-  const detail = approval.detail?.split("\n", 1)[0]?.trim();
+  const detail = approval.mcpTool ?? approval.appName;
   const label = m(
     approval.pushHooks ? PUSH_HOOKS_APPROVAL_LABEL : approvalLabels[approval.requestKind],
   );
@@ -659,7 +658,7 @@ function InboxApproval({
       <section className={inboxRequestClass}>
         <div className="flex items-start justify-between gap-2">
           <h3 className="min-w-0 self-center text-sm font-semibold">{label}</h3>
-          <div className="flex max-w-full shrink-0 flex-wrap justify-end gap-2 pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_button]:min-w-11">
+          <div className="flex max-w-[75%] shrink-0 flex-wrap justify-end gap-2 pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_button]:min-w-11">
             <ComposerPendingApprovalActions
               requestId={approval.requestId}
               isResponding={false}
@@ -679,23 +678,7 @@ function InboxApproval({
           </div>
         </div>
         <div className="min-w-0 space-y-1">{context}</div>
-        {approval.pushHooks ? (
-          <PushHooksApprovalDetails pushHooks={approval.pushHooks} />
-        ) : approval.detail ? (
-          <ApprovalText
-            text={approval.detail}
-            label={label}
-            fullText
-            className="rounded-md border border-border bg-background px-3 py-2"
-          />
-        ) : null}
-        {approval.appName && <p className="text-xs text-muted-foreground">{approval.appName}</p>}
-        {approval.reason && <p className="text-xs text-muted-foreground">{approval.reason}</p>}
-        {approval.fullAccessOverride && (
-          <p className="text-xs text-muted-foreground">
-            {fullAccessOverrideExplanation(approval.fullAccessOverride, m)}
-          </p>
-        )}
+        <ApprovalRequestDetails approval={approval} label={label} workspace={workspace} />
         {!live && (
           <p className="text-xs text-muted-foreground">
             <T>This request can no longer be answered here.</T>

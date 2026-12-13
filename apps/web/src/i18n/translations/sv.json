@@ -23448,5 +23448,26 @@
         "other": [["count"], " dolda trådar"]
       }
     ]
-  ]
+  ],
+  "d3df661a77f787a3": "Låter Codex be T3 Code att läsa en konversation. T3 Code kontrollerar åtkomsten. Codex angav ingen målkonversation.",
+  "d54a03d87edf9e8a": "Godkänner den appbegäran som visas. Leverantören kan utelämna målet eller effekten.",
+  "b2e4d9ef9583ebf8": "Information om godkännandet",
+  "9a8ff2288dbb38ed": [
+    "Begärande arbetsyta ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "a9e3e334bcb826d7": [
+    "App ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "5336101a9f81a872": "Leverantören gav inga uppgifter om begäran.",
+  "c5d9baea66232ee7": "Leverantören angav ingen anledning.",
+  "2da65cc8441bf2a9": "Godkänn besvarar begäran en gång. Längre behörigheter visas under Fler godkännandealternativ.",
+  "b79147140510cbf3": "Huvudkoordinator"
 }

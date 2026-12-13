@@ -23714,5 +23714,26 @@
         "other": [["count"], " fils masqués"]
       }
     ]
-  ]
+  ],
+  "d3df661a77f787a3": "Permet à Codex de demander à T3 Code de lire une conversation. T3 Code vérifie l’accès. Codex n’a pas indiqué la conversation cible.",
+  "d54a03d87edf9e8a": "Approuve la demande de l’application affichée. Le fournisseur peut omettre la cible ou l’effet.",
+  "b2e4d9ef9583ebf8": "Détails de l’approbation",
+  "9a8ff2288dbb38ed": [
+    "Espace de travail demandeur ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "a9e3e334bcb826d7": [
+    "Application ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "5336101a9f81a872": "Le fournisseur n’a pas donné les détails de la demande.",
+  "c5d9baea66232ee7": "Le fournisseur n’a pas indiqué de motif.",
+  "2da65cc8441bf2a9": "Approuver répond une seule fois à cette demande. Les autorisations plus longues figurent dans Plus d’options d’approbation.",
+  "b79147140510cbf3": "Coordinateur principal"
 }

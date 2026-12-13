@@ -1688,6 +1688,7 @@ export default function ChatView(props: ChatViewProps) {
     activePendingIsResponding,
     respondingRequestIds,
     onRespondToApproval: onRespondToApprovalStable,
+    onQueueApproval: onQueueApprovalStable,
     onDismissUserInput: onDismissUserInputStable,
     onSelectActivePendingUserInputOption: onSelectActivePendingUserInputOptionStable,
     onChangeActivePendingUserInputCustomAnswer,
@@ -1697,6 +1698,11 @@ export default function ChatView(props: ChatViewProps) {
   } = usePendingThreadRequests({
     environmentId,
     activeThreadId,
+    threadTitle: activeThread
+      ? [activeThread.title, activeProject?.title]
+          .filter((title, index) => title && (index === 0 || title !== activeThread.title))
+          .join(" · ")
+      : "",
     requestedQuestionId: inboxOrigin.get("inbox-question"),
     serverProjection,
     supportsQuestionAttachments,
@@ -4121,7 +4127,7 @@ export default function ChatView(props: ChatViewProps) {
                   pendingApprovals={pendingApprovals}
                   heldApprovalRequestIds={heldApprovalRequestIds}
                   respondingRequestIds={respondingRequestIds}
-                  onRespondToApproval={onRespondToApprovalStable}
+                  onRespondToApproval={onQueueApprovalStable}
                   canOperateThread={canOperateThread}
                   threadDetailRef={routeThreadDetailRef}
                   entriesInput={timelineEntriesInput}

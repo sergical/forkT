@@ -1,5 +1,13 @@
 import { useSyncExternalStore } from "react";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { RuntimeRequestId, ScopedThreadRef } from "@t3tools/contracts";
+import {
+  isAtomCommandOutcomeUnknown,
+  squashAtomCommandFailure,
+  type AtomCommandResult,
+} from "@t3tools/client-runtime/state/runtime";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { msg } from "gt-react";
+import { m } from "~/i18n/messages";
 import { toastManager } from "../ui/toast";
 
 const undoWindowMs = 12_000;
@@ -18,6 +26,27 @@ export function inboxDecisionKey(ref: ScopedThreadRef, requestKey: string) {
   return JSON.stringify([ref.environmentId, ref.threadId, requestKey]);
 }
 
+export function inboxApprovalKey(ref: ScopedThreadRef, requestId: RuntimeRequestId) {
+  return inboxDecisionKey(ref, `approval:${requestId}`);
+}
+
+export function beginApprovalDelivery(key: string) {
+  if (decisions.has(key)) return undefined;
+  setDecision(key, { phase: "sending" });
+  return (success: boolean) => setDecision(key, success ? { phase: "committed" } : undefined);
+}
+
+export function inboxDeliveryError(
+  result: AtomCommandResult<unknown, unknown>,
+  failureMessage: string,
+) {
+  if (isAtomCommandOutcomeUnknown(result))
+    return m(msg("Delivery could not be confirmed. Check the conversation before retrying."));
+  return result._tag === "Success"
+    ? null
+    : (thrownErrorMessage(squashAtomCommandFailure(result), m) ?? failureMessage);
+}
+
 function subscribeToDecisions(listener: () => void) {
   listeners.add(listener);
   return () => listeners.delete(listener);
@@ -33,7 +62,7 @@ function setDecision(key: string, decision?: Decision) {
 
 const readDecisions = () => decisions;
 
-/** Shares pending decisions between the Inbox and its project settings view in this browser tab. */
+/** Shares pending decisions across views in this browser tab. */
 export function useInboxDecisions() {
   return useSyncExternalStore(subscribeToDecisions, readDecisions);
 }
@@ -65,7 +94,7 @@ export function queueInboxDecision({
   detail: string | undefined;
   failureMessage: string;
   commit: () => Promise<string | null>;
-  restoreFocus: () => void;
+  restoreFocus?: () => void;
 }) {
   if (decisions.has(key)) return;
   const queued: QueuedDecision = { phase: "queued", action, description, detail, undo };
@@ -73,8 +102,9 @@ export function queueInboxDecision({
   function undo() {
     if (decisions.get(key) !== queued) return;
     clearTimeout(timer);
+    if (!restoreFocus) moveFocusFromInboxToast(key);
     setDecision(key);
-    restoreFocus();
+    restoreFocus?.();
   }
 
   const timer = setTimeout(async () => {
@@ -85,7 +115,7 @@ export function queueInboxDecision({
     const error = await commit().catch(() => failureMessage);
     setDecision(key, error === null ? { phase: "committed" } : undefined);
     if (error !== null) {
-      restoreFocus();
+      restoreFocus?.();
       toastManager.add({ title: failureMessage, description: error, type: "error" });
     }
   }, undoWindowMs);

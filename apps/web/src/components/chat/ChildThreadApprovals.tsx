@@ -5,27 +5,31 @@ import {
   fullAccessOverrideExplanation,
   PUSH_HOOKS_APPROVAL_QUESTION,
 } from "@t3tools/client-runtime/state/thread-requests";
-import {
-  isAtomCommandInterrupted,
-  squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { useState } from "react";
 import { useEnvironmentScope } from "../../state/session";
 import { childThreadApprovalsAtom, threadEnvironment } from "../../state/threads";
-import { useAtomCommand } from "../../state/use-atom-command";
+import { useOrchestrationCommand } from "../../state/use-orchestration-command";
+import {
+  inboxApprovalKey,
+  inboxDeliveryError,
+  queueInboxDecision,
+  useInboxDecisions,
+} from "../fork/inboxDecisionQueue";
+import { ApprovalRequestDetails } from "./ApprovalRequestDetails";
 import { ApprovalText } from "./ApprovalText";
 import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
 import { PushHooksApprovalDetails } from "./PushHooksApprovalDetails";
 
 function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
   const canRespond = useEnvironmentScope(entry.thread.environmentId, AuthOrchestrationOperateScope);
-  const respond = useAtomCommand(threadEnvironment.respondToApproval, { reportFailure: false });
+  const respond = useOrchestrationCommand(threadEnvironment.respondToApproval, {
+    reportFailure: false,
+  });
   const gt = useGT();
   const messages = useMessages();
-  const [responding, setResponding] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const { approval } = entry;
+  const key = inboxApprovalKey(entry.thread, approval.requestId);
+  const responding = useInboxDecisions().has(key);
   return (
     <section
       aria-label={gt`Approval from ${{ title: entry.title }}`}
@@ -41,6 +45,8 @@ function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
           <p className="mb-1">{messages(PUSH_HOOKS_APPROVAL_QUESTION)}</p>
           <PushHooksApprovalDetails pushHooks={approval.pushHooks} />
         </>
+      ) : approval.mcpTool ? (
+        <ApprovalRequestDetails approval={approval} label={gt`App access approval`} />
       ) : (
         <ApprovalText text={approval.detail || approval.requestKind} />
       )}
@@ -63,32 +69,27 @@ function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
           canRespond={approval.responseCapability === "live"}
           disabled={!canRespond}
           options={approval.options}
-          onRespondToApproval={async (requestId, decision) => {
-            if (!canRespond || responding) return;
-            setResponding(true);
-            setError(null);
-            const result = await respond({
-              environmentId: entry.thread.environmentId,
-              input: { threadId: entry.thread.threadId, requestId, decision },
+          onRespondToApproval={async (requestId, decision, label) => {
+            if (!canRespond || responding || approval.responseCapability !== "live") return;
+            const failureMessage = gt`Failed to submit approval decision.`;
+            queueInboxDecision({
+              key,
+              action: label,
+              description: entry.title,
+              detail: approval.mcpTool ?? approval.appName,
+              failureMessage,
+              commit: async () =>
+                inboxDeliveryError(
+                  await respond({
+                    environmentId: entry.thread.environmentId,
+                    input: { threadId: entry.thread.threadId, requestId, decision },
+                  }),
+                  failureMessage,
+                ),
             });
-            if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-              const failure = squashAtomCommandFailure(result);
-              setError(
-                failure instanceof Error
-                  ? failure.message
-                  : gt`Failed to submit approval decision.`,
-              );
-            }
-            setResponding(false);
-            return result;
           }}
         />
       </div>
-      {error !== null ? (
-        <p role="alert" className="mt-2 text-destructive">
-          {error}
-        </p>
-      ) : null}
     </section>
   );
 }

@@ -70,6 +70,13 @@ import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { toastManager } from "../ui/toast";
 
 import type { ChatComposerHandle } from "./ChatComposer";
+import {
+  beginApprovalDelivery,
+  inboxApprovalKey,
+  inboxDeliveryError,
+  queueInboxDecision,
+  useInboxDecisions,
+} from "../fork/inboxDecisionQueue";
 import { returnPreparingComposerImagesFromThread } from "./preparingComposerImages";
 
 const EMPTY_PENDING_USER_INPUT_ANSWERS: Record<string, PendingUserInputDraftAnswer> = {};
@@ -280,6 +287,7 @@ function makePendingCustomAnswerSetter(input: {
 export function usePendingThreadRequests(input: {
   readonly environmentId: EnvironmentId;
   readonly activeThreadId: ThreadId | null;
+  readonly threadTitle: string;
   readonly requestedQuestionId?: string | null;
   readonly serverProjection: ThreadStructure | null;
   readonly supportsQuestionAttachments: boolean;
@@ -324,7 +332,7 @@ export function usePendingThreadRequests(input: {
     typeof composerDraftTarget === "string"
       ? composerDraftTarget
       : `${composerDraftTarget.environmentId}:${composerDraftTarget.threadId}`;
-  const [respondingRequestIds, setRespondingRequestIds] = useState<RuntimeRequestId[]>([]);
+  const decisions = useInboxDecisions();
   const [respondingUserInputRequestIds, setRespondingUserInputRequestIds] = useState<
     RuntimeRequestId[]
   >([]);
@@ -371,6 +379,40 @@ export function usePendingThreadRequests(input: {
       respondingUserInputRequestIds.includes(activePendingUserInput.requestId)
     : false;
   const activePendingApproval = pendingApprovals[0] ?? null;
+  const approvalThread = activeThreadId ? { environmentId, threadId: activeThreadId } : null;
+  const respondingRequestIds = approvalThread
+    ? pendingApprovals.flatMap(({ requestId }) =>
+        decisions.has(inboxApprovalKey(approvalThread, requestId)) ? [requestId] : [],
+      )
+    : [];
+
+  async function onQueueApproval(
+    requestId: RuntimeRequestId,
+    decision: ProviderApprovalDecision,
+    label: string,
+  ) {
+    if (!approvalThread || !readEnvironmentScope(environmentId, AuthOrchestrationOperateScope))
+      return;
+    const approval = pendingApprovals.find((item) => item.requestId === requestId);
+    if (approval?.responseCapability !== "live") return;
+    const failureMessage = m(msg("Failed to submit approval decision."));
+    queueInboxDecision({
+      key: inboxApprovalKey(approvalThread, requestId),
+      action: label,
+      description: input.threadTitle,
+      detail: approval.mcpTool ?? approval.appName,
+      failureMessage,
+      commit: async () =>
+        inboxDeliveryError(
+          await respondToThreadApproval({
+            environmentId,
+            input: { threadId: approvalThread.threadId, requestId, decision },
+          }),
+          failureMessage,
+        ),
+    });
+  }
+  const onQueueApprovalStable = useStableCallback(onQueueApproval);
 
   const onRespondToApproval = async (
     requestId: RuntimeRequestId,
@@ -385,27 +427,33 @@ export function usePendingThreadRequests(input: {
     )
       return;
 
-    setRespondingRequestIds((existing) =>
-      existing.includes(requestId) ? existing : [...existing, requestId],
+    const finish = beginApprovalDelivery(
+      inboxApprovalKey({ environmentId, threadId: activeThreadId }, requestId),
     );
-    const result = await respondToThreadApproval({
-      environmentId,
-      input: {
-        threadId: activeThreadId,
-        requestId,
-        decision,
-        ...(feedback === undefined ? {} : { feedback }),
-      },
-    });
-    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      const error = squashAtomCommandFailure(result);
-      setThreadError(
-        activeThreadId,
-        thrownErrorMessage(error, m) ?? m(msg("Failed to submit approval decision.")),
-      );
+    if (!finish) return;
+    let success = false;
+    try {
+      const result = await respondToThreadApproval({
+        environmentId,
+        input: {
+          threadId: activeThreadId,
+          requestId,
+          decision,
+          ...(feedback === undefined ? {} : { feedback }),
+        },
+      });
+      success = result._tag === "Success";
+      if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+        const error = squashAtomCommandFailure(result);
+        setThreadError(
+          activeThreadId,
+          thrownErrorMessage(error, m) ?? m(msg("Failed to submit approval decision.")),
+        );
+      }
+      return result;
+    } finally {
+      finish(success);
     }
-    setRespondingRequestIds((existing) => existing.filter((id) => id !== requestId));
-    return result;
   };
   const onRespondToApprovalStable = useStableCallback(onRespondToApproval);
 
@@ -743,6 +791,7 @@ export function usePendingThreadRequests(input: {
     activePendingIsResponding,
     respondingRequestIds,
     onRespondToApproval: onRespondToApprovalStable,
+    onQueueApproval: onQueueApprovalStable,
     onDismissUserInput: onDismissUserInputStable,
     onSelectActivePendingUserInputOption: onSelectActivePendingUserInputOptionStable,
     onChangeActivePendingUserInputCustomAnswer,

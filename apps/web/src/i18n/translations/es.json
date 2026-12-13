@@ -23611,5 +23611,26 @@
         "other": [["count"], " hilos ocultos"]
       }
     ]
-  ]
+  ],
+  "d3df661a77f787a3": "Permite a Codex pedirle a T3 Code que lea una conversación. T3 Code comprueba el acceso. Codex no indicó la conversación de destino.",
+  "d54a03d87edf9e8a": "Aprueba la solicitud de la aplicación que se muestra. El proveedor puede omitir el destino o el efecto.",
+  "b2e4d9ef9583ebf8": "Detalles de aprobación",
+  "9a8ff2288dbb38ed": [
+    "Espacio de trabajo solicitante ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "a9e3e334bcb826d7": [
+    "Aplicación ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "5336101a9f81a872": "El proveedor no indicó los detalles de la solicitud.",
+  "c5d9baea66232ee7": "El proveedor no indicó el motivo.",
+  "2da65cc8441bf2a9": "Aprobar responde una sola vez a esta solicitud. Los permisos de mayor duración aparecen en Más opciones de aprobación.",
+  "b79147140510cbf3": "Coordinador principal"
 }

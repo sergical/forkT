@@ -22,13 +22,20 @@ if (process.argv.includes("--version")) {
 for await (const line of NodeReadline.createInterface({ input: process.stdin })) {
   const { id, method, params, result: reply } = JSON.parse(line);
   if (!method && pendingApprovals.has(id)) {
-    const { threadId, turn, cwd, publish } = pendingApprovals.get(id);
+    const { threadId, turn, cwd, publish, appAccess } = pendingApprovals.get(id);
     pendingApprovals.delete(id);
     const accepted = reply?.decision === "accept";
-    NodeFS.appendFileSync(
-      cwd + "/approval-receipt.txt",
-      (accepted ? "Approved" : "Declined") + "\n",
-    );
+    if (appAccess) {
+      NodeFS.appendFileSync(
+        cwd + "/app-access-receipt.ndjson",
+        JSON.stringify({ id, reply }) + "\n",
+      );
+      if ([...pendingApprovals.values()].some((request) => request.turn === turn)) continue;
+    } else
+      NodeFS.appendFileSync(
+        cwd + "/approval-receipt.txt",
+        (accepted ? "Approved" : "Declined") + "\n",
+      );
     publish({
       type: "agentMessage",
       id: turn.id + "-receipt",
@@ -63,7 +70,30 @@ for await (const line of NodeReadline.createInterface({ input: process.stdin }))
       send({ method: "item/completed", params: { ...payload, completedAtMs: Date.now() } });
     };
     const prompt = JSON.stringify(params.input);
-    if (prompt.includes("Request command approval")) {
+    if (prompt.includes("Request app access approval")) {
+      for (const index of [1, 2]) {
+        const id = turnId + "-read-" + index;
+        pendingApprovals.set(id, { threadId, turn, cwd: params.cwd, publish, appAccess: true });
+        send({
+          id,
+          method: "mcpServer/elicitation/request",
+          params: {
+            threadId,
+            turnId,
+            serverName: "t3-code",
+            mode: "form",
+            message: 'Allow the t3-code MCP server to run tool "t3_thread_read"?',
+            requestedSchema: {
+              type: "object",
+              properties: {
+                persist: { type: "string", enum: ["once", "session", "always"], default: "once" },
+              },
+            },
+          },
+        });
+      }
+      continue;
+    } else if (prompt.includes("Request command approval")) {
       const approval = inbound.find(
         ({ frame }) => frame.method === "item/commandExecution/requestApproval",
       ).frame;

@@ -51,7 +51,11 @@ export interface TimelineRowSharedState {
   respondingRequestIds: ReadonlyArray<RuntimeRequestId>;
   canOperateThread: boolean;
   onRespondToApproval:
-    | ((requestId: RuntimeRequestId, decision: ProviderApprovalDecision) => Promise<unknown>)
+    | ((
+        requestId: RuntimeRequestId,
+        decision: ProviderApprovalDecision,
+        label: string,
+      ) => Promise<unknown>)
     | undefined;
   citationRequest: AssistantCitationTarget | null;
   /** Absent hides "Reply", as in the guest view. */
