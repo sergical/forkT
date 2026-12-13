@@ -146,7 +146,9 @@ test(
     await expect(automatic).toHaveAttribute("aria-checked", "false");
     // Advance the persisted due time and run count in the isolated scenario profile; the real scheduler must launch the review.
     {
-      using db = new NodeSqlite.DatabaseSync(NodePath.join(T3_HOME, "userdata/statev2.sqlite"));
+      using db = new NodeSqlite.DatabaseSync(NodePath.join(T3_HOME, "userdata/statev2.sqlite"), {
+        timeout: 5_000,
+      });
       const due = db
         .prepare("UPDATE fork_dream_pending SET due_at = ?, run_count = 3 WHERE coordinator_id = ?")
         .run("1970-01-01T00:00:00.000Z", requester.threadId);
@@ -321,7 +323,9 @@ test(
     );
     {
       // A previously installed review has a generic title and Main stored separately.
-      using db = new NodeSqlite.DatabaseSync(NodePath.join(T3_HOME, "userdata/statev2.sqlite"));
+      using db = new NodeSqlite.DatabaseSync(NodePath.join(T3_HOME, "userdata/statev2.sqlite"), {
+        timeout: 5_000,
+      });
       db.prepare(`INSERT INTO fork_dream_reviews
         (thread_id, project_id, command_id, model_json, source_count, memory_scope, legacy_prompt)
         VALUES (?, ?, ?, ?, 0, ?, ?)`).run(
