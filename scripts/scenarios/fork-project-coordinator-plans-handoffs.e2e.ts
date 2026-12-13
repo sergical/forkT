@@ -142,8 +142,6 @@ test(
         await screen.getByRole("button", "Main coordinator").tap();
         await expect(browser).toHaveURL(/fork%3Aglobal%3A/);
       };
-      await t3.open();
-      await openMain();
       const setModel = (selection: typeof main.modelSelection, command: string) =>
         runPromise(
           client["orchestration.dispatchCommand"]({
@@ -175,6 +173,9 @@ test(
           await setMode(main.runtimeMode, "dispatch-desk-restore-mode");
         });
       }
+
+      await t3.open();
+      await openMain();
 
       const projectThreads = async () => {
         const { threads, archivedThreads } = (await snapshot()).snapshot;
@@ -271,7 +272,9 @@ test(
           ).toBe("queued");
           expect(await newWorkers()).toHaveLength(1);
           const waitingRow = screen.getByRole("button", /^Shipment summary, .*Dispatch Desk$/);
-          await waitingRow.tap();
+          // The queued receipt can move sidebar rows. Open this live question by keyboard.
+          await waitingRow.press("Enter");
+          await expect(browser).toHaveURL(new RegExp(`/${encodeURIComponent(workers[0]!.id)}$`));
           await expect(screen.getByText(shipmentQuestion, { exact: true })).toBeVisible();
           await screen.getByRole("button", /^Use kilograms/).tap();
           await screen.getByRole("button", /^Submit( answer)?$/).tap();
