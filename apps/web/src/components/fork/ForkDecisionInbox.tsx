@@ -60,8 +60,7 @@ import { PLAN_IMPLEMENTATION_PROMPT_PREFIX } from "../../proposedPlan";
 import { Button } from "../ui/button";
 import { Textarea } from "../ui/textarea";
 
-import { InboxDecisionSlots } from "./InboxDecisionSlots";
-import { queueInboxDecision, useQueuedInboxDecision } from "./inboxDecisionQueue";
+import { inboxDecisionKey, queueInboxDecision, useInboxDecisions } from "./inboxDecisionQueue";
 
 const inboxRequestClass =
   "min-w-0 space-y-3 rounded-xl border border-border bg-card p-4 wrap-anywhere sm:p-5";
@@ -155,27 +154,37 @@ const conversationGroupsAtom = Atom.family((environmentId: EnvironmentId) =>
   }),
 );
 
-const decisionCountAtom = Atom.family((environmentId: EnvironmentId) =>
+const inboxRequestKeysAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get) => {
-    let count = 0;
+    const byThread = new Map<ThreadId, string[]>();
     for (const thread of get(inboxThreadsAtom(environmentId))) {
       const ref = scopeThreadRef(environmentId, thread.id);
       const projection = get(environmentThreadDetails.quietThreadAtom(ref))?.projection;
-      if (projection === undefined) continue;
+      if (!projection) continue;
       const items = inboxDecisions(thread, projection);
-      count +=
-        items.approvals.length +
-        items.userInputs.length +
-        items.plans.length +
-        Number(items.sourceOnly);
+      byThread.set(
+        thread.id,
+        [
+          ...items.approvals.map(({ requestId }) => `approval:${requestId}`),
+          ...items.userInputs.map(({ requestId }) => `question:${requestId}`),
+          ...items.plans.map(({ id }) => `plan:${id}`),
+          ...(items.sourceOnly ? ["source"] : []),
+        ].map((key) => inboxDecisionKey(ref, key)),
+      );
     }
-    return count;
+    return byThread;
   }),
 );
 
-/** Counts the same requests that the Inbox renders, including hidden worker threads. */
+/** Counts visible requests, including hidden worker threads. */
 export function useInboxDecisionCount(environmentId: EnvironmentId) {
-  return useAtomValue(decisionCountAtom(environmentId));
+  const byThread = useAtomValue(inboxRequestKeysAtom(environmentId));
+  const queued = useInboxDecisions();
+  let count = 0;
+  for (const keys of byThread.values()) {
+    count += keys.filter((key) => !queued.has(key)).length;
+  }
+  return count;
 }
 
 export function ForkDecisionInbox({
@@ -191,41 +200,35 @@ export function ForkDecisionInbox({
   const groups = useAtomValue(conversationGroupsAtom(environmentId));
   const candidates =
     projectId === null ? groups : groups.filter(({ owner }) => owner.projectId === projectId);
-  const [hasShownDecisions, setHasShownDecisions] = useState(candidates.length > 0);
-  if (candidates.length > 0 && !hasShownDecisions) setHasShownDecisions(true);
+  const byThread = useAtomValue(inboxRequestKeysAtom(environmentId));
+  const queued = useInboxDecisions();
+  const hasVisibleRequests = (thread: EnvironmentThreadShell) =>
+    byThread.get(thread.id)?.some((key) => !queued.has(key)) ?? true;
+  const empty = !candidates.some(({ threads }) => threads.some(hasVisibleRequests));
   return (
-    <div className="relative outline-none" data-inbox-decisions tabIndex={-1}>
-      <div className="space-y-5">
-        <InboxDecisionSlots
-          entries={candidates.map(({ owner, threads }) => {
-            const project = projects.find(
-              (entry) => entry.id === owner.projectId && entry.environmentId === environmentId,
-            );
-            return [
-              owner.id,
-              <InboxConversation
-                key={owner.id}
-                owner={owner}
-                threads={threads}
-                projectName={project?.title}
-                workspaceRoot={project?.workspaceRoot}
-              />,
-            ];
-          })}
-        />
-      </div>
-      {candidates.length === 0 && (
-        <div
-          className={hasShownDecisions ? "pointer-events-none absolute inset-0 m-0" : undefined}
-          role="status"
-        >
-          <div className="sticky top-0">
-            {emptyState ?? (
-              <p className="text-sm text-muted-foreground">
-                <T>No decisions need your attention.</T>
-              </p>
-            )}
-          </div>
+    <div className="flex flex-col gap-3 outline-none" data-inbox-decisions tabIndex={-1}>
+      {candidates.map(({ owner, threads }) => {
+        const project = projects.find(
+          (entry) => entry.id === owner.projectId && entry.environmentId === environmentId,
+        );
+        return (
+          <InboxConversation
+            key={owner.id}
+            owner={owner}
+            threads={threads}
+            firstVisibleThreadId={threads.find(hasVisibleRequests)?.id}
+            projectName={project?.title}
+            workspaceRoot={project?.workspaceRoot}
+          />
+        );
+      })}
+      {empty && (
+        <div role="status">
+          {emptyState ?? (
+            <p className="text-sm text-muted-foreground">
+              <T>No decisions need your attention.</T>
+            </p>
+          )}
         </div>
       )}
     </div>
@@ -235,46 +238,45 @@ export function ForkDecisionInbox({
 function InboxConversation({
   owner,
   threads,
+  firstVisibleThreadId,
   projectName,
   workspaceRoot,
 }: {
   owner: EnvironmentThreadShell;
   threads: EnvironmentThreadShell[];
+  firstVisibleThreadId: ThreadId | undefined;
   projectName: string | undefined;
   workspaceRoot: string | undefined;
 }) {
   const [grouped] = useState(() => threads.some((thread) => thread.id !== owner.id));
-
-  return (
-    <div className="space-y-3">
-      {grouped && (
-        <h2 className="px-1 text-sm font-semibold [overflow-wrap:anywhere]">
-          {projectName && projectName !== owner.title
+  return threads.map((thread) => (
+    <InboxThread
+      key={thread.id}
+      thread={thread}
+      groupTitle={
+        grouped && firstVisibleThreadId === thread.id
+          ? projectName && projectName !== owner.title
             ? `${projectName} · ${owner.title}`
-            : owner.title}
-        </h2>
-      )}
-      <InboxDecisionSlots
-        entries={threads.map((thread) => [
-          thread.id,
-          <InboxThread
-            key={thread.id}
-            thread={thread}
-            projectName={grouped ? undefined : projectName}
-            workspaceRoot={workspaceRoot}
-          />,
-        ])}
-      />
-    </div>
-  );
+            : owner.title
+          : undefined
+      }
+      projectName={grouped ? undefined : projectName}
+      workspaceRoot={workspaceRoot}
+      workspaceLabel={projectName}
+    />
+  ));
 }
 
 function InboxThread({
   thread,
+  groupTitle,
+  workspaceLabel,
   projectName,
   workspaceRoot,
 }: {
   thread: EnvironmentThreadShell;
+  groupTitle: string | undefined;
+  workspaceLabel: string | undefined;
   projectName: string | undefined;
   workspaceRoot: string | undefined;
 }) {
@@ -292,9 +294,7 @@ function InboxThread({
   );
   const openPr = useOpenPrLink(threadRef);
   const decisions = projection && inboxDecisions(thread, projection);
-  const hasApprovals = (decisions?.approvals.length ?? 0) > 0;
-  const [groupedApprovals, setGroupedApprovals] = useState(hasApprovals);
-  if (hasApprovals && !groupedApprovals) setGroupedApprovals(true);
+  const queued = useInboxDecisions();
   const repositories = folder.data?.taskFolder?.repositories ?? [];
   if (projection === undefined || decisions === undefined) {
     return (
@@ -321,10 +321,7 @@ function InboxThread({
   };
   const sourceTitle =
     projectName && projectName !== thread.title ? `${projectName} · ${thread.title}` : thread.title;
-  const origin = (
-    target: { question?: string; item?: string; plan?: string },
-    itemOnly = false,
-  ) => (
+  const origin = (target: { question?: string; item?: string; plan?: string }) => (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
       <Link
         to="/$environmentId/$threadId"
@@ -335,13 +332,11 @@ function InboxThread({
         hashScrollIntoView={false}
         className="inline-flex min-h-7 min-w-0 items-center gap-1 rounded-sm font-medium text-foreground underline decoration-muted-foreground/60 underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11"
       >
-        <span>{itemOnly ? <T>View request</T> : sourceTitle}</span>
+        <span>{sourceTitle}</span>
         <ArrowUpRightIcon aria-hidden className="size-3 shrink-0" />
       </Link>
-      {!itemOnly && repositories.length > 0 && (
-        <span>{repositories.map((repo) => repo.name).join(", ")}</span>
-      )}
-      {!itemOnly && pr && /^https?:\/\//i.test(pr.url) && (
+      {repositories.length > 0 && <span>{repositories.map((repo) => repo.name).join(", ")}</span>}
+      {pr && /^https?:\/\//i.test(pr.url) && (
         <a
           href={pr.url}
           target="_blank"
@@ -354,100 +349,90 @@ function InboxThread({
       )}
     </div>
   );
+  const firstApproval = approvals.find(
+    ({ requestId }) => !queued.has(inboxDecisionKey(threadRef, `approval:${requestId}`)),
+  );
+  const groupHeading = groupTitle && (
+    <h2 className="text-sm font-semibold wrap-anywhere">{groupTitle}</h2>
+  );
+  const workspace = thread.worktreePath ?? workspaceRoot;
+
   return (
-    <div className="space-y-2.5">
-      {groupedApprovals && (
-        <header className="border-b border-border px-1 pb-2">
-          {origin({})}
-          {(thread.worktreePath ?? workspaceRoot) && (
-            <p className="text-xs text-muted-foreground wrap-anywhere">
-              <T>Workspace</T>{" "}
-              <span className="font-mono">{thread.worktreePath ?? workspaceRoot}</span>
-            </p>
-          )}
-        </header>
+    <>
+      {!firstApproval && groupHeading}
+      {approvals.map((approval) => (
+        <InboxApproval
+          key={approval.requestId}
+          context={
+            <>
+              {approval === firstApproval && groupHeading}
+              {origin({
+                item:
+                  projection.turnItems.findLast(
+                    (item) =>
+                      item.type === "approval_request" && item.requestId === approval.requestId,
+                  )?.id ?? "",
+              })}
+              {workspace && (
+                <p className="text-xs text-muted-foreground wrap-anywhere">
+                  <T>Workspace</T> <span className="font-mono">{workspace}</span>
+                </p>
+              )}
+            </>
+          }
+          threadRef={threadRef}
+          threadTitle={
+            workspaceLabel && workspaceLabel !== thread.title
+              ? `${workspaceLabel} · ${thread.title}`
+              : thread.title
+          }
+          approval={approval}
+        />
+      ))}
+      {sourceOnly && (
+        <section className={inboxRequestClass}>
+          {origin({ item: thread.source.pendingRuntimeRequest?.id ?? "" })}
+          <p className="text-sm">
+            <T>Open the thread to respond to this request.</T>
+          </p>
+        </section>
       )}
-      <InboxDecisionSlots
-        entries={[
-          ...(sourceOnly
-            ? [
-                [
-                  "source",
-                  <section key="source" className={inboxRequestClass}>
-                    {origin({ item: thread.source.pendingRuntimeRequest?.id ?? "" })}
-                    <p className="text-sm">
-                      <T>Open the thread to respond to this request.</T>
-                    </p>
-                  </section>,
-                ] as const,
-              ]
-            : []),
-          ...approvals.map(
-            (approval) =>
-              [
-                `approval:${approval.requestId}`,
-                <InboxApproval
-                  key={approval.requestId}
-                  origin={origin(
-                    {
-                      item:
-                        projection.turnItems.findLast(
-                          (item) =>
-                            item.type === "approval_request" &&
-                            item.requestId === approval.requestId,
-                        )?.id ?? "",
-                    },
-                    groupedApprovals,
-                  )}
-                  threadRef={threadRef}
-                  threadTitle={thread.title}
-                  approval={approval}
-                />,
-              ] as const,
-          ),
-          ...userInputs.map(
-            (prompt) =>
-              [
-                `question:${prompt.requestId}`,
-                <InboxQuestion
-                  key={prompt.requestId}
-                  origin={origin({ question: prompt.requestId })}
-                  threadRef={threadRef}
-                  threadTitle={thread.title}
-                  context={questionContext(prompt.requestId)}
-                  prompt={prompt}
-                />,
-              ] as const,
-          ),
-          ...plans.map(
-            (plan) =>
-              [
-                `plan:${plan.id}`,
-                <InboxPlan
-                  key={plan.id}
-                  plan={plan}
-                  markdown={
-                    projection.turnItems.flatMap((item) =>
-                      item.type === "proposed_plan" && item.planId === plan.id
-                        ? [item.markdown]
-                        : [],
-                    )[0] ?? plan.markdown
-                  }
-                  thread={thread}
-                  threadRef={threadRef}
-                  origin={origin({ plan: plan.id })}
-                />,
-              ] as const,
-          ),
-        ]}
-      />
-    </div>
+      {userInputs.map((prompt) => (
+        <InboxQuestion
+          key={prompt.requestId}
+          origin={origin({ question: prompt.requestId })}
+          threadRef={threadRef}
+          threadTitle={sourceTitle}
+          context={questionContext(prompt.requestId)}
+          prompt={prompt}
+        />
+      ))}
+      {plans.map((plan) => (
+        <InboxPlan
+          key={plan.id}
+          plan={plan}
+          markdown={
+            projection.turnItems.flatMap((item) =>
+              item.type === "proposed_plan" && item.planId === plan.id ? [item.markdown] : [],
+            )[0] ?? plan.markdown
+          }
+          thread={thread}
+          threadRef={threadRef}
+          origin={origin({ plan: plan.id })}
+        />
+      ))}
+    </>
   );
 }
 
-function useInboxDecision(threadRef: ScopedThreadRef, requestKey: string, description: string) {
-  const key = JSON.stringify([threadRef.environmentId, threadRef.threadId, requestKey]);
-  const decision = useQueuedInboxDecision(key);
+function useInboxDecision(
+  threadRef: ScopedThreadRef,
+  requestKey: string,
+  description: string,
+  detail?: string,
+) {
+  const key = inboxDecisionKey(threadRef, requestKey);
+  const decision = useInboxDecisions().get(key);
   const slot = useRef<HTMLDivElement>(null);
   const messages = useMessages();
   const gt = useGT();
@@ -458,30 +443,37 @@ function useInboxDecision(threadRef: ScopedThreadRef, requestKey: string, descri
     respond: () => Promise<AtomCommandResult<unknown, unknown>>,
   ) {
     if (decision) return;
+    const card = slot.current;
+    const inbox = card?.closest<HTMLElement>("[data-inbox-decisions]");
     const focused = document.activeElement;
-    if (slot.current?.contains(focused)) slot.current.focus({ preventScroll: true });
+    const controls = "button, input, textarea, a";
+    const controlIndex =
+      card && focused ? [...card.querySelectorAll(controls)].indexOf(focused) : -1;
+    if (card && inbox && card.contains(focused)) {
+      const cards = [...inbox.querySelectorAll<HTMLElement>("[data-inbox-decision]")];
+      (cards[cards.indexOf(card) + 1] ?? inbox).focus({ preventScroll: true });
+    }
     const unknownOutcome = gt`Delivery could not be confirmed. Check the conversation before retrying.`;
     queueInboxDecision({
       key,
-      description: `${action} · ${description}`,
+      action,
+      description,
+      detail,
       failureMessage,
       restoreFocus: () => {
-        const card = slot.current;
         const active = document.activeElement;
         if (
-          card &&
-          focused instanceof HTMLElement &&
-          (card.contains(active) ||
-            active === card.closest("[data-inbox-decisions]") ||
-            active?.closest('[data-slot="toast-viewport"]'))
+          active === inbox ||
+          active?.matches("[data-inbox-decision]") ||
+          active?.closest("[data-inbox-decision-toasts]")
         ) {
-          requestAnimationFrame(() => focused.focus({ preventScroll: true }));
-        }
-      },
-      beforeCommit: (undoFocused) => {
-        const card = slot.current;
-        if (undoFocused || card?.contains(document.activeElement)) {
-          card?.closest<HTMLElement>("[data-inbox-decisions]")?.focus({ preventScroll: true });
+          requestAnimationFrame(() => {
+            if (document.activeElement !== active && document.activeElement !== document.body)
+              return;
+            const restored = slot.current;
+            const control = restored?.querySelectorAll<HTMLElement>(controls)[controlIndex];
+            (control ?? restored)?.focus({ preventScroll: true });
+          });
         }
       },
       commit: async () => {
@@ -506,47 +498,26 @@ function InboxDecisionCard({
 }) {
   const gt = useGT();
   const { decision, slot } = state;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keep a focus target when a confirmed request leaves the projection
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keep a focus target when a request leaves the projection
   useLayoutEffect(() => {
+    if (decision) return;
     const card = slot.current;
     const inbox = card?.closest<HTMLElement>("[data-inbox-decisions]");
     return () => {
       if (card?.contains(document.activeElement)) inbox?.focus({ preventScroll: true });
     };
-  }, [slot]);
+  }, [decision, slot]);
+  if (decision) return null;
   return (
     <div
       ref={slot}
       tabIndex={-1}
       role="group"
+      data-inbox-decision
       aria-label={gt`Inbox decision`}
-      className="relative flow-root rounded-xl data-[pending]:bg-card data-[pending]:ring-1 data-[pending]:ring-inset data-[pending]:ring-border focus-visible:outline-2 focus-visible:outline-ring"
-      data-pending={decision ? "" : undefined}
+      className="min-w-0 rounded-xl focus-visible:outline-2 focus-visible:outline-ring"
     >
-      <div
-        aria-hidden={decision !== undefined || undefined}
-        inert={decision !== undefined}
-        className={decision ? "pointer-events-none opacity-35" : undefined}
-      >
-        {children}
-      </div>
-      {decision && (
-        <div className="absolute inset-x-0 bottom-0 flex min-w-0 items-center gap-3 rounded-b-xl border-t border-border bg-card p-4 text-sm text-muted-foreground sm:p-5">
-          <div role="status" className="min-w-0 flex-1">
-            <p className="truncate font-medium text-foreground">{decision.description}</p>
-            {decision.phase === "queued"
-              ? gt`Decision queued. Reloading before it sends cancels it.`
-              : decision.phase === "sending"
-                ? gt`Sending decision…`
-                : gt`Decision sent`}
-          </div>
-          {decision.phase === "queued" && (
-            <Button size="xl" variant="outline" onClick={decision.undo}>
-              <T>Undo</T>
-            </Button>
-          )}
-        </div>
-      )}
+      {children}
     </div>
   );
 }
@@ -661,12 +632,12 @@ function InboxApproval({
   threadRef,
   approval,
   threadTitle,
-  origin,
+  context,
 }: {
   threadRef: ScopedThreadRef;
   approval: ThreadPendingApproval;
   threadTitle: string;
-  origin: ReactNode;
+  context: ReactNode;
 }) {
   const canRespond = useEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope);
   const answer = useOrchestrationCommand(threadEnvironment.respondToApproval, {
@@ -675,28 +646,43 @@ function InboxApproval({
   const live = approval.responseCapability === "live";
   const m = useMessages();
   const gt = useGT();
-  const detail = approval.detail?.trim().replace(/\s+/g, " ").slice(0, 120);
+  const detail = approval.detail?.split("\n", 1)[0]?.trim();
   const label = m(
     approval.pushHooks ? PUSH_HOOKS_APPROVAL_LABEL : approvalLabels[approval.requestKind],
   );
-  const state = useInboxDecision(
-    threadRef,
-    `approval:${approval.requestId}`,
-    detail ? `${threadTitle} · ${detail}` : threadTitle,
-  );
+  const state = useInboxDecision(threadRef, `approval:${approval.requestId}`, threadTitle, detail);
   return (
     <InboxDecisionCard state={state}>
       <section className={inboxRequestClass}>
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h3 className="text-sm font-semibold">{label}</h3>
-          {origin}
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="min-w-0 self-center text-sm font-semibold">{label}</h3>
+          <div className="flex max-w-full shrink-0 flex-wrap justify-end gap-2 pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_button]:min-w-11">
+            <ComposerPendingApprovalActions
+              requestId={approval.requestId}
+              isResponding={false}
+              canRespond={live}
+              disabled={!canRespond}
+              options={approval.options}
+              onRespondToApproval={async (requestId, decision, label) => {
+                if (!canRespond || !live) return;
+                state.submit(label, gt`Failed to submit approval decision.`, () =>
+                  answer({
+                    environmentId: threadRef.environmentId,
+                    input: { threadId: threadRef.threadId, requestId, decision },
+                  }),
+                );
+              }}
+            />
+          </div>
         </div>
+        <div className="min-w-0 space-y-1">{context}</div>
         {approval.pushHooks ? (
           <PushHooksApprovalDetails pushHooks={approval.pushHooks} />
         ) : approval.detail ? (
           <ApprovalText
             text={approval.detail}
             label={label}
+            fullText
             className="rounded-md border border-border bg-background px-3 py-2"
           />
         ) : null}
@@ -712,24 +698,6 @@ function InboxApproval({
             <T>This request can no longer be answered here.</T>
           </p>
         )}
-        <div className="flex flex-wrap justify-end gap-2 pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_button]:min-w-11">
-          <ComposerPendingApprovalActions
-            requestId={approval.requestId}
-            isResponding={false}
-            canRespond={live}
-            disabled={!canRespond}
-            options={approval.options}
-            onRespondToApproval={async (requestId, decision, label) => {
-              if (!canRespond || !live) return;
-              state.submit(label, gt`Failed to submit approval decision.`, () =>
-                answer({
-                  environmentId: threadRef.environmentId,
-                  input: { threadId: threadRef.threadId, requestId, decision },
-                }),
-              );
-            }}
-          />
-        </div>
       </section>
     </InboxDecisionCard>
   );
@@ -761,11 +729,7 @@ function InboxQuestion({
   const audience = sharedAnswerNotice(prompt, m);
   const live = prompt.responseCapability !== "not_resumable";
   const question = prompt.questions[0]?.question.trim().replace(/\s+/g, " ").slice(0, 120);
-  const state = useInboxDecision(
-    threadRef,
-    `question:${prompt.requestId}`,
-    question ? `${threadTitle} · ${question}` : threadTitle,
-  );
+  const state = useInboxDecision(threadRef, `question:${prompt.requestId}`, threadTitle, question);
   return (
     <InboxDecisionCard state={state}>
       <form

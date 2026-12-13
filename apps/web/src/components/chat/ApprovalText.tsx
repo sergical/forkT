@@ -16,15 +16,22 @@ export function ApprovalText({
   text,
   label,
   className,
+  fullText = false,
 }: {
   text: string;
   label?: string;
   className?: string;
+  fullText?: boolean;
 }) {
   const gt = useGT();
   const [clipped, setClipped] = useState(false);
   const [endClipped, setEndClipped] = useState(false);
-  const { parts, tail, hiddenLength } = approvalTextParts(text);
+  const { parts, tail, hiddenLength } = approvalTextParts(
+    text,
+    fullText
+      ? { length: text.length, namedRuns: Infinity, tailLength: 0, tailNamedRuns: 0 }
+      : undefined,
+  );
   const cut = hiddenLength > 0;
   return (
     <>

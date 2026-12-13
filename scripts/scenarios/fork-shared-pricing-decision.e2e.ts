@@ -184,6 +184,11 @@ test(
     await expect(browser).toHaveURL(origin + "/inbox");
     await shared.getByRole("radio", /^Immediately/).tap();
     await shared.getByRole("button", "Send answer").tap();
+    await expect(inboxCount(1)).toBeVisible();
+    await expect(askingWorker).toHaveCount(0);
+    await expect(
+      queue.getByRole("heading", "Subscriptions · " + owner.thread.title, { exact: true }),
+    ).toHaveCount(0);
     await expect(screen.getByText("Decision queued", { exact: true })).toBeVisible();
     await screen.getByRole("button", /^Undo decision: .*Billing service/).tap();
     await expect(shared.getByRole("radio", /^Immediately/)).toBeChecked();

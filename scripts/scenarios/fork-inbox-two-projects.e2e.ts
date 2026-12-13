@@ -1,9 +1,13 @@
-import { CommandId, ThreadId } from "@t3tools/contracts";
+// oxlint-disable effecttsgo/node-builtin-import -- Replay command approval in disposable workspaces.
+import * as NodeFSP from "node:fs/promises";
+import * as NodePath from "node:path";
+import * as NodeURL from "node:url";
+import { CommandId, ProviderDriverKind, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 
-import { T3_HOME } from "../e2e.config.ts";
-import { environmentId, rpcClient, runPromise, test, WEB } from "./t3.ts";
+import { APP_DIR, T3_HOME } from "../e2e.config.ts";
+import { environmentId, makeState, rpcClient, runPromise, test, WEB } from "./t3.ts";
 
 test(
   "Inbox delivers a hidden worker's decision once and respects source replies",
@@ -93,13 +97,15 @@ test(
     await expect(firstForm.getByRole("radio", /Strict schemas/)).toBeChecked();
     await firstForm.getByRole("button", "Send answer").tap();
     await secondForm.getByRole("button", "Send answer").tap();
-    await screen.getByRole("button", /^Undo decision: .*Settings form/).hover();
+    await expect(queue.getByText("All caught up.")).toBeVisible();
+    await expect(screen.getByRole("link", "Inbox", { exact: true })).toBeVisible();
+    await expect(screen.getByRole("button", /^Undo decision: .*Settings form/)).toBeVisible();
     await screen.getByRole("button", /^Undo decision: .*Validation review/).tap();
     await expect(firstForm.getByRole("button", "Send answer")).toBeEnabled();
     expect(await browser.evaluate(() => document.activeElement?.textContent?.trim() ?? null)).toBe(
       "Send answer",
     );
-    await expect(screen.getByRole("link", "Inbox 2", { exact: true })).toBeVisible();
+    await expect(screen.getByRole("link", "Inbox 1", { exact: true })).toBeVisible();
     await browser.reload();
     await expect(firstForm.getByRole("button", "Send answer")).toBeEnabled();
     await expect(secondForm.getByRole("button", "Send answer")).toBeEnabled();
@@ -171,5 +177,144 @@ test(
     await app.screenshot("light-inbox-narrow");
     await sidebar.tap();
     await expect(screen.getByRole("button", "Main coordinator")).toBeVisible();
+  },
+);
+
+test(
+  "Inbox advances approvals under a stationary pointer across workspaces",
+  WEB,
+  async ({ t3, app, screen, browser }) => {
+    const apiTitle = "API maintenance";
+    const webTitle = "Web dashboard with a workspace name long enough to wrap";
+    const api = await t3.project(apiTitle);
+    const web = await t3.project(webTitle);
+    const binary = NodePath.join(api, "replay-codex");
+    const fixture = NodeURL.fileURLToPath(new URL("./inbox-codex-recording.mjs", import.meta.url));
+    const recording = NodePath.join(
+      APP_DIR,
+      "apps/server/src/orchestration-v2/testkit/fixtures/tool_call_read_only_on_request/codex_transcript.ndjson",
+    );
+    await NodeFSP.writeFile(
+      binary,
+      `#!/bin/sh\nINBOX_PLAN_RECORDING="${recording}" exec "${process.execPath}" "${fixture}" "$@"\n`,
+      { mode: 0o700 },
+    );
+    const instanceId = ProviderInstanceId.make("inbox-approval-recording");
+    const withClient = <A, E>(
+      use: (client: Effect.Success<ReturnType<typeof rpcClient>>) => Effect.Effect<A, E>,
+    ) => runPromise(rpcClient(T3_HOME, app.baseUrl ?? "").pipe(Effect.flatMap(use), Effect.scoped));
+    const previousMode = await withClient((client) =>
+      Effect.gen(function* () {
+        const previous = (yield* client["server.getSettings"]({})).defaultRuntimeMode;
+        yield* client["server.updateSettings"]({
+          patch: { defaultRuntimeMode: "approval-required" },
+          providerInstanceMutation: {
+            operation: "upsert",
+            instanceId,
+            instance: {
+              driver: ProviderDriverKind.make("codex"),
+              enabled: true,
+              displayName: "Recorded command approvals",
+              config: { binaryPath: binary, homePath: NodePath.join(api, "codex-home") },
+            },
+          },
+        });
+        return previous;
+      }),
+    );
+    const { cli } = makeState(T3_HOME);
+    const worker = async (project: string, title: string, command: string) => {
+      const started = await runPromise(
+        cli(
+          [
+            "thread",
+            "start",
+            project,
+            "Request command approval for a " + command,
+            "--title",
+            title,
+            "--provider",
+            instanceId,
+            "--model",
+            "gpt-6-luna",
+            "--wait",
+            "--json",
+          ],
+          [2],
+        ),
+      );
+      return JSON.parse(started.stdout) as { threadId: string };
+    };
+    const [short, long] = await (async () => {
+      try {
+        const short = await worker(api, "Inspect the API workspace", "short command");
+        const long = await worker(web, "Check the dashboard", "long command");
+        return [short, long] as const;
+      } finally {
+        await withClient((client) =>
+          client["server.updateSettings"]({ patch: { defaultRuntimeMode: previousMode } }),
+        );
+      }
+    })();
+
+    await browser.setViewport({ width: 1280, height: 800 });
+    await t3.open("/inbox");
+    const queue = screen.getByRole("main", { exact: true });
+    const approvals = queue.getByRole("button", "Approve", { exact: true });
+    const shortUndo = screen.getByRole("button", /^Undo decision: .*Inspect the API workspace/);
+    const longUndo = screen.getByRole("button", /^Undo decision: .*Check the dashboard/);
+    const queueAtOnePosition = async () => {
+      await expect(approvals).toHaveCount(2);
+      await expect(queue.getByText(/phase-14/)).toBeVisible();
+      const position = await approvals.first().boundingBox();
+      if (!position) throw new Error("First approval has no click target.");
+      await browser.mouse.move(position.x + position.width / 2, position.y + position.height / 2);
+      await browser.mouse.down();
+      await browser.mouse.up();
+      await expect(approvals).toHaveCount(1);
+      await browser.mouse.down();
+      await browser.mouse.up();
+      await expect(queue.getByText("All caught up.")).toBeVisible();
+      await expect(queue.getByText(/Inspect the API workspace|Check the dashboard/)).toHaveCount(0);
+      await expect(shortUndo).toBeVisible();
+      await expect(longUndo).toBeVisible();
+    };
+
+    await queueAtOnePosition();
+    await shortUndo.tap();
+    await longUndo.tap();
+    await browser.setViewport({ width: 390, height: 844 });
+    await queueAtOnePosition();
+
+    // Undo the first decision with the keyboard while the other remains queued.
+    await shortUndo.focus();
+    await browser.keyboard.press("Escape");
+    await expect(shortUndo).toBeVisible();
+    await shortUndo.press("Enter");
+    await expect(approvals).toHaveCount(1);
+    await expect(longUndo).toBeVisible();
+    await expect(approvals.first()).toBeFocused();
+    await approvals.first().press("Enter");
+    await expect(queue.getByText("All caught up.")).toBeVisible();
+
+    await expect(screen.getByText("Decision sent", { exact: true })).toHaveCount(2, {
+      timeout: 20_000,
+    });
+    for (const [thread, project] of [
+      [short, api],
+      [long, web],
+    ] as const) {
+      await t3.open(thread);
+      await expect(screen.getByText("Worker received the decision.", { exact: true })).toBeVisible({
+        timeout: 20_000,
+      });
+      expect(await NodeFSP.readFile(NodePath.join(project, "approval-receipt.txt"), "utf8")).toBe(
+        "Approved\n",
+      );
+    }
+    await browser.setViewport({ width: 1280, height: 800 });
+    await t3.open("/inbox");
+    await expect(queue.getByText("All caught up.")).toBeVisible();
+    await expect(screen.getByRole("link", "Inbox", { exact: true })).toBeVisible();
   },
 );
