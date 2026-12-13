@@ -371,11 +371,9 @@ test(
 
     const queueAtOnePosition = async (layout: "desktop" | "phone") => {
       await expect(approvals).toHaveCount(2);
-      const position = await approvals.first().boundingBox();
-      if (!position) throw new Error("First approval has no click target.");
-      await browser.mouse.move(position.x + position.width / 2, position.y + position.height / 2);
-      await browser.mouse.down();
-      await browser.mouse.up();
+      // Let the first click wait for the layout to settle after reconnecting.
+      // The second click uses the same mouse position without resolving a new target.
+      await approvals.first().tap();
       await expect(approvals).toHaveCount(1);
       await app.screenshot(layout + "-next-approval");
       await browser.mouse.down();

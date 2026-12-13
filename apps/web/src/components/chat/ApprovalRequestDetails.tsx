@@ -28,7 +28,8 @@ export function ApprovalRequestDetails({
   const [expanded, setExpanded] = useState(false);
   const isThreadRead = approval.mcpTool === "t3_thread_read";
   const isAppAccess = approval.requestKind === "mcp-elicitation";
-  const showPrompt = approval.requestKind === "command" || (isAppAccess && !approval.mcpTool);
+  const showPrompt =
+    approval.requestKind === "command" || (isAppAccess && !approval.mcpTool && !approval.pushHooks);
   const nearby = approval.nearbyReadTarget;
   const nearbyEnvironment = nearby?.environmentId ?? environmentId;
   const nearbyRef =
