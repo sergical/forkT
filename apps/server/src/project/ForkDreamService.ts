@@ -126,13 +126,13 @@ function dreamPrompt(projectId: ProjectId, cutoff: string | null, snapshot: Snap
 ${retainedEvidenceInstructions}
 
 Work in four passes:
-1. Review saved notes even when the recent work is unrelated. flagged:true means the citation needs checking. Find duplicates, ambiguous dates, outdated claims and conflicting instructions. Use the retained source excerpts to verify a change. A flag alone is not evidence for a change.
+1. Review saved notes even when the recent work is unrelated. flagged:true means the citation needs checking. Find duplicates, ambiguous dates, outdated claims and conflicting instructions. Use the retained source excerpts to verify a change. A flag alone is not evidence for a change. Treat any citation you cannot inspect in the retained evidence as unverified and say so when reporting the review.
 2. Repeated corrections: where the user corrected agents more than once about the same thing, propose a durable note.
 3. Failures: use the failure counts and excerpts to find causes worth a lesson.
 4. Codify: when a lesson keeps applying, propose a small edit to AGENTS.md, CLAUDE.md or a skill's SKILL.md so agents follow it without memory.
 
 Before giving any summary, call the t3_dream_submit tool. In Codex use t3-code-direct. This tool records the review while you stay in Plan mode. If submission requires permission or is unavailable, end the review as incomplete and explain why. Retry only to correct invalid arguments:
-- reviewedIds: list only the IDs of saved notes you actually inspected, including notes that should stay unchanged. Omit notes you did not inspect.
+- reviewedIds: list only the IDs of saved notes you actually inspected, including notes that should stay unchanged. Omit notes you did not inspect. A reviewed ID records that you read the note. It does not certify its citations.
 - housekeeping (optional, one exact duplicate in an automatically scheduled Dream): submit merge with the keeper's unchanged title and body and one mergeIds entry. Both must be sourced lesson or fact notes with identical wording and the keeper must already contain every source of the duplicate. The duplicate is archived and can be restored. Use suggestions for changes in wording or meaning.
 - suggestions (the user decides): use expectedRevision:0 for a new note or the exact revision of a saved note. Explain conflicts and cite the evidence for each interpretation. Use retire:true when evidence shows the note is no longer valid. Age and silence alone are insufficient. Write one durable claim per note. Give it a short title and a self-contained body that states when it applies, what to do or verify, and any known exception. Include kind, title and complete body for new or revised text.
 ${
