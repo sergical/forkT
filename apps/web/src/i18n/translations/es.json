@@ -23560,7 +23560,6 @@
   "f105ebba00bd4f07": "No se pudo iniciar una guía de revisión",
   "5ed6563257423538": "No se pudo confirmar el envío. Revisa la conversación antes de volver a intentarlo.",
   "58ea339f16fbe157": "Decisión de la bandeja de entrada",
-  "fd4226260dd2c00c": "Decisión enviada",
   "6d6ac50c91c2ef65": "Decisión en cola",
   "d77a3978c557f05f": ["Deshacer decisión: ", ["description"]],
   "0453231e75eb176a": "Se envía después de 12 segundos. Si recargas antes, se cancela la decisión.",

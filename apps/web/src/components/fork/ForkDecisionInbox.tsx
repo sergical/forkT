@@ -321,6 +321,10 @@ function InboxThread({
   };
   const sourceTitle =
     projectName && projectName !== thread.title ? `${projectName} · ${thread.title}` : thread.title;
+  const toastTitle =
+    workspaceLabel && workspaceLabel !== thread.title
+      ? `${thread.title} · ${workspaceLabel}`
+      : thread.title;
   const origin = (target: { question?: string; item?: string; plan?: string }) => (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
       <Link
@@ -381,11 +385,7 @@ function InboxThread({
             </>
           }
           threadRef={threadRef}
-          threadTitle={
-            workspaceLabel && workspaceLabel !== thread.title
-              ? `${workspaceLabel} · ${thread.title}`
-              : thread.title
-          }
+          threadTitle={toastTitle}
           approval={approval}
         />
       ))}
@@ -402,7 +402,7 @@ function InboxThread({
           key={prompt.requestId}
           origin={origin({ question: prompt.requestId })}
           threadRef={threadRef}
-          threadTitle={sourceTitle}
+          threadTitle={toastTitle}
           context={questionContext(prompt.requestId)}
           prompt={prompt}
         />
@@ -411,6 +411,7 @@ function InboxThread({
         <InboxPlan
           key={plan.id}
           plan={plan}
+          toastTitle={toastTitle}
           markdown={
             projection.turnItems.flatMap((item) =>
               item.type === "proposed_plan" && item.planId === plan.id ? [item.markdown] : [],
@@ -524,12 +525,14 @@ function InboxDecisionCard({
 
 function InboxPlan({
   plan,
+  toastTitle,
   markdown,
   thread,
   threadRef,
   origin,
 }: {
   plan: Extract<OrchestrationV2PlanArtifact, { kind: "proposed_plan" }>;
+  toastTitle: string;
   markdown: string;
   thread: EnvironmentThreadShell;
   threadRef: ScopedThreadRef;
@@ -548,7 +551,7 @@ function InboxPlan({
     field.focus({ preventScroll: true });
   }, [requestingChanges]);
   const gt = useGT();
-  const state = useInboxDecision(threadRef, `plan:${plan.id}`, thread.title);
+  const state = useInboxDecision(threadRef, `plan:${plan.id}`, toastTitle);
 
   function respond(implement: boolean) {
     if (!canRespond || (!implement && changes.trim() === "")) return;

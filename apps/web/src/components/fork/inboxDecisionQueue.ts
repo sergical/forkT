@@ -1,11 +1,9 @@
 import { useSyncExternalStore } from "react";
-import { msg } from "gt-react";
 import type { ScopedThreadRef } from "@t3tools/contracts";
-import { m } from "~/i18n/messages";
 import { toastManager } from "../ui/toast";
 
 const undoWindowMs = 12_000;
-type QueuedDecision = {
+export type QueuedDecision = {
   phase: "queued";
   action: string;
   description: string;
@@ -40,8 +38,15 @@ export function useInboxDecisions() {
   return useSyncExternalStore(subscribeToDecisions, readDecisions);
 }
 
-export function inboxUndoId(key: string) {
-  return `inbox-undo-${encodeURIComponent(key)}`;
+export function moveFocusFromInboxToast(key: string) {
+  const toast = document.activeElement?.closest<HTMLElement>("[data-inbox-toast]");
+  if (!toast || toast.dataset.inboxToast !== key) return;
+  const other = [...document.querySelectorAll<HTMLElement>("[data-inbox-toast]")]
+    .find((item) => item !== toast)
+    ?.querySelector("button");
+  (other ?? document.querySelector<HTMLElement>("[data-inbox-decisions]"))?.focus({
+    preventScroll: !other,
+  });
 }
 
 /** Keep the response in this tab until the Undo window ends, before any provider RPC is sent. */
@@ -74,24 +79,15 @@ export function queueInboxDecision({
 
   const timer = setTimeout(async () => {
     if (decisions.get(key) !== queued) return;
-    if (document.activeElement?.id === inboxUndoId(key)) {
-      const inbox = document.querySelector<HTMLElement>("[data-inbox-decisions]");
-      const nextUndo = [...decisions].find(
-        ([otherKey, decision]) => otherKey !== key && decision.phase === "queued",
-      );
-      const next = nextUndo && document.getElementById(inboxUndoId(nextUndo[0]));
-      (next || inbox)?.focus({ preventScroll: !next });
-    }
+    moveFocusFromInboxToast(key);
     setDecision(key, { phase: "sending" });
 
     const error = await commit().catch(() => failureMessage);
     setDecision(key, error === null ? { phase: "committed" } : undefined);
-    if (error !== null) restoreFocus();
-    toastManager.add({
-      title: error === null ? m(msg("Decision sent")) : failureMessage,
-      description: error === null ? `${action} · ${description}` : error,
-      type: error === null ? "success" : "error",
-    });
+    if (error !== null) {
+      restoreFocus();
+      toastManager.add({ title: failureMessage, description: error, type: "error" });
+    }
   }, undoWindowMs);
   setDecision(key, queued);
 }

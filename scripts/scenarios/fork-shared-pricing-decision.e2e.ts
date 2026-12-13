@@ -204,6 +204,11 @@ test(
 
     for (const { worker, assigned, source } of [api, web]) {
       const member = NodePath.basename(source);
+      await expect
+        .poll(() => NodeFSP.readFile(NodePath.join(assigned, "pricing.txt"), "utf8"), {
+          timeout: 20_000,
+        })
+        .toBe("At renewal\n");
       await app.open(threadPath(worker.thread.id));
       await expect(
         screen.getByText(member + " now applies the new price: At renewal.", { exact: true }),

@@ -83,6 +83,7 @@ test(
     await queue.getByRole("button", "Send changes").tap();
     await expect(queue.getByText("All caught up.")).toBeVisible({ timeout: 20_000 });
 
+    await expect(screen.getByRole("button", /^Undo decision:/)).toHaveCount(0, { timeout: 20_000 });
     await t3.open(workers.get("Implement worker")!);
     await expect(
       screen.getByText("Recorded response:", { exact: false }).filter({ hasText: "Accept" }),

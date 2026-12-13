@@ -1,3 +1,4 @@
+import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeReadline from "node:readline";
@@ -9,10 +10,10 @@ const entries = NodeFS.readFileSync(process.env.INBOX_PLAN_RECORDING, "utf8")
 const inbound = entries.filter((entry) => entry.type === "emit_inbound");
 const response = (label) =>
   inbound.find((entry) => entry.label === label && entry.frame.id)?.frame.result;
-const thread = response("thread/start").thread;
+const threadStart = response("thread/start");
 const send = (frame) => process.stdout.write(JSON.stringify(frame) + "\n");
 let ordinal = 0;
-let pendingApproval;
+const pendingApprovals = new Map();
 
 if (process.argv.includes("--version")) {
   console.log("codex-cli 0.200.0");
@@ -20,9 +21,9 @@ if (process.argv.includes("--version")) {
 }
 for await (const line of NodeReadline.createInterface({ input: process.stdin })) {
   const { id, method, params, result: reply } = JSON.parse(line);
-  if (!method && pendingApproval && pendingApproval.id === id) {
-    const { turn, cwd, publish } = pendingApproval;
-    pendingApproval = undefined;
+  if (!method && pendingApprovals.has(id)) {
+    const { threadId, turn, cwd, publish } = pendingApprovals.get(id);
+    pendingApprovals.delete(id);
     const accepted = reply?.decision === "accept";
     NodeFS.appendFileSync(
       cwd + "/approval-receipt.txt",
@@ -35,19 +36,29 @@ for await (const line of NodeReadline.createInterface({ input: process.stdin }))
     });
     send({
       method: "turn/completed",
-      params: { threadId: thread.id, turn: { ...turn, status: "completed" } },
+      params: { threadId, turn: { ...turn, status: "completed" } },
     });
     continue;
   }
   if (id === undefined) continue;
+  if (method === "thread/start" || method === "thread/resume" || method === "thread/read") {
+    const thread = {
+      ...threadStart.thread,
+      id: params.threadId ?? NodeCrypto.randomUUID(),
+      cwd: params.cwd ?? threadStart.thread.cwd,
+    };
+    send({ id, result: method === "thread/read" ? { thread } : { ...threadStart, thread } });
+    continue;
+  }
   if (method === "turn/start") {
+    const threadId = params.threadId;
     ordinal += 1;
     const turnId = "inbox-replay-" + process.pid + "-" + ordinal;
     const turn = { ...response("turn/start").turn, id: turnId };
     send({ id, result: { turn } });
-    send({ method: "turn/started", params: { threadId: thread.id, turn } });
+    send({ method: "turn/started", params: { threadId, turn } });
     const publish = (item) => {
-      const payload = { threadId: thread.id, turnId, item };
+      const payload = { threadId, turnId, item };
       send({ method: "item/started", params: { ...payload, startedAtMs: Date.now() } });
       send({ method: "item/completed", params: { ...payload, completedAtMs: Date.now() } });
     };
@@ -61,13 +72,13 @@ for await (const line of NodeReadline.createInterface({ input: process.stdin }))
         (_, index) => `printf '%s\\n' phase-${index + 1}`,
       ).join(" && ");
       const id = turnId + "-approval";
-      pendingApproval = { id, turn, cwd: params.cwd, publish };
+      pendingApprovals.set(id, { threadId, turn, cwd: params.cwd, publish });
       send({
         ...approval,
         id,
         params: {
           ...approval.params,
-          threadId: thread.id,
+          threadId,
           turnId,
           itemId: turnId + "-command",
           command: prompt.includes("long command") ? longCommand : "pwd",
@@ -83,7 +94,7 @@ for await (const line of NodeReadline.createInterface({ input: process.stdin }))
       const itemId = turnId + "-plan";
       send({
         method: "item/plan/delta",
-        params: { threadId: thread.id, turnId, itemId, delta: plan.text },
+        params: { threadId, turnId, itemId, delta: plan.text },
       });
       publish({ ...plan, id: itemId });
     } else if (prompt.includes("PLEASE IMPLEMENT")) {
@@ -106,19 +117,15 @@ for await (const line of NodeReadline.createInterface({ input: process.stdin }))
     }
     send({
       method: "turn/completed",
-      params: { threadId: thread.id, turn: { ...turn, status: "completed" } },
+      params: { threadId, turn: { ...turn, status: "completed" } },
     });
     continue;
   }
   const result =
-    method === "model/list"
+    method === "model/list" || method === "skills/list"
       ? { data: [], nextCursor: null }
       : method === "account/read"
         ? { account: null, requiresOpenaiAuth: false }
-        : method === "thread/resume"
-          ? response("thread/start")
-          : method === "thread/read"
-            ? { thread }
-            : (response(method) ?? {});
+        : (response(method) ?? {});
   send({ id, result });
 }

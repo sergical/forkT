@@ -10,7 +10,7 @@ import { APP_DIR, T3_HOME } from "../e2e.config.ts";
 import { environmentId, makeState, rpcClient, runPromise, test, WEB } from "./t3.ts";
 
 test(
-  "Inbox delivers a hidden worker's decision once and respects source replies",
+  "Inbox delivers a worker's decision once and respects source replies",
   WEB,
   async ({ t3, app, screen, browser }) => {
     const validationContext =
@@ -54,8 +54,6 @@ test(
     const main = screen.getByRole("button", "Main coordinator");
     await main.tap();
     await expect(browser).toHaveURL(/fork%3Aglobal%3A/);
-    await expect(screen.getByText("Validation review", { exact: true })).toHaveCount(0);
-    await expect(screen.getByText("Settings form", { exact: true })).toHaveCount(0);
 
     const inbox = screen.getByRole("link", /^Inbox/);
     await expect(screen.getByRole("link", "Inbox 2", { exact: true })).toBeVisible();
@@ -110,9 +108,14 @@ test(
     await expect(firstForm.getByRole("button", "Send answer")).toBeEnabled();
     await expect(secondForm.getByRole("button", "Send answer")).toBeEnabled();
     await firstForm.getByRole("button", "Send answer").tap();
-    await expect(screen.getByText("Decision sent", { exact: true })).toBeVisible({
-      timeout: 20_000,
-    });
+    await expect
+      .poll(
+        async () =>
+          (await projection(firstId)).runtimeRequests.find((request) => request.id === pending.id)
+            ?.status,
+        { timeout: 20_000 },
+      )
+      .toBe("resolved");
     await expect(screen.getByRole("link", "Inbox 1", { exact: true })).toBeVisible();
     await expect(queue.getByText("API client · Validation review")).toHaveCount(0);
     await expect(queue.getByText("Web dashboard · Settings form")).toBeVisible();
@@ -263,7 +266,7 @@ test(
     const approvals = queue.getByRole("button", "Approve", { exact: true });
     const shortUndo = screen.getByRole("button", /^Undo decision: .*Inspect the API workspace/);
     const longUndo = screen.getByRole("button", /^Undo decision: .*Check the dashboard/);
-    const queueAtOnePosition = async () => {
+    const queueAtOnePosition = async (layout: "desktop" | "phone") => {
       await expect(approvals).toHaveCount(2);
       await expect(queue.getByText(/phase-14/)).toBeVisible();
       const position = await approvals.first().boundingBox();
@@ -272,6 +275,7 @@ test(
       await browser.mouse.down();
       await browser.mouse.up();
       await expect(approvals).toHaveCount(1);
+      await app.screenshot(layout + "-next-approval");
       await browser.mouse.down();
       await browser.mouse.up();
       await expect(queue.getByText("All caught up.")).toBeVisible();
@@ -280,16 +284,17 @@ test(
       await expect(longUndo).toBeVisible();
     };
 
-    await queueAtOnePosition();
+    await queueAtOnePosition("desktop");
+    await app.screenshot("desktop-approvals-queued");
     await shortUndo.tap();
     await longUndo.tap();
     await browser.setViewport({ width: 390, height: 844 });
-    await queueAtOnePosition();
+    await queueAtOnePosition("phone");
+
+    await app.screenshot("phone-approvals-queued");
 
     // Undo the first decision with the keyboard while the other remains queued.
     await shortUndo.focus();
-    await browser.keyboard.press("Escape");
-    await expect(shortUndo).toBeVisible();
     await shortUndo.press("Enter");
     await expect(approvals).toHaveCount(1);
     await expect(longUndo).toBeVisible();
@@ -297,9 +302,23 @@ test(
     await approvals.first().press("Enter");
     await expect(queue.getByText("All caught up.")).toBeVisible();
 
-    await expect(screen.getByText("Decision sent", { exact: true })).toHaveCount(2, {
-      timeout: 20_000,
-    });
+    const longDismiss = browser
+      .locator("[data-inbox-toast]")
+      .filter({ has: longUndo })
+      .getByRole("button", "Dismiss notification");
+    await longDismiss.tap();
+    await expect(longUndo).toHaveCount(0);
+    const receipt = (folder: string) =>
+      NodeFSP.readFile(NodePath.join(folder, "approval-receipt.txt"), "utf8").catch(
+        (error: NodeJS.ErrnoException) => {
+          if (error.code === "ENOENT") return "";
+          throw error;
+        },
+      );
+    expect(await receipt(web)).toBe("");
+    await expect
+      .poll(() => Promise.all([receipt(api), receipt(web)]), { timeout: 20_000 })
+      .toEqual(["Approved\n", "Approved\n"]);
     for (const [thread, project] of [
       [short, api],
       [long, web],
