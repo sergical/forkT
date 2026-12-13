@@ -22,6 +22,7 @@ const frames = NodeFS.readFileSync(
 const response = (method) =>
   frames.find((row) => row.label === method && row.frame.id)?.frame.result;
 const threads = new Map();
+const consentReplies = new Map();
 const send = (frame) => process.stdout.write(JSON.stringify(frame) + "\n");
 
 async function respond(
@@ -42,8 +43,17 @@ async function respond(
       (collaborationMode?.mode !== "plan" ||
         approvalPolicy !== "never" ||
         sandboxPolicy?.type !== "readOnly" ||
-        !connection.server?.enabled_tools?.includes("t3_dream_submit") ||
-        connection.server.tools?.t3_dream_submit?.approval_mode === "approve")
+        !connection.server ||
+        Object.keys(connection.server).some(
+          (key) =>
+            [
+              "enabled",
+              "enabled_tools",
+              "disabled_tools",
+              "tools",
+              "default_tools_approval_mode",
+            ].includes(key) || key.startsWith("tools."),
+        ))
     ) {
       throw new Error(
         "Dream must run read-only and respect the provider’s consent settings for submission.",
@@ -124,10 +134,10 @@ async function respond(
       );
       if (
         !catalog.tools.some(
-          (tool) => tool.name === "t3_dream_submit" && tool.annotations?.readOnlyHint,
+          (tool) => tool.name === "t3_dream_submit" && tool.annotations?.readOnlyHint === false,
         )
       ) {
-        throw new Error("Dream's direct tool must be listed as callable in Plan mode.");
+        throw new Error("Dream must disclose that submission can change memory.");
       }
       if (catalog.tools.length !== 1) {
         throw new Error("The Dream MCP catalog must expose only submission.");
@@ -142,7 +152,27 @@ async function respond(
       );
       if (!denied)
         throw new Error("Dream could read a conversation outside its retained excerpts.");
-      if (!incomplete) {
+      if (incomplete) {
+        const id = NodeCrypto.randomUUID();
+        const consent = await new Promise((resolve) => {
+          consentReplies.set(id, resolve);
+          send({
+            id,
+            method: "mcpServer/elicitation/request",
+            params: {
+              threadId,
+              turnId: turn.id,
+              serverName: "t3-code-direct",
+              mode: "form",
+              message: 'Allow the t3-code-direct MCP server to run tool "t3_dream_submit"?',
+              requestedSchema: { type: "object", properties: {} },
+            },
+          });
+        });
+        if (consent?.action !== "cancel") {
+          throw new Error("Dream must stop when the provider requires consent.");
+        }
+      } else {
         await mcp(
           "tools/call",
           {
@@ -165,7 +195,9 @@ async function respond(
         method: "item/completed",
         params: { threadId, turnId: turn.id, item: plan, completedAtMs: Date.now() },
       });
-      reply = "Finished reviewing the project evidence.";
+      reply = incomplete
+        ? "I could not submit this Dream review because the provider requires consent."
+        : "Finished reviewing the project evidence.";
     } else if (userTask.trim() === "The next review should end without submitting a result.") {
       reply = "Ready for the next review.";
     } else if (userTask.trim() === "Go ahead.") {
@@ -219,14 +251,37 @@ async function respond(
 }
 
 for await (const line of NodeReadline.createInterface({ input: process.stdin })) {
-  const { id, method, params } = JSON.parse(line);
-  if (id === undefined || !method) continue;
+  const { id, method, params, result } = JSON.parse(line);
+  if (id === undefined) continue;
+  if (!method) {
+    const finishConsent = consentReplies.get(id);
+    if (finishConsent) {
+      consentReplies.delete(id);
+      finishConsent(result);
+    }
+    continue;
+  }
   if (method === "thread/start" || method === "thread/resume") {
     const threadId = params.threadId ?? NodeCrypto.randomUUID();
     const server = params.config?.["mcp_servers.t3-code"] ?? threads.get(threadId)?.server;
     const thread = { ...response("thread/start").thread, id: threadId, cwd: params.cwd };
+    const directKey = "mcp_servers.t3-code-direct";
+    const directFields = Object.fromEntries(
+      Object.entries(params.config ?? {})
+        .filter(([key]) => key.startsWith(directKey + "."))
+        .map(([key, value]) => [key.slice(directKey.length + 1), value]),
+    );
     const direct =
-      params.config?.["mcp_servers.t3-code-direct"] ?? threads.get(threadId)?.direct?.server;
+      Object.keys(directFields).length === 0
+        ? (params.config?.[directKey] ?? threads.get(threadId)?.direct?.server)
+        : {
+            ...directFields,
+            http_headers: Object.fromEntries(
+              Object.entries(directFields)
+                .filter(([key]) => key.startsWith("http_headers."))
+                .map(([key, value]) => [key.slice("http_headers.".length), value]),
+            ),
+          };
     threads.set(threadId, { server, thread, direct: { server: direct } });
     send({ id, result: { ...response("thread/start"), thread } });
   } else if (method === "account/read") {

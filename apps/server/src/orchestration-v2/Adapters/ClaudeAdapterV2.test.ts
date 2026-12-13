@@ -519,6 +519,14 @@ describe("ClaudeAdapterV2 MCP query overrides", () => {
       mcpServers: T3_MCP_SERVERS,
     });
     assert.isFalse(overrides.allowedTools?.includes(ClaudeAdapterV2.CLAUDE_T3_MCP_TOOL_WILDCARD));
+
+    const dream = ClaudeAdapterV2.claudeMcpQueryOverrides({
+      mcpSession,
+      readOnlySandbox: true,
+      dream: true,
+    });
+    assert.isUndefined(dream.allowedTools);
+    assert.deepEqual(dream.mcpServers, T3_MCP_SERVERS);
   });
 
   it("invalidates live-query reuse when MCP credentials rotate or tracked folders change", () => {

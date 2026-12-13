@@ -137,8 +137,8 @@ const SubmitDream = Tool.make("t3_dream_submit", {
   }),
   dependencies: [...shared.dependencies, ForkDreamService.ForkDreamService],
 })
-  // Like t3_submit_output, this returns the caller's own result in plan mode.
-  .annotate(Tool.Readonly, true)
+  // An automatic submission can archive a duplicate note.
+  .annotate(Tool.Readonly, false)
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, true)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.dreamThreadOnly);

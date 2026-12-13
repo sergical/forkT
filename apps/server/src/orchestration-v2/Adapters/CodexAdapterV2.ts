@@ -1867,26 +1867,38 @@ function codexThreadRuntimeParams(input: {
   const mcpServerConfig: Record<string, Schema.Json> =
     t3Server === undefined
       ? {}
-      : {
-          // Override only T3's servers so launch-argument MCP servers survive;
-          // the user's servers go in the same way, one key each.
-          ...(dream ? {} : codexUserMcpServers(tools.servers, input.threadId)),
-          [`mcp_servers.${CODEX_T3_MCP_SERVER}`]: {
-            ...t3Server,
-            ...(dream ? { enabled: false } : { disabled_tools: CODEX_DIRECT_ONLY_T3_TOOLS }),
-          },
-          // Code Mode runs a blocking wait or delegate wait as a nested call, and the model
-          // keeps polling it. A second, direct-only registration makes it a plain tool call.
-          [`mcp_servers.${CODEX_T3_DIRECT_MCP_SERVER}`]: {
-            ...t3Server,
-            http_headers: {
-              ...t3Server.http_headers,
-              [McpProviderSession.MCP_DIRECT_TOOLS_HEADER]: "1",
+      : dream
+        ? {
+            // Keep Codex’s stored per-tool rules. The MCP endpoint narrows discovery and calls.
+            [`mcp_servers.${CODEX_T3_MCP_SERVER}.enabled`]: false,
+            [`mcp_servers.${CODEX_T3_DIRECT_MCP_SERVER}.url`]: t3Server.url,
+            [`mcp_servers.${CODEX_T3_DIRECT_MCP_SERVER}.tool_timeout_sec`]:
+              t3Server.tool_timeout_sec,
+            [`mcp_servers.${CODEX_T3_DIRECT_MCP_SERVER}.http_headers.Authorization`]:
+              t3Server.http_headers.Authorization,
+            [`mcp_servers.${CODEX_T3_DIRECT_MCP_SERVER}.http_headers.${McpProviderSession.MCP_DIRECT_TOOLS_HEADER}`]:
+              "1",
+          }
+        : {
+            // Override only T3's servers so launch-argument MCP servers survive;
+            // the user's servers go in the same way, one key each.
+            ...codexUserMcpServers(tools.servers, input.threadId),
+            [`mcp_servers.${CODEX_T3_MCP_SERVER}`]: {
+              ...t3Server,
+              disabled_tools: CODEX_DIRECT_ONLY_T3_TOOLS,
             },
-            enabled_tools: dream ? ["t3_dream_submit"] : CODEX_DIRECT_ONLY_T3_TOOLS,
-            omit_tools_from: ["code_mode", "deferred"],
-          },
-        };
+            // Code Mode runs a blocking wait or delegate wait as a nested call, and the model
+            // keeps polling it. A second, direct-only registration makes it a plain tool call.
+            [`mcp_servers.${CODEX_T3_DIRECT_MCP_SERVER}`]: {
+              ...t3Server,
+              http_headers: {
+                ...t3Server.http_headers,
+                [McpProviderSession.MCP_DIRECT_TOOLS_HEADER]: "1",
+              },
+              enabled_tools: CODEX_DIRECT_ONLY_T3_TOOLS,
+              omit_tools_from: ["code_mode", "deferred"],
+            },
+          };
   return {
     ...(input.runtimePolicy?.cwd == null ? {} : { cwd: input.runtimePolicy.cwd }),
     ...(input.modelSelection === undefined ? {} : { model: input.modelSelection.model }),
@@ -1922,6 +1934,7 @@ function codexThreadRuntimeParams(input: {
           .filter(
             (name) =>
               (input.mcpServerNames?.all ?? []).includes(name) &&
+              (!dream || !CODEX_T3_MCP_SERVERS.has(name)) &&
               !Object.hasOwn(mcpServerConfig, `mcp_servers.${name}`),
           )
           .map((name) => [`mcp_servers.${name}.enabled`, false]),

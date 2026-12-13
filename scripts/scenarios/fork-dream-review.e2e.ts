@@ -251,6 +251,32 @@ test(
     await expect(review.getByRole("status")).toHaveText(
       "Dream review failed. See the conversation for details.",
     );
+    const incomplete = await runPromise(
+      Effect.gen(function* () {
+        const client = yield* rpcClient(T3_HOME, origin);
+        const threadId = ThreadId.make("fork:dream:review-without-submission");
+        return yield* client["orchestration.getThreadProjection"]({ threadId });
+      }).pipe(Effect.scoped),
+    );
+    expect(incomplete.runtimeRequests).toHaveLength(0);
+    expect(
+      incomplete.messages.some((message) =>
+        message.text.includes(
+          "I could not submit this Dream review because the provider requires consent.",
+        ),
+      ),
+    ).toBe(true);
+    {
+      using db = new NodeSqlite.DatabaseSync(NodePath.join(T3_HOME, "userdata/statev2.sqlite"), {
+        readOnly: true,
+      });
+      const stored = db
+        .prepare(`SELECT suggestions_json, reviewed_ids_json
+        FROM fork_dream_reviews WHERE thread_id = ?`)
+        .get(incomplete.thread.id);
+      expect(stored?.suggestions_json).toBeNull();
+      expect(stored?.reviewed_ids_json).toBeNull();
+    }
     await app.screenshot("dream-failed");
     await t3.open("/inbox");
     await expect(screen.getByText("All caught up.")).toBeVisible();
