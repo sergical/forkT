@@ -8279,6 +8279,10 @@
   "c65de112b48a66ed": "Dodaj link parowania",
   "bc8ab792af1d656f": "Uruchom na swoim komputerze:",
   "b6bb4b6d41e11845": "Informacje o forkT na GitHubie",
+  "f57d214b821e8a91": "Sprawdź klucz API TypeSafe w sekcji Laboratorium",
+  "d65f9b938e9c96d5": "Sugestie Jev są niedostępne",
+  "429b38be0f9bbf82": ["Dodaj ", ["project"], " do wersji roboczej"],
+  "35a601483b01609c": "Sugestie Jev",
   "ba27e7c4e7a7e907": "Nie udało się otworzyć pliku skrótów klawiszowych",
   "36c667ef3056f8c7": "Nieznany błąd podczas otwierania pliku.",
   "72a2da9567734e5e": [
@@ -19264,6 +19268,13 @@
   "9eae463720500113": "Przechowywane na serwerze.",
   "b6e27ab2537ef874": "Utwórz jeden",
   "6d8e4ebc889bace9": "Dodaj konto",
+  "3056c37ae6d3688e": "Gdy zrobisz przerwę w pisaniu w Main na tym urządzeniu, forkT wyśle niewysłany tekst i nazwy projektów do TypeSafe. Jev zaproponuje nazwy do dodania. Korzystanie z API może wiązać się z opłatami.",
+  "036943ecd7c45750": [
+    "Klucz API jest zapisany w środowisku ",
+    ["environment"],
+    " i udostępniany połączonym z nim urządzeniom."
+  ],
+  "27683371a31e6401": "Klucz API TypeSafe",
   "efcff280a5c896b4": "Wyczyść wszystkie warunki",
   "f9acaf4dcbd2ad74": "Usuń warunek",
   "5e4f65d543e41b85": "Usuń grupę i jej warunki",
@@ -20350,6 +20361,7 @@
     ", aby kontynuować."
   ],
   "b0900f4938210634": "Klucz API",
+  "57b80305a42f06a1": "Uzyskaj klucz API",
   "0387aace40c65bee": ["Przestań używać swojego pliku ", ["name"], "; plik zostaje na dysku"],
   "d810ec7c6078968a": ["Usuń ", ["name"]],
   "d36051f565e7adbe": "Nie udało się pobrać modelu. Sprawdź połączenie środowiska i wolne miejsce na dysku.",
@@ -23277,6 +23289,7 @@
   "97159b8f9c3349a4": "użycie limit limit zapytań reset odzyskaj kontynuuj",
   "cac7d70a0cd22347": "ukryj zwiń uruchomione monitorowane wątki skrzynka panel boczny półka",
   "743dda5e37bdd614": "beta foldery drzewo projektu klasyczny panel boczny",
+  "a769459e1b70f170": "Sugestie projektów od Jev",
   "cb6e8342b756a092": "beta grupa powiązane wątki panel boczny komputery",
   "43eeee8c6cc810b8": "beta nudny panel boczny foldery wiersze wielolinijkowe gałąź pull request szczegóły",
   "0419a86dcbff1088": "beta popout odłącz pływające osobne wątek okno",

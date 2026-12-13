@@ -7517,6 +7517,10 @@
   "c65de112b48a66ed": "Adicionar link de pareamento",
   "bc8ab792af1d656f": "Execute no seu computador:",
   "b6bb4b6d41e11845": "Sobre o forkT no GitHub",
+  "f57d214b821e8a91": "Confira sua chave de API da TypeSafe em Labs",
+  "d65f9b938e9c96d5": "Sugestões do Jev indisponíveis",
+  "429b38be0f9bbf82": ["Adicionar ", ["project"], " ao rascunho"],
+  "35a601483b01609c": "Sugestões do Jev",
   "ba27e7c4e7a7e907": "Não foi possível abrir o arquivo de atalhos de teclado",
   "36c667ef3056f8c7": "Erro desconhecido ao abrir o arquivo.",
   "72a2da9567734e5e": [
@@ -17858,6 +17862,13 @@
   "9eae463720500113": "Armazenado no servidor.",
   "b6e27ab2537ef874": "Criar um",
   "6d8e4ebc889bace9": "Adicionar conta",
+  "3056c37ae6d3688e": "Quando você faz uma pausa ao digitar no Main neste dispositivo, o forkT envia o texto ainda não enviado e os nomes dos projetos à TypeSafe. O Jev sugere nomes para adicionar. O uso da API pode gerar cobranças.",
+  "036943ecd7c45750": [
+    "A chave de API fica armazenada em ",
+    ["environment"],
+    " e é compartilhada entre os dispositivos conectados."
+  ],
+  "27683371a31e6401": "Chave de API da TypeSafe",
   "efcff280a5c896b4": "Limpar todas as condições",
   "f9acaf4dcbd2ad74": "Remover condição",
   "5e4f65d543e41b85": "Remover grupo e as condições dele",
@@ -18935,6 +18946,7 @@
     " para continuar."
   ],
   "b0900f4938210634": "Chave de API",
+  "57b80305a42f06a1": "Obter uma chave de API",
   "0387aace40c65bee": ["Parar de usar seu arquivo ", ["name"], "; o arquivo continua no disco"],
   "d810ec7c6078968a": ["Excluir ", ["name"]],
   "d36051f565e7adbe": "Não foi possível baixar o modelo. Verifique a conexão e o espaço em disco do ambiente.",
@@ -21778,6 +21790,7 @@
   "97159b8f9c3349a4": "uso cota limite de taxa redefinir recuperar continuar",
   "cac7d70a0cd22347": "ocultar agrupar em execução monitoramento threads caixa de entrada barra lateral prateleira",
   "743dda5e37bdd614": "beta pastas projeto árvore barra lateral clássica",
+  "a769459e1b70f170": "Sugestões de projetos do Jev",
   "cb6e8342b756a092": "beta grupo threads relacionadas barra lateral máquinas",
   "43eeee8c6cc810b8": "beta barra lateral sem graça pasta linhas várias linhas branch pull request detalhes",
   "0419a86dcbff1088": "beta popout destacar flutuante independente thread janela",

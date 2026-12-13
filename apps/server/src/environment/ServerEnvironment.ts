@@ -322,6 +322,7 @@ export const make = Effect.gen(function* () {
       shellThreadFamilies: true,
       shellOlderSettled: true,
       htmlPreviewTheme: true,
+      forkJev: serverSettings.managedPolicy?.limits?.providers?.allowedDrivers === undefined,
       agentFeedback: true,
       wsAckWindow: MAX_SOCKET_ACK_WINDOW,
     },

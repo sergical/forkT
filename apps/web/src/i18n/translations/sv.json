@@ -7452,6 +7452,10 @@
   "c65de112b48a66ed": "Lägg till parkopplingslänk",
   "bc8ab792af1d656f": "Kör på din dator:",
   "b6bb4b6d41e11845": "Om forkT på GitHub",
+  "f57d214b821e8a91": "Kontrollera din API-nyckel för TypeSafe i Labs",
+  "d65f9b938e9c96d5": "Förslag från Jev är inte tillgängliga",
+  "429b38be0f9bbf82": ["Lägg till ", ["project"], " i utkastet"],
+  "35a601483b01609c": "Förslag från Jev",
   "ba27e7c4e7a7e907": "Det gick inte att öppna filen med kortkommandon",
   "36c667ef3056f8c7": "Okänt fel när filen öppnades.",
   "72a2da9567734e5e": [
@@ -17723,6 +17727,13 @@
   "9eae463720500113": "Lagras på servern.",
   "b6e27ab2537ef874": "Skapa en",
   "6d8e4ebc889bace9": "Lägg till konto",
+  "3056c37ae6d3688e": "När du tar en paus i skrivandet i Main på den här enheten skickar forkT oskickad text och projektnamn till TypeSafe. Jev föreslår namn som du kan lägga till. API-avgifter kan tillkomma.",
+  "036943ecd7c45750": [
+    "API-nyckeln sparas på ",
+    ["environment"],
+    " och delas av anslutna enheter."
+  ],
+  "27683371a31e6401": "API-nyckel för TypeSafe",
   "efcff280a5c896b4": "Rensa alla villkor",
   "f9acaf4dcbd2ad74": "Ta bort villkor",
   "5e4f65d543e41b85": "Ta bort gruppen och dess villkor",
@@ -18793,6 +18804,7 @@
     " för att fortsätta."
   ],
   "b0900f4938210634": "API-nyckel",
+  "57b80305a42f06a1": "Hämta en API-nyckel",
   "0387aace40c65bee": ["Sluta använda din ", ["name"], "-fil; filen ligger kvar på disken"],
   "d810ec7c6078968a": ["Ta bort ", ["name"]],
   "d36051f565e7adbe": "Det gick inte att ladda ned modellen. Kontrollera miljöns anslutning och diskutrymme.",
@@ -21637,6 +21649,7 @@
   "97159b8f9c3349a4": "användning kvot hastighetsbegränsning återställning återhämta fortsätt",
   "cac7d70a0cd22347": "dölj fäll ihop pågående bevakning trådar inkorg sidofält hylla",
   "743dda5e37bdd614": "beta mappar projektträd klassiskt sidofält",
+  "a769459e1b70f170": "Projektförslag från Jev",
   "cb6e8342b756a092": "beta grupp relaterade trådar sidofält datorer",
   "43eeee8c6cc810b8": "beta enkelt sidofält mapprader flera rader gren pull request detaljer",
   "0419a86dcbff1088": "beta popout lossa flytande fristående tråd fönster",

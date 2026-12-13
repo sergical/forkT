@@ -8,6 +8,8 @@ import {
   ForkDream,
   ForkDreamInput,
   ForkCoordinator,
+  ForkSuggestProjectsInput,
+  ForkProjectSuggestions,
   ForkCoordinatorOpenInput,
   ForkCoordinatorError,
 } from "./forkCoordinator.ts";
@@ -753,6 +755,7 @@ export const WS_METHODS = {
   forkDreamDecide: "forkDream.decide",
   forkDreamStart: "forkDream.start",
   forkCoordinatorOpen: "forkCoordinator.open",
+  forkSuggestProjects: "forkCoordinator.suggestProjects",
   forkMemoryGet: "forkMemory.get",
   forkMemorySearch: "forkMemory.search",
   forkMemoryIndex: "forkMemory.index",
@@ -2770,6 +2773,10 @@ export const WsRpcGroup = RpcGroup.make(
     payload: ForkDreamInput,
     success: ForkDream,
     error: ForkCoordinatorError,
+  }),
+  Rpc.make(WS_METHODS.forkSuggestProjects, {
+    payload: ForkSuggestProjectsInput,
+    success: ForkProjectSuggestions,
   }),
   Rpc.make(WS_METHODS.forkCoordinatorOpen, {
     payload: ForkCoordinatorOpenInput,

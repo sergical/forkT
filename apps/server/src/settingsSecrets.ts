@@ -3,6 +3,7 @@ import {
   ClaudeSettings,
   CloudSpeechCredentials,
   CodexSettings,
+  ForkJevSettings,
   EasDeviceHostConfig,
   type ProviderInstanceConfig,
   type ProviderInstanceId,
@@ -42,6 +43,7 @@ const providerSecretFields = new Map([
 ]);
 const usageLimitSecretFields = secretSettingsFields(UsageLimitSourceConfig);
 const textGeneratorSecretFields = secretSettingsFields(TextGeneratorConfig);
+const jevSecretFields = secretSettingsFields(ForkJevSettings);
 const voiceSecretFields = secretSettingsFields(CloudSpeechCredentials);
 const easDeviceHostSecretFields = secretSettingsFields(EasDeviceHostConfig);
 const simlockDeviceHostSecretFields = secretSettingsFields(SimlockDeviceHostConfig);
@@ -243,6 +245,11 @@ function mapSecretFieldGroups(
 
   return {
     ...settings,
+    forkJev: mapFields(
+      settings.forkJev,
+      jevSecretFields,
+      () => "fork-jev-api-key",
+    ) as ServerSettings["forkJev"],
     cloudSpeechCredentials: mapFields(
       settings.cloudSpeechCredentials,
       voiceSecretFields,

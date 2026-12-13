@@ -54,6 +54,7 @@ import {
   AuthOrchestrationOperateScope,
   AuthProvidersManageScope,
   clampManagedRuntimeMode,
+  isForkMainCoordinatorThreadId,
   ProviderDriverKind,
   ProviderInstanceId,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
@@ -4763,6 +4764,16 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   <ComposerContextActionsContext value={composerContextActions}>
                     <ComposerPromptEditor
                       draftKey={composerDraftTargetKey}
+                      suggestProjects={
+                        activeThreadId !== null &&
+                        isForkMainCoordinatorThreadId(activeThreadId) &&
+                        settings.forkJevEnvironments.includes(environmentId) &&
+                        Boolean(settings.forkJev.apiKey) &&
+                        !hiddenThread &&
+                        !isComposerApprovalState &&
+                        canOperateThread &&
+                        environmentUnavailable === null
+                      }
                       answeringQuestion={activePendingProgress !== null}
                       // Switching threads lands focus here, so the label names the thread.
                       ariaLabel={

@@ -99,7 +99,8 @@ export function ProjectFavicon(input: ProjectFaviconProps) {
   return <AutomaticProjectFavicon {...input} />;
 }
 
-function previewProjectIcon(input: ProjectFaviconProps): ReactNode {
+/** Uses only the saved override or a cached thumbnail, without requesting an icon. */
+export function ProjectIconPreview(input: ProjectFaviconProps): ReactNode {
   const candidates = input.fallbackProjects
     ? [input.project, ...input.fallbackProjects]
     : [input.project];
@@ -173,7 +174,7 @@ function DeferredAutomaticProjectFavicon(input: ProjectFaviconProps) {
       }}
       className="inline-flex shrink-0"
     >
-      {previewProjectIcon(input)}
+      <ProjectIconPreview {...input} />
     </span>
   );
 }

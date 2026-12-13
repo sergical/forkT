@@ -553,6 +553,9 @@ export const ClientSettingsSchema = Schema.Struct({
 
   pullRequestLinksOpenInApp: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
 
+  forkJevEnvironments: Schema.Array(EnvironmentId).pipe(
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
   composerRichTextEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   sendShortcut: Schema.Literals(["enter", "mod-enter-multiline", "mod-enter"]).pipe(
     Schema.withDecodingDefault(Effect.succeed("enter")),
@@ -1474,7 +1477,12 @@ export const ForkCoordinatorRoutingSettings = Schema.Struct({
 });
 export type ForkCoordinatorRoutingSettings = typeof ForkCoordinatorRoutingSettings.Type;
 
+export const ForkJevSettings = Schema.Struct({
+  apiKey: TrimmedString.check(Schema.isMaxLength(1024)).pipe(secretSetting),
+});
+
 export const ServerSettings = Schema.Struct({
+  forkJev: ForkJevSettings.pipe(Schema.withDecodingDefault(Effect.succeed({ apiKey: "" }))),
   forkAutomaticDreams: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   forkAutomaticMemoryCapture: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   forkCoordinatorRouting: Schema.optionalKey(ForkCoordinatorRoutingSettings),
@@ -2209,6 +2217,7 @@ const ModelSelectionPatch = Schema.Struct({
 });
 
 export const ServerSettingsPatch = Schema.Struct({
+  forkJev: Schema.optionalKey(ForkJevSettings),
   forkAutomaticDreams: Schema.optionalKey(Schema.Boolean),
   forkAutomaticMemoryCapture: Schema.optionalKey(Schema.Boolean),
   forkCoordinatorAccountAccess: Schema.optionalKey(
@@ -2559,6 +2568,7 @@ export const ClientSettingsPatch = Schema.Struct({
     Schema.Record(TrimmedNonEmptyString, PullRequestMergeMethod),
   ),
   pullRequestLinksOpenInApp: Schema.optionalKey(Schema.Boolean),
+  forkJevEnvironments: Schema.optionalKey(Schema.Array(EnvironmentId)),
   composerRichTextEnabled: Schema.optionalKey(Schema.Boolean),
   sendShortcut: Schema.optionalKey(Schema.Literals(["enter", "mod-enter-multiline", "mod-enter"])),
   followUpBehavior: Schema.optionalKey(Schema.Literals(["queue", "steer"])),

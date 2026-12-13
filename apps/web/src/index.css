@@ -2717,6 +2717,40 @@ code {
   margin: 0;
 }
 
+/* Keep the icon and its name in the same run in mixed-direction sentences. */
+.composer-tiptap .composer-project-icon,
+.composer-tiptap .composer-project-name {
+  unicode-bidi: embed;
+}
+
+.composer-tiptap .composer-project-name {
+  padding: 0.08em 0.22em;
+  padding-inline-start: 1.46em;
+  border-radius: 0.33em;
+  color: color-mix(in oklab, var(--project-color) 60%, var(--foreground));
+  background-color: color-mix(in oklab, var(--project-color) 11%, transparent);
+  word-break: keep-all;
+}
+
+.composer-tiptap .composer-project-icon {
+  position: relative;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Break before the icon, never between it and the first letter. */
+.composer-tiptap .composer-project-icon::before {
+  content: "\2060";
+}
+
+.composer-tiptap .composer-project-icon > * {
+  position: absolute;
+  inset-inline-start: 0.2em;
+  top: 50%;
+  max-width: none;
+  transform: translateY(-50%);
+}
+
 .composer-tiptap:focus,
 .composer-tiptap .ProseMirror:focus {
   outline: none;

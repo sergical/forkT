@@ -9,6 +9,8 @@ import {
   type ProjectId,
   type ForkCoordinator,
   type ForkCoordinatorOpenInput,
+  type ForkProjectSuggestions,
+  type ForkSuggestProjectsInput,
   forkPayPerTokenRoute,
   forkRoutingPool,
   forkRoutingPoolIndex,
@@ -22,6 +24,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
+import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import * as ManagedProjectFolders from "./ManagedProjectFolders.ts";
 import * as ProjectService from "./ProjectService.ts";
 import * as ForkCoordinatorStore from "./ForkCoordinatorStore.ts";
@@ -41,6 +44,9 @@ import { recommendForkRoute, refreshForkRoutingProviders } from "./forkCoordinat
 export class ForkCoordinatorService extends Context.Service<
   ForkCoordinatorService,
   {
+    readonly suggestProjects: (
+      input: ForkSuggestProjectsInput,
+    ) => Effect.Effect<ForkProjectSuggestions>;
     readonly open: (
       input: ForkCoordinatorOpenInput,
       modeLimit?: DispatchModes,
@@ -60,6 +66,16 @@ export class ForkCoordinatorService extends Context.Service<
 >()("t3/project/ForkCoordinatorService") {}
 
 const isCoordinatorError = Schema.is(ForkCoordinatorError);
+const JevAnswers = Schema.Struct({
+  answers: Schema.Record(
+    Schema.String,
+    Schema.Struct({
+      type: Schema.Literal("noul"),
+      noul: Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 1 })),
+    }),
+  ),
+});
+
 export const layer = Layer.effect(
   ForkCoordinatorService,
   Effect.gen(function* () {
@@ -79,6 +95,7 @@ export const layer = Layer.effect(
       );
     const projects = yield* ProjectService.ProjectService;
     const settingsService = yield* ServerSettings.ServerSettingsService;
+    const http = yield* HttpClient.HttpClient;
     const providers = yield* ProviderRegistry.ProviderRegistry;
     const launches = yield* ThreadLaunchService.ThreadLaunchService;
     const threads = yield* ThreadManagement.ThreadManagementService;
@@ -332,6 +349,47 @@ export const layer = Layer.effect(
           : new ForkCoordinatorError({ message: "Could not register the project coordinator." }),
       ),
     );
-    return ForkCoordinatorService.of({ open, register });
+    const suggestProjects = Effect.fn("ForkCoordinatorService.suggestProjects")(
+      function* ({ text, titles }: ForkSuggestProjectsInput) {
+        if (settingsService.managedPolicy?.limits?.providers?.allowedDrivers !== undefined)
+          return "unavailable" as const;
+        const { apiKey } = (yield* settingsService.getSettings).forkJev;
+        if (!apiKey) return "invalid-key" as const;
+        // Jev answers one independent yes/no question per project in the same request.
+        const questions = Object.fromEntries(
+          titles.map((title, index) => [
+            `project_${index}`,
+            {
+              type: "noul",
+              instructions: `Does the message clearly refer to the project ${JSON.stringify(title)} by description or nickname? Use the available project names to disambiguate. Answer no for vague or unrelated requests.`,
+            },
+          ]),
+        );
+        const response = yield* http.execute(
+          HttpClientRequest.post("https://api.typesafe.ai/v1/systemone").pipe(
+            HttpClientRequest.bearerToken(apiKey),
+            HttpClientRequest.bodyJsonUnsafe({
+              model: "jev-latest",
+              state: { message: text, projects: titles },
+              questions,
+            }),
+          ),
+        );
+        if (response.status === 401 || response.status === 403) return "invalid-key" as const;
+        if (response.status !== 200) return "unavailable" as const;
+        const { answers } = yield* HttpClientResponse.schemaBodyJson(JevAnswers)(response);
+        return titles
+          .map((_, index) => ({ index, probability: answers[`project_${index}`]?.noul ?? 0 }))
+          .filter(({ probability }) => probability >= 0.9)
+          .sort((a, b) => b.probability - a.probability)
+          .slice(0, 3)
+          .map(({ index }) => index);
+      },
+      Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
+      Effect.provideService(HttpClient.TracerPropagationEnabled, false),
+      Effect.timeout("5 seconds"),
+      Effect.orElseSucceed(() => "unavailable" as const),
+    );
+    return ForkCoordinatorService.of({ open, register, suggestProjects });
   }),
 );

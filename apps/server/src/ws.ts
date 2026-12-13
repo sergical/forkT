@@ -3823,6 +3823,7 @@ export const layerWsRpc = (
         [WS_METHODS.forkDreamReview]: ({ threadId }) => dreams.review(threadId),
         [WS_METHODS.forkDreamResults]: ({ threadId }) => dreams.results(threadId),
         [WS_METHODS.forkDreamDecide]: dreams.decide,
+        [WS_METHODS.forkSuggestProjects]: (input) => coordinators.suggestProjects(input),
         [WS_METHODS.forkCoordinatorOpen]: (input) => coordinators.open(input),
         [WS_METHODS.forkMemoryGet]: memories.get,
         [WS_METHODS.forkMemorySearch]: memories.search,

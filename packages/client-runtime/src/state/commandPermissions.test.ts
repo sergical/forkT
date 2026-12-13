@@ -122,6 +122,7 @@ describe("command permissions", () => {
   );
 
   it.effect.each([
+    { method: WS_METHODS.forkSuggestProjects, scope: AuthSettingsWriteScope },
     { method: WS_METHODS.forkDreamReview, scope: AuthOrchestrationReadScope },
     { method: WS_METHODS.forkDreamResults, scope: AuthOrchestrationReadScope },
     { method: WS_METHODS.serverReclaimDatabaseSpace, scope: AuthEnvironmentMaintainScope },

@@ -157,6 +157,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.forkDreamResults]: "orchestration",
   [WS_METHODS.forkDreamDecide]: "orchestration",
   [WS_METHODS.forkDreamStart]: "orchestration",
+  [WS_METHODS.forkSuggestProjects]: "orchestration",
   [WS_METHODS.forkCoordinatorOpen]: "orchestration",
   [WS_METHODS.forkMemoryGet]: "memory",
   [WS_METHODS.forkMemorySearch]: "memory",

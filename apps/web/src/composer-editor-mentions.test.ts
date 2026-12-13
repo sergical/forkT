@@ -3,10 +3,29 @@ import { serializeAssistantCitation } from "@t3tools/shared/assistantCitations";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  createProjectMatcher,
   selectionTouchesMentionBoundary,
   splitPromptIntoComposerSegments,
 } from "./composer-editor-mentions";
 import { formatTerminalContextReference } from "./lib/terminalContext";
+
+it("recognizes the longest unambiguous project names in prose and leaves file references alone", () => {
+  const projects = ["Orbit", "Orbit Mobile", "studio-web", "Orbit Api", "Orbit API"].map(
+    (title) => ({ title }),
+  );
+  const match = createProjectMatcher(projects)!;
+  const text = "🚀 ship orbit mobile, check Studio Web and Orbit API. See @Orbit.ts in Orbit.";
+  expect(
+    match(text).map(({ start, length, project }) => [
+      text.slice(start, start + length),
+      project.title,
+    ]),
+  ).toEqual([
+    ["orbit mobile", "Orbit Mobile"],
+    ["Studio Web", "studio-web"],
+    ["Orbit", "Orbit"],
+  ]);
+});
 
 const citation: AssistantCitation = {
   version: 1,

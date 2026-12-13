@@ -7521,6 +7521,10 @@
   "c65de112b48a66ed": "Añadir enlace de emparejamiento",
   "bc8ab792af1d656f": "Ejecuta en tu equipo:",
   "b6bb4b6d41e11845": "Acerca de forkT en GitHub",
+  "f57d214b821e8a91": "Revisa tu clave de API de TypeSafe en Experimentos",
+  "d65f9b938e9c96d5": "Las sugerencias de Jev no están disponibles",
+  "429b38be0f9bbf82": ["Añadir ", ["project"], " al borrador"],
+  "35a601483b01609c": "Sugerencias de Jev",
   "ba27e7c4e7a7e907": "No se puede abrir el archivo de atajos de teclado",
   "36c667ef3056f8c7": "Error desconocido al abrir el archivo.",
   "72a2da9567734e5e": [
@@ -17819,6 +17823,13 @@
   "9eae463720500113": "Guardado en el servidor.",
   "b6e27ab2537ef874": "Crear uno",
   "6d8e4ebc889bace9": "Añadir cuenta",
+  "3056c37ae6d3688e": "Cuando haces una pausa al escribir en Main en este dispositivo, forkT envía el texto sin enviar y los nombres de los proyectos a TypeSafe. Jev sugiere nombres que puedes añadir. El uso de la API puede tener un coste.",
+  "036943ecd7c45750": [
+    "La clave de API se guarda en ",
+    ["environment"],
+    " y se comparte entre sus dispositivos."
+  ],
+  "27683371a31e6401": "Clave de API de TypeSafe",
   "efcff280a5c896b4": "Borrar todas las condiciones",
   "f9acaf4dcbd2ad74": "Quitar condición",
   "5e4f65d543e41b85": "Quitar grupo y sus condiciones",
@@ -18909,6 +18920,7 @@
     " para continuar."
   ],
   "b0900f4938210634": "Clave de API",
+  "57b80305a42f06a1": "Obtener una clave de API",
   "0387aace40c65bee": [
     "Dejar de usar tu archivo de ",
     ["name"],
@@ -21744,6 +21756,7 @@
   "97159b8f9c3349a4": "uso cuota límite de uso restablecer recuperar continuar",
   "cac7d70a0cd22347": "ocultar agrupar en ejecución seguimiento hilos bandeja de entrada barra lateral estante en curso",
   "743dda5e37bdd614": "beta carpetas proyecto árbol barra lateral clásica",
+  "a769459e1b70f170": "Sugerencias de proyectos de Jev",
   "cb6e8342b756a092": "beta grupo hilos relacionados barra lateral máquinas",
   "43eeee8c6cc810b8": "beta barra lateral simple boring sidebar filas de carpetas multilínea rama pull request detalles",
   "0419a86dcbff1088": "beta popout emergente separar flotante independiente hilo ventana",

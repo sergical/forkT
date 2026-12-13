@@ -7591,6 +7591,10 @@
   "c65de112b48a66ed": "Kopplungslink hinzufügen",
   "bc8ab792af1d656f": "Auf deinem Computer ausführen:",
   "b6bb4b6d41e11845": "Über forkT auf GitHub",
+  "f57d214b821e8a91": "Überprüfe deinen TypeSafe-API-Schlüssel in Labs",
+  "d65f9b938e9c96d5": "Jev-Vorschläge sind nicht verfügbar",
+  "429b38be0f9bbf82": [["project"], " zum Entwurf hinzufügen"],
+  "35a601483b01609c": "Von Jev vorgeschlagen",
   "ba27e7c4e7a7e907": "Tastenkürzel-Datei kann nicht geöffnet werden",
   "36c667ef3056f8c7": "Unbekannter Fehler beim Öffnen der Datei.",
   "72a2da9567734e5e": [
@@ -17911,6 +17915,13 @@
   "9eae463720500113": "Auf dem Server gespeichert.",
   "b6e27ab2537ef874": "Erstellen",
   "6d8e4ebc889bace9": "Konto hinzufügen",
+  "3056c37ae6d3688e": "Wenn du auf diesem Gerät in Main eine Tippause machst, sendet forkT den noch nicht gesendeten Text und Projektnamen an TypeSafe. Jev schlägt Namen zum Hinzufügen vor. Es können API-Kosten anfallen.",
+  "036943ecd7c45750": [
+    "Der API-Schlüssel wird auf ",
+    ["environment"],
+    " gespeichert und von den verbundenen Geräten gemeinsam genutzt."
+  ],
+  "27683371a31e6401": "TypeSafe-API-Schlüssel",
   "efcff280a5c896b4": "Alle Bedingungen löschen",
   "f9acaf4dcbd2ad74": "Bedingung entfernen",
   "5e4f65d543e41b85": "Gruppe und ihre Bedingungen entfernen",
@@ -18989,6 +19000,7 @@
     ", um fortzufahren."
   ],
   "b0900f4938210634": "API-Schlüssel",
+  "57b80305a42f06a1": "API-Schlüssel abrufen",
   "0387aace40c65bee": [
     "Deine Datei ",
     ["name"],
@@ -21833,6 +21845,7 @@
   "97159b8f9c3349a4": "nutzung kontingent rate limit zurücksetzen wiederherstellen fortsetzen",
   "cac7d70a0cd22347": "ausblenden einklappen laufende überwachende threads posteingang seitenleiste in arbeit ablage",
   "743dda5e37bdd614": "beta ordner projektbaum klassische seitenleiste",
+  "a769459e1b70f170": "Projektvorschläge von Jev",
   "cb6e8342b756a092": "beta gruppe zusammengehörige threads seitenleiste rechner",
   "43eeee8c6cc810b8": "beta schlichte seitenleiste ordner zeilen mehrzeilig branch pull request details",
   "0419a86dcbff1088": "beta popout ablösen schwebend eigenständig thread fenster",

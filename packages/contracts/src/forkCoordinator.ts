@@ -11,6 +11,25 @@ import type { OrchestrationV2TurnItem } from "./orchestrationV2.ts";
 import { ModelSelection } from "./modelSelection.ts";
 import { ProviderDriverKind } from "./providerInstance.ts";
 
+export const FORK_JEV_MAX_PROJECTS = 64;
+export const FORK_JEV_MAX_TEXT = 2000;
+export const FORK_JEV_MAX_TITLE = 128;
+
+export const ForkSuggestProjectsInput = Schema.Struct({
+  text: TrimmedNonEmptyString.check(Schema.isMaxLength(FORK_JEV_MAX_TEXT)),
+  titles: Schema.Array(TrimmedNonEmptyString.check(Schema.isMaxLength(FORK_JEV_MAX_TITLE))).check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(FORK_JEV_MAX_PROJECTS),
+  ),
+});
+export type ForkSuggestProjectsInput = typeof ForkSuggestProjectsInput.Type;
+
+export const ForkProjectSuggestions = Schema.Union([
+  Schema.Array(Schema.Int),
+  Schema.Literals(["invalid-key", "unavailable"]),
+]);
+export type ForkProjectSuggestions = typeof ForkProjectSuggestions.Type;
+
 export const ForkCoordinatorOpenInput = Schema.Struct({
   /** The main coordinator (`global`) needs none: it lives in the scratch workspace. */
   projectId: Schema.optional(ProjectId),

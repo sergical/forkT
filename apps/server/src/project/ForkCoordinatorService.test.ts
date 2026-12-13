@@ -13,6 +13,7 @@ import {
 } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import { FetchHttpClient } from "effect/http";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
@@ -48,6 +49,7 @@ const harness = (
   const layer = ForkCoordinatorService.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
+        FetchHttpClient.layer,
         Layer.mock(ForkCoordinatorStore.ForkCoordinatorStore)({
           get: () => Effect.succeed(existing ? record : null),
           claim: (input) => {
@@ -115,6 +117,39 @@ const open = (layer: Layer.Layer<ForkCoordinatorService.ForkCoordinatorService>)
       message,
     });
   }).pipe(Effect.provide(layer));
+
+it.effect("asks Jev once for the draft and offers only confident projects in relevance order", () =>
+  Effect.gen(function* () {
+    const input = { text: "Fix the site and iOS app", titles: ["Web", "API", "Mobile"] };
+    const requests: Request[] = [];
+    const suggest = (apiKey: string) =>
+      ForkCoordinatorService.ForkCoordinatorService.pipe(
+        Effect.flatMap((service) => service.suggestProjects(input)),
+        Effect.provide(
+          harness(true, true, { ...DEFAULT_SERVER_SETTINGS, forkJev: { apiKey } }).layer,
+        ),
+        Effect.provideService(FetchHttpClient.Fetch, async (url, init) => {
+          requests.push(new Request(url, init));
+          return Response.json({
+            answers: {
+              project_0: { type: "noul", noul: 0.95 },
+              project_1: { type: "noul", noul: 0.55 },
+              project_2: { type: "noul", noul: 0.98 },
+            },
+          });
+        }),
+      );
+    yield* suggest("");
+    assert.lengthOf(requests, 0);
+    assert.deepStrictEqual(yield* suggest("test-key"), [2, 0]);
+    assert.lengthOf(requests, 1);
+    const request = requests[0]!;
+    assert.strictEqual(request.headers.get("authorization"), "Bearer test-key");
+    assert.strictEqual(request.redirect, "error");
+    const body = yield* Effect.promise(() => request.json());
+    assert.deepInclude(body, { state: { message: input.text, projects: input.titles } });
+  }),
+);
 
 it.effect.each([
   ["a new", false],

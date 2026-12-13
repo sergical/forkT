@@ -7560,6 +7560,10 @@
   "c65de112b48a66ed": "Ajouter un lien d’appairage",
   "bc8ab792af1d656f": "Exécutez sur votre ordinateur :",
   "b6bb4b6d41e11845": "À propos de forkT sur GitHub",
+  "f57d214b821e8a91": "Vérifiez votre clé API TypeSafe dans Labs",
+  "d65f9b938e9c96d5": "Suggestions de Jev indisponibles",
+  "429b38be0f9bbf82": ["Ajouter ", ["project"], " au brouillon"],
+  "35a601483b01609c": "Suggestions de Jev",
   "ba27e7c4e7a7e907": "Impossible d’ouvrir le fichier des raccourcis clavier",
   "36c667ef3056f8c7": "Erreur inconnue à l’ouverture du fichier.",
   "72a2da9567734e5e": [
@@ -17903,6 +17907,13 @@
   "9eae463720500113": "Stocké sur le serveur.",
   "b6e27ab2537ef874": "En créer un",
   "6d8e4ebc889bace9": "Ajouter un compte",
+  "3056c37ae6d3688e": "Quand vous faites une pause en écrivant dans Main sur cet appareil, forkT envoie votre brouillon et les noms des projets à TypeSafe. Jev vous propose des noms à ajouter. Des frais d’utilisation de l’API peuvent s’appliquer.",
+  "036943ecd7c45750": [
+    "La clé API est enregistrée sur ",
+    ["environment"],
+    " et partagée entre les appareils qui s’y connectent."
+  ],
+  "27683371a31e6401": "Clé API TypeSafe",
   "efcff280a5c896b4": "Effacer toutes les conditions",
   "f9acaf4dcbd2ad74": "Supprimer la condition",
   "5e4f65d543e41b85": "Supprimer le groupe et ses conditions",
@@ -18995,6 +19006,7 @@
     " pour continuer."
   ],
   "b0900f4938210634": "Clé API",
+  "57b80305a42f06a1": "Obtenir une clé API",
   "0387aace40c65bee": [
     "Cesser d’utiliser votre fichier ",
     ["name"],
@@ -21866,6 +21878,7 @@
   "97159b8f9c3349a4": "utilisation quota limite de débit réinitialisation récupérer continuer",
   "cac7d70a0cd22347": "masquer regrouper en cours surveillance fils boîte de réception barre latérale étagère",
   "743dda5e37bdd614": "bêta dossiers arborescence de projets barre latérale classique",
+  "a769459e1b70f170": "Suggestions de projets de Jev",
   "cb6e8342b756a092": "bêta groupe fils liés barre latérale machines",
   "43eeee8c6cc810b8": "bêta barre latérale classique lignes de dossier multiligne branche détails pull request",
   "0419a86dcbff1088": "beta popout détacher flottante indépendante fil fenêtre",

@@ -160,6 +160,7 @@ import {
   type AssistantCitationOccurrence,
 } from "./chat/assistantCitationCommentDismissal";
 import { composerCodeBlockHighlight } from "./composerCodeBlockHighlight";
+import { ComposerProjectHighlights } from "./ComposerProjectHighlights";
 import {
   importPastedComposerText,
   type PastedComposerClipboard,
@@ -193,6 +194,7 @@ export interface ComposerPromptEditorHandle {
 
 export interface ComposerPromptEditorProps {
   draftKey?: string;
+  suggestProjects?: boolean;
   /** The value is a question answer that temporarily replaces the draft. */
   answeringQuestion?: boolean;
   value: string;
@@ -2453,6 +2455,13 @@ function ComposerPromptEditorTiptapInner(
               onCopyCapture={(event) => handleCopyCut(event, false)}
               onCutCapture={(event) => handleCopyCut(event, true)}
             />
+            {editor && environmentId && !literalText && !props.answeringQuestion ? (
+              <ComposerProjectHighlights
+                editor={editor}
+                environmentId={environmentId}
+                suggestProjects={props.suggestProjects === true && !disabled}
+              />
+            ) : null}
             {isEmpty && contextRecords.size === 0 && placeholder ? (
               <div
                 dir="auto"

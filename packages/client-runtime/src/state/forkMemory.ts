@@ -117,6 +117,10 @@ export function createForkMemoryAtoms<R, E>(
       label: "fork:start-dream",
       tag: WS_METHODS.forkDreamStart,
     }),
+    suggestProjects: createEnvironmentRpcCommand(runtime, {
+      label: "fork:suggest-projects",
+      tag: WS_METHODS.forkSuggestProjects,
+    }),
     openCoordinator: createEnvironmentRpcCommand(runtime, {
       label: "fork:open-coordinator",
       tag: WS_METHODS.forkCoordinatorOpen,

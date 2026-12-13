@@ -7,9 +7,11 @@ import {
   useRetainedContextPayloads,
 } from "./chat/composerContextUndo";
 
-import { type ServerProviderSkill } from "@t3tools/contracts";
+import { RegistryProvider } from "@effect/atom-react";
+import { EnvironmentId, ProjectId, type ServerProviderSkill } from "@t3tools/contracts";
 import type { Editor } from "@tiptap/core";
-import { createElement, createRef, useEffect, useState } from "react";
+import * as Effect from "effect/Effect";
+import { createElement, createRef, use, useEffect, useState } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
@@ -19,6 +21,10 @@ import { act, fakeTimers, render } from "../../test/render";
 import { serializeEditorDoc } from "~/composer-rich-text-doc";
 import { isMacPlatform } from "~/lib/utils";
 import { registerCommands } from "~/shortcuts/dispatcher";
+import { forkMemory } from "~/state/forkMemory";
+import { environmentProjects } from "~/state/projects";
+import { serverEnvironment } from "~/state/server";
+import { ComposerContextActionsContext } from "./composerContextActions";
 import {
   ComposerPromptEditorTiptap as ComposerPromptEditor,
   type ComposerPromptEditorHandle,
@@ -448,6 +454,64 @@ async function focusAt(editor: Editor, position: number | "end") {
   await vi.waitFor(() => expect(document.activeElement).toBe(editor.view.dom));
   vi.runOnlyPendingTimers();
 }
+
+it("only asks Jev for a new typed draft and lets you undo adding the suggested project", async () => {
+  const environmentId = EnvironmentId.make("main");
+  const project = { environmentId, id: ProjectId.make("web"), title: "Web", workspaceRoot: "/web" };
+  using requests = vi.spyOn(forkMemory.suggestProjects, "run").mockReturnValue(Effect.succeed([0]));
+  const editorRef = createRef<ComposerPromptEditorHandle>();
+  function Main({ value }: { value: string }) {
+    const actions = use(ComposerContextActionsContext);
+    return (
+      <RegistryProvider
+        initialValues={[
+          [environmentProjects.projectsAtom, [project]],
+          [
+            serverEnvironment.configValueAtom(environmentId),
+            { providers: [], environment: { capabilities: { forkJev: true } } },
+          ],
+          [forkMemory.suggestProjects.permissionAtom(environmentId), true],
+        ]}
+      >
+        <ComposerContextActionsContext value={{ ...actions, environmentId }}>
+          <ComposerPromptEditor
+            editorRef={editorRef}
+            value={value}
+            cursor={value.length}
+            suggestProjects
+            contextRecords={new Map()}
+            skills={[]}
+            disabled={false}
+            placeholder=""
+            onChange={() => {}}
+            onPaste={() => {}}
+          />
+        </ComposerContextActionsContext>
+      </RegistryProvider>
+    );
+  }
+  await using screen = await render(<Main value="" />);
+  const editor = editorIn(screen.container);
+  await focusAt(editor, "end");
+  using _timers = fakeTimers();
+  const pause = () => act(() => vi.advanceTimersByTimeAsync(1500));
+  await screen.rerender(<Main value="Fix the landing" />);
+  await pause();
+  expect(requests).not.toHaveBeenCalled();
+  await userEvent.keyboard(" page");
+  expect(requests).not.toHaveBeenCalled();
+  await pause();
+  expect(requests.mock.calls.map(([, { input }]) => input.text)).toEqual(["Fix the landing page"]);
+  await userEvent.keyboard(" ");
+  await pause();
+  expect(requests).toHaveBeenCalledTimes(1);
+  await screen.getByRole("button", { name: /Web/ }).click();
+  expect(editorRef.current?.readSnapshot().value).toBe("Fix the landing page (Web)");
+  await act(() => editor.commands.undo());
+  expect(editorRef.current?.readSnapshot().value).toBe("Fix the landing page ");
+  await pause();
+  expect(requests).toHaveBeenCalledTimes(1);
+});
 
 describe("Markdown markers around styled text", () => {
   it.each([

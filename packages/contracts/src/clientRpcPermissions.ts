@@ -23,6 +23,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.forkDreamResults]: AuthOrchestrationReadScope,
   [WS_METHODS.forkDreamDecide]: AuthOrchestrationOperateScope,
   [WS_METHODS.forkDreamStart]: AuthOrchestrationOperateScope,
+  [WS_METHODS.forkSuggestProjects]: AuthSettingsWriteScope,
   [WS_METHODS.forkCoordinatorOpen]: AuthOrchestrationOperateScope,
   [WS_METHODS.forkMemorySave]: AuthOrchestrationOperateScope,
   [WS_METHODS.forkMemoryForget]: AuthOrchestrationOperateScope,
