@@ -151,7 +151,8 @@ async function reply(params, turn) {
     send({ method: "item/completed", params: { ...event, completedAtMs: Date.now() } });
   };
   try {
-    const index = requests.findIndex((request) => prompt.includes(request.text));
+    const implementing = prompt.includes("PLEASE IMPLEMENT") && prompt.includes(requests[0].plan);
+    const index = implementing ? 0 : requests.findIndex((request) => prompt.includes(request.text));
     const request = requests[index];
     const actualCwd = NodeFS.realpathSync(params.cwd ?? connection.thread.cwd);
     const workerRequest = requests.findIndex((item) =>
@@ -187,10 +188,21 @@ async function reply(params, turn) {
       const previous = index === 0 ? [] : JSON.parse(NodeFS.readFileSync(receipts, "utf8"));
       NodeFS.writeFileSync(receipts, JSON.stringify([...previous, receipt]));
       publish(`Dispatch Desk accepted ${request.title}.\n\n${receipt.link}`);
+    } else if (index === 0 && !implementing) {
+      const item = { type: "plan", id: NodeCrypto.randomUUID(), text: request.plan };
+      const event = { threadId, turnId: turn.id, item };
+      send({
+        method: "item/plan/delta",
+        params: { threadId, turnId: turn.id, itemId: item.id, delta: item.text },
+      });
+      send({ method: "item/started", params: { ...event, startedAtMs: Date.now() } });
+      send({ method: "item/completed", params: { ...event, completedAtMs: Date.now() } });
     } else if (request) {
-      publish(request.plan, "commentary");
+      if (!implementing) publish(request.plan, "commentary");
       await waitForFile(`launch-${index}`);
-      const messageId = /^Handoff message ID: (\S+)$/m.exec(prompt)?.[1];
+      const messageId = implementing
+        ? JSON.parse(NodeFS.readFileSync(receipts, "utf8"))[0].messageId
+        : /^Handoff message ID: (\S+)$/m.exec(prompt)?.[1];
       if (!messageId) throw Error("Main did not receive the coordinator's handoff message ID.");
       const tool = await connectTools(connection);
       await Promise.all(

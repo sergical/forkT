@@ -3627,10 +3627,8 @@ const make = Effect.gen(function* () {
         if (
           bound !== undefined ||
           input.handoffMessageId !== undefined ||
-          (yield* activeProjectHandoff(
-            parent.thread.id,
-            ThreadManagementService.latestActiveRun(parent),
-          )) !== undefined
+          (yield* activeProjectHandoff(ThreadManagementService.latestActiveRun(parent))) !==
+            undefined
         ) {
           return yield* failure(
             "invalid_request",

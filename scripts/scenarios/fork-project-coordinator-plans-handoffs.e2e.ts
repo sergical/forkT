@@ -215,7 +215,11 @@ test(
         expect(selectedCheckout).not.toBe(await NodeFSP.realpath(project));
         coordinatorId ??= destination;
         expect(destination).toBe(coordinatorId);
-        await t3.open({ threadId: destination });
+        if (index === 0) {
+          await screen.getByRole("link", /^Inbox/).tap();
+        } else {
+          await t3.open({ threadId: destination });
+        }
         await expect(screen.getByText(journey.plan, { exact: true })).toBeVisible({
           timeout: 40_000,
         });
@@ -227,6 +231,9 @@ test(
           throw Error("The coordinator did not start a run for the inbound request.");
         planningRunIds.push(planningRun.id);
         expect(await newWorkers()).toHaveLength(0);
+        if (index === 0) {
+          await screen.getByRole("button", "Implement plan").tap();
+        }
         await NodeFSP.writeFile(NodePath.join(home, `launch-${index}`), "");
 
         await openMain();

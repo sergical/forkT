@@ -168,9 +168,10 @@ const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handof
     },
   );
   const plans = yield* sql<{ plan_id: PlanId; run_id: RunId; status: string }>`
-    SELECT plan_id, run_id, status FROM orchestration_v2_projection_plans
-    WHERE thread_id = ${threadId} AND kind = 'proposed_plan'
-      AND run_id IN (SELECT value FROM json_each(${JSON.stringify(candidateIds)}))
+    SELECT plan.plan_id, plan.run_id, plan.status FROM orchestration_v2_projection_plans AS plan
+    JOIN orchestration_v2_projection_runs AS run ON run.run_id = plan.run_id
+    WHERE plan.thread_id = ${threadId} AND plan.kind = 'proposed_plan' AND run.ordinal >=
+      (SELECT ordinal FROM orchestration_v2_projection_runs WHERE run_id = ${handoff.run_id})
   `;
   const planParents = new Map(plans.map((plan) => [plan.plan_id, plan.run_id]));
   const owned = new Set([handoff.run_id]);
@@ -189,6 +190,11 @@ const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handof
     if (parent !== undefined && owned.has(parent)) owned.add(run.id);
   }
   const runs = projection.runs.filter((run) => owned.has(run.id));
+  const answeredPlans = new Set(
+    runs.flatMap(({ sourcePlanRef }) =>
+      sourcePlanRef?.threadId === threadId ? [sourcePlanRef.planId] : [],
+    ),
+  );
   const run = delegatedTaskResultRun(runs);
   if (run === undefined) return;
   const workers = projection.subagents.filter(
@@ -206,7 +212,10 @@ const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handof
   }
   if (
     blockers.length > 0 ||
-    plans.some((plan) => plan.status === "active" && owned.has(plan.run_id)) ||
+    plans.some(
+      (plan) =>
+        plan.status === "active" && owned.has(plan.run_id) && !answeredPlans.has(plan.plan_id),
+    ) ||
     !isTerminalRunStatus(run.status) ||
     (yield* engine.restartContinuationPending(run)) ||
     delegatedTaskAwaitsWork(runs, projection)
