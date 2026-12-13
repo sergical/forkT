@@ -1883,12 +1883,7 @@ function codexThreadRuntimeParams(input: {
               ...t3Server.http_headers,
               [McpProviderSession.MCP_DIRECT_TOOLS_HEADER]: "1",
             },
-            ...(dream
-              ? {
-                  enabled_tools: ["t3_dream_submit"],
-                  tools: { t3_dream_submit: { approval_mode: "approve" } },
-                }
-              : { enabled_tools: CODEX_DIRECT_ONLY_T3_TOOLS }),
+            enabled_tools: dream ? ["t3_dream_submit"] : CODEX_DIRECT_ONLY_T3_TOOLS,
             omit_tools_from: ["code_mode", "deferred"],
           },
         };

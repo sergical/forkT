@@ -43,9 +43,11 @@ async function respond(
         approvalPolicy !== "never" ||
         sandboxPolicy?.type !== "readOnly" ||
         !connection.server?.enabled_tools?.includes("t3_dream_submit") ||
-        connection.server.tools?.t3_dream_submit?.approval_mode !== "approve")
+        connection.server.tools?.t3_dream_submit?.approval_mode === "approve")
     ) {
-      throw new Error("Dream must run read-only with only its direct submission pre-authorized.");
+      throw new Error(
+        "Dream must run read-only and respect the provider’s consent settings for submission.",
+      );
     }
     const mcp = (method, params, id) => callMcp(connection, method, params, id);
     if (!connection.session) {
