@@ -68,10 +68,7 @@ test(
     await browser.setViewport({ width: 1280, height: 310 });
     const bottomOrigin = queue.getByRole("link", / · /).last();
     const bottomHref = await bottomOrigin.getAttribute("href");
-    await browser.evaluate(() => {
-      document.querySelector('[data-scroll-restoration-id="fork-inbox"]')?.scrollBy(0, 110);
-      return new Promise<null>((resolve) => requestAnimationFrame(() => resolve(null)));
-    });
+    await bottomOrigin.scrollIntoView();
     const scrollTop = () =>
       browser.evaluate(
         () => document.querySelector('[data-scroll-restoration-id="fork-inbox"]')?.scrollTop ?? 0,
