@@ -3,6 +3,7 @@ import {
   type AuthMcpClientAccess,
   type EnvironmentId,
   McpCapabilityUnavailableError,
+  forkCoordinatorProjectId,
   OrchestratorMcpFailure,
   PreviewAutomationUnavailableError,
   type ProviderInstanceId,
@@ -233,6 +234,15 @@ export const mainCoordinatorOnly = (): boolean => {
   const fiber = Fiber.getCurrent();
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
   return scope === undefined || scope.thread?.threadId.startsWith("fork:global:") === true;
+};
+
+export const projectCoordinatorOnly = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return (
+    scope === undefined ||
+    (scope.thread !== undefined && forkCoordinatorProjectId(scope.thread.threadId) !== null)
+  );
 };
 
 export const dreamThreadOnly = (): boolean => {

@@ -27,6 +27,7 @@ const recorded = (method) =>
 const send = (frame) => process.stdout.write(JSON.stringify(frame) + "\n");
 const threads = new Map();
 const questions = new Map();
+const yieldingTurns = new Map();
 const shipmentQuestion = "Should the shipment summary use kilograms or pounds?";
 const model = "gpt-6.2-sol";
 
@@ -205,22 +206,34 @@ async function reply(params, turn) {
         : /^Handoff message ID: (\S+)$/m.exec(prompt)?.[1];
       if (!messageId) throw Error("Main did not receive the coordinator's handoff message ID.");
       const tool = await connectTools(connection);
-      await Promise.all(
-        request.workers.map(async ([title, task], workerIndex) => {
-          const result = await tool("delegate_task", {
-            title,
-            task,
-            taskType: "build",
-            mode: "async",
-            isolation: "shared",
-            handoffMessageId: messageId,
-            clientRequestId: `dispatch-desk-${index}-${workerIndex}`,
-          });
-          if (!result.taskId || !result.childThreadId)
-            throw Error(`Worker ${title} did not start.`);
-        }),
-      );
+      const workers = [];
+      for (const [workerIndex, [title, task]] of request.workers.entries()) {
+        if (index === 1 && workerIndex === 1) await waitForFile("finish-splitting-1");
+        const result = await tool("delegate_task", {
+          title,
+          task,
+          taskType: "build",
+          mode: "async",
+          isolation: "shared",
+          handoffMessageId: messageId,
+          clientRequestId: `dispatch-desk-${index}-${workerIndex}`,
+        });
+        if (!result.taskId || !result.childThreadId) throw Error(`Worker ${title} did not start.`);
+        workers.push(result.taskId);
+      }
       await waitForFile(`idle-${index}`);
+      if (index === 0) {
+        const { tools } = await callMcp(connection, "tools/list", {}, NodeCrypto.randomUUID());
+        const name = "t3_project_handoff_yield";
+        const advertised = tools.some((candidate) => candidate.name === name);
+        yieldingTurns.set(turn.id, { threadId, turn });
+        try {
+          await tool(name, { taskId: workers[0] });
+        } catch (error) {
+          if (advertised) throw error;
+        }
+        return;
+      }
       publish("The workers are handling the request.", "commentary");
     } else if (
       prompt.startsWith("Delegated task ") &&
@@ -335,6 +348,15 @@ for await (const line of NodeReadline.createInterface({ input: process.stdin }))
     send({ id, result: { turn } });
     send({ method: "turn/started", params: { threadId: params.threadId, turn } });
     void reply(params, turn);
+  } else if (method === "turn/interrupt") {
+    const yielded = yieldingTurns.get(params.turnId);
+    if (yielded?.threadId !== params.threadId) throw Error("Unexpected provider interrupt.");
+    yieldingTurns.delete(params.turnId);
+    send({ id, result: {} });
+    send({
+      method: "turn/completed",
+      params: { threadId: yielded.threadId, turn: { ...yielded.turn, status: "interrupted" } },
+    });
   } else if (method === "turn/steer") {
     send({ id, result: { turnId: params.expectedTurnId } });
   } else if (method === "account/rateLimits/read") {

@@ -98,6 +98,8 @@ import { runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
   PROJECT_HANDOFF_NEXT,
+  PROJECT_HANDOFF_YIELD_REASON,
+  ProjectHandoffYield,
   ProjectHandoffWorker,
   ProjectHandoffRunModeBound,
   readProjectHandoffModeBound,
@@ -258,6 +260,10 @@ export interface OrchestratorMcpServiceShape {
     scope: McpInvocationScope,
     input: OrchestratorMcpProjectHandoffInput,
   ) => Effect.Effect<OrchestratorMcpProjectHandoffResult, OrchestratorMcpFailure>;
+  readonly yieldProjectHandoff: (
+    scope: McpInvocationScope,
+    taskId: NodeId,
+  ) => Effect.Effect<{}, OrchestratorMcpFailure>;
   readonly taskStatus: (
     scope: McpInvocationScope,
     taskId: NodeId,
@@ -4007,6 +4013,36 @@ const make = Effect.gen(function* () {
         }),
       );
     }),
+    yieldProjectHandoff: Effect.fn("OrchestratorMcpService.yieldProjectHandoff")(
+      function* (callerScope, taskId) {
+        const { scope, parent } = yield* loadThreadCaller(callerScope, "t3_project_handoff_yield");
+        const task = (yield* loadTasks(parent.thread.id, [taskId]))[0];
+        const run = parent.runs.find((candidate) => candidate.id === task?.runId);
+        if (
+          run === undefined ||
+          run.providerInstanceId !== scope.thread.providerInstanceId ||
+          (yield* activeProjectHandoff(run)) === undefined
+        ) {
+          return yield* failure("invalid_request", "Choose a worker from this project handoff.");
+        }
+        yield* threadManagement
+          .dispatch({
+            type: "run.interrupt",
+            commandId: CommandId.make(`project-handoff-yield:${run.id}`),
+            threadId: parent.thread.id,
+            runId: run.id,
+            reason: PROJECT_HANDOFF_YIELD_REASON,
+          })
+          .pipe(
+            Effect.provideService(ProjectHandoffYield, {
+              taskId,
+              providerSessionId: scope.thread.providerSessionId,
+            }),
+            Effect.mapError(threadManagementFailure),
+          );
+        return {};
+      },
+    ),
     taskStatus: Effect.fn("OrchestratorMcpService.taskStatus")(function* (callerScope, taskId) {
       const scope = yield* requireThreadScope(callerScope, "task_status");
       return yield* readTask(scope, taskId, false, true);

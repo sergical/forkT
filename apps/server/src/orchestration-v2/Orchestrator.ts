@@ -3,6 +3,8 @@ import {
   ProjectHandoffRunModeBound,
   readProjectHandoffModeBound,
   ProjectHandoffWorker,
+  ProjectHandoffYield,
+  PROJECT_HANDOFF_YIELD_TITLE,
   projectHandoffWorkerThreadId,
 } from "../project/projectHandoffReturn.ts";
 import { hashTelemetryId } from "@t3tools/shared/telemetryId";
@@ -29,6 +31,7 @@ import {
 import {
   forkCoordinatorProjectId,
   isForkCoordinatorThreadId,
+  isForkProjectHandoffWorkerThreadId,
   threadIssueKeysEqual,
 } from "@t3tools/contracts";
 import { canonicalizeGitCafePullRequestUrl } from "@t3tools/source-control-definitions/registry";
@@ -15629,6 +15632,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           now,
         });
       }
+      const { turnItems: interruptRequests } = yield* loadProjectionForCommand(
+        command,
+        ["turnItems"],
+        { turnItemRunIds: [stoppedRun.id], turnItemTypes: ["run_interrupt_request"] },
+      );
+      if (interruptRequests.some((item) => item.title === PROJECT_HANDOFF_YIELD_TITLE)) return;
       // A new turn may have started since Stop; its work is not this Stop's.
       if (runs.some((run) => run.id !== stoppedRun.id && isLiveRun(run))) {
         return;
@@ -15821,6 +15830,49 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           .map((attempt) => attempt.id),
       ],
     });
+    const handoffYield = yield* ProjectHandoffYield;
+    const yieldingHandoff = handoffYield !== undefined;
+    if (handoffYield !== undefined) {
+      const task = projection.subagents.find((candidate) => candidate.id === handoffYield.taskId);
+      const { turnItems: decisions } = yield* loadProjectionForCommand(command, ["turnItems"], {
+        turnItemRunIds: [run.id],
+        turnItemTypes: ["link_request", "secret_request"],
+      });
+      if (
+        forkCoordinatorProjectId(command.threadId) === null ||
+        run.status !== "running" ||
+        providerThread.providerSessionId !== handoffYield.providerSessionId ||
+        task?.runId !== run.id ||
+        task.origin !== "app_owned" ||
+        task.childThreadId === null ||
+        !isForkProjectHandoffWorkerThreadId(task.childThreadId) ||
+        task.completionWake !== "always" ||
+        (!isOrchestrationV2WorkActive(task.status) &&
+          task.completionDelivery?.state !== "pending" &&
+          task.completionDelivery?.state !== "claimed") ||
+        projection.runtimeRequests.some((request) => request.status === "pending") ||
+        decisions.some(
+          (item) =>
+            (item.type === "link_request" && item.linkStatus === "pending") ||
+            (item.type === "secret_request" && item.secretStatus === "pending"),
+        ) ||
+        providerThread.pendingBackgroundTasks?.length ||
+        turnItems.some((item) => item.runId === run.id && item.type === "command_execution") ||
+        projection.subagents.some(
+          (candidate) =>
+            candidate.runId === run.id &&
+            candidate.origin === "provider_native" &&
+            isOrchestrationV2WorkActive(candidate.status),
+        ) ||
+        (yield* stopReachedRun(command, command.threadId, run.id))
+      ) {
+        return yield* new OrchestratorDispatchError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: "Yield requires an active project handoff waiting only on its async workers.",
+        });
+      }
+    }
     const hasBackgroundWork =
       run?.id === projection.runs.findLast((candidate) => candidate.status !== "queued")?.id &&
       derivePendingBackgroundWork({
@@ -15851,29 +15903,31 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       messageIds: [run.userMessageId],
     });
     const completionCohortRunId = completionMessage?.delegatedCompletion?.parentRunId ?? run.id;
-    const stopRemainingWork = () =>
-      (command.holdQueue === true
-        ? holdStoppedThread({
-            command,
-            events,
-            projection,
-            cohortRunIds: [completionCohortRunId],
-            now,
-          })
-        : Effect.gen(function* () {
-            for (const parentRunId of new Set([completionCohortRunId, run.id])) {
-              yield* disposeStoppedCompletionCohort({
-                command,
-                events,
-                projection,
-                parentRunId,
-                now,
-                ...(parentRunId !== run.id && completionMessage?.delegatedCompletion !== undefined
-                  ? { interruptedWakeTaskIds: completionMessage.delegatedCompletion.taskIds }
-                  : {}),
-              });
-            }
-          })
+    const stopRemainingWork = () => {
+      if (yieldingHandoff) return Effect.void;
+      return (
+        command.holdQueue === true
+          ? holdStoppedThread({
+              command,
+              events,
+              projection,
+              cohortRunIds: [completionCohortRunId],
+              now,
+            })
+          : Effect.gen(function* () {
+              for (const parentRunId of new Set([completionCohortRunId, run.id])) {
+                yield* disposeStoppedCompletionCohort({
+                  command,
+                  events,
+                  projection,
+                  parentRunId,
+                  now,
+                  ...(parentRunId !== run.id && completionMessage?.delegatedCompletion !== undefined
+                    ? { interruptedWakeTaskIds: completionMessage.delegatedCompletion.taskIds }
+                    : {}),
+                });
+              }
+            })
       ).pipe(
         Effect.andThen(
           dismissPendingSecretRequests({
@@ -15884,6 +15938,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           }),
         ),
       );
+    };
 
     const emitEvent = emit(events, command);
     const interruptRequestItem: OrchestrationV2TurnItem = {
@@ -15900,7 +15955,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       parentItemId: null,
       ordinal: yield* nextTurnItemOrdinal(projection),
       status: "completed",
-      title: "Interrupt requested",
+      title: yieldingHandoff ? PROJECT_HANDOFF_YIELD_TITLE : "Interrupt requested",
       startedAt: now,
       completedAt: now,
       updatedAt: now,
@@ -15909,7 +15964,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     };
 
     const otherProviderInterrupts: Array<PendingOrchestrationEffectV2> = [];
-    if (hasBackgroundWork || command.holdQueue === true) {
+    if (!yieldingHandoff && (hasBackgroundWork || command.holdQueue === true)) {
       const runOrdinals = new Map(
         projection.runs.map((candidate) => [candidate.id, candidate.ordinal]),
       );
@@ -15964,6 +16019,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       }
     }
 
+    if (yieldingHandoff && providerTurn === undefined) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: "The project handoff has no active provider turn to yield.",
+      });
+    }
     if (
       providerTurn === undefined &&
       (run.status === "preparing" || run.status === "starting" || run.status === "running")
@@ -16191,6 +16253,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           now,
         });
       }
+      if (yieldingHandoff) return;
       const { nodes } = yield* loadProjectionForCommand(command, ["nodes"], {
         nodeIds: turnItems.flatMap((item) => (item.type === "subagent" ? [item.subagentId] : [])),
       });
@@ -18797,6 +18860,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           // Refusals depend on modes or an open question the user can change; a recorded rejection
           // would block the retry.
           if (
+            (yield* ProjectHandoffYield) !== undefined ||
             cause._tag === "OrchestratorThreadAboveModeLimitError" ||
             cause._tag === "OrchestratorRuntimeModeAboveCeilingError" ||
             cause._tag === "OrchestratorSteerBlockedByQuestionError"

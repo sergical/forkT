@@ -56,6 +56,15 @@ export const readProjectHandoffWakeParent = Effect.fn("readProjectHandoffWakePar
   return projectHandoffWakeParent(message, (id) => subagents.find((task) => task.id === id)?.runId);
 });
 
+export const ProjectHandoffYield = Context.Reference<
+  { readonly taskId: NodeId; readonly providerSessionId: string } | undefined
+>("fork/ProjectHandoffYield", {
+  defaultValue: () => undefined,
+});
+
+export const PROJECT_HANDOFF_YIELD_TITLE = "Coordinator yielded to workers";
+export const PROJECT_HANDOFF_YIELD_REASON = "Coordinator yielded while its workers continue.";
+
 const legacyHandoffBound: DispatchModes = {
   runtimeMode: "approval-required",
   interactionMode: "plan",

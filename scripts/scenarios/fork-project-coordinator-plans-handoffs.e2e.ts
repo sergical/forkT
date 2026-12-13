@@ -254,6 +254,17 @@ test(
           });
           await app.screenshot("waiting-for-shipment-answer");
         }
+        if (index === 1) {
+          await expect
+            .poll(async () => (await newWorkers()).map((worker) => worker.title), {
+              timeout: 40_000,
+            })
+            .toEqual(["Checkout selection"]);
+          expect(
+            (await read(destination)).runs.find((run) => run.id === planningRun.id)?.status,
+          ).toBe("running");
+          await NodeFSP.writeFile(NodePath.join(home, "finish-splitting-1"), "");
+        }
         await expect
           .poll(async () => (await newWorkers()).length, { timeout: 40_000 })
           .toBe(journey.workers.length);
@@ -291,16 +302,23 @@ test(
           await NodeFSP.writeFile(NodePath.join(home, "idle-0"), "");
           continue;
         } else {
-          const yielded = (await read(destination)).runs.find(
-            (run) => run.id === shipmentCoordinatorRun,
+          const afterYield = await read(destination);
+          const yielded = afterYield.runs.find((run) => run.id === shipmentCoordinatorRun);
+          expect(yielded?.status).toBe("interrupted");
+          const signal = afterYield.turnItems.find(
+            (item) =>
+              item.runId === shipmentCoordinatorRun && item.type === "run_interrupt_request",
           );
-          expect(yielded?.status).toBe("completed");
-          if (planningRun.startedAt === null) throw Error("The second handoff did not start.");
+          if (planningRun.startedAt === null || signal?.startedAt == null)
+            throw Error("The second handoff did not start after an explicit yield.");
           await runPromise(
-            Effect.log("Second coordinator queue delay (ms)", {
-              milliseconds:
+            Effect.log("Second handoff start timing (ms)", {
+              queuedToStart:
                 DateTime.toEpochMillis(planningRun.startedAt) -
                 DateTime.toEpochMillis(planningRun.requestedAt),
+              yieldRequestedToStart:
+                DateTime.toEpochMillis(planningRun.startedAt) -
+                DateTime.toEpochMillis(signal.startedAt),
             }),
           );
           await send("How is the Dispatch Desk work going?");

@@ -43,6 +43,7 @@ import {
   ThreadMetadataMcpUpdateInput,
   ThreadMetadataMcpUpdateResult,
   TrimmedNonEmptyString,
+  NodeId,
 } from "@t3tools/contracts";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
 import * as Schema from "effect/Schema";
@@ -120,6 +121,19 @@ const ProjectHandoffTool = Tool.make("t3_project_handoff", {
   .annotate(Tool.Destructive, true)
   .annotate(Tool.OpenWorld, true)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.mainCoordinatorOnly);
+
+const ProjectHandoffYieldTool = Tool.make("t3_project_handoff_yield", {
+  description:
+    "In a project handoff, release the coordinator turn once its split is complete and only asynchronous worker results remain. Pass one taskId launched in this turn. Worker results wake the coordinator.",
+  parameters: Schema.Struct({ taskId: NodeId }),
+  success: Schema.Struct({}),
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies,
+})
+  .annotate(Tool.Title, "Yield project coordinator")
+  .annotate(Tool.Idempotent, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.projectCoordinatorOnly);
 
 const TaskStatusTool = Tool.make("task_status", {
   description:
@@ -417,6 +431,7 @@ export const OrchestratorToolkit = Toolkit.make(
   OrchestratorCapabilitiesTool,
   DelegateTaskTool,
   ProjectHandoffTool,
+  ProjectHandoffYieldTool,
   TaskStatusTool,
   TaskCancelTool,
   WorkflowStopTool,

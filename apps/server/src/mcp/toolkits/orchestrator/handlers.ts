@@ -48,6 +48,13 @@ const handlers = {
       return yield* service.handoffProject(scope, input);
     }),
   ),
+  t3_project_handoff_yield: McpToolAccess.actsAsCaller(({ taskId }) =>
+    Effect.gen(function* () {
+      const scope = yield* McpInvocationContext.McpInvocationContext;
+      const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+      return yield* service.yieldProjectHandoff(scope, taskId);
+    }),
+  ),
   task_status: McpToolAccess.actsAsCaller(({ taskId }) =>
     Effect.gen(function* () {
       const scope = yield* McpInvocationContext.McpInvocationContext;
