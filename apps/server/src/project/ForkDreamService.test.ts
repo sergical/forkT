@@ -31,6 +31,7 @@ import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
 import * as SqlClient from "effect/sql/SqlClient";
 import { runMigrations } from "../persistence/Migrations.ts";
+import { runForkMigrations } from "../persistence/ForkMigrations.ts";
 import { idleThreadProjection, liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
 import * as Launch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as Coordinator from "./ForkCoordinatorService.ts";
@@ -605,6 +606,10 @@ it.effect(
           WHERE thread_id=${initial.threadId!}`;
         assert.strictEqual((yield* dreams.review(initial.threadId!))?.state, "incomplete");
         yield* TestClock.adjust("15 minutes");
+        // Migration 011 leaves existing Dream rows with a null launch counter.
+        yield* sql`UPDATE fork_dream_reviews SET launch_attempts = NULL WHERE thread_id = ${initial.threadId!}`;
+        yield* sql`DELETE FROM fork_sql_migrations WHERE name = 'BackfillDreamRecovery'`;
+        yield* runForkMigrations();
         // Recreate the service using the same persisted state, as on server startup.
         yield* Effect.flatMap(Dream.ForkDreamService, (restarted) => restarted.runDue).pipe(
           Effect.provide(Layer.fresh(services)),
@@ -627,6 +632,14 @@ it.effect(
               changeCount,
             })),
             [{ threadId: first.threadId, state: "ready", suggestionCount: 0, changeCount: 0 }],
+          );
+        }
+        yield* sql`UPDATE orchestration_v2_projection_threads
+          SET deleted_at = '1970-01-01T00:45:00.000Z' WHERE thread_id = ${first.threadId!}`;
+        for (const recipient of [main.threadId, claimed.threadId, requester]) {
+          assert.deepEqual(
+            (yield* dreams.results(recipient)).map(({ threadId, state }) => ({ threadId, state })),
+            [{ threadId: initial.threadId, state: "incomplete" }],
           );
         }
         yield* TestClock.adjust("1 day");

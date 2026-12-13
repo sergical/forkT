@@ -1890,33 +1890,12 @@ const make = Effect.gen(function* () {
   });
 
   const activeProjectHandoff = Effect.fn("OrchestratorMcpService.activeProjectHandoff")(function* (
-    threadId: ThreadId,
     activeRun: OrchestrationV2Run | undefined,
   ) {
-    if (forkCoordinatorProjectId(threadId) === null || Option.isNone(projectHandoffs)) return;
-    let run = activeRun;
-    while (run !== undefined) {
-      const checkout = yield* projectHandoffs.value
-        .checkoutForMessage(threadId, run.id, run.userMessageId)
-        .pipe(Effect.mapError((error) => failure("orchestration_error", error.message)));
-      if (checkout !== null) return { checkout, messageId: run.userMessageId };
-      let previousRunId =
-        run.restartContinuationOfRunId ??
-        run.usageLimitContinuationOfRunId ??
-        run.manualContinuationOfRunId;
-      if (previousRunId === undefined) {
-        const { messages } = yield* loadThreadRecords(threadId, ["messages"], {
-          messageIds: [run.userMessageId],
-        });
-        previousRunId =
-          messages[0]?.delegatedCompletion?.parentRunId ?? messages[0]?.notification?.sourceRunId;
-      }
-      if (previousRunId === undefined) return;
-      const { runs } = yield* loadThreadRecords(threadId, ["runs"], { runIds: [previousRunId] });
-      const previous = runs[0];
-      if (previous === undefined || previous.ordinal >= run.ordinal) return;
-      run = previous;
-    }
+    if (Option.isNone(projectHandoffs)) return;
+    return yield* projectHandoffs.value
+      .checkoutForRun(activeRun)
+      .pipe(Effect.mapError((error) => failure("orchestration_error", error.message)));
   });
 
   const projectTaskParent = Effect.fn("OrchestratorMcpService.projectTaskParent")(function* <
@@ -3716,7 +3695,7 @@ const make = Effect.gen(function* () {
       ).pipe(Effect.mapError(threadManagementFailure));
       const modes =
         bound === undefined ? parent.thread : restrictDispatchModes(parent.thread, bound);
-      const handoff = yield* activeProjectHandoff(caller.thread.id, parentRun);
+      const handoff = yield* activeProjectHandoff(parentRun);
       const handoffMessageId = handoff?.messageId;
       const handoffCheckout = handoff?.checkout ?? null;
       if (input.handoffMessageId !== undefined && input.handoffMessageId !== handoffMessageId) {

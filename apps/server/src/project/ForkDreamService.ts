@@ -791,6 +791,8 @@ export const layer = Layer.effect(
       WHERE d.thread_id IN (SELECT dream_id FROM fork_dream_requests WHERE requester_id = ${requester}
           AND NOT EXISTS (
             SELECT 1 FROM fork_dream_reviews retry
+            JOIN orchestration_v2_projection_threads rt ON rt.thread_id = retry.thread_id
+              AND rt.project_id = retry.project_id AND rt.deleted_at IS NULL
             JOIN orchestration_v2_projection_runs rr ON rr.thread_id = retry.thread_id AND rr.ordinal = 1
             WHERE retry.retry_of = d.thread_id
               AND rr.status IN ('completed','interrupted','failed','cancelled','rolled_back'))

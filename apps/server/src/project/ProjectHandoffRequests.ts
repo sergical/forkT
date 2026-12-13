@@ -6,6 +6,7 @@ import {
   forkCoordinatorProjectId,
   type EnvironmentId,
   type OrchestratorMcpProjectHandoffInput,
+  type OrchestrationV2Run,
   type RunId,
   type ThreadId,
 } from "@t3tools/contracts";
@@ -55,11 +56,12 @@ export class ProjectHandoffRequests extends Context.Service<
       },
       ForkCoordinatorError
     >;
-    readonly checkoutForMessage: (
-      threadId: ThreadId,
-      runId: RunId,
-      messageId: MessageId,
-    ) => Effect.Effect<ProjectHandoffCheckout | null, ForkCoordinatorError>;
+    readonly checkoutForRun: (
+      run: OrchestrationV2Run | undefined,
+    ) => Effect.Effect<
+      { readonly checkout: ProjectHandoffCheckout; readonly messageId: MessageId } | undefined,
+      ForkCoordinatorError
+    >;
   }
 >()("t3/project/ProjectHandoffRequests") {}
 
@@ -85,6 +87,46 @@ const make = Effect.gen(function* () {
       return checkout ?? null;
     },
     Effect.mapError(() => error("Could not read the project handoff checkout. Retry.")),
+  );
+
+  const checkoutForRun: ProjectHandoffRequests["Service"]["checkoutForRun"] = Effect.fn(
+    "ProjectHandoffRequests.checkoutForRun",
+  )(
+    function* (run) {
+      if (run === undefined || forkCoordinatorProjectId(run.threadId) === null) return;
+      const threadId = run.threadId;
+      while (run !== undefined) {
+        const checkout = yield* checkoutForMessage(threadId, run.id, run.userMessageId);
+        if (checkout !== null) return { checkout, messageId: run.userMessageId };
+        let parentId =
+          run.restartContinuationOfRunId ??
+          run.usageLimitContinuationOfRunId ??
+          run.manualContinuationOfRunId;
+        const plan = run.sourcePlanRef;
+        if (parentId === undefined && plan?.threadId === threadId) {
+          const [source] = yield* sql<{ run_id: RunId | null }>`
+            SELECT run_id FROM orchestration_v2_projection_plans
+            WHERE thread_id = ${threadId} AND plan_id = ${plan.planId} AND kind = 'proposed_plan'
+          `;
+          parentId = source?.run_id ?? undefined;
+        }
+        if (parentId === undefined) {
+          const { messages } = yield* threads.getThreadRecords(threadId, ["messages"], {
+            messageIds: [run.userMessageId],
+          });
+          parentId =
+            messages[0]?.delegatedCompletion?.parentRunId ?? messages[0]?.notification?.sourceRunId;
+        }
+        if (parentId === undefined) return;
+        const { runs } = yield* threads.getThreadRecords(threadId, ["runs"], { runIds: [parentId] });
+        const parent = runs[0];
+        if (parent === undefined || parent.ordinal >= run.ordinal) return;
+        run = parent;
+      }
+    },
+    Effect.mapError((cause) =>
+      isCoordinatorError(cause) ? cause : error("Could not read the project handoff checkout. Retry."),
+    ),
   );
 
   const submit: ProjectHandoffRequests["Service"]["submit"] = Effect.fn(
@@ -227,7 +269,7 @@ const make = Effect.gen(function* () {
     ),
   );
 
-  return ProjectHandoffRequests.of({ submit, checkoutForMessage });
+  return ProjectHandoffRequests.of({ submit, checkoutForRun });
 });
 
 export const layer = Layer.effect(ProjectHandoffRequests, make).pipe(

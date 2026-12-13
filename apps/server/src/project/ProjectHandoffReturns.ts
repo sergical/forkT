@@ -12,6 +12,7 @@ import {
   forkProjectReturnMessageId,
   forkProjectBlockerMessageId,
   type EnvironmentId,
+  type PlanId,
   type RunId,
   type ProviderThreadId,
   type ThreadId,
@@ -166,17 +167,24 @@ const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handof
       providerThreadIds: candidates.flatMap((r) => r.provider_thread_id ?? []),
     },
   );
+  const plans = yield* sql<{ plan_id: PlanId; run_id: RunId; status: string }>`
+    SELECT plan_id, run_id, status FROM orchestration_v2_projection_plans
+    WHERE thread_id = ${threadId} AND kind = 'proposed_plan'
+      AND run_id IN (SELECT value FROM json_each(${JSON.stringify(candidateIds)}))
+  `;
+  const planParents = new Map(plans.map((plan) => [plan.plan_id, plan.run_id]));
   const owned = new Set([handoff.run_id]);
   const wakeParents = new Map(
     projection.messages.map((m) => [m.id, m.delegatedCompletion?.parentRunId]),
   );
-  // Follow only this request through restarts and worker completions. The parent precedes
-  // the continuation in run order.
+  // A plan response, continuation, or worker wake follows its parent in run order.
   for (const run of projection.runs) {
+    const plan = run.sourcePlanRef;
     const parent =
       run.restartContinuationOfRunId ??
       run.usageLimitContinuationOfRunId ??
       run.manualContinuationOfRunId ??
+      (plan?.threadId === threadId ? planParents.get(plan.planId) : undefined) ??
       wakeParents.get(run.userMessageId);
     if (parent !== undefined && owned.has(parent)) owned.add(run.id);
   }
@@ -198,6 +206,7 @@ const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handof
   }
   if (
     blockers.length > 0 ||
+    plans.some((plan) => plan.status === "active" && owned.has(plan.run_id)) ||
     !isTerminalRunStatus(run.status) ||
     (yield* engine.restartContinuationPending(run)) ||
     delegatedTaskAwaitsWork(runs, projection)
@@ -494,6 +503,7 @@ export const layer = Layer.effectDiscard(
             forkCoordinatorProjectId(event.threadId) !== null) &&
           (pendingRequest ||
             (event.type === "run.updated" && isTerminalRunStatus(event.payload.status)) ||
+            (event.type === "plan.updated" && event.payload.kind === "proposed_plan") ||
             event.type === "subagent.updated" ||
             event.type === "provider-thread.updated")
         );
