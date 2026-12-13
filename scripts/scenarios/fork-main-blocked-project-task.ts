@@ -221,7 +221,7 @@ export const blockedProjectTask = () =>
         await browser.reload();
         await expect(screen.getByText("Main is available again.", { exact: true })).toBeVisible();
         await expect(reportsInMain).toHaveCount(1);
-        await expect(card).toHaveCount(1);
+        await expect(reportsInMain).toBeVisible();
         const recovered = await read(main.threadId);
         expect(
           recovered.runs.filter((r) => r.ordinal > firstRun.ordinal).map((r) => r.status),
@@ -238,7 +238,7 @@ export const blockedProjectTask = () =>
         expect(afterNext).toHaveLength(4);
         expect(afterNext[3]?.prompt.trim()).toBe(nextMessage);
         await expect(reportsInMain).toHaveCount(1);
-        await expect(card).toHaveCount(1);
+        await expect(reportsInMain).toBeVisible();
         await app.screenshot("recovered-main");
       } finally {
         await NodeFSP.writeFile(settingsPath, original);

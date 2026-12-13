@@ -61,6 +61,7 @@ import { type ChatMessage, type ProposedPlan, type TurnDiffSummary } from "../..
 import {
   idleCompactionOf,
   isCompactionCommandMessage,
+  isForkMainCoordinatorThreadId,
   isOrchestrationV2WorkActive,
   type MessageId,
   type OrchestrationV2IdleCompaction,
@@ -918,7 +919,7 @@ function retainedAssistantReplyEntryIds(
 function deriveSupersededAttemptFolds(
   timelineEntries: ReadonlyArray<TimelineEntry>,
   unfoldedRunIds: ReadonlySet<RunId>,
-  liveSubagentEntryIds: ReadonlySet<string>,
+  visibleSubagentEntryIds: ReadonlySet<string>,
   retainedReplyEntryIds: ReadonlySet<string>,
 ): ReadonlyMap<string, SupersededAttemptFold> {
   const retainedAttemptIds = new Set(
@@ -939,7 +940,7 @@ function deriveSupersededAttemptFolds(
       entry.kind === "sent-message" ||
       entry.kind === "memory-change" ||
       timelineEntryIsPersistentResourceCard(entry) ||
-      liveSubagentEntryIds.has(entry.id) ||
+      visibleSubagentEntryIds.has(entry.id) ||
       (entry.kind === "work" && entry.entry.itemType === "system_notice")
     ) {
       continue;
@@ -987,8 +988,7 @@ function deriveUnsettledRunId(
   return isSettled ? null : latestRun.runId;
 }
 
-// Keep small live batches visible when their launching turn settles.
-function liveSubagentCardEntryIds(entries: ReadonlyArray<TimelineEntry>): ReadonlySet<string> {
+function visibleSubagentCardEntryIds(entries: ReadonlyArray<TimelineEntry>): ReadonlySet<string> {
   const visible = new Set<string>();
   let batch: Array<Extract<TimelineEntry, { kind: "event" }>> = [];
   const flush = () => {
@@ -1007,6 +1007,14 @@ function liveSubagentCardEntryIds(entries: ReadonlyArray<TimelineEntry>): Readon
       continue;
     }
     const item = entry.projectedItem.item;
+    // Main can hit a usage limit before it relays a project answer. The card is then the only copy.
+    if (
+      item.origin === "app_owned" &&
+      item.status === "completed" &&
+      isForkMainCoordinatorThreadId(item.threadId)
+    ) {
+      visible.add(entry.id);
+    }
     const previous = batch.at(-1)?.projectedItem.item;
     if (
       previous !== undefined &&
@@ -1392,7 +1400,7 @@ function deriveTurnFolds(input: {
   latestRun: TimelineLatestRun | null;
   unfoldedRunIds: ReadonlySet<RunId>;
   runlessWorkActive: boolean;
-  liveSubagentEntryIds: ReadonlySet<string>;
+  visibleSubagentEntryIds: ReadonlySet<string>;
   retainedAssistantReplyEntryIds: ReadonlySet<string>;
   resolve: MessageResolver;
 }): ReadonlyMap<string, TurnFold> {
@@ -1461,7 +1469,7 @@ function deriveTurnFolds(input: {
       if (
         entry.id === visibleCompactionId ||
         timelineEntryIsPersistentResourceCard(entry) ||
-        input.liveSubagentEntryIds.has(entry.id) ||
+        input.visibleSubagentEntryIds.has(entry.id) ||
         input.retainedAssistantReplyEntryIds.has(entry.id)
       ) {
         continue;
@@ -1880,7 +1888,7 @@ function deriveTimelineTurnFolds(
     latestRun: input.latestRun ?? null,
     unfoldedRunIds: activeVisualResponseRunIds,
     runlessWorkActive: input.isWorking && input.runlessWorkActive === true,
-    liveSubagentEntryIds: liveSubagentCardEntryIds(timelineEntries),
+    visibleSubagentEntryIds: visibleSubagentCardEntryIds(timelineEntries),
     retainedAssistantReplyEntryIds: new Set([
       ...retainedAssistantReplyEntryIds(timelineEntries),
       ...deriveFoldRetainedAssistantEntryIds(
@@ -1951,12 +1959,12 @@ export function deriveMessagesTimelineRows(
   const nextRows: MessagesTimelineRow[] = [];
   const terminalAssistantMessageIds = deriveTerminalAssistantMessageIds(timelineEntries);
   const failedRunIds = failedTimelineRunIds(timelineEntries, input.latestRun ?? null);
-  const liveSubagentEntryIds = liveSubagentCardEntryIds(timelineEntries);
+  const visibleSubagentEntryIds = visibleSubagentCardEntryIds(timelineEntries);
   const retainedAssistantReplyIds = retainedAssistantReplyEntryIds(timelineEntries);
   const supersededFoldsByAnchorEntryId = deriveSupersededAttemptFolds(
     timelineEntries,
     failedRunIds,
-    liveSubagentEntryIds,
+    visibleSubagentEntryIds,
     retainedAssistantReplyIds,
   );
   const supersededWorkItemIds = new Set(
@@ -1986,7 +1994,7 @@ export function deriveMessagesTimelineRows(
           latestRun: input.latestRun ?? null,
           unfoldedRunIds: activeVisualResponseRunIds,
           runlessWorkActive,
-          liveSubagentEntryIds,
+          visibleSubagentEntryIds,
           retainedAssistantReplyEntryIds: new Set([
             ...retainedAssistantReplyIds,
             ...deriveFoldRetainedAssistantEntryIds(input.timelineEntries, separateWakeRunIds),
