@@ -15841,7 +15841,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       if (
         forkCoordinatorProjectId(command.threadId) === null ||
         run.status !== "running" ||
-        providerThread.providerSessionId !== handoffYield.providerSessionId ||
+        providerThread.providerSessionId === null ||
+        !(yield* providerSessions.isLive(providerThread.providerSessionId, {
+          threadId: command.threadId,
+          mcpCredentialId: handoffYield.mcpCredentialId,
+        })) ||
         task?.runId !== run.id ||
         task.origin !== "app_owned" ||
         task.childThreadId === null ||

@@ -1613,7 +1613,16 @@ it.effect(
 
         assert.isFalse(yield* captured!.hasPendingWake!);
 
+        const caller = { threadId, mcpCredentialId: resolved!.thread.providerSessionId };
+        assert.isTrue(yield* manager.isLive(providerSessionId, caller));
+        assert.isFalse(
+          yield* manager.isLive(providerSessionId, {
+            ...caller,
+            mcpCredentialId: providerSessionId,
+          }),
+        );
         yield* manager.close(providerSessionId);
+        assert.isFalse(yield* manager.isLive(providerSessionId, caller));
         assert.isUndefined(yield* mcpSessions.read(threadId));
         assert.isUndefined(yield* registry.resolve(token!));
       });

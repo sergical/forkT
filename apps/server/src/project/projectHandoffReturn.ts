@@ -57,7 +57,7 @@ export const readProjectHandoffWakeParent = Effect.fn("readProjectHandoffWakePar
 });
 
 export const ProjectHandoffYield = Context.Reference<
-  { readonly taskId: NodeId; readonly providerSessionId: string } | undefined
+  { readonly taskId: NodeId; readonly mcpCredentialId: string } | undefined
 >("fork/ProjectHandoffYield", {
   defaultValue: () => undefined,
 });

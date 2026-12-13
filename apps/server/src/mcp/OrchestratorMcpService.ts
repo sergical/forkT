@@ -4036,7 +4036,7 @@ const make = Effect.gen(function* () {
           .pipe(
             Effect.provideService(ProjectHandoffYield, {
               taskId,
-              providerSessionId: scope.thread.providerSessionId,
+              mcpCredentialId: scope.thread.providerSessionId,
             }),
             Effect.mapError(threadManagementFailure),
           );

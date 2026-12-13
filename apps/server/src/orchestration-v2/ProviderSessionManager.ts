@@ -286,7 +286,10 @@ export interface ProviderSessionManagerV2Shape {
     Option.Option<ProviderAdapter.ProviderAdapterV2SessionRuntime>,
     ProviderSessionManagerV2Error
   >;
-  readonly isLive: (providerSessionId: ProviderSessionId) => Effect.Effect<boolean>;
+  readonly isLive: (
+    providerSessionId: ProviderSessionId,
+    caller?: { readonly threadId: ThreadId; readonly mcpCredentialId: string },
+  ) => Effect.Effect<boolean>;
   readonly close: (
     providerSessionId: ProviderSessionId,
   ) => Effect.Effect<void, ProviderSessionManagerV2Error>;
@@ -3691,9 +3694,16 @@ export const layerWithOptions = (
               return exposedRuntime;
             }),
           ),
-        isLive: (providerSessionId) =>
+        isLive: (providerSessionId, caller) =>
           Ref.get(sessions).pipe(
-            Effect.map((current) => current.has(sessionKey(providerSessionId))),
+            Effect.map((current) => {
+              const entry = current.get(sessionKey(providerSessionId));
+              return (
+                entry !== undefined &&
+                (caller === undefined ||
+                  entry.mcpCredentialIdByThread.get(caller.threadId) === caller.mcpCredentialId)
+              );
+            }),
           ),
         get: Effect.fn("ProviderSessionManager.get")(
           function* (providerSessionId) {
