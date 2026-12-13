@@ -96,10 +96,7 @@ test(
     await expect(screen.getByRole("link", "Inbox", { exact: true })).toBeVisible();
     await expect(screen.getByRole("button", /^Undo decision: .*Settings form/)).toBeVisible();
     await screen.getByRole("button", /^Undo decision: .*Validation review/).tap();
-    await expect(firstForm.getByRole("button", "Send answer")).toBeEnabled();
-    expect(await browser.evaluate(() => document.activeElement?.textContent?.trim() ?? null)).toBe(
-      "Send answer",
-    );
+    await expect(firstForm.getByRole("button", "Send answer")).toBeFocused();
     await expect(screen.getByRole("link", "Inbox 1", { exact: true })).toBeVisible();
     await browser.reload();
     await expect(firstForm.getByRole("button", "Send answer")).toBeEnabled();
