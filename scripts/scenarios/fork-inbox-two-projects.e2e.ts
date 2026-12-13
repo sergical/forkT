@@ -286,6 +286,9 @@ test(
           if (offline) this.close();
         }
       };
+      Object.defineProperty(window, "scenarioSocketConnected", {
+        get: () => [...sockets].some((socket) => socket.readyState === WebSocket.OPEN),
+      });
       Object.defineProperty(navigator, "onLine", { get: () => !offline });
       document.addEventListener("scenario-offline", () => {
         offline = true;
@@ -307,11 +310,16 @@ test(
     const readerLinks = queue.getByRole("link", /Read two conversations/);
     const readerUndo = screen.getByRole("button", /^Undo decision: .*Read two conversations/);
     await expect(readerLinks).toHaveCount(2);
-    const appCard = queue.getByRole("group", "Inbox decision").filter({ has: readerLinks }).first();
+    const appCard = queue
+      .getByRole("group", "Inbox decision")
+      .filter({ has: screen.getByRole("link", /Read two conversations/) })
+      .first();
     await appCard.getByText("Approval details", { exact: true }).tap();
-    await expect(appCard.getByLabel("App access approval")).toHaveText(
-      'Allow the t3-code MCP server to run tool "t3_thread_read"?',
-    );
+    await expect(
+      appCard.getByText('Allow the t3-code MCP server to run tool "t3_thread_read"?', {
+        exact: true,
+      }),
+    ).toBeVisible();
     await app.screenshot("app-access-details");
     await appCard.getByRole("button", "Approve", { exact: true }).tap();
     await readerLinks.first().tap();
@@ -391,11 +399,8 @@ test(
       document.dispatchEvent(new Event("scenario-offline"));
       return null;
     });
-    await expect(
-      screen.getByText("Failed to submit approval decision.", { exact: true }),
-    ).toBeVisible({
-      timeout: 45_000,
-    });
+    const deliveryError = screen.getByRole("dialog", "Failed to submit approval decision.");
+    await expect(deliveryError).toBeVisible({ timeout: 45_000 });
     expect(await commandReceipt(api)).toBe("");
     await expect(approvals).toHaveCount(2);
     await app.screenshot("approval-restored-offline");
@@ -403,7 +408,13 @@ test(
       document.dispatchEvent(new Event("scenario-online"));
       return null;
     });
-    await expect(approvals.first()).toBeEnabled({ timeout: 20_000 });
+    await expect
+      .poll(() => browser.evaluate(() => Reflect.get(window, "scenarioSocketConnected")), {
+        timeout: 20_000,
+      })
+      .toBe(true);
+    await deliveryError.getByRole("button", "Dismiss notification").tap();
+    await expect(approvals.first()).toBeEnabled();
 
     await queueAtOnePosition("desktop");
     await app.screenshot("desktop-approvals-queued");

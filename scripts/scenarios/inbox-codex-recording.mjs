@@ -113,6 +113,9 @@ for await (const line of NodeReadline.createInterface({ input: process.stdin }))
           itemId: turnId + "-command",
           command: prompt.includes("long command") ? longCommand : "pwd",
           cwd: params.cwd,
+          reason: prompt.includes("long command")
+            ? "Print the fourteen verification phases."
+            : "Show the current command folder.",
           commandActions: [],
         },
       });

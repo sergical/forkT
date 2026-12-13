@@ -1234,8 +1234,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     selectedModel,
     m,
   );
+  const approvalResponsePending = pendingApprovals.some(
+    (approval) =>
+      !heldRequestIds.has(approval.requestId) && respondingRequestIds.includes(approval.requestId),
+  );
+  const approvalResponsePendingLabel = approvalResponsePending ? gt`Decision queued` : null;
   const sendDisabledReason =
     externalSendDisabledReason ??
+    approvalResponsePendingLabel ??
     (multipleModelSelections?.length === 0 ? gt`Select at least one model.` : null) ??
     (activePendingProgress
       ? attachmentBlockReason
@@ -4794,7 +4800,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       citationVoiceDraft={citationVoiceDraft}
                       onPaste={onComposerPasteStable}
                       placeholder={
-                        isComposerApprovalState
+                        approvalResponsePendingLabel ??
+                        (isComposerApprovalState
                           ? activePendingApproval?.supportsFeedback
                             ? gt`Send feedback to decline this request`
                             : gt`Send a message to decline and redirect the agent`
@@ -4808,7 +4815,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                               ? gt`Choose a project above to start a thread`
                               : showProviderUnavailable
                                 ? gt`Enable a provider in Settings to send a message`
-                                : (offeredPromptSuggestion ?? m(DEFAULT_COMPOSER_PLACEHOLDER))
+                                : (offeredPromptSuggestion ?? m(DEFAULT_COMPOSER_PLACEHOLDER)))
                       }
                       placeholderSuffix={
                         offeredPromptSuggestion !== null ? (
