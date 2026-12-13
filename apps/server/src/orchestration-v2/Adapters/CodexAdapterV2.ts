@@ -1871,6 +1871,10 @@ function codexThreadRuntimeParams(input: {
         ? {
             // Keep Codex’s stored per-tool rules. The MCP endpoint narrows discovery and calls.
             [`mcp_servers.${CODEX_T3_MCP_SERVER}.enabled`]: false,
+            // Codex validates disabled servers too. Supply a transport only when none is configured.
+            ...(!input.mcpServerNames?.all.includes(CODEX_T3_MCP_SERVER) && {
+              [`mcp_servers.${CODEX_T3_MCP_SERVER}.url`]: t3Server.url,
+            }),
             [`mcp_servers.${CODEX_T3_DIRECT_MCP_SERVER}.url`]: t3Server.url,
             [`mcp_servers.${CODEX_T3_DIRECT_MCP_SERVER}.tool_timeout_sec`]:
               t3Server.tool_timeout_sec,
