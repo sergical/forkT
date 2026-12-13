@@ -8791,7 +8791,6 @@
   "f5abe37d221769d7": "Nuevo grupo…",
   "78b96e6088c4cb45": "Quitar del grupo",
   "53f81ff92ff07943": "ID del hilo",
-  "5d17cc8341b19ee1": "Enlace del hilo",
   "f9849d33b5718e2e": "Desfijar",
   "1d0c0c1419decff5": "Fijar",
   "7e902de2e09b5afc": "Reactivar",
@@ -14418,18 +14417,6 @@
   "9864e63ca4ff358a": "Cerrar el cuadro de mensaje",
   "29fb3b6df867952f": "Comentario",
   "3b15f9504d621ef8": "No se pudo enviar la revisión",
-  "30f9faf608c0b074": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Solicitud de cambios",
-        "mr": "Merge request",
-        "other": "Pull request"
-      }
-    ],
-    " aprobada"
-  ],
   "ea920c951eb5d3d8": "Resolver conflictos",
   "d5c847f276c0b2f0": [
     ["label"],
@@ -17976,7 +17963,6 @@
   "2f50aa20dc2b1bf0": "Grupos de hilos",
   "d15c3375b72fa1de": "Muestra los hilos de las carpetas en dos líneas: el título y, debajo, los elementos que colocas en la tarjeta de hilo de la barra lateral en Apariencia.",
   "6601877529f4e924": "Filas de carpeta en dos líneas",
-  "3c308ae0ad70a2b1": "Haz clic derecho en un hilo para abrirlo en su propia ventana.",
   "d5955ff43dc976f4": "Ventanas emergentes de hilos",
   "53d1365efb943e75": "Comparte un hilo con un invitado que lo ve en directo en un navegador y envía mensajes que tú apruebas. Inicia sesión en T3 Connect para usar enlaces de invitado.",
   "8d64869059ad6f90": "Enlaces de invitado",
@@ -21311,7 +21297,6 @@
   "e63d54d19bfab6c5": [["server"], " quitado"],
   "3945df5ce3096fc9": ["Cerrar sesión en ", ["server"]],
   "ca1bdac0c5379462": ["Volver a comprobar ", ["server"]],
-  "4f9386d0bebc066a": ["Más opciones de ", ["server"]],
   "68175de4e6df4d1d": ["¿Quitar ", ["server"], "?"],
   "2354a8fa6832f30f": ["Volver a activar ", ["server"], " para los agentes en T3 Code"],
   "ed16b7112186fcee": "Encontrados en tus agentes",
@@ -21348,7 +21333,6 @@
   "09699211838572a5": "Requiere inicio de sesión",
   "4cfc9c05b5b568d7": "Otros servidores",
   "ce3e67b64d87bb9c": "Cerrando sesión…",
-  "b8754f7527d78d38": "Los agentes dejan de recibirlo de T3 Code, y T3 Code cierra su sesión en él.",
   "e1c877654d08f0ac": "Los agentes dejan de recibirlo de T3 Code.",
   "6e033e6754f40bdd": "Activar",
   "871c4d2ef9412bb1": "Servidores de la configuración propia de tus agentes. Añadir uno lo copia a T3 Code sin cambiar sus archivos.",
@@ -22029,7 +22013,6 @@
   ],
   "3e516a6075c1cdae": "No se pudo reiniciar la aplicación. Abre de nuevo este aviso para volver a intentarlo.",
   "bd90fd96c98e9c6f": "Reiniciar",
-  "48fd5559566d388a": "Descartar aviso",
   "8331636ba4228be0": [["agent"], " (compartido)"],
   "c153f5c952ec25fd": [["count"], " máquinas necesitan atención"],
   "dbf65348c52b51c2": [["count"], " máquinas tienen poca memoria"],
@@ -23656,5 +23639,110 @@
   ],
   "ac78bde18c7b5e40": "Aprobar permite esta solicitud una vez. Rechazar la deniega.",
   "104d9469166bc94b": "Los permisos de mayor duración aparecen en Más opciones de aprobación.",
-  "b6f3556f412b638d": "Esperando una respuesta"
+  "b6f3556f412b638d": "Esperando una respuesta",
+  "d168aa43f84324d6": "Comprobar el proyecto y la rama base",
+  "7f077a6f7a5a8548": [
+    "Prepara el contexto mientras el agente trabaja con ",
+    ["providers"],
+    ". En pruebas con Codex, las pausas pasaron de 7–8 segundos a unos 20 ms. Codex necesita compactación remota v2 y aplica los cambios en el siguiente turno."
+  ],
+  "7ce4baaec52762dd": "Vuelve a la ventana principal para iniciar un chat lateral.",
+  "49bebc42afdc9546": "El nombre de esta carpeta termina con un espacio en blanco, que las rutas de proyecto no pueden conservar. Cambia el nombre de la carpeta y vuelve a seleccionarla.",
+  "75564189a4660dd1": "Buscar en la terminal",
+  "d5fee41d56b41893": "Extracto de archivo",
+  "63765670d612e2c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agente activo"],
+        "other": [["count"], " agentes activos"]
+      }
+    ]
+  ],
+  "0a669d9783403000": "Abrir diff",
+  "e7f7a1847aaf1a15": "Micrófono no encontrado",
+  "1d693f240f41851d": "Citar",
+  "dcb66ca96253d444": "Citar selección en el cuadro de mensaje",
+  "d1e9fedec3944e77": "Comentar la selección",
+  "742ebcf8df19d4d8": "Comentar",
+  "f398801cdffd7c63": "Aprobaste",
+  "7a05b13179a956f4": "Sin acceso de escritura, tu aprobación es visible, pero no cuenta para las revisiones requeridas.",
+  "dbffeb94bb6f66bb": "Copiar otros",
+  "bfe8496c33b2169d": "Compactación en segundo plano",
+  "88159ef0732ea254": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " servidor MCP requiere atención"],
+        "other": [["count"], " servidores MCP requieren atención"]
+      }
+    ]
+  ],
+  "7acaee18e3a7470e": [["provider"], " requiere iniciar sesión"],
+  "30a9a76e5bc07697": ["No se pudo iniciar en ", ["provider"]],
+  "961326a902d7b9df": ["Quitar ", ["server"], " de T3 Code"],
+  "84f36e855a325b37": "Los agentes de T3 Code dejarán de cargar este servidor. Se conserva la configuración original. Puedes volver a activarlo en «Encontrados en tus agentes».",
+  "1982fcdabf3508e7": "T3 Code cierra la sesión a menos que otra configuración la use.",
+  "ab8f35e31aabf233": "beta compactar compactación contexto ventana de contexto resumir pausa codex claude pi opencode",
+  "44f4b38d4af447bd": [
+    "Actualizar ",
+    [
+      "providers",
+      "plural",
+      {
+        "one": [["providers"], " proveedor"],
+        "other": [["providers"], " proveedores"]
+      }
+    ],
+    " en ",
+    [
+      "machines",
+      "plural",
+      {
+        "one": [["machines"], " máquina"],
+        "other": [["machines"], " máquinas"]
+      }
+    ]
+  ],
+  "1fc9a5b50f2757e7": "No se pudo abrir la ventana del hilo",
+  "9bcd5d376f71671d": "Esta pestaña del navegador está en la ventana principal",
+  "8d5cae422ef84b98": "Volver a la ventana principal para ver el navegador",
+  "33f48a29f21532b7": "Hilo: abrir en ventana independiente",
+  "4d8fc9313e363b2d": "Abre un hilo en su propia ventana desde el menú de su título o con clic derecho.",
+  "291741e84bb0c0fd": "Redimensionar imágenes adjuntas",
+  "0385e3e3daecde0e": "Escala las imágenes adjuntas a un máximo de 2000px en el lado más largo. Desactívalo para conservar las dimensiones originales hasta 10 MB; algunos proveedores rechazan imágenes muy grandes en hilos largos. Se guarda en este dispositivo.",
+  "1665f300c7036112": "Restablecer el redimensionamiento de imágenes adjuntas al valor predeterminado",
+  "299583213d216715": "redimensionar escalar reducir 2000px original resolución completa foto captura subir editor",
+  "1957ad8996a70911": [
+    "En cola (#",
+    ["position"],
+    ", ",
+    [
+      "state",
+      "select",
+      {
+        "locked": "bloqueada",
+        "mergeable": "lista para fusionar",
+        "other": "esperando comprobaciones",
+        "queued": "en espera",
+        "unmergeable": "no se puede fusionar"
+      }
+    ],
+    ")"
+  ],
+  "00965e5fc25107db": ["Interrumpir (", ["shortcut"], ")"],
+  "d01cbbcbbb3545c6": "Subir",
+  "020d18c320e5dd3f": "Bajar",
+  "f706aecb14cff5d5": ["Entrada: ", ["tokens"], ", ", ["cached"], " en caché"],
+  "4dfea773d58f15a8": ["Entrada: ", ["tokens"]],
+  "a9de1f058a7e1f55": ["Salida: ", ["tokens"]],
+  "eaf3beb8101eccd9": "Ninguna opción seleccionada",
+  "6a1d62b29c4562f0": "Las funciones de Labs no son estables",
+  "d35a2f7b216acf35": "Todo lo que hay en Labs sigue en desarrollo. Estas funciones pueden cambiar, fallar o desaparecer en cualquier actualización, y algunas actúan sobre tus hilos y máquinas.",
+  "66825eec862c9c1c": "Activa solo lo que quieras probar. Puedes desactivar cualquiera de ellas aquí más adelante.",
+  "454bb336dd9f898e": "Volver",
+  "0cba1f5dd57f69fe": "Entendido",
+  "7fb7ec3e37bcad13": "No se pudo guardar. Inténtalo de nuevo."
 }

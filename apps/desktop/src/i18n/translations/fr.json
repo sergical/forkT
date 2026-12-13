@@ -20,13 +20,6 @@
     ["percent"],
     " %). forkT redémarrera une fois le téléchargement terminé."
   ],
-  "bf2b26aeee1552f1": [
-    "La version ",
-    ["version"],
-    " a démarré correctement sur cet ordinateur. Téléchargez-la et installez-la pour y revenir."
-  ],
-  "518893f91e445430": ["Télécharger ", ["version"]],
-  "60372d4553a730fd": "Obtenez une autre version depuis la page des versions.",
   "c53bda742e62e95f": "Ouvrir les versions",
   "de963a2e0a14e8fb": "La politique gérée de votre organisation a empêché forkT de démarrer. Envoyez les détails ci-dessous à votre administrateur informatique.",
   "2730dfa5649e98a6": "forkT n’a pas pu démarrer",
@@ -225,5 +218,24 @@
   "0b5b18ce5695dd0c": "L’identité du serveur de l’interface a changé",
   "15966797423d9820": "Faire confiance à ce serveur d’interface ?",
   "b98a6454af6f04d4": "En HTTP non chiffré, votre code et le trafic de rechargement à chaud peuvent être visibles. Utilisez HTTPS ou Tailscale sur les réseaux partagés.",
-  "4a406815f8830c75": "Comparez cette empreinte à celle du terminal du serveur. Continuez uniquement si elles correspondent et si vous faites confiance au réseau."
+  "4a406815f8830c75": "Comparez cette empreinte à celle du terminal du serveur. Continuez uniquement si elles correspondent et si vous faites confiance au réseau.",
+  "a296e790f9a214aa": ["Passer à ", ["requestedApp"], " ?"],
+  "0ce4afa127b42905": [
+    "Le changement fermera ",
+    ["runningApp"],
+    ". Les commandes des terminaux locaux s’arrêteront et les agents en cours d’exécution pourraient être interrompus."
+  ],
+  "ca6445ddae9080f7": ["Passer à ", ["requestedApp"]],
+  "a1f25b9eb19f653d": ["Impossible de passer à ", ["requestedApp"]],
+  "e596d72661bcd5cc": "Vérifiez que l’application est toujours installée et que vous avez l’autorisation de l’ouvrir.",
+  "bc6141a0927f0417": [
+    "Après ce message, ",
+    ["runningApp"],
+    " se fermera. Ouvrez ",
+    ["requestedApp"],
+    " vous-même pour continuer."
+  ],
+  "542df728e6d87def": "Consultez la page des versions pour trouver une mise à jour.",
+  "1b72f23fba113a64": "Cette version de T3 Code ne prend pas en charge l’historique des migrations de la base de données. Utilisez la version qui a écrit en dernier dans la base ou installez une mise à jour compatible.",
+  "4b99117c06a10209": ["Version ", ["version"], ". Journaux : ", ["logDir"]]
 }

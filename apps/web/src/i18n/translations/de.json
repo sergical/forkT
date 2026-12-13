@@ -8847,7 +8847,6 @@
   "f5abe37d221769d7": "Neue Gruppe…",
   "78b96e6088c4cb45": "Aus Gruppe entfernen",
   "53f81ff92ff07943": "Thread-ID",
-  "5d17cc8341b19ee1": "Thread-Link",
   "f9849d33b5718e2e": "Loslösen",
   "1d0c0c1419decff5": "Anheften",
   "7e902de2e09b5afc": "Wecken",
@@ -14539,17 +14538,6 @@
   "9864e63ca4ff358a": "Eingabefeld schließen",
   "29fb3b6df867952f": "Kommentar",
   "3b15f9504d621ef8": "Das Review konnte nicht abgeschickt werden",
-  "30f9faf608c0b074": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "Änderungsanfrage genehmigt",
-        "mr": "Merge Request genehmigt",
-        "other": "Pull Request genehmigt"
-      }
-    ]
-  ],
   "ea920c951eb5d3d8": "Konflikte auflösen",
   "d5c847f276c0b2f0": [
     ["label"],
@@ -18068,7 +18056,6 @@
   "2f50aa20dc2b1bf0": "Thread-Gruppen",
   "d15c3375b72fa1de": "Ordner-Threads in zwei Zeilen anzeigen: der Titel, darunter die Elemente, die du in „Darstellung“ auf der Thread-Karte der Seitenleiste platzierst.",
   "6601877529f4e924": "Zweizeilige Ordnerzeilen",
-  "3c308ae0ad70a2b1": "Klicke mit der rechten Maustaste auf einen Thread, um ihn in einem eigenen Fenster zu öffnen.",
   "d5955ff43dc976f4": "Thread-Pop-out-Fenster",
   "53d1365efb943e75": "Teile einen Thread mit einem Gast, der ihn live im Browser verfolgt und Nachrichten sendet, die du genehmigst. Melde dich bei T3 Connect an, um Gastlinks zu nutzen.",
   "8d64869059ad6f90": "Gastlinks",
@@ -21396,7 +21383,6 @@
   "e63d54d19bfab6c5": [["server"], " entfernt"],
   "3945df5ce3096fc9": ["Abmelden von ", ["server"]],
   "ca1bdac0c5379462": [["server"], " erneut prüfen"],
-  "4f9386d0bebc066a": ["Mehr zu ", ["server"]],
   "68175de4e6df4d1d": [["server"], " entfernen?"],
   "2354a8fa6832f30f": [["server"], " für Agenten in T3 Code wieder aktivieren"],
   "ed16b7112186fcee": "In deinen Agenten gefunden",
@@ -21433,7 +21419,6 @@
   "09699211838572a5": "Anmeldung erforderlich",
   "4cfc9c05b5b568d7": "Weitere Server",
   "ce3e67b64d87bb9c": "Wird abgemeldet …",
-  "b8754f7527d78d38": "Agenten erhalten ihn nicht mehr über T3 Code, und T3 Code meldet sich von ihm ab.",
   "e1c877654d08f0ac": "Agenten erhalten ihn nicht mehr über T3 Code.",
   "6e033e6754f40bdd": "Aktivieren",
   "871c4d2ef9412bb1": "Server aus den eigenen Konfigurationen deiner Agenten. Beim Hinzufügen wird ein Eintrag nach T3 Code kopiert, ohne ihre Dateien zu ändern.",
@@ -22118,7 +22103,6 @@
   ],
   "3e516a6075c1cdae": "Die App konnte nicht neu gestartet werden. Öffne diesen Hinweis erneut, um es noch einmal zu versuchen.",
   "bd90fd96c98e9c6f": "Neu starten",
-  "48fd5559566d388a": "Hinweis ausblenden",
   "8331636ba4228be0": [["agent"], " (geteilt)"],
   "c153f5c952ec25fd": [["count"], " Rechner brauchen Aufmerksamkeit"],
   "dbf65348c52b51c2": [["count"], " Rechner haben wenig Arbeitsspeicher"],
@@ -23731,5 +23715,110 @@
   ],
   "ac78bde18c7b5e40": "Genehmigen erlaubt diese Anfrage einmalig. Ablehnen verweigert sie.",
   "104d9469166bc94b": "Länger gültige Freigaben stehen unter Weitere Genehmigungsoptionen.",
-  "b6f3556f412b638d": "Warten auf eine Antwort"
+  "b6f3556f412b638d": "Warten auf eine Antwort",
+  "d168aa43f84324d6": "Projekt und Basisbranch prüfen",
+  "7f077a6f7a5a8548": [
+    "Kontext vorbereiten, während der Agent mit ",
+    ["providers"],
+    " arbeitet. In Codex-Tests sanken Pausen von 7–8 Sekunden auf etwa 20 ms. Codex benötigt Remote-Kompaktierung v2 und übernimmt Änderungen im nächsten Zug."
+  ],
+  "7ce4baaec52762dd": "Kehre zum Hauptfenster zurück, um einen Nebenchat zu starten.",
+  "49bebc42afdc9546": "Der Ordnername endet mit einem Leerzeichen oder einem anderen Leerraumzeichen. Projektpfade können diese Zeichen am Ende nicht beibehalten. Benenne den Ordner um und wähle ihn erneut aus.",
+  "75564189a4660dd1": "Im Terminal suchen",
+  "d5fee41d56b41893": "Dateiauszug",
+  "63765670d612e2c0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " aktiver Agent"],
+        "other": [["count"], " aktive Agenten"]
+      }
+    ]
+  ],
+  "0a669d9783403000": "Diff öffnen",
+  "e7f7a1847aaf1a15": "Kein Mikrofon gefunden",
+  "1d693f240f41851d": "Zitieren",
+  "dcb66ca96253d444": "Auswahl im Eingabefeld zitieren",
+  "d1e9fedec3944e77": "Auswahl kommentieren",
+  "742ebcf8df19d4d8": "Kommentieren",
+  "f398801cdffd7c63": "Von dir genehmigt",
+  "7a05b13179a956f4": "Ohne Schreibzugriff ist deine Genehmigung sichtbar, zählt aber nicht zu den erforderlichen Reviews.",
+  "dbffeb94bb6f66bb": "Anderes kopieren",
+  "bfe8496c33b2169d": "Komprimierung im Hintergrund",
+  "88159ef0732ea254": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " MCP-Server erfordert Aufmerksamkeit"],
+        "other": [["count"], " MCP-Server erfordern Aufmerksamkeit"]
+      }
+    ]
+  ],
+  "7acaee18e3a7470e": ["Anmeldung für ", ["provider"], " erforderlich"],
+  "30a9a76e5bc07697": ["Start in ", ["provider"], " fehlgeschlagen"],
+  "961326a902d7b9df": [["server"], " aus T3 Code entfernen"],
+  "84f36e855a325b37": "Agenten in T3 Code laden diesen Server nicht mehr. Die ursprüngliche Konfiguration bleibt erhalten. Unter „In deinen Agenten gefunden“ kannst du ihn wieder aktivieren.",
+  "1982fcdabf3508e7": "T3 Code meldet dich ab, sofern keine andere Konfiguration diese Anmeldung verwendet.",
+  "ab8f35e31aabf233": "beta komprimieren komprimierung kontext kontextfenster zusammenfassen pause compact codex claude pi opencode",
+  "44f4b38d4af447bd": [
+    [
+      "providers",
+      "plural",
+      {
+        "one": [["providers"], " Anbieter"],
+        "other": [["providers"], " Anbieter"]
+      }
+    ],
+    " auf ",
+    [
+      "machines",
+      "plural",
+      {
+        "one": [["machines"], " Rechner"],
+        "other": [["machines"], " Rechnern"]
+      }
+    ],
+    " aktualisieren"
+  ],
+  "1fc9a5b50f2757e7": "Das Thread-Fenster konnte nicht geöffnet werden",
+  "9bcd5d376f71671d": "Dieser Browser-Tab befindet sich im Hauptfenster",
+  "8d5cae422ef84b98": "Zurück zum Hauptfenster, um den Browser anzuzeigen",
+  "33f48a29f21532b7": "Thread: In eigenem Fenster öffnen",
+  "4d8fc9313e363b2d": "Öffne einen Thread in einem eigenen Fenster, über sein Titel- oder Rechtsklickmenü.",
+  "291741e84bb0c0fd": "Bildanhänge skalieren",
+  "0385e3e3daecde0e": "Angehängte Bilder an der längsten Seite auf höchstens 2000px skalieren. Deaktivieren, um die Originalgröße bis 10 MB beizubehalten; manche Anbieter lehnen sehr große Bilder in langen Threads ab. Auf diesem Gerät gespeichert.",
+  "1665f300c7036112": "Skalierung von Bildanhängen auf Standard zurücksetzen",
+  "299583213d216715": "skalieren verkleinern 2000px original volle auflösung foto screenshot upload eingabefeld",
+  "1957ad8996a70911": [
+    "In Warteschlange (#",
+    ["position"],
+    ", ",
+    [
+      "state",
+      "select",
+      {
+        "locked": "gesperrt",
+        "mergeable": "bereit zum Mergen",
+        "other": "wartet auf Prüfungen",
+        "queued": "wartet",
+        "unmergeable": "Merge nicht möglich"
+      }
+    ],
+    ")"
+  ],
+  "00965e5fc25107db": ["Unterbrechen (", ["shortcut"], ")"],
+  "d01cbbcbbb3545c6": "Nach oben",
+  "020d18c320e5dd3f": "Nach unten",
+  "f706aecb14cff5d5": ["Eingabe: ", ["tokens"], ", ", ["cached"], " im Cache"],
+  "4dfea773d58f15a8": ["Eingabe: ", ["tokens"]],
+  "a9de1f058a7e1f55": ["Ausgabe: ", ["tokens"]],
+  "eaf3beb8101eccd9": "Nichts ausgewählt",
+  "6a1d62b29c4562f0": "Labs-Funktionen sind nicht stabil",
+  "d35a2f7b216acf35": "Alles in Labs ist noch in Arbeit. Die Funktionen hier können sich mit jedem Update ändern, kaputtgehen oder verschwinden, und manche wirken sich auf deine Threads und Rechner aus.",
+  "66825eec862c9c1c": "Schalte nur ein, was du ausprobieren möchtest. Du kannst alles hier später wieder ausschalten.",
+  "454bb336dd9f898e": "Zurück",
+  "0cba1f5dd57f69fe": "Verstanden",
+  "7fb7ec3e37bcad13": "Speichern fehlgeschlagen. Versuch es noch einmal."
 }

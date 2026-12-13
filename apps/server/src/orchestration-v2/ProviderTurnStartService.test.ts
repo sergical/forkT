@@ -1,3 +1,4 @@
+import * as BackgroundCompactionService from "./BackgroundCompactionService.ts";
 import type { ServerProviderUsageLimits } from "@t3tools/contracts";
 import { codexRateLimitsToLimits } from "../provider/codexUsageLimits.ts";
 import * as ProviderRegistryMock from "../provider/testUtils/providerRegistryMock.ts";
@@ -1045,6 +1046,7 @@ function makeLocalCommandHarness(input: {
             }),
         }),
         IdAllocator.layer,
+        BackgroundCompactionService.layer,
         Layer.mock(TurnItemPositionStore.TurnItemPositionStoreV2)({}),
         Layer.mock(ProjectSetupScriptRunner.ProjectSetupScriptRunner)({
           runForThread: input.runSetup ?? (() => Effect.succeed({ status: "no-script" })),

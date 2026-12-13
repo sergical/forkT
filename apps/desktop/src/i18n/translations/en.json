@@ -12,13 +12,6 @@
     ["percent"],
     "%). forkT restarts when the download is done."
   ],
-  "bf2b26aeee1552f1": [
-    "Version ",
-    ["version"],
-    " started correctly on this computer. Download it and install it to go back."
-  ],
-  "518893f91e445430": ["Download ", ["version"]],
-  "60372d4553a730fd": "Get a different version from the releases page.",
   "c53bda742e62e95f": "Open releases",
   "de963a2e0a14e8fb": "Your organization's managed policy stopped forkT from starting. Send the details below to your IT administrator.",
   "2730dfa5649e98a6": "forkT could not start",
@@ -214,5 +207,23 @@
   "0b5b18ce5695dd0c": "The frontend server identity has changed",
   "15966797423d9820": "Trust this frontend server?",
   "b98a6454af6f04d4": "Plain HTTP can expose your code and hot reload traffic. Use HTTPS or Tailscale on shared networks.",
-  "4a406815f8830c75": "Compare this fingerprint with the one printed in the server terminal. Only continue if they match and you trust the network."
+  "4a406815f8830c75": "Compare this fingerprint with the one printed in the server terminal. Only continue if they match and you trust the network.",
+  "a296e790f9a214aa": ["Switch to ", ["requestedApp"], "?"],
+  "0ce4afa127b42905": [
+    "Switching will close ",
+    ["runningApp"],
+    ". Commands in local terminals will stop, and running agents may be interrupted."
+  ],
+  "ca6445ddae9080f7": ["Switch to ", ["requestedApp"]],
+  "a1f25b9eb19f653d": ["Can't switch to ", ["requestedApp"]],
+  "e596d72661bcd5cc": "Check that the app is still installed and you have permission to open it.",
+  "bc6141a0927f0417": [
+    ["runningApp"],
+    " will close after this message. Open ",
+    ["requestedApp"],
+    " yourself to continue."
+  ],
+  "542df728e6d87def": "Check the releases page for updates.",
+  "1b72f23fba113a64": "This version of T3 Code does not support the database’s migration history. Use the build that last wrote to the database or install a compatible update.",
+  "4b99117c06a10209": ["Version ", ["version"], ". Logs: ", ["logDir"]]
 }

@@ -16,13 +16,6 @@
     ["percent"],
     "%). forkT uruchomi się ponownie po zakończeniu pobierania."
   ],
-  "bf2b26aeee1552f1": [
-    "Wersja ",
-    ["version"],
-    " działała poprawnie na tym komputerze. Pobierz ją i zainstaluj, aby przywrócić starszą wersję."
-  ],
-  "518893f91e445430": ["Pobierz wersję ", ["version"]],
-  "60372d4553a730fd": "Inną wersję znajdziesz na stronie wydań.",
   "c53bda742e62e95f": "Otwórz stronę wydań",
   "de963a2e0a14e8fb": "Zarządzana zasada Twojej organizacji zablokowała uruchomienie forkT. Przekaż poniższe szczegóły administratorowi IT.",
   "2730dfa5649e98a6": "Nie udało się uruchomić forkT",
@@ -218,5 +211,24 @@
   "0b5b18ce5695dd0c": "Zmieniła się tożsamość serwera interfejsu",
   "15966797423d9820": "Ufać temu serwerowi interfejsu?",
   "b98a6454af6f04d4": "Nieszyfrowany protokół HTTP może ujawnić Twój kod i ruch związany z przeładowywaniem na żywo. W sieciach współdzielonych korzystaj z HTTPS lub Tailscale.",
-  "4a406815f8830c75": "Porównaj ten odcisk klucza z widocznym w terminalu serwera. Kontynuuj tylko wtedy, gdy są zgodne i ufasz sieci."
+  "4a406815f8830c75": "Porównaj ten odcisk klucza z widocznym w terminalu serwera. Kontynuuj tylko wtedy, gdy są zgodne i ufasz sieci.",
+  "a296e790f9a214aa": ["Przełączyć na ", ["requestedApp"], "?"],
+  "0ce4afa127b42905": [
+    "Przełączenie zamknie ",
+    ["runningApp"],
+    ". Polecenia w lokalnych terminalach zostaną zatrzymane, a uruchomieni agenci mogą zostać przerwani."
+  ],
+  "ca6445ddae9080f7": ["Przełącz na ", ["requestedApp"]],
+  "a1f25b9eb19f653d": ["Nie można przełączyć na ", ["requestedApp"]],
+  "e596d72661bcd5cc": "Sprawdź, czy aplikacja jest nadal zainstalowana i czy masz uprawnienia do jej otwarcia.",
+  "bc6141a0927f0417": [
+    "Po tym komunikacie nastąpi zamknięcie ",
+    ["runningApp"],
+    ". Aby kontynuować, otwórz ",
+    ["requestedApp"],
+    " samodzielnie."
+  ],
+  "542df728e6d87def": "Sprawdź dostępne aktualizacje na stronie wydań.",
+  "1b72f23fba113a64": "Ta wersja T3 Code nie obsługuje historii migracji bazy danych. Użyj wersji, która ostatnio zapisała dane w tej bazie, lub zainstaluj zgodną aktualizację.",
+  "4b99117c06a10209": ["Wersja ", ["version"], ". Dzienniki: ", ["logDir"]]
 }

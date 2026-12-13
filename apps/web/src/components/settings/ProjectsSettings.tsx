@@ -17,6 +17,7 @@ import {
   projectScopeMenuGroups,
   selectEnvironmentAxis,
 } from "./settingsScopeAxis";
+import { textDirection } from "~/textDirection";
 
 export function ProjectsSettings() {
   const gt = useGT();
@@ -105,7 +106,7 @@ function ImportProjectsSection() {
       />
       <SettingsRow
         title={title}
-        description={environment.label}
+        description={<span dir={textDirection(environment.label)}>{environment.label}</span>}
         control={
           <Button
             size="sm"
