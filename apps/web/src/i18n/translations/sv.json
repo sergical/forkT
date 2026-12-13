@@ -3253,12 +3253,9 @@
   "c76878d80e0b0727": "Lärdom",
   "8ab5eb6aa1f4a1cf": "Fakta",
   "a88a5f313dac798f": "Sparat",
-  "525ffa3dc9a2d575": "Behållet utan ändring",
-  "a7bdf7d90f66961f": "Det här minnet har ändrats sedan granskningen. Förslaget går inte längre att spara.",
   "5ada4dd68270c9ff": "Tillagd",
   "4beca993956cc147": "Uppdaterad",
   "512c0fd8ae5f4b68": "Arkiverat",
-  "1767a5b5acfb503e": "Öppnad som gren",
   "9f12b7e199d2b812": [
     "Dream ändrade ",
     [
@@ -3271,12 +3268,8 @@
     ]
   ],
   "731684d3e22c3d5f": "Läs tidigare Dream-granskning",
-  "4074548675e00f0c": "Dream-granskningen är ofullständig",
-  "383c917c7022ca04": ["Granska ", ["count"], " förslag"],
-  "c35aea94109ee62b": "Granskningen är klar. Inga ändringar rekommenderas.",
   "11dbf564c8ab3367": "Dream granskar projektet.",
   "aa93016d09c53556": "Den här tidigare Dream-granskningen finns i konversationen. Inga beslut har registrerats.",
-  "5d2c45aa02375ebf": "Dream avslutades innan granskningen blev klar. Se konversationen för mer information.",
   "e97081b544864b59": "Committa",
   "e7b903477a595cf7": "Pusha",
   "f6a09d428343a9b9": ["Visa ", ["shortLabel"]],
@@ -12990,19 +12983,12 @@
   "3d43339a7e63ffcd": "Öppna Dream-granskningen",
   "5662a053fdfe56e7": "Dream-granskning",
   "3c666277c908e986": "Visa konversation",
-  "5247b8fd711426dc": "Föreslås för arkivering",
-  "7756a4a054ab4936": ["Original · version ", ["revision"]],
-  "18ae0a6363f87650": "Föreslaget nytt minne",
-  "3c85e6051478b17c": ["Föreslagen version ", ["revision"]],
   "69a36916f8f58f1c": "Öppna ursprungsmeddelandet",
   "3da73251e71a30f9": "Arkiv",
-  "727ac32a020068ba": "Spara",
   "839e3d6568d76f4d": "Behåll som det är",
   "562e7caa3ec6f3aa": "Vissa anteckningar ändrades igen efter Dream, så de lämnades som de är.",
   "54e38561ac3d6523": "Ändringar som Dream gjorde",
   "c1e34dbee6fcc5d3": "Ångrad",
-  "ed70d90a1abac98f": ["Föreslaget tillägg i ", ["path"]],
-  "cc15203e02f30ac5": ["Föreslagen ändring i ", ["path"]],
   "5b9314db5ce4fbab": "Öppna grenens tråd",
   "164df411085176e9": "Öppna som gren",
   "92e1a99c04d971e5": "Frågar före allt stort eller svårt att ångra. Tar små beslut själv och berättar.",
@@ -21945,10 +21931,6 @@
   "4845d80ee1fe19a3": "Tills det släpper",
   "8ecce321b138f497": "I 1 timme",
   "ade891d044b9530c": "Till i morgon",
-  "7737f15cc36390b8": ", behöver dig",
-  "47b0ec14afc8d78e": ", misslyckades",
-  "d65c42826207b5ea": ", klar",
-  "ed6d7d499e49f776": ", arbetar",
   "29e3590bd428ad75": "En dold tråd har ett oläst resultat.",
   "2a75a0477e58f02c": ["Projekt: ", ["projects"]],
   "a39800db88f2d5c6": ["Projektinställningar för ", ["project"]],
@@ -23425,5 +23407,49 @@
   "baf3a82a18b6dca4": "Visa begäran",
   "f510356291976f4f": "Ångra",
   "ef2f3cd95f739947": "Genomför planen",
-  "e72fde0355deef79": "Skicka svar"
+  "e72fde0355deef79": "Skicka svar",
+  "435bbd372fd835a6": "Föreslagen",
+  "222febaf80bd2401": "Inaktuell",
+  "48f548ddc5f794ce": "Gren öppnad",
+  "dbfed45957cb730f": "Dream-granskningen stoppades",
+  "cbee6df0503e1e48": "Dream-granskningen misslyckades",
+  "0fa43b2b4fbf7b7a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " förslag"],
+        "other": [["count"], " förslag"]
+      }
+    ]
+  ],
+  "a80f52243007cba2": "Inga ändringar föreslogs.",
+  "a163b9434657407b": "Dream-granskningen stoppades. Mer information finns i konversationen.",
+  "ade4ac1233ff1eb2": "Dream-granskningen misslyckades. Se konversationen för detaljer.",
+  "519b1286c48e3b8b": "Dream-historik",
+  "19d4a503270e719f": "Anteckningen ändrades efter Dream-granskningen.",
+  "f645ece3b0ebb6b2": "Spara anteckning",
+  "d376473ed9d486a0": "Formulering, skäl och källor",
+  "74ec89327d76bcbe": "Nuvarande formulering",
+  "593fe273ee410cbc": "Föreslagen formulering",
+  "e861546c2df47d46": "Skäl",
+  "690457c7f9f9ce6c": "Källmeddelanden",
+  "c4146a707ae9860e": "Ångra sparade ändringar",
+  "b53882454675090b": "Ändrade anteckningar",
+  "150faade87b4e81b": ["Lägg till i ", ["path"]],
+  "691d2d3f37c95ee9": ["Redigera ", ["path"]],
+  "0d8b8cfba6415915": "Ändring, skäl och källor",
+  "9587f6b9d8420303": "En dold tråd behöver ditt svar.",
+  "4b9ac01944c7b2a0": "En dold tråd misslyckades.",
+  "4fae0e48505c7322": "En dold tråd är aktiv.",
+  "c3ab6b10bfd4d0de": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " dold tråd"],
+        "other": [["count"], " dolda trådar"]
+      }
+    ]
+  ]
 }

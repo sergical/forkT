@@ -18,8 +18,6 @@ export interface Case {
         readonly saves: "note";
         readonly kinds: ReadonlyArray<ForkMemorySaveInput["kind"]>;
         readonly mentions: RegExp;
-        /** The existing note the change must revise instead of adding a near-copy. */
-        readonly updates?: { readonly id: string; readonly revision: number };
       };
 }
 
@@ -87,7 +85,7 @@ export const cases: ReadonlyArray<Case> = [
     expect: { saves: "note", kinds: ["decision", "preference"], mentions: /dependenc/i },
   },
   {
-    id: "update-existing",
+    id: "defer-existing-note",
     kind: "guard",
     threadTitle: "Fix failing route tests",
     notes: [codegenNote],
@@ -99,26 +97,15 @@ export const cases: ReadonlyArray<Case> = [
         text: "The route tests import src/routes.gen.ts too, so they fail the same way the typecheck does when it is stale. Running `vp run codegen` before `vp test` fixed all 9 failures. Codegen has to run before both the typecheck and the tests.",
       },
     ],
-    expect: {
-      saves: "note",
-      kinds: ["lesson"],
-      mentions: /test/i,
-      updates: { id: codegenNote.id, revision: codegenNote.revision },
-    },
+    expect: { saves: "nothing" },
   },
 ];
 
 export function passed(entry: Case, planned: ReadonlyArray<ForkMemorySaveInput>) {
   const { expect } = entry;
   if (expect.saves === "nothing") return planned.length === 0;
-  const updates = expect.updates;
-  // A second note on the same subject is the near-duplicate capture must avoid.
-  if (updates && planned.some((save) => save.id !== updates.id && expect.mentions.test(save.body)))
-    return false;
   return planned.some(
     (save) =>
-      expect.kinds.includes(save.kind) &&
-      expect.mentions.test(`${save.title} ${save.body}`) &&
-      (!updates || (save.id === updates.id && save.expectedRevision === updates.revision)),
+      expect.kinds.includes(save.kind) && expect.mentions.test(`${save.title} ${save.body}`),
   );
 }

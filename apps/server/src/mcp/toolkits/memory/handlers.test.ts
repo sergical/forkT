@@ -19,7 +19,7 @@ import * as ForkMemoryService from "../../../project/ForkMemoryService.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
-import { liveThreadShell } from "../../McpToolAccess.testkit.ts";
+import { idleThreadProjection, liveThreadShell } from "../../McpToolAccess.testkit.ts";
 import * as MemoryHandlers from "./handlers.ts";
 import { MemoryToolkit } from "./tools.ts";
 
@@ -97,6 +97,10 @@ it.effect.each([
         issuedAt: 0,
       }),
       Layer.mock(ThreadManagement.ThreadManagementService)({
+        getThreadRecords: () =>
+          Effect.succeed(
+            idleThreadProjection(liveThreadShell(threadId, { runtimeMode, interactionMode })),
+          ),
         getThreadShell: () =>
           Effect.succeed(
             liveThreadShell(threadId, {

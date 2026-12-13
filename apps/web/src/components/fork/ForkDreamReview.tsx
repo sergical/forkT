@@ -15,9 +15,9 @@ import type {
   ForkDreamSuggestion,
   ScopedThreadRef,
 } from "@t3tools/contracts";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
-import { useGT, useMessages } from "gt-react";
+import { useGT, useLocale, useMessages } from "gt-react";
 import { ArrowUpRightIcon } from "lucide-react";
 import { forkMemory } from "../../state/forkMemory";
 import { useEnvironmentQuery } from "../../state/query";
@@ -34,6 +34,17 @@ declare module "@tanstack/react-router" {
 
 const linkClass =
   "inline-flex items-center gap-1 pointer-coarse:min-h-11 text-sm font-medium underline decoration-muted-foreground/50 underline-offset-4 hover:text-primary";
+
+function DreamDetails({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <details>
+      <summary className="w-fit cursor-pointer py-1 text-sm font-medium text-primary pointer-coarse:min-h-11">
+        {label}
+      </summary>
+      <div className="space-y-3 py-2">{children}</div>
+    </details>
+  );
+}
 
 export function ForkDreamSourceReturn({
   thread,
@@ -82,7 +93,9 @@ export function ForkDreamSourceReturn({
 }
 
 export function ForkDreamResults({ thread }: { thread: ScopedThreadRef }) {
+  const gt = useGT();
   const m = useMessages();
+  const locale = useLocale();
   const canRead = useAtomValue(forkMemory.dreamResults.permissionAtom(thread.environmentId));
   const { data } = useEnvironmentQuery(
     canRead
@@ -93,21 +106,31 @@ export function ForkDreamResults({ thread }: { thread: ScopedThreadRef }) {
       : null,
   );
   if (!canRead || !data?.length) return null;
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
+  const results = data.map((result) => (
+    <Link
+      key={result.threadId}
+      className={`${linkClass} flex-wrap`}
+      to="/$environmentId/$threadId"
+      params={{ environmentId: thread.environmentId, threadId: result.threadId }}
+      hash="dream-review"
+      hashScrollIntoView={false}
+    >
+      <span>{dreamResultLabel(result, m)}</span>
+      <time
+        className="whitespace-nowrap text-xs font-normal text-muted-foreground"
+        dateTime={result.completedAt}
+      >
+        {date.format(new Date(result.completedAt))}
+      </time>
+    </Link>
+  ));
   return (
-    <div className="max-h-28 shrink-0 overflow-y-auto border-b border-border/60">
-      <div className="chat-content-lane flex flex-col items-start gap-1 py-2">
-        {data.map((result) => (
-          <Link
-            key={result.threadId}
-            className={linkClass}
-            to="/$environmentId/$threadId"
-            params={{ environmentId: thread.environmentId, threadId: result.threadId }}
-            hash="dream-review"
-            hashScrollIntoView={false}
-          >
-            {dreamResultLabel(result, m)} <ArrowUpRightIcon aria-hidden className="size-3.5" />
-          </Link>
-        ))}
+    <div className="max-h-40 shrink-0 overflow-y-auto border-b border-border/60">
+      <div className="chat-content-lane px-4 sm:px-0">
+        <DreamDetails label={gt`Dream history`}>
+          <div className="flex flex-col items-start gap-1">{results}</div>
+        </DreamDetails>
       </div>
     </div>
   );
@@ -256,69 +279,35 @@ function DreamSuggestion({
       environmentId: thread.environmentId,
       input: { threadId: thread.threadId, suggestionId: suggestion.suggestionId, decision },
     });
+  const wording =
+    suggestion.action === "retire"
+      ? (suggestion.original ?? suggestion.proposed)
+      : suggestion.proposed;
+  const statusLabel =
+    suggestion.action === "retire" && status === "saved" ? gt`Archived` : m(dreamDecisions[status]);
   return (
     <section aria-label={suggestion.proposed.title} className="space-y-3 border-b pb-5 text-sm">
-      {suggestion.original && (
-        <MemoryWording
-          label={
-            suggestion.action === "retire"
-              ? gt`Proposed for archive`
-              : gt`Original · revision ${{ revision: suggestion.expectedRevision }}`
-          }
-          wording={suggestion.original}
-        />
-      )}
-      {suggestion.action !== "retire" && (
-        <MemoryWording
-          label={
-            suggestion.action === "new"
-              ? gt`Proposed new memory`
-              : gt`Proposed revision ${{ revision: suggestion.expectedRevision + 1 }}`
-          }
-          wording={suggestion.proposed}
-        />
-      )}
-      <p className="whitespace-pre-wrap wrap-anywhere text-muted-foreground">{suggestion.reason}</p>
-      {suggestion.sources.map((source) => (
-        <blockquote
-          key={source.threadId + "/" + source.messageId}
-          className="space-y-1 border-s-2 ps-3"
-        >
-          <p className="whitespace-pre-wrap wrap-anywhere">{source.text}</p>
-          <Link
-            className={linkClass}
-            to="/$environmentId/$threadId"
-            params={{ environmentId: thread.environmentId, threadId: source.threadId }}
-            state={{ dreamReviewOrigin: thread.threadId }}
-            hash={new URLSearchParams({
-              message: source.messageId,
-              dream: thread.threadId,
-            }).toString()}
-            hashScrollIntoView={false}
-          >
-            {gt`Open source message`} <ArrowUpRightIcon aria-hidden className="size-3.5" />
-          </Link>
-        </blockquote>
-      ))}
-      {status !== "pending" && (
-        <p role="status" className="font-medium">
-          {suggestion.action === "retire" && status === "saved"
-            ? gt`Archived`
-            : m(dreamDecisions[status])}
-        </p>
-      )}
+      <p role="status" className="text-xs text-muted-foreground">
+        {statusLabel}
+      </p>
+      <h3 className="wrap-anywhere font-medium">{wording.title}</h3>
+      <p className="line-clamp-2 wrap-anywhere">{wording.body}</p>
+      {status === "stale" && <p>{gt`This note changed since Dream reviewed it.`}</p>}
       {error && <p role="alert">{error}</p>}
       {(status === "pending" || status === "stale") && (
         <div className="flex flex-wrap gap-2">
           {status === "pending" && (
-            <Button disabled={!canDecide || busy} onClick={() => void choose("save")}>
-              {suggestion.action === "retire"
-                ? gt`Archive`
-                : gt({ context: "verb, confirm button" })`Save`}
+            <Button
+              size="multiline"
+              disabled={!canDecide || busy}
+              onClick={() => void choose("save")}
+            >
+              {suggestion.action === "retire" ? gt`Archive` : gt`Save note`}
             </Button>
           )}
           <Button
             variant="outline"
+            size="multiline"
             disabled={!canDecide || busy}
             onClick={() => void choose("keep")}
           >
@@ -326,6 +315,20 @@ function DreamSuggestion({
           </Button>
         </div>
       )}
+      <DreamDetails label={gt`Wording, reason and sources`}>
+        {suggestion.original && (
+          <MemoryWording label={gt`Current wording`} wording={suggestion.original} />
+        )}
+        {suggestion.action !== "retire" && (
+          <MemoryWording label={gt`Suggested wording`} wording={suggestion.proposed} />
+        )}
+        <p className="font-medium">{gt`Reason`}</p>
+        <p className="whitespace-pre-wrap wrap-anywhere text-muted-foreground">
+          {suggestion.reason}
+        </p>
+        <p className="font-medium">{gt`Source messages`}</p>
+        <DreamSources thread={thread} sources={suggestion.sources} />
+      </DreamDetails>
     </section>
   );
 }
@@ -356,34 +359,39 @@ function DreamChanges({
     else if (result.value.skipped > 0)
       setError(gt`Some notes changed again after Dream, so they were left as they are.`);
   };
+  const changedNotes = (
+    <ul className="space-y-1">
+      {changes.map((change) => (
+        <li key={change.changeId} className="wrap-anywhere">
+          <span className="text-muted-foreground">{m(dreamChangeActions[change.action])}</span>{" "}
+          {change.title}
+          {change.undone && <span className="text-muted-foreground"> · {gt`Undone`}</span>}
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <section aria-label={gt`Changes Dream made`} className="space-y-2 border-b pb-5 text-sm">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <p className="font-medium">{dreamChangesLabel(changes.length, m)}</p>
+        <p role="status" className="font-medium">
+          {pending.length > 0 ? dreamChangesLabel(pending.length, m) : gt`Undone`}
+        </p>
         {pending.length > 0 ? (
           <Button
             variant="outline"
-            size="sm"
+            size="sm-multiline"
             disabled={!canUndo || busy}
             onClick={() => void run()}
           >
-            {gt`Undo`}
+            {gt`Undo saved changes`}
           </Button>
-        ) : (
-          <span role="status" className="text-muted-foreground">
-            {gt`Undone`}
-          </span>
-        )}
+        ) : null}
       </div>
-      <ul className="space-y-1">
-        {changes.map((change) => (
-          <li key={change.changeId} className="wrap-anywhere">
-            <span className="text-muted-foreground">{m(dreamChangeActions[change.action])}</span>{" "}
-            {change.title}
-            {change.undone && <span className="text-muted-foreground"> · {gt`Undone`}</span>}
-          </li>
-        ))}
-      </ul>
+      {changes.length > 1 ? (
+        <DreamDetails label={gt`Changed notes`}>{changedNotes}</DreamDetails>
+      ) : (
+        changedNotes
+      )}
       {error && <p role="alert">{error}</p>}
     </section>
   );
@@ -402,45 +410,35 @@ function DreamEdit({ thread, edit }: { thread: ScopedThreadRef; edit: ForkDreamE
     });
   return (
     <section aria-label={edit.path} className="space-y-3 border-b pb-5 text-sm">
-      <p className="text-xs text-muted-foreground">
-        {edit.find === ""
-          ? gt`Proposed addition to ${{ path: edit.path }}`
-          : gt`Proposed edit to ${{ path: edit.path }}`}
+      <p className="wrap-anywhere font-medium">
+        {edit.find === "" ? gt`Add to ${{ path: edit.path }}` : gt`Edit ${{ path: edit.path }}`}
       </p>
-      {edit.find !== "" && (
-        <pre className="whitespace-pre-wrap wrap-anywhere rounded-md bg-muted/50 p-2 text-xs line-through decoration-muted-foreground/60">
-          {edit.find}
-        </pre>
+      <p role="status" className="text-xs text-muted-foreground">
+        {m(dreamEditStatuses[edit.status])}
+      </p>
+      {edit.branchThreadId && (
+        <Link
+          className={linkClass}
+          to="/$environmentId/$threadId"
+          params={{ environmentId: thread.environmentId, threadId: edit.branchThreadId }}
+        >
+          {gt`Open branch thread`} <ArrowUpRightIcon aria-hidden className="size-3.5" />
+        </Link>
       )}
-      <pre className="whitespace-pre-wrap wrap-anywhere rounded-md bg-muted/50 p-2 text-xs">
-        {edit.replace}
-      </pre>
-      <p className="whitespace-pre-wrap wrap-anywhere text-muted-foreground">{edit.reason}</p>
-      {edit.status !== "pending" && (
-        <p role="status" className="font-medium">
-          {m(dreamEditStatuses[edit.status])}
-          {edit.branchThreadId && (
-            <>
-              {" · "}
-              <Link
-                className={linkClass}
-                to="/$environmentId/$threadId"
-                params={{ environmentId: thread.environmentId, threadId: edit.branchThreadId }}
-              >
-                {gt`Open branch thread`} <ArrowUpRightIcon aria-hidden className="size-3.5" />
-              </Link>
-            </>
-          )}
-        </p>
-      )}
+      <p className="line-clamp-2 wrap-anywhere">{edit.replace}</p>
       {error && <p role="alert">{error}</p>}
       {edit.status === "pending" && (
         <div className="flex flex-wrap gap-2">
-          <Button disabled={!canDecide || busy} onClick={() => void choose("branch")}>
+          <Button
+            size="multiline"
+            disabled={!canDecide || busy}
+            onClick={() => void choose("branch")}
+          >
             {gt`Open as branch`}
           </Button>
           <Button
             variant="outline"
+            size="multiline"
             disabled={!canDecide || busy}
             onClick={() => void choose("keep")}
           >
@@ -448,6 +446,54 @@ function DreamEdit({ thread, edit }: { thread: ScopedThreadRef; edit: ForkDreamE
           </Button>
         </div>
       )}
+      <DreamDetails label={gt`Edit, reason and sources`}>
+        {edit.find !== "" && (
+          <pre className="whitespace-pre-wrap wrap-anywhere rounded-md bg-muted/50 p-2 text-xs line-through decoration-muted-foreground/60">
+            {edit.find}
+          </pre>
+        )}
+        <pre className="whitespace-pre-wrap wrap-anywhere rounded-md bg-muted/50 p-2 text-xs">
+          {edit.replace}
+        </pre>
+        <p className="font-medium">{gt`Reason`}</p>
+        <p className="whitespace-pre-wrap wrap-anywhere text-muted-foreground">{edit.reason}</p>
+        <DreamSources thread={thread} sources={edit.sources} />
+      </DreamDetails>
     </section>
+  );
+}
+
+function DreamSources({
+  thread,
+  sources,
+}: {
+  thread: ScopedThreadRef;
+  sources: ForkDreamSuggestion["sources"];
+}) {
+  const gt = useGT();
+  return (
+    <>
+      {sources.map((source) => (
+        <blockquote
+          key={source.threadId + "/" + source.messageId}
+          className="space-y-1 border-s-2 ps-3"
+        >
+          <p className="whitespace-pre-wrap wrap-anywhere">{source.text}</p>
+          <Link
+            className={linkClass}
+            to="/$environmentId/$threadId"
+            params={{ environmentId: thread.environmentId, threadId: source.threadId }}
+            state={{ dreamReviewOrigin: thread.threadId }}
+            hash={new URLSearchParams({
+              message: source.messageId,
+              dream: thread.threadId,
+            }).toString()}
+            hashScrollIntoView={false}
+          >
+            {gt`Open source message`} <ArrowUpRightIcon aria-hidden className="size-3.5" />
+          </Link>
+        </blockquote>
+      ))}
+    </>
   );
 }

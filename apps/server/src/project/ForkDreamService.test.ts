@@ -253,7 +253,12 @@ it.effect(
           const dreams = yield* Dream.ForkDreamService;
           const sql = yield* SqlClient.SqlClient;
           yield* memory.save(before);
-          yield* memory.save({ ...before, id: "other", commandId: CommandId.make("other-before") });
+          yield* memory.save({
+            ...before,
+            id: "other",
+            title: "Other rule",
+            commandId: CommandId.make("other-before"),
+          });
           yield* memory.save({
             ...before,
             id: "watchdog",
@@ -266,7 +271,7 @@ it.effect(
               ...before,
               id,
               kind: "lesson",
-              title: "Retry key",
+              title: id === "retry-lesson" ? "Retry key" : "Retry key copy",
               body: "Retain the retry key across reconnects.",
               commandId: CommandId.make(`${id}-before`),
             });
@@ -277,7 +282,7 @@ it.effect(
               ...before,
               id: `theme-${i}`,
               title: "Dark theme",
-              body: "Use muted colors.",
+              body: `Use muted colors for theme ${i}.`,
               sources: [],
               commandId: CommandId.make(`newer-${i}`),
             });
@@ -341,7 +346,10 @@ it.effect(
             candidates.map((entry) => entry.id),
             [key.id, "watchdog"],
           );
-          assert.isAtMost(candidates.length, 20);
+          assert.include(
+            candidates.map((entry) => entry.id),
+            "deploy-day",
+          );
           const submit = (input: ForkDreamSubmitInput) => call(threadId, "t3_dream_submit", input);
           assert.isTrue(
             yield* call(caller, "t3_dream_submit", { suggestions }).pipe(
@@ -371,36 +379,32 @@ it.effect(
               ],
             })).isError,
           );
-          const housekeeping = [
-            {
-              action: "merge" as const,
-              memoryId: "retry-lesson",
-              expectedRevision: 1,
-              mergeIds: [{ memoryId: "retry-lesson-copy", expectedRevision: 1 }],
-              title: "Retry key",
-              body: "Retain the retry key across reconnects and restarts.",
-              reason: "The two lessons say the same thing.",
-            },
-            {
-              action: "archive" as const,
-              memoryId: "deploy-day",
-              expectedRevision: 1,
-              citations: [{ path: "release.ts", startLine: 1, endLine: 1 }],
-              reason: "Deploys moved to Mondays.",
-            },
-          ];
+          assert.isTrue(
+            (yield* submit({
+              suggestions,
+              housekeeping: [
+                {
+                  action: "merge",
+                  memoryId: "retry-lesson",
+                  expectedRevision: 1,
+                  mergeIds: [{ memoryId: "retry-lesson-copy", expectedRevision: 1 }],
+                  title: "Retry key",
+                  body: "Retain the retry key across reconnects.",
+                  reason: "The two lessons say the same thing.",
+                },
+              ],
+            })).isError,
+          );
           // A retry after a lost response gets the same answer and writes nothing more.
           for (let attempt = 0; attempt < 2; attempt++) {
-            assert.deepEqual((yield* submit({ suggestions, housekeeping })).structuredContent, {
+            assert.deepEqual((yield* submit({ suggestions })).structuredContent, {
               suggestionCount: 4,
-              changeCount: 3,
+              changeCount: 0,
               editCount: 0,
             });
           }
-          assert.isTrue((yield* submit({ suggestions, housekeeping: [] })).isError);
-          assert.lengthOf(yield* memory.history({ projectId, id: "retry-lesson" }), 2);
-          assert.isTrue((yield* memory.get({ projectId, id: "retry-lesson-copy" }))?.archived);
-          assert.isTrue((yield* memory.get({ projectId, id: "deploy-day" }))?.archived);
+          assert.isUndefined((yield* memory.get({ projectId, id: "retry-lesson-copy" }))?.archived);
+          assert.isUndefined((yield* memory.get({ projectId, id: "deploy-day" }))?.archived);
           assert.deepEqual(yield* dreams.results(caller), []);
           assert.lengthOf(yield* memory.history(key), 1);
           yield* sql`UPDATE orchestration_v2_projection_runs SET status='completed', completed_at='2026-11-17T01:30:00Z' WHERE thread_id = ${threadId}`;
@@ -411,7 +415,7 @@ it.effect(
               projectId,
               state: "ready" as const,
               suggestionCount: 4,
-              changeCount: 3,
+              changeCount: 0,
               completedAt: "2026-11-17T01:30:00Z",
             },
           ];
@@ -588,35 +592,46 @@ it.effect(
         assert.lengthOf(requests, 0);
         yield* sql`UPDATE orchestration_v2_projection_runs SET status='waiting' WHERE run_id='parked'`;
         yield* dreams.runDue;
-        const first = requests[0]!;
+        const initial = requests[0]!;
         assert.lengthOf(requests, 1);
+        const requester = ThreadId.make("worker-source");
+        const attached = yield* dreams.start(
+          { projectId, commandId: CommandId.make("join-project-review") },
+          requester,
+        );
+        assert.strictEqual(attached?.threadId, initial.threadId);
+        yield* sql`UPDATE orchestration_v2_projection_runs
+          SET status='completed', completed_at='1970-01-01T00:30:00.000Z'
+          WHERE thread_id=${initial.threadId!}`;
+        assert.strictEqual((yield* dreams.review(initial.threadId!))?.state, "incomplete");
+        yield* TestClock.adjust("15 minutes");
+        // Recreate the service using the same persisted state, as on server startup.
+        yield* Effect.flatMap(Dream.ForkDreamService, (restarted) => restarted.runDue).pipe(
+          Effect.provide(Layer.fresh(services)),
+        );
+        const first = requests[1]!;
+        assert.lengthOf(requests, 2);
+        assert.notEqual(initial.threadId, first.threadId);
+        assert.strictEqual(first.initialMessage?.text, initial.initialMessage?.text);
         assert.strictEqual(first.createdBy, "system");
         assert.include(first.initialMessage!.text, "source-message");
-        yield* dreams.submit(first.threadId!, RunId.make(first.commandId), {
-          suggestions: [
-            {
-              memoryId: "retry",
-              expectedRevision: 0,
-              kind: "decision",
-              title: "Retries",
-              body: "Keep the retry key.",
-              reason: "Project agreement.",
-              sources: [
-                {
-                  threadId: ThreadId.make("worker-source"),
-                  messageId: MessageId.make("source-message"),
-                },
-              ],
-            },
-          ],
-        });
+        yield* dreams.submit(first.threadId!, RunId.make(first.commandId), { suggestions: [] });
         yield* sql`UPDATE orchestration_v2_projection_runs SET status='completed',completed_at='1970-01-01T00:30:00.000Z' WHERE thread_id=${first.threadId!}`;
-        assert.lengthOf(yield* dreams.results(main.threadId), 1);
-        assert.lengthOf(yield* dreams.results(claimed.threadId), 1);
-        assert.isNull(yield* (yield* Memory.ForkMemoryService).get({ projectId, id: "retry" }));
+        for (const recipient of [main.threadId, claimed.threadId, requester]) {
+          const results = yield* dreams.results(recipient);
+          assert.deepEqual(
+            results.map(({ threadId, state, suggestionCount, changeCount }) => ({
+              threadId,
+              state,
+              suggestionCount,
+              changeCount,
+            })),
+            [{ threadId: first.threadId, state: "ready", suggestionCount: 0, changeCount: 0 }],
+          );
+        }
         yield* TestClock.adjust("1 day");
         yield* dreams.runDue;
-        assert.lengthOf(requests, 1);
+        assert.lengthOf(requests, 2);
 
         yield* sql`INSERT INTO orchestration_v2_projection_runs (run_id,thread_id,ordinal,provider,status,requested_at,payload_json) VALUES ('main-task',${main.threadId},1,'codex','running','1970-01-02','{}')`;
         yield* sql`INSERT INTO orchestration_v2_projection_messages (message_id,thread_id,run_id,role,streaming,created_at,updated_at,payload_json) VALUES ('main-message',${main.threadId},'main-task','user',0,'1970-01-02','1970-01-02',${JSON.stringify({ text: "For cross-project releases, write a digest." })})`;
@@ -624,8 +639,8 @@ it.effect(
           yield* complete("main-task", "1970-01-02T00:00:00.000Z");
         }
         yield* dreams.runDue;
-        assert.lengthOf(requests, 2);
-        const globalReview = requests[1]!;
+        assert.lengthOf(requests, 3);
+        const globalReview = requests[2]!;
         assert.include(globalReview.initialMessage!.text, "main-message");
         assert.notInclude(globalReview.initialMessage!.text, "source-message");
         const body = "Write a digest for cross-project releases.";
@@ -654,6 +669,98 @@ it.effect(
           body,
         );
         assert.isNull(yield* memory.get({ projectId, id: "digest" }));
+
+        yield* TestClock.adjust("1 day");
+        yield* sql`UPDATE orchestration_v2_projection_messages
+          SET payload_json=${JSON.stringify({ text: "New decision: owners should approve release digests." })}
+          WHERE message_id='main-message'`;
+        yield* sql`INSERT INTO orchestration_v2_projection_runs (run_id,thread_id,ordinal,provider,status,requested_at,payload_json)
+          VALUES ('main-followup',${main.threadId},2,'codex','running','1970-01-03','{}')`;
+        for (let i = 0; i < Dream.DREAM_MIN_RUNS; i++) {
+          yield* complete("main-followup", "1970-01-03T00:00:00.000Z");
+        }
+        yield* dreams.runDue;
+        assert.lengthOf(requests, 4);
+        const cancelled = requests[3]!;
+        yield* sql`INSERT INTO orchestration_v2_projection_turn_items
+          (turn_item_id, thread_id, run_id, ordinal, type, status, updated_at, payload_json)
+          VALUES ('manual-stop', ${cancelled.threadId!}, ${cancelled.commandId},
+            1, 'run_interrupt_request', 'completed', '1970-01-03T00:45:00.000Z', '{}')`;
+        yield* sql`UPDATE orchestration_v2_projection_runs
+          SET status='interrupted', completed_at='1970-01-03T00:45:00.000Z'
+          WHERE thread_id=${cancelled.threadId!}`;
+        yield* TestClock.adjust("1 day");
+        yield* dreams.runDue;
+        assert.lengthOf(requests, 4);
+        assert.isTrue((yield* dreams.review(cancelled.threadId!))?.cancelled);
+        assert.isTrue((yield* dreams.results(main.threadId))[0]?.cancelled);
       }).pipe(Effect.provide(services));
     }).pipe(Effect.provide(database(":memory:"))),
+);
+
+it.effect("Dream rotates past unreviewed offers and records only acknowledged project notes", () =>
+  Effect.gen(function* () {
+    yield* seed;
+    const sql = yield* SqlClient.SqlClient;
+    const { services, requests } = yield* testServices;
+    const memory = yield* Memory.ForkMemoryService;
+    const ids = Array.from({ length: 12 }, (_, index) => `note-${index + 1}`);
+    for (const id of ids) {
+      yield* memory.save({
+        projectId,
+        id,
+        commandId: CommandId.make(id),
+        expectedRevision: 0,
+        kind: "decision",
+        title: `Release checklist ${id}`,
+        body: "Confirm shipping approval with the product owner.".repeat(35),
+        reason: "Recorded release procedure.",
+        sources: [],
+      });
+    }
+    yield* memory.save({
+      projectId: MAIN_COORDINATOR_MEMORY_SCOPE,
+      id: "note-12",
+      commandId: CommandId.make("main-note"),
+      expectedRevision: 0,
+      kind: "decision",
+      title: "Main release checklist",
+      body: "Ask the release owner for the cross-project summary.",
+      reason: "Main release procedure.",
+      sources: [],
+    });
+    yield* sql`UPDATE fork_memories SET check_failed=1
+      WHERE scope=${`project:${projectId}`} AND memory_id='note-12'`;
+
+    yield* Effect.gen(function* () {
+      const dreams = yield* Dream.ForkDreamService;
+      const offered = (threadId: ThreadId) =>
+        sql<{ id: string }>`
+          SELECT json_extract(note.value, '$.id') AS id
+          FROM fork_dream_reviews, json_each(snapshot_json, '$.memories') AS note
+          WHERE thread_id=${threadId} ORDER BY note.key
+        `.pipe(Effect.map((rows) => rows.map((note) => note.id)));
+      const first = yield* dreams.start({ projectId, commandId: CommandId.make("review-one") });
+      const firstOffer = yield* offered(first.threadId);
+      assert.strictEqual(firstOffer[0], "note-12");
+      assert.isBelow(firstOffer.length, ids.length);
+      const submit = { suggestions: [], reviewedIds: ["note-12"] };
+      yield* dreams.submit(first.threadId, RunId.make("review-one"), submit);
+      yield* dreams.submit(first.threadId, RunId.make("review-one"), submit);
+      yield* sql`UPDATE orchestration_v2_projection_runs SET status='completed' WHERE thread_id=${first.threadId}`;
+      assert.strictEqual((yield* dreams.review(first.threadId))?.state, "ready");
+      const acknowledged = yield* sql<{ scope: string; memory_id: string }>`
+        SELECT scope, memory_id FROM fork_memories WHERE dream_reviewed_revision IS NOT NULL`;
+      assert.deepStrictEqual(acknowledged, [
+        { scope: `project:${projectId}`, memory_id: "note-12" },
+      ]);
+
+      yield* TestClock.adjust("1 day");
+      const next = yield* dreams.start({ projectId, commandId: CommandId.make("review-two") });
+      const secondOffer = yield* offered(next.threadId);
+      const nextNotes = ids.filter((id) => !firstOffer.includes(id));
+      assert.sameMembers(secondOffer.slice(0, nextNotes.length), nextNotes);
+      assert.lengthOf(requests, 2);
+    }).pipe(Effect.provide(services));
+  }).pipe(Effect.provide(database(":memory:"))),
 );

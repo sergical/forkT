@@ -72,7 +72,7 @@ const Read = Tool.make("t3_memory_read", {
 const Save = Tool.make("t3_memory_save", {
   ...shared,
   description:
-    "Save a durable, source-backed lesson or explicit user decision. Read before editing; expectedRevision:0 creates. Cite completed message IDs, not invented evidence. Optional citations [{path,startLine,endLine,commit}] pin code facts; notes whose cited code changes are flagged and left out of briefs. Use a stable id; never reuse a forgotten id. Reuse commandId only for an identical retry. A conflict requires rereading and reconciling. Personal scope is for general preferences. In Auto/default a coordinator may save its own scope locally. Other writes need full-access/default.",
+    "Save one durable, source-backed lesson or explicit user decision. Give a short title. State when it applies, what to do or verify, and any known exception. Search before adding and read before editing; expectedRevision:0 creates. Cite completed message IDs, not invented evidence. Optional citations [{path,startLine,endLine,commit}] pin code facts; notes whose cited code changes are flagged and left out of briefs. Use a stable id; never reuse a forgotten id. Reuse commandId only for an identical retry. A conflict requires rereading and reconciling. Personal scope is for general preferences. In Auto/default a coordinator may save its own scope locally. Other writes need full-access/default.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     ...ForkMemorySaveInput.fields,

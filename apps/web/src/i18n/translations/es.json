@@ -3278,12 +3278,9 @@
   "c76878d80e0b0727": "Lección",
   "8ab5eb6aa1f4a1cf": "Hecho",
   "a88a5f313dac798f": "Guardado",
-  "525ffa3dc9a2d575": "Sin cambios",
-  "a7bdf7d90f66961f": "Este recuerdo cambió después de la revisión. Ya no se puede guardar esta sugerencia.",
   "5ada4dd68270c9ff": "Añadido",
   "4beca993956cc147": "Actualizado",
   "512c0fd8ae5f4b68": "Archivado",
-  "1767a5b5acfb503e": "Abierto como rama",
   "9f12b7e199d2b812": [
     "Dream cambió ",
     [
@@ -3296,21 +3293,8 @@
     ]
   ],
   "731684d3e22c3d5f": "Leer la revisión anterior de Dream",
-  "4074548675e00f0c": "Revisión de Dream incompleta",
-  "383c917c7022ca04": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Revisar ", ["count"], " sugerencia"],
-        "other": ["Revisar ", ["count"], " sugerencias"]
-      }
-    ]
-  ],
-  "c35aea94109ee62b": "Revisión completada. No se recomiendan cambios.",
   "11dbf564c8ab3367": "Dream está revisando este proyecto.",
   "aa93016d09c53556": "Esta revisión anterior de Dream está en la conversación. No hay decisiones registradas.",
-  "5d2c45aa02375ebf": "Dream terminó sin completar la revisión. Consulta la conversación para ver los detalles.",
   "e97081b544864b59": "Hacer commit",
   "e7b903477a595cf7": "Hacer push",
   "f6a09d428343a9b9": ["Ver ", ["shortLabel"]],
@@ -13053,19 +13037,12 @@
   "3d43339a7e63ffcd": "Abrir la revisión de Dream",
   "5662a053fdfe56e7": "Revisión de Dream",
   "3c666277c908e986": "Ver conversación",
-  "5247b8fd711426dc": "Se propone archivar",
-  "7756a4a054ab4936": ["Original · revisión ", ["revision"]],
-  "18ae0a6363f87650": "Nuevo recuerdo propuesto",
-  "3c85e6051478b17c": ["Revisión propuesta ", ["revision"]],
   "69a36916f8f58f1c": "Abrir el mensaje original",
   "3da73251e71a30f9": "Archivados",
-  "727ac32a020068ba": "Guardar",
   "839e3d6568d76f4d": "Dejar como está",
   "562e7caa3ec6f3aa": "Algunas notas cambiaron de nuevo después de Dream, así que se dejaron como están.",
   "54e38561ac3d6523": "Cambios hechos por Dream",
   "c1e34dbee6fcc5d3": "Deshecho",
-  "ed70d90a1abac98f": ["Adición propuesta a ", ["path"]],
-  "cc15203e02f30ac5": ["Edición propuesta de ", ["path"]],
   "5b9314db5ce4fbab": "Abrir el hilo de la rama",
   "164df411085176e9": "Abrir como rama",
   "92e1a99c04d971e5": "Pregunta antes de cualquier cosa grande o difícil de deshacer. Las decisiones pequeñas las toma y te avisa.",
@@ -22070,10 +22047,6 @@
   "4845d80ee1fe19a3": "Hasta que se resuelva",
   "8ecce321b138f497": "Durante 1 hora",
   "ade891d044b9530c": "Hasta mañana",
-  "7737f15cc36390b8": ", te necesita",
-  "47b0ec14afc8d78e": ", con errores",
-  "d65c42826207b5ea": ", terminado",
-  "ed6d7d499e49f776": ", en curso",
   "29e3590bd428ad75": "Hay un resultado sin leer en una conversación oculta.",
   "2a75a0477e58f02c": ["Proyectos: ", ["projects"]],
   "a39800db88f2d5c6": ["Ajustes del proyecto ", ["project"]],
@@ -23597,5 +23570,49 @@
   "baf3a82a18b6dca4": "Ver solicitud",
   "f510356291976f4f": "Deshacer",
   "ef2f3cd95f739947": "Implementar plan",
-  "e72fde0355deef79": "Enviar respuesta"
+  "e72fde0355deef79": "Enviar respuesta",
+  "435bbd372fd835a6": "Propuesto",
+  "222febaf80bd2401": "Desactualizado",
+  "48f548ddc5f794ce": "Rama abierta",
+  "dbfed45957cb730f": "Revisión de Dream detenida",
+  "cbee6df0503e1e48": "Falló la revisión de Dream",
+  "0fa43b2b4fbf7b7a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " sugerencia"],
+        "other": [["count"], " sugerencias"]
+      }
+    ]
+  ],
+  "a80f52243007cba2": "No se sugieren cambios.",
+  "a163b9434657407b": "Se detuvo la revisión de Dream. Consulta la conversación para más detalles.",
+  "ade4ac1233ff1eb2": "Falló la revisión de Dream. Consulta la conversación para ver los detalles.",
+  "519b1286c48e3b8b": "Historial de Dream",
+  "19d4a503270e719f": "Esta nota cambió después de la revisión de Dream.",
+  "f645ece3b0ebb6b2": "Guardar nota",
+  "d376473ed9d486a0": "Texto, motivo y fuentes",
+  "74ec89327d76bcbe": "Texto actual",
+  "593fe273ee410cbc": "Texto sugerido",
+  "e861546c2df47d46": "Motivo",
+  "690457c7f9f9ce6c": "Mensajes de origen",
+  "c4146a707ae9860e": "Deshacer cambios guardados",
+  "b53882454675090b": "Notas modificadas",
+  "150faade87b4e81b": ["Añadir a ", ["path"]],
+  "691d2d3f37c95ee9": ["Editar ", ["path"]],
+  "0d8b8cfba6415915": "Edición, motivo y fuentes",
+  "9587f6b9d8420303": "Un hilo oculto necesita tu respuesta.",
+  "4b9ac01944c7b2a0": "Un hilo oculto ha fallado.",
+  "4fae0e48505c7322": "Un hilo oculto está en curso.",
+  "c3ab6b10bfd4d0de": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " hilo oculto"],
+        "other": [["count"], " hilos ocultos"]
+      }
+    ]
+  ]
 }

@@ -3264,12 +3264,9 @@
   "c76878d80e0b0727": "Lição",
   "8ab5eb6aa1f4a1cf": "Fato",
   "a88a5f313dac798f": "Salvo",
-  "525ffa3dc9a2d575": "Mantido como estava",
-  "a7bdf7d90f66961f": "Esta memória mudou após a revisão. Não é mais possível salvar esta sugestão.",
   "5ada4dd68270c9ff": "Adicionado",
   "4beca993956cc147": "Atualizado",
   "512c0fd8ae5f4b68": "Arquivado",
-  "1767a5b5acfb503e": "Aberto como branch",
   "9f12b7e199d2b812": [
     "O Dream alterou ",
     [
@@ -3282,21 +3279,8 @@
     ]
   ],
   "731684d3e22c3d5f": "Ler revisão anterior do Dream",
-  "4074548675e00f0c": "Revisão do Dream incompleta",
-  "383c917c7022ca04": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Revisar ", ["count"], " sugestão"],
-        "other": ["Revisar ", ["count"], " sugestões"]
-      }
-    ]
-  ],
-  "c35aea94109ee62b": "Revisão concluída. Nenhuma alteração recomendada.",
   "11dbf564c8ab3367": "O Dream está revisando este projeto.",
   "aa93016d09c53556": "Esta revisão anterior do Dream está na conversa. Não há decisões registradas.",
-  "5d2c45aa02375ebf": "O Dream terminou sem concluir a revisão. Veja os detalhes na conversa.",
   "e97081b544864b59": "Fazer commit",
   "e7b903477a595cf7": "Fazer push",
   "f6a09d428343a9b9": ["Ver ", ["shortLabel"]],
@@ -13091,19 +13075,12 @@
   "3d43339a7e63ffcd": "Abrir revisão do Dream",
   "5662a053fdfe56e7": "Revisão do Dream",
   "3c666277c908e986": "Ver conversa",
-  "5247b8fd711426dc": "Arquivamento proposto",
-  "7756a4a054ab4936": ["Original · revisão ", ["revision"]],
-  "18ae0a6363f87650": "Nova memória proposta",
-  "3c85e6051478b17c": ["Revisão proposta ", ["revision"]],
   "69a36916f8f58f1c": "Abrir mensagem original",
   "3da73251e71a30f9": "Arquivar",
-  "727ac32a020068ba": "Salvar",
   "839e3d6568d76f4d": "Manter como está",
   "562e7caa3ec6f3aa": "Algumas notas mudaram de novo depois do Dream, então foram mantidas como estão.",
   "54e38561ac3d6523": "Alterações feitas pelo Dream",
   "c1e34dbee6fcc5d3": "Desfeito",
-  "ed70d90a1abac98f": ["Adição proposta a ", ["path"]],
-  "cc15203e02f30ac5": ["Edição proposta em ", ["path"]],
   "5b9314db5ce4fbab": "Abrir thread do branch",
   "164df411085176e9": "Abrir como branch",
   "92e1a99c04d971e5": "Pergunta antes de qualquer coisa grande ou difícil de desfazer. Decide as pequenas e te avisa.",
@@ -22094,10 +22071,6 @@
   "4845d80ee1fe19a3": "Até resolver",
   "8ecce321b138f497": "Por 1 hora",
   "ade891d044b9530c": "Até amanhã",
-  "7737f15cc36390b8": ", precisa de você",
-  "47b0ec14afc8d78e": ", falhou",
-  "d65c42826207b5ea": ", pronto",
-  "ed6d7d499e49f776": ", trabalhando",
   "29e3590bd428ad75": "Uma conversa oculta tem um resultado não lido.",
   "2a75a0477e58f02c": ["Projetos: ", ["projects"]],
   "a39800db88f2d5c6": ["Configurações do projeto ", ["project"]],
@@ -23609,5 +23582,49 @@
   "baf3a82a18b6dca4": "Ver solicitação",
   "f510356291976f4f": "Desfazer",
   "ef2f3cd95f739947": "Executar plano",
-  "e72fde0355deef79": "Enviar resposta"
+  "e72fde0355deef79": "Enviar resposta",
+  "435bbd372fd835a6": "Proposto",
+  "222febaf80bd2401": "Desatualizado",
+  "48f548ddc5f794ce": "Branch aberta",
+  "dbfed45957cb730f": "Revisão do Dream interrompida",
+  "cbee6df0503e1e48": "A revisão do Dream falhou",
+  "0fa43b2b4fbf7b7a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " sugestão"],
+        "other": [["count"], " sugestões"]
+      }
+    ]
+  ],
+  "a80f52243007cba2": "Nenhuma alteração sugerida.",
+  "a163b9434657407b": "A revisão do Dream foi interrompida. Veja os detalhes na conversa.",
+  "ade4ac1233ff1eb2": "A revisão do Dream falhou. Veja os detalhes na conversa.",
+  "519b1286c48e3b8b": "Histórico do Dream",
+  "19d4a503270e719f": "Esta nota mudou após a revisão do Dream.",
+  "f645ece3b0ebb6b2": "Salvar nota",
+  "d376473ed9d486a0": "Texto, motivo e fontes",
+  "74ec89327d76bcbe": "Texto atual",
+  "593fe273ee410cbc": "Texto sugerido",
+  "e861546c2df47d46": "Motivo",
+  "690457c7f9f9ce6c": "Mensagens de origem",
+  "c4146a707ae9860e": "Desfazer alterações salvas",
+  "b53882454675090b": "Notas alteradas",
+  "150faade87b4e81b": ["Adicionar a ", ["path"]],
+  "691d2d3f37c95ee9": ["Editar ", ["path"]],
+  "0d8b8cfba6415915": "Edição, motivo e fontes",
+  "9587f6b9d8420303": "Uma conversa oculta precisa da sua resposta.",
+  "4b9ac01944c7b2a0": "Uma conversa oculta falhou.",
+  "4fae0e48505c7322": "Uma conversa oculta está em andamento.",
+  "c3ab6b10bfd4d0de": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " conversa oculta"],
+        "other": [["count"], " conversas ocultas"]
+      }
+    ]
+  ]
 }

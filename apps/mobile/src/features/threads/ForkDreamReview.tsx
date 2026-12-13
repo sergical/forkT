@@ -16,9 +16,9 @@ import type {
   ForkDreamSuggestion,
   ScopedThreadRef,
 } from "@t3tools/contracts";
-import { useGT, useMessages } from "gt-react-native";
-import { useState } from "react";
-import { View } from "react-native";
+import { useGT, useLocale, useMessages } from "gt-react-native";
+import { useState, type ReactNode } from "react";
+import { Pressable, View } from "react-native";
 import { AppText } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { scopedThreadKey } from "../../lib/scopedEntities";
@@ -27,9 +27,27 @@ import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { requestThreadMessageJump } from "./threadMessageJump";
 
+function DreamDetails({ label, children }: { label: string; children: ReactNode }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
+        onPress={() => setExpanded(!expanded)}
+        className="min-h-[44px] justify-center self-start active:opacity-70 android:min-h-[48px]"
+      >
+        <AppText className="font-t3-medium text-primary-text">{label}</AppText>
+      </Pressable>
+      {expanded && <View className="gap-3 pb-2">{children}</View>}
+    </View>
+  );
+}
+
 export function ForkDreamResults({ thread }: { thread: ScopedThreadRef }) {
   const gt = useGT();
   const m = useMessages();
+  const locale = useLocale();
   const navigation = useNavigation();
   const canRead = useAtomValue(forkMemory.dreamResults.permissionAtom(thread.environmentId));
   const { data } = useEnvironmentQuery(
@@ -41,27 +59,23 @@ export function ForkDreamResults({ thread }: { thread: ScopedThreadRef }) {
       : null,
   );
   if (!canRead || !data?.length) return null;
-  return (
-    <View className="gap-1">
-      {data.map((result) => (
-        <Button
-          key={result.threadId}
-          tone="text"
-          label={dreamResultLabel(result, m)}
-          accessibilityLabel={gt`Open Dream review`}
-          accessibilityHint={dreamResultLabel(result, m)}
-          onPress={() =>
-            navigation.dispatch(
-              StackActions.push("Thread", {
-                environmentId: thread.environmentId,
-                threadId: result.threadId,
-              }),
-            )
-          }
-        />
-      ))}
-    </View>
-  );
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
+  const results = data.map((result) => (
+    <Button
+      key={result.threadId}
+      tone="text"
+      label={`${dreamResultLabel(result, m)} · ${date.format(new Date(result.completedAt))}`}
+      onPress={() =>
+        navigation.dispatch(
+          StackActions.push("Thread", {
+            environmentId: thread.environmentId,
+            threadId: result.threadId,
+          }),
+        )
+      }
+    />
+  ));
+  return <DreamDetails label={gt`Dream history`}>{results}</DreamDetails>;
 }
 
 export function ForkDreamReview({ thread }: { thread: ScopedThreadRef }) {
@@ -117,7 +131,7 @@ function DreamChanges({
   const canUndo = useAtomValue(forkMemory.undo.permissionAtom(thread.environmentId));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const pending = changes.some((change) => !change.undone);
+  const pending = changes.filter((change) => !change.undone);
   const run = async () => {
     setBusy(true);
     setError(null);
@@ -130,9 +144,8 @@ function DreamChanges({
     else if (result.value.skipped > 0)
       setError(gt`Some notes changed again after Dream, so they were left as they are.`);
   };
-  return (
-    <View className="gap-2 rounded-2xl border border-border bg-card-alt p-4">
-      <AppText className="font-t3-bold">{dreamChangesLabel(changes.length, m)}</AppText>
+  const changedNotes = (
+    <View className="gap-1">
       {changes.map((change) => (
         <AppText key={change.changeId} selectable>
           <AppText className="text-foreground-muted">
@@ -144,15 +157,27 @@ function DreamChanges({
           ) : null}
         </AppText>
       ))}
+    </View>
+  );
+  return (
+    <View className="gap-2 rounded-2xl border border-border bg-card-alt p-4">
+      <AppText className="font-t3-bold">
+        {pending.length > 0 ? dreamChangesLabel(pending.length, m) : gt`Undone`}
+      </AppText>
       {error && <AppText accessibilityRole="alert">{error}</AppText>}
-      {pending ? (
+      {pending.length > 0 && (
         <View className="flex-row">
-          <Button label={gt`Undo`} disabled={!canUndo || busy} onPress={() => void run()} />
+          <Button
+            label={gt`Undo saved changes`}
+            disabled={!canUndo || busy}
+            onPress={() => void run()}
+          />
         </View>
+      )}
+      {changes.length > 1 ? (
+        <DreamDetails label={gt`Changed notes`}>{changedNotes}</DreamDetails>
       ) : (
-        <AppText accessibilityLiveRegion="polite" className="font-t3-medium">
-          {gt`Undone`}
-        </AppText>
+        changedNotes
       )}
     </View>
   );
@@ -174,26 +199,11 @@ function DreamEdit({ thread, edit }: { thread: ScopedThreadRef; edit: ForkDreamE
   return (
     <View className="gap-3 rounded-2xl border border-border bg-card-alt p-4">
       <AppText className="text-xs text-foreground-muted">
-        {edit.find === ""
-          ? gt`Proposed addition to ${{ path: edit.path }}`
-          : gt`Proposed edit to ${{ path: edit.path }}`}
+        {edit.find === "" ? gt`Add to ${{ path: edit.path }}` : gt`Edit ${{ path: edit.path }}`}
       </AppText>
-      {edit.find !== "" && (
-        <AppText selectable className="font-mono text-xs text-foreground-muted line-through">
-          {edit.find}
-        </AppText>
-      )}
-      <AppText selectable className="font-mono text-xs">
-        {edit.replace}
+      <AppText accessibilityLiveRegion="polite" className="text-xs text-foreground-muted">
+        {m(dreamEditStatuses[edit.status])}
       </AppText>
-      <AppText selectable className="text-foreground-muted">
-        {edit.reason}
-      </AppText>
-      {edit.status !== "pending" && (
-        <AppText accessibilityLiveRegion="polite" className="font-t3-medium">
-          {m(dreamEditStatuses[edit.status])}
-        </AppText>
-      )}
       {branchThreadId && (
         <Button
           tone="text"
@@ -208,6 +218,7 @@ function DreamEdit({ thread, edit }: { thread: ScopedThreadRef; edit: ForkDreamE
           }
         />
       )}
+      <AppText numberOfLines={2}>{edit.replace}</AppText>
       {error && <AppText accessibilityRole="alert">{error}</AppText>}
       {edit.status === "pending" && (
         <View className="flex-row flex-wrap gap-2">
@@ -224,6 +235,21 @@ function DreamEdit({ thread, edit }: { thread: ScopedThreadRef; edit: ForkDreamE
           />
         </View>
       )}
+      <DreamDetails label={gt`Edit, reason and sources`}>
+        {edit.find !== "" && (
+          <AppText selectable className="font-mono text-xs text-foreground-muted line-through">
+            {edit.find}
+          </AppText>
+        )}
+        <AppText selectable className="font-mono text-xs">
+          {edit.replace}
+        </AppText>
+        <AppText className="font-medium">{gt`Reason`}</AppText>
+        <AppText selectable className="text-foreground-muted">
+          {edit.reason}
+        </AppText>
+        <DreamSources thread={thread} sources={edit.sources} />
+      </DreamDetails>
     </View>
   );
 }
@@ -258,7 +284,6 @@ function DreamSuggestion({
 }) {
   const gt = useGT();
   const m = useMessages();
-  const navigation = useNavigation();
   const decide = useAtomCommand(forkMemory.decideDream);
   const canDecide = useAtomValue(forkMemory.decideDream.permissionAtom(thread.environmentId));
   const { busy, confirmed, error } = useAtomValue(
@@ -273,32 +298,70 @@ function DreamSuggestion({
       environmentId: thread.environmentId,
       input: { threadId: thread.threadId, suggestionId: suggestion.suggestionId, decision },
     });
+  const wording =
+    suggestion.action === "retire"
+      ? (suggestion.original ?? suggestion.proposed)
+      : suggestion.proposed;
+  const statusLabel =
+    suggestion.action === "retire" && status === "saved" ? gt`Archived` : m(dreamDecisions[status]);
   return (
     <View className="gap-3 rounded-2xl border border-border bg-card-alt p-4">
-      {suggestion.original && (
-        <MemoryWording
-          label={
-            suggestion.action === "retire"
-              ? gt`Proposed for archive`
-              : gt`Original · revision ${{ revision: suggestion.expectedRevision }}`
-          }
-          wording={suggestion.original}
-        />
-      )}
-      {suggestion.action !== "retire" && (
-        <MemoryWording
-          label={
-            suggestion.action === "new"
-              ? gt`Proposed new memory`
-              : gt`Proposed revision ${{ revision: suggestion.expectedRevision + 1 }}`
-          }
-          wording={suggestion.proposed}
-        />
-      )}
-      <AppText selectable className="text-foreground-muted">
-        {suggestion.reason}
+      <AppText accessibilityLiveRegion="polite" className="text-xs text-foreground-muted">
+        {statusLabel}
       </AppText>
-      {suggestion.sources.map((source) => (
+      <AppText accessibilityRole="header" className="font-t3-bold">
+        {wording.title}
+      </AppText>
+      <AppText numberOfLines={2}>{wording.body}</AppText>
+      {status === "stale" && <AppText>{gt`This note changed since Dream reviewed it.`}</AppText>}
+      {error && <AppText accessibilityRole="alert">{error}</AppText>}
+      {(status === "pending" || status === "stale") && (
+        <View className="flex-row flex-wrap gap-2">
+          {status === "pending" && (
+            <Button
+              tone="primary"
+              label={suggestion.action === "retire" ? gt`Archive` : gt`Save note`}
+              disabled={!canDecide || busy}
+              onPress={() => void choose("save")}
+            />
+          )}
+          <Button
+            label={gt`Keep as is`}
+            disabled={!canDecide || busy}
+            onPress={() => void choose("keep")}
+          />
+        </View>
+      )}
+      <DreamDetails label={gt`Wording, reason and sources`}>
+        {suggestion.original && (
+          <MemoryWording label={gt`Current wording`} wording={suggestion.original} />
+        )}
+        {suggestion.action !== "retire" && (
+          <MemoryWording label={gt`Suggested wording`} wording={suggestion.proposed} />
+        )}
+        <AppText className="font-medium">{gt`Reason`}</AppText>
+        <AppText selectable className="text-foreground-muted">
+          {suggestion.reason}
+        </AppText>
+        <AppText className="font-medium">{gt`Source messages`}</AppText>
+        <DreamSources thread={thread} sources={suggestion.sources} />
+      </DreamDetails>
+    </View>
+  );
+}
+
+function DreamSources({
+  thread,
+  sources,
+}: {
+  thread: ScopedThreadRef;
+  sources: ForkDreamSuggestion["sources"];
+}) {
+  const gt = useGT();
+  const navigation = useNavigation();
+  return (
+    <>
+      {sources.map((source) => (
         <View
           key={source.threadId + "/" + source.messageId}
           className="border-l-2 border-border pl-3"
@@ -322,35 +385,6 @@ function DreamSuggestion({
           />
         </View>
       ))}
-      {status !== "pending" && (
-        <AppText accessibilityLiveRegion="polite" className="font-t3-medium">
-          {suggestion.action === "retire" && status === "saved"
-            ? gt`Archived`
-            : m(dreamDecisions[status])}
-        </AppText>
-      )}
-      {error && <AppText accessibilityRole="alert">{error}</AppText>}
-      {(status === "pending" || status === "stale") && (
-        <View className="flex-row flex-wrap gap-2">
-          {status === "pending" && (
-            <Button
-              tone="primary"
-              label={
-                suggestion.action === "retire"
-                  ? gt`Archive`
-                  : gt({ context: "verb, confirm button" })`Save`
-              }
-              disabled={!canDecide || busy}
-              onPress={() => void choose("save")}
-            />
-          )}
-          <Button
-            label={gt`Keep as is`}
-            disabled={!canDecide || busy}
-            onPress={() => void choose("keep")}
-          />
-        </View>
-      )}
-    </View>
+    </>
   );
 }

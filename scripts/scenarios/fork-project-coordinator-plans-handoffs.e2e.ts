@@ -202,6 +202,7 @@ test(
 
       let coordinatorId: ThreadId | undefined;
       const planningRunIds: RunId[] = [];
+      const workerIdsByTitle = new Map<string, ThreadId>();
       for (const [index, journey] of journeys.entries()) {
         const baseline = new Set((await projectThreads()).map((thread) => thread.id));
         const newWorkers = async () =>
@@ -242,6 +243,7 @@ test(
         );
         for (const worker of workers) {
           expect(worker.lineage.rootThreadId).toBe(destination);
+          workerIdsByTitle.set(worker.title, worker.id);
         }
         if (index === 0) {
           const question = screen.getByText(shipmentQuestion, { exact: true });
@@ -303,6 +305,25 @@ test(
         }
       }
       await app.screenshot("main-project-coordinator-results");
+
+      await browser.reload();
+      const siblingRows = journeys[1].workers.map(([title, result]) => {
+        const threadId = workerIdsByTitle.get(title);
+        if (!threadId) throw Error(`Missing worker thread for ${title}.`);
+        return {
+          row: screen.getByRole("button", new RegExp(`^${title}, .*Dispatch Desk$`)),
+          threadId,
+          result,
+        };
+      });
+      for (const { row } of siblingRows) {
+        await expect(row).toBeVisible();
+      }
+      for (const { row, threadId, result } of siblingRows) {
+        await row.tap();
+        await expect(browser).toHaveURL(new RegExp(`/${encodeURIComponent(threadId)}$`));
+        await expect(screen.getByText(result, { exact: true })).toBeVisible();
+      }
     } finally {
       await NodeFSP.writeFile(settingsPath, original);
       await Effect.runPromise(Scope.close(scope, Exit.void));

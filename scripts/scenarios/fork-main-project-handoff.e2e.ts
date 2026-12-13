@@ -179,6 +179,17 @@ test(
       await screen.getByRole("link", "Thread, Packing list", { exact: true }).last().click();
       await expect(browser).toHaveURL(/project-handoff/);
       await expect(screen.getByText("3 parcels weigh 17 kg.", { exact: true })).toBeVisible();
+
+      await browser.setViewport({ width: 390, height: 844 });
+      await browser.reload();
+      await expect(screen.getByText("3 parcels weigh 17 kg.", { exact: true })).toBeVisible();
+      await t3.open(main);
+      await screen.getByRole("button", "Toggle main sidebar", { exact: true }).tap();
+      await expect(sidebarRow).toBeVisible();
+      await app.screenshot("project-handoff-narrow");
+      await sidebarRow.tap();
+      await expect(browser).toHaveURL(new RegExp(encodeURIComponent(projectThreadId) + "$"));
+      await expect(screen.getByText("3 parcels weigh 17 kg.", { exact: true })).toBeVisible();
     } finally {
       await NodeFSP.writeFile(settingsPath, original);
       await Effect.runPromise(Scope.close(scope, Exit.void));

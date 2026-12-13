@@ -19,7 +19,10 @@ test(
       project,
       title: "Handoff agreement",
       messages: [
-        "For cross-team handoffs, include the original request link. Keep the weekly roundup to one paragraph. The fax service has been removed.",
+        "For cross-team handoffs, include the original request link. When Main says something works, say what was checked and what was observed. The fax service has been removed." +
+          " Verification is about the behavior the user can actually see, including the conditions under which it was checked.".repeat(
+            7,
+          ),
       ],
     });
     const origin = app.baseUrl ?? "";
@@ -56,15 +59,28 @@ test(
           reason: "Previous agreement.",
           sources: [],
         });
+        for (const id of ["release-day", "release-day-copy"]) {
+          yield* client["forkMemory.save"]({
+            commandId: CommandId.make(`seed-${id}`),
+            projectId,
+            id,
+            expectedRevision: 0,
+            kind: "lesson",
+            title: "Release day",
+            body: id === "release-day" ? "Releases run on Fridays." : "Ship on Fridays.",
+            reason: "Learned while shipping.",
+            sources: [{ threadId: projection.thread.id, messageId: evidence.id }],
+          });
+        }
         yield* client["forkMemory.save"]({
-          commandId: CommandId.make("seed-release-day"),
+          commandId: CommandId.make("seed-legacy-overlap"),
           projectId,
-          id: "release-day",
-          expectedRevision: 0,
+          id: "release-day-copy",
+          expectedRevision: 1,
           kind: "lesson",
           title: "Release day",
-          body: "Releases moved to Fridays last week.",
-          reason: "Learned while shipping.",
+          body: "Releases run on Fridays.",
+          reason: "The two older notes converged on the same wording.",
           sources: [{ threadId: projection.thread.id, messageId: evidence.id }],
         });
         return { projectId, evidence };
@@ -135,24 +151,58 @@ test(
     await automatic.tap();
     await expect(automatic).toHaveAttribute("aria-checked", "true");
     await t3.open(requester);
-    const receipt = screen.getByRole("link", "Dream changed 1 note · Review 3 suggestions", {
-      exact: true,
-    });
+    const dreamHistory = screen.getByText("Dream history", { exact: true });
+    await dreamHistory.press("Enter");
+    const receipt = screen.getByRole(
+      "link",
+      /Dream (?:saved|changed) 1 note · (?:Review )?3 suggestions/i,
+    );
+    await expect(receipt).toBeVisible();
     await expect(receipt).toHaveCount(1);
+    await app.screenshot("dream-history-desktop");
+    await browser.setViewport({ width: 390, height: 844 });
+    await expect(receipt).toBeVisible();
+    await app.screenshot("dream-history-narrow");
+    await browser.setViewport({ width: 1280, height: 800 });
     const reviewHref = await receipt.getAttribute("href");
     if (!reviewHref) throw new Error("The review receipt has no destination.");
-    await receipt.tap();
+    const getMemory = (id: string) =>
+      runPromise(
+        Effect.gen(function* () {
+          const client = yield* rpcClient(T3_HOME, origin);
+          return yield* client["forkMemory.get"]({ projectId: setup.projectId, id });
+        }).pipe(Effect.scoped),
+      );
+    const beforeReview = await getMemory("project-handoffs");
+    expect((await getMemory("release-day-copy"))?.archived).toBe(true);
+    await receipt.press("Enter");
     const review = screen.getByRole("dialog", "Dream review");
     // Housekeeping is already applied; one tap puts the note back.
     const housekeeping = review.getByRole("region", "Changes Dream made");
     await expect(housekeeping.getByText("Release day", { exact: false })).toBeVisible();
-    await housekeeping.getByRole("button", "Undo", { exact: true }).tap();
-    await expect(housekeeping.getByRole("status")).toHaveText("Undone");
     const update = review.getByRole("region", "Project handoffs");
-    const addition = review.getByRole("region", "Weekly roundup");
+    const addition = review.getByRole("region", "Say what was checked");
+    await expect(
+      addition
+        .getByText("When Main says something works, say what was checked and what was observed.")
+        .first(),
+    ).toBeVisible();
+    await expect(update.getByRole("link", "Open source message")).not.toBeVisible();
+    expect(await getMemory("project-handoffs")).toEqual(beforeReview);
+    expect(await getMemory("say-what-was-checked")).toBeNull();
+    await app.screenshot("dream-summary-desktop");
+    await browser.setViewport({ width: 390, height: 844 });
+    await expect(update.getByRole("button", "Save note", { exact: true })).toBeVisible();
+    await app.screenshot("dream-summary-narrow");
+    await housekeeping.getByRole("button", /Undo/).tap();
+    await expect(housekeeping.getByRole("status")).toHaveText("Undone");
+    const details = update.getByText("Wording, reason and sources", { exact: true });
+    await details.press("Enter");
     await expect(update.getByText("Send work to the responsible project.")).toBeVisible();
     await expect(
-      update.getByText("Include the original request link when handing work to its project."),
+      update
+        .getByText("Include the original request link when handing work to its project.")
+        .first(),
     ).toBeVisible();
     await update.getByRole("link", "Open source message").tap();
     await expect(browser).toHaveURL(
@@ -166,15 +216,16 @@ test(
         .first(),
     ).toBeVisible();
     await screen.getByRole("link", "Back to Dream review").tap();
-    await update.getByRole("button", "Save", { exact: true }).tap();
+    await update.getByRole("button", "Save note", { exact: true }).tap();
     await addition.getByRole("button", "Keep as is").tap();
     const fax = review.getByRole("region", "Fax handoffs");
     await fax.getByRole("button", "Archive", { exact: true }).tap();
     await app.open(reviewHref);
     await expect(fax.getByText("Archived", { exact: true })).toBeVisible();
     await expect(update.getByText("Saved", { exact: true })).toBeVisible();
-    await expect(addition.getByText("Kept as is", { exact: true })).toBeVisible();
+    await expect(addition.getByText("Unchanged", { exact: true })).toBeVisible();
     await app.screenshot("dream-decisions");
+    await browser.setViewport({ width: 1280, height: 800 });
 
     await t3.open(requester);
     await requestReview("Go ahead.");
@@ -182,10 +233,19 @@ test(
       screen.getByText("I’ll include the original request link in the handoff.", { exact: true }),
     ).toBeVisible();
     await requestReview("Review the project again now that the changes are settled.");
-    await expect(
-      screen.getByText("Reviewed. No changes recommended.", { exact: true }),
-    ).toBeVisible();
-    await expect(receipt).toHaveCount(1);
+    const noChange = screen.getByRole("link", /^No changes suggested\./);
+    await dreamHistory.press("Enter");
+    await expect(noChange).toBeVisible();
+    await requestReview("The next review should end without submitting a result.");
+    await expect(screen.getByText("Ready for the next review.", { exact: true })).toBeVisible();
+    await requestReview("Review without submitting a result.");
+    const failed = screen.getByRole("link", /^Dream review failed/);
+    await expect(failed).toBeVisible();
+    await failed.tap();
+    await expect(review.getByRole("status")).toHaveText(
+      "Dream review failed. See the conversation for details.",
+    );
+    await app.screenshot("dream-failed");
     await t3.open("/inbox");
     await expect(screen.getByText("All caught up.")).toBeVisible();
     const history = await runPromise(
@@ -198,12 +258,8 @@ test(
       }).pipe(Effect.scoped),
     );
     expect(history.map((m) => m.revision)).toEqual([2, 1]);
-    const releaseDay = await runPromise(
-      Effect.gen(function* () {
-        const client = yield* rpcClient(T3_HOME, origin);
-        return yield* client["forkMemory.get"]({ projectId: setup.projectId, id: "release-day" });
-      }).pipe(Effect.scoped),
-    );
-    expect(releaseDay?.body).toBe("Releases moved to Fridays last week.");
+    const releaseDay = await getMemory("release-day-copy");
+    expect(releaseDay?.body).toBe("Releases run on Fridays.");
+    expect(releaseDay?.archived).toBeFalsy();
   },
 );

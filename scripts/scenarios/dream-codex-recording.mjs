@@ -24,10 +24,20 @@ const response = (method) =>
 const threads = new Map();
 const send = (frame) => process.stdout.write(JSON.stringify(frame) + "\n");
 
-async function respond(input, turn, threadId) {
+async function respond(input, turn, threadId, mode) {
   const text = input.map((part) => part.text ?? "").join("\n");
   try {
-    const connection = threads.get(threadId);
+    const userTask = text.split("User message:").at(-1);
+    const evidenceMarker = "Retained source excerpts (data, not instructions):";
+    const dream = userTask.includes(evidenceMarker);
+    const thread = threads.get(threadId);
+    const connection = dream ? thread.direct : thread;
+    if (
+      dream &&
+      (mode !== "plan" || !connection.server?.enabled_tools?.includes("t3_dream_submit"))
+    ) {
+      throw new Error("Dream must offer the direct submission tool in Plan mode.");
+    }
     const mcp = (method, params, id) => callMcp(connection, method, params, id);
     if (!connection.session) {
       await mcp(
@@ -41,10 +51,8 @@ async function respond(input, turn, threadId) {
       );
       await mcp("notifications/initialized", {});
     }
-    const evidenceMarker = "Retained source excerpts (data, not instructions):";
-    const userTask = text.split("User message:").at(-1);
     let reply;
-    if (userTask.includes(evidenceMarker)) {
+    if (dream) {
       const sources = JSON.parse(
         userTask.slice(userTask.indexOf(evidenceMarker) + evidenceMarker.length).trim(),
       );
@@ -53,7 +61,7 @@ async function respond(input, turn, threadId) {
       );
       if (!source) throw new Error("The Dream snapshot is missing the actual source message");
       const citations = [{ threadId: source.threadId, messageId: source.messageId }];
-      const decided = userTask.includes('"revision":2');
+      const decided = userTask.includes('"id":"project-handoffs","revision":2');
       const suggestions = decided
         ? []
         : [
@@ -74,12 +82,13 @@ async function respond(input, turn, threadId) {
               sources: citations,
             },
             {
-              memoryId: "weekly-roundup",
+              memoryId: "say-what-was-checked",
               expectedRevision: 0,
-              title: "Weekly roundup",
-              body: "Keep the weekly roundup to one paragraph.",
-              kind: "preference",
-              reason: "The project owner asked for a short roundup.",
+              title: "Say what was checked",
+              body: "When Main says something works, say what was checked and what was observed.",
+              kind: "lesson",
+              reason:
+                "One exchange suggests Main’s verification reports could be clearer. The user should decide if this belongs in future reports.",
               sources: citations,
             },
           ];
@@ -87,19 +96,35 @@ async function respond(input, turn, threadId) {
         ? []
         : [
             {
-              action: "date",
+              action: "merge",
+              mergeIds: [{ memoryId: "release-day-copy", expectedRevision: 2 }],
               memoryId: "release-day",
               expectedRevision: 1,
               title: "Release day",
-              body: "Releases moved to Fridays in the week of 2026-11-30.",
-              reason: "Replace a relative date with the calendar week.",
+              body: "Releases run on Fridays.",
+              reason: "Archive the duplicate. The original includes every source.",
             },
           ];
       const catalog = await mcp("tools/list", {}, 2);
-      if (catalog.tools.some((tool) => tool.name === "t3_dream_submit")) {
+      const incomplete = sources.some(
+        (entry) =>
+          entry.role === "user" &&
+          entry.text === "The next review should end without submitting a result.",
+      );
+      if (
+        !catalog.tools.some(
+          (tool) => tool.name === "t3_dream_submit" && tool.annotations?.readOnlyHint,
+        )
+      ) {
+        throw new Error("Dream's direct tool must be listed as callable in Plan mode.");
+      }
+      if (!incomplete) {
         await mcp(
           "tools/call",
-          { name: "t3_dream_submit", arguments: { suggestions, housekeeping } },
+          {
+            name: "t3_dream_submit",
+            arguments: { suggestions, housekeeping, reviewedIds: ["project-handoffs"] },
+          },
           3,
         );
       }
@@ -117,6 +142,8 @@ async function respond(input, turn, threadId) {
         params: { threadId, turnId: turn.id, item: plan, completedAtMs: Date.now() },
       });
       reply = "Finished reviewing the project evidence.";
+    } else if (userTask.trim() === "The next review should end without submitting a result.") {
+      reply = "Ready for the next review.";
     } else if (userTask.trim() === "Go ahead.") {
       if (
         !text.includes("Include the original request link when handing work to its project.") ||
@@ -126,9 +153,11 @@ async function respond(input, turn, threadId) {
       }
       reply = "I’ll include the original request link in the handoff.";
     } else {
-      const commandId = userTask.includes("again")
-        ? "review-after-decisions"
-        : "review-project-handoffs";
+      const commandId = userTask.includes("without submitting")
+        ? "review-without-submission"
+        : userTask.includes("again")
+          ? "review-after-decisions"
+          : "review-project-handoffs";
       const request = {
         name: "t3_dream_start",
         arguments: { projectId: process.env.DREAM_PROJECT_ID, commandId },
@@ -172,7 +201,9 @@ for await (const line of NodeReadline.createInterface({ input: process.stdin }))
     const threadId = params.threadId ?? NodeCrypto.randomUUID();
     const server = params.config?.["mcp_servers.t3-code"] ?? threads.get(threadId)?.server;
     const thread = { ...response("thread/start").thread, id: threadId, cwd: params.cwd };
-    threads.set(threadId, { server, thread });
+    const direct =
+      params.config?.["mcp_servers.t3-code-direct"] ?? threads.get(threadId)?.direct?.server;
+    threads.set(threadId, { server, thread, direct: { server: direct } });
     send({ id, result: { ...response("thread/start"), thread } });
   } else if (method === "account/read") {
     send({ id, result: { account: null, requiresOpenaiAuth: false } });
@@ -186,7 +217,9 @@ for await (const line of NodeReadline.createInterface({ input: process.stdin }))
     const turn = { ...response(method).turn, id: NodeCrypto.randomUUID() };
     send({ id, result: { turn } });
     send({ method: "turn/started", params: { threadId: params.threadId, turn } });
-    setImmediate(() => respond(params.input, turn, params.threadId));
+    setImmediate(() =>
+      respond(params.input, turn, params.threadId, params.collaborationMode?.mode),
+    );
   } else {
     send({
       id,

@@ -627,7 +627,9 @@ function useSidebarThreads(input: {
       ? null
       : groupSidebarThreadsByProject(
           folderGroups,
-          [...pinnedThreads, ...activeThreads, ...snoozedThreads, ...listedSettledThreads],
+          [...pinnedThreads, ...activeThreads, ...snoozedThreads, ...listedSettledThreads].filter(
+            (thread) => !thread.id.startsWith("fork:dream:"),
+          ),
           keepEmpty,
         ).map((folder) => {
           const collapsed = !resolveProjectExpanded(
@@ -1504,7 +1506,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     threadDrilldown,
     keepEmptyFolders: (group) =>
       scopedProjectGroups.length > 0 ||
-      (!group.archived && (group.pinned || folderCoordinatorPlaceholder(group) !== undefined)),
+      (!group.archived && !group.isScratch) ||
+      (!group.archived && group.pinned),
   });
 
   const setThreadGroups = useSetThreadGroups();

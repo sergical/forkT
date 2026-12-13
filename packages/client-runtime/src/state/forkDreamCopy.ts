@@ -17,9 +17,10 @@ export const dreamMemoryKinds = {
 
 export const dreamDecisions = {
   saved: msg("Saved"),
-  kept: msg("Kept as is"),
-  stale: msg("This memory changed after the review. This suggestion can no longer be saved."),
-} satisfies Record<Exclude<ForkDreamSuggestion["status"], "pending">, string>;
+  kept: msg("Unchanged"),
+  pending: msg("Proposed"),
+  stale: msg("Out of date"),
+} satisfies Record<ForkDreamSuggestion["status"], string>;
 
 export const dreamChangeActions = {
   add: msg("Added"),
@@ -28,9 +29,10 @@ export const dreamChangeActions = {
 } satisfies Record<ForkMemoryChange["action"], string>;
 
 export const dreamEditStatuses = {
-  branched: msg("Opened as a branch"),
-  kept: msg("Kept as is"),
-} satisfies Record<Exclude<ForkDreamEdit["status"], "pending">, string>;
+  pending: msg("Proposed"),
+  branched: msg("Branch opened"),
+  kept: msg("Unchanged"),
+} satisfies Record<ForkDreamEdit["status"], string>;
 
 export function dreamChangesLabel(count: number, m: M) {
   return m(
@@ -40,17 +42,18 @@ export function dreamChangesLabel(count: number, m: M) {
 
 export function dreamResultLabel(result: ForkDreamResult, m: M) {
   if (result.state === "legacy") return m(msg("Read earlier Dream review"));
-  if (result.state === "incomplete") return m(msg("Dream review incomplete"));
+  if (result.cancelled) return m(msg("Dream review stopped"));
+  if (result.state === "incomplete") return m(msg("Dream review failed"));
   const review =
     result.suggestionCount === 0
       ? null
       : m(
-          msg`Review ${plural({ count: result.suggestionCount }, { one: part`${{ count: result.suggestionCount }} suggestion`, other: part`${{ count: result.suggestionCount }} suggestions` })}`,
+          msg`${plural({ count: result.suggestionCount }, { one: part`${{ count: result.suggestionCount }} suggestion`, other: part`${{ count: result.suggestionCount }} suggestions` })}`,
         );
   const changed = result.changeCount === 0 ? null : dreamChangesLabel(result.changeCount, m);
   return review && changed
     ? `${changed} · ${review}`
-    : (review ?? changed ?? m(msg("Reviewed. No changes recommended.")));
+    : (review ?? changed ?? m(msg("No changes suggested.")));
 }
 
 export function dreamReviewNote(review: ForkDreamReview, m: M) {
@@ -64,12 +67,14 @@ export function dreamReviewNote(review: ForkDreamReview, m: M) {
         ),
       );
     case "incomplete":
-      return m(msg("Dream ended without a complete review. See the conversation for details."));
+      return review.cancelled
+        ? m(msg("Dream review stopped. See the conversation for details."))
+        : m(msg("Dream review failed. See the conversation for details."));
     case "ready":
       return review.suggestions.length === 0 &&
         review.edits.length === 0 &&
         review.changes.length === 0
-        ? m(msg("Reviewed. No changes recommended."))
+        ? m(msg("No changes suggested."))
         : null;
   }
 }
