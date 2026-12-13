@@ -164,11 +164,12 @@ const makeProjectDirOutsideSystemTemp = Effect.fn(
   "AgentSessionScanner.test.makeProjectDirOutsideSystemTemp",
 )(function* (prefix: string) {
   const fileSystem = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  return yield* fileSystem.makeTempDirectoryScoped({
-    directory: path.resolve(import.meta.dirname, "../../node_modules"),
-    prefix,
+  // The checkout itself can be inside a managed worktree, which the scanner excludes.
+  const root = yield* fileSystem.makeTempDirectoryScoped({
+    directory: NodeOS.homedir(),
+    prefix: ".t3-scanner-",
   });
+  return yield* fileSystem.makeTempDirectoryScoped({ directory: root, prefix });
 });
 
 const writeTranscript = Effect.fn("AgentSessionScanner.test.writeTranscript")(function* (input: {
@@ -993,7 +994,9 @@ it.layer(NodeServices.layer)("AgentSessionScanner", (it) => {
           yield* TestClock.setTime(nowMs);
           const claudeHomePath = yield* makeTempDir("t3code-claude-home-");
           const codexHomePath = yield* makeTempDir("t3code-codex-home-");
-          const repo = yield* makeTempDir("t3code-workspace-repo-");
+          const repo = yield* (yield* FileSystem.FileSystem).realPath(
+            yield* makeTempDir("t3code-workspace-repo-"),
+          );
           const worktree = path.join(repo, ".claude", "worktrees", "feature");
           yield* Effect.sync(() => {
             const git = (...args: string[]) =>
