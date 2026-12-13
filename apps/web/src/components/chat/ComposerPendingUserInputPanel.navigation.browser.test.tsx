@@ -93,6 +93,7 @@ function useProbeRequests({ environmentId, projection, loading = false, draftTar
   const requests = usePendingThreadRequests({
     environmentId,
     activeThreadId: projection.thread.id,
+    threadTitle: projection.thread.title,
     serverProjection: loading ? null : projection,
     supportsQuestionAttachments: false,
     composerDraftTarget: draftTarget ?? { environmentId, threadId: projection.thread.id },
