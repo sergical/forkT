@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { part, plural, useGT, useMessages } from "gt-react-native";
-import { Pressable } from "react-native";
+import { Pressable, View } from "react-native";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { isActiveSubagentStatus } from "@t3tools/client-runtime/state/subagentRuntime";
@@ -9,7 +9,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import type { ThreadFeedEntry } from "@t3tools/client-runtime/work-log/thread-feed";
 import { environmentThreadDetails } from "../../state/threads";
 import { subagentCardElapsed } from "./subagent-card-presentation";
-import { SubagentProviderMark, useSubagentProvider } from "./SubagentRow";
+import { SubagentProviderMark, SubagentRow, useSubagentProvider } from "./SubagentRow";
 import { SubagentStatusDot } from "./SubagentStatusDot";
 import { resolveSubagentRowPresentation } from "./threadAgentsPresentation";
 import { useVisibleSecondClock } from "./use-visible-second-clock";
@@ -120,18 +120,31 @@ export function ThreadSubagentGroup(props: {
               );
             }}
           >
-            <WorkLogIconSlot>
-              <AgentMark item={agent} environmentId={props.environmentId} />
-            </WorkLogIconSlot>
-            <Text
-              numberOfLines={1}
-              className="min-w-0 flex-1 font-t3-medium text-sm text-foreground"
-            >
-              {presentation.title}
-            </Text>
-            <AgentElapsed agent={agent} />
-            <Text className="text-xs text-foreground-muted">{presentation.statusLabel}</Text>
-            <SubagentStatusDot tone={presentation.tone} placement="sheet" />
+            {agent.routingReason ? (
+              <View className="min-w-0 flex-1 py-2">
+                <SubagentRow
+                  environmentId={props.environmentId}
+                  subagent={agent}
+                  canOpenRemote={target !== null}
+                  elapsed={<AgentElapsed agent={agent} />}
+                />
+              </View>
+            ) : (
+              <>
+                <WorkLogIconSlot>
+                  <AgentMark item={agent} environmentId={props.environmentId} />
+                </WorkLogIconSlot>
+                <Text
+                  numberOfLines={1}
+                  className="min-w-0 flex-1 font-t3-medium text-sm text-foreground"
+                >
+                  {presentation.title}
+                </Text>
+                <AgentElapsed agent={agent} />
+                <Text className="text-xs text-foreground-muted">{presentation.statusLabel}</Text>
+                <SubagentStatusDot tone={presentation.tone} placement="sheet" />
+              </>
+            )}
           </WorkLogPressable>
         );
       })}
