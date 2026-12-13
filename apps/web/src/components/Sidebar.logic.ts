@@ -7,11 +7,11 @@ import {
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
 import {
   filterVisibleThreadListThreads,
-  PROJECT_FOLDER_PREVIEW_COUNT,
   type ThreadListSection,
 } from "@t3tools/client-runtime/state/thread-list";
 import {
   hasUnseenCompletion,
+  needsProjectThreadDecision,
   resolveThreadListStatus,
   type ThreadListStatusInput,
 } from "@t3tools/client-runtime/state/thread-status";
@@ -29,7 +29,6 @@ import {
   type ContextMenuItem,
   type EnvironmentId,
   forkSidebarThreadRole,
-  isForkProjectHandoffThreadId,
   isForkCoordinatorThreadId,
   type ProjectId,
   type ResolvedKeybindingsConfig,
@@ -1243,46 +1242,26 @@ const EMPTY_FOLDER_THREADS: readonly SidebarThreadSummary[] = [];
 
 export function resolveSidebarFolderThreads(
   folderThreads: readonly SidebarThreadSummary[],
-  options: {
-    readonly collapsed: boolean;
-    readonly drilled: boolean;
-    readonly showAll: boolean;
-    readonly routeRowThreadKey: string | null;
-  },
+  options: { readonly collapsed: boolean; readonly drilled: boolean },
 ) {
-  const coordinator = folderThreads.find((thread) => isForkCoordinatorThreadId(thread.id));
-  const workers = folderThreads.filter((thread) => !isForkCoordinatorThreadId(thread.id));
-  if (options.collapsed || !options.drilled) {
-    const handoffs = options.collapsed
-      ? EMPTY_FOLDER_THREADS
-      : workers
-          .filter((thread) => isForkProjectHandoffThreadId(thread.id))
-          .slice(0, PROJECT_FOLDER_PREVIEW_COUNT);
+  if (options.collapsed) {
     return {
-      coordinator: options.collapsed ? undefined : coordinator,
-      threads: handoffs,
-      hiddenThreads: options.collapsed
-        ? folderThreads
-        : workers.filter((thread) => !handoffs.includes(thread)),
-      canShowLess: false,
+      coordinator: undefined,
+      threads: EMPTY_FOLDER_THREADS,
+      hiddenThreads: folderThreads,
     };
   }
-  const tail = workers.slice(PROJECT_FOLDER_PREVIEW_COUNT);
-  const routeThread = tail.find(
-    (thread) =>
-      scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)) ===
-      options.routeRowThreadKey,
-  );
-  const hidden = routeThread === undefined ? tail : tail.filter((thread) => thread !== routeThread);
-  const listsAll = options.showAll || hidden.length === 0;
-  return {
-    coordinator,
-    threads: listsAll
-      ? workers
-      : [...workers.slice(0, PROJECT_FOLDER_PREVIEW_COUNT), ...(routeThread ? [routeThread] : [])],
-    hiddenThreads: listsAll ? EMPTY_FOLDER_THREADS : hidden,
-    canShowLess: options.showAll && hidden.length > 0,
-  };
+  const coordinator = folderThreads.find((thread) => isForkCoordinatorThreadId(thread.id));
+  const workers = folderThreads.filter((thread) => !isForkCoordinatorThreadId(thread.id));
+  if (options.drilled) {
+    return { coordinator, threads: workers, hiddenThreads: EMPTY_FOLDER_THREADS };
+  }
+  const threads: SidebarThreadSummary[] = [];
+  const hiddenThreads: SidebarThreadSummary[] = [];
+  for (const worker of workers) {
+    (needsProjectThreadDecision(worker) ? threads : hiddenThreads).push(worker);
+  }
+  return { coordinator, threads, hiddenThreads };
 }
 
 export type SidebarV2TopStatusKind =

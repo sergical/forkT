@@ -1073,18 +1073,19 @@ describe("groupSidebarThreadsByProject", () => {
 });
 
 describe("resolveSidebarFolderThreads", () => {
-  it("keeps the coordinator visible and reveals pinned workers and history in the chosen folder", () => {
+  it("keeps decisions visible and reveals pinned workers and handoff history in the chosen folder", () => {
     const projectId = ProjectId.make("t3code");
     const cloneId = ProjectId.make("t3code-clone");
     const coordinatorId = ThreadId.make("fork:project:t3code:1");
     const cloneCoordinatorId = ThreadId.make("fork:project:t3code-clone:1");
+    const historyId = ThreadId.make("fork:work:project-handoff:worker:history");
     const pinnedAt = "2026-03-09T10:06:00.000Z";
     const partition = partitionThreadList({
       now: pinnedAt,
       threads: [
         makeThread({ id: ThreadId.make("task"), projectId }),
         makeThread({
-          id: ThreadId.make("history"),
+          id: historyId,
           projectId,
           settledOverride: "settled",
           settledAt: pinnedAt,
@@ -1095,6 +1096,11 @@ describe("resolveSidebarFolderThreads", () => {
           pinnedAt,
           settledOverride: "settled",
           settledAt: pinnedAt,
+        }),
+        makeThread({
+          id: ThreadId.make("plan"),
+          projectId,
+          hasActionableProposedPlan: true,
         }),
         makeThread({ id: cloneCoordinatorId, projectId: cloneId }),
         makeThread({ id: ThreadId.make("pin-second"), projectId, pinnedAt, pinOrderKey: "b" }),
@@ -1122,10 +1128,6 @@ describe("resolveSidebarFolderThreads", () => {
         const folder = resolveSidebarFolderThreads(threads, {
           collapsed,
           drilled: group.id === drilledProject,
-          showAll: false,
-          routeRowThreadKey: scopedThreadKey(
-            scopeThreadRef(localEnvironmentId, ThreadId.make("task")),
-          ),
         });
         return {
           coordinator: folder.coordinator?.id,
@@ -1133,15 +1135,15 @@ describe("resolveSidebarFolderThreads", () => {
           hiddenCount: folder.hiddenThreads.length,
         };
       });
-    expect(rows(true, null).map((folder) => folder.hiddenCount)).toEqual([5, 2]);
+    expect(rows(true, null).map((folder) => folder.hiddenCount)).toEqual([6, 2]);
     expect(rows(false, null)).toEqual([
-      { coordinator: coordinatorId, workers: [], hiddenCount: 4 },
+      { coordinator: coordinatorId, workers: ["plan"], hiddenCount: 4 },
       { coordinator: cloneCoordinatorId, workers: [], hiddenCount: 1 },
     ]);
     expect(rows(false, projectId)).toEqual([
       {
         coordinator: coordinatorId,
-        workers: ["pin-first", "pin-second", "task", "history"],
+        workers: ["pin-first", "pin-second", "plan", "task", historyId],
         hiddenCount: 0,
       },
       { coordinator: cloneCoordinatorId, workers: [], hiddenCount: 1 },

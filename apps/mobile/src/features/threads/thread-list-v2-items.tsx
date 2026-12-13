@@ -626,7 +626,7 @@ const ThreadListV2ProjectFolderHeader = memo(function ThreadListV2ProjectFolderH
 
 const ThreadListV2ProjectFolderMoreRow = memo(function ThreadListV2ProjectFolderMoreRow(props: {
   readonly folderKey: string;
-  readonly threadDisclosure?: boolean;
+  readonly threadsExpanded: boolean | undefined;
   readonly hiddenCount: number;
   readonly pane?: "screen" | "sidebar";
   readonly onPress: (folderKey: string) => void;
@@ -634,18 +634,20 @@ const ThreadListV2ProjectFolderMoreRow = memo(function ThreadListV2ProjectFolder
   const gt = useGT();
   const sidebarPane = props.pane === "sidebar";
   const count = props.hiddenCount;
-  const label = props.threadDisclosure
-    ? count > 0
-      ? gt`Show threads`
-      : gt`Hide threads`
-    : count > 0
-      ? gt`${plural({ count }, { one: part`Show ${{ count }} more`, other: part`Show ${{ count }} more` })}`
-      : gt`Show less`;
+  const expanded = props.threadsExpanded ?? count === 0;
+  const label =
+    props.threadsExpanded !== undefined
+      ? expanded
+        ? gt`Hide threads`
+        : gt`Show threads`
+      : count > 0
+        ? gt`${plural({ count }, { one: part`Show ${{ count }} more`, other: part`Show ${{ count }} more` })}`
+        : gt`Show less`;
   return (
     <Pressable
       accessibilityLabel={label}
       accessibilityRole="button"
-      accessibilityState={props.threadDisclosure ? { expanded: count === 0 } : undefined}
+      accessibilityState={props.threadsExpanded !== undefined ? { expanded } : undefined}
       onPress={() => props.onPress(props.folderKey)}
       className={cn(
         "min-h-9 flex-row items-center gap-2",
@@ -660,7 +662,7 @@ const ThreadListV2ProjectFolderMoreRow = memo(function ThreadListV2ProjectFolder
           sidebarPane ? "accent-drawer-foreground-muted" : "accent-foreground-muted"
         }
         type="monochrome"
-        style={{ transform: [{ rotate: count === 0 ? "180deg" : "0deg" }] }}
+        style={{ transform: [{ rotate: expanded ? "180deg" : "0deg" }] }}
       />
       <Text
         className={cn(
@@ -686,7 +688,7 @@ export function renderThreadListV2ProjectFolderRow(input: {
   if (input.item.type === "v2-project-folder-more") {
     return (
       <ThreadListV2ProjectFolderMoreRow
-        threadDisclosure={input.item.threadDisclosure === true}
+        threadsExpanded={input.item.threadsExpanded}
         folderKey={input.item.folderKey}
         hiddenCount={input.item.hiddenCount}
         onPress={input.onToggleShowAll}

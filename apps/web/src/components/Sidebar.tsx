@@ -543,7 +543,6 @@ function useSidebarThreads(input: {
   // Shared with the old per-project sidebar, so folders keep their open state.
   const projectExpandedById = useUiStateStore((store) => store.projectExpandedById);
   const setProjectExpanded = useUiStateStore((store) => store.setProjectExpanded);
-  const [showAllFolderKeys, setShowAllFolderKeys] = useState<ReadonlySet<string>>(() => new Set());
   const drilledFolder = folderGroups?.find(
     (group) =>
       group.projectKey === threadDrilldown &&
@@ -644,8 +643,6 @@ function useSidebarThreads(input: {
             ...resolveSidebarFolderThreads(folder.threads, {
               collapsed,
               drilled,
-              showAll: showAllFolderKeys.has(folder.group.projectKey),
-              routeRowThreadKey,
             }),
           };
         });
@@ -687,9 +684,6 @@ function useSidebarThreads(input: {
     hasMoreDrilledSettled: unloadedSettledCount > 0,
     hiddenSettledCount,
     showMoreSettled: () => {
-      if (drilledFolder) {
-        setShowAllFolderKeys((current) => new Set(current).add(drilledFolder.projectKey));
-      }
       setSettledTail((current) => ({
         scopeKey: current.scopeKey,
         count:
@@ -707,12 +701,6 @@ function useSidebarThreads(input: {
       const keys = sidebarFolderExpansionKeys(group);
       setProjectExpanded(keys, !resolveProjectExpanded(projectExpandedById, keys));
     },
-    toggleProjectFolderShowAll: (projectKey: string) =>
-      setShowAllFolderKeys((current) => {
-        const next = new Set(current);
-        if (!next.delete(projectKey)) next.add(projectKey);
-        return next;
-      }),
     renderedSettledThreads,
     visibleSnoozedThreads,
     visibleWorkingThreads,
@@ -1479,7 +1467,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     toggleWorkingShelf,
     projectFolders,
     toggleProjectFolder,
-    toggleProjectFolderShowAll,
     renderedSettledThreads,
     visibleSnoozedThreads,
     visibleWorkingThreads,
@@ -2434,7 +2421,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     projectFolders
       ?.map(
         (folder) =>
-          `${folder.group.projectKey}:${folder.collapsed}:${folder.drilled}:${folder.canShowLess}:${folder.threads.map(threadShellKey).join(",")}`,
+          `${folder.group.projectKey}:${folder.collapsed}:${folder.drilled}:${folder.threads.map(threadShellKey).join(",")}`,
       )
       .join("\n") ?? "",
     draftIds.join("\n"),
@@ -4204,41 +4191,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               ),
                             );
                           }
-                          if (!folder.drilled) continue;
-                          const showMore = folder.hiddenThreads.length > 0;
-                          if (showMore || folder.canShowLess) {
-                            items.push(
-                              <li
-                                key={`project-folder-more:${folder.group.projectKey}`}
-                                className="list-none"
-                              >
-                                <button
-                                  type="button"
-                                  data-sidebar-row={`${folderRow}:more`}
-                                  data-sidebar-parent={workerRow}
-                                  onClick={() =>
-                                    toggleProjectFolderShowAll(folder.group.projectKey)
-                                  }
-                                  className={REVEAL_ROW_CLASS_NAME}
-                                >
-                                  <ChevronDownIcon
-                                    aria-hidden
-                                    className={cn("size-4 shrink-0", !showMore && "rotate-180")}
-                                  />
-                                  {showMore
-                                    ? gt`${plural(
-                                        { count: folder.hiddenThreads.length },
-                                        {
-                                          one: part`Show ${{ count: folder.hiddenThreads.length }} more`,
-                                          other: part`Show ${{ count: folder.hiddenThreads.length }} more`,
-                                        },
-                                      )}`
-                                    : gt`Show less`}
-                                </button>
-                              </li>,
-                            );
-                          }
-                          if (!showMore && hasMoreDrilledSettled) {
+                          if (folder.drilled && hasMoreDrilledSettled) {
                             items.push(
                               <li className="list-none" key={`${folderRow}:older`}>
                                 <button

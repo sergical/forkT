@@ -7,7 +7,6 @@ import {
 } from "./threadGroups.ts";
 import {
   forkCoordinatorProjectId,
-  isForkProjectHandoffThreadId,
   type EnvironmentId,
   type ProjectId,
   type ScopedProjectRef,
@@ -53,6 +52,7 @@ import {
 } from "./threadSort.ts";
 import {
   hasUnseenCompletion,
+  needsProjectThreadDecision,
   resolveThreadListRowStatus,
   resolveThreadListStatus,
   type ThreadListRowStatusInput,
@@ -385,7 +385,7 @@ export function getThreadListV2OrderedSection(input: {
 export type ThreadListV2Variant = "card" | "slim" | "folder";
 export type ProjectFolderDot = "attention" | "failed" | "unread" | "working";
 
-export const PROJECT_FOLDER_PREVIEW_COUNT = 6;
+const PROJECT_FOLDER_PREVIEW_COUNT = 6;
 
 export interface ThreadListV2ProjectFolders {
   readonly groups: ReadonlyArray<{
@@ -402,7 +402,7 @@ export interface ThreadListV2ProjectFolder {
   readonly collapsed: boolean;
   readonly startIndex: number;
   readonly rowCount: number;
-  readonly threadDisclosure?: boolean;
+  readonly threadsExpanded?: boolean | undefined;
   readonly hiddenCount: number;
   readonly dot: ProjectFolderDot | null;
   readonly canShowLess: boolean;
@@ -456,38 +456,33 @@ export function buildProjectFolderSections(input: {
     const collapsed = collapsedKeys.has(group.key);
     const showAll = !collapsed && showAllKeys.has(group.key);
     const coordinator = threads.find((thread) => forkCoordinatorProjectId(thread.id) !== null);
-    const preview = collapsed
+    const workers = coordinator ? threads.filter((thread) => thread !== coordinator) : threads;
+    const preview: EnvironmentThreadShell[] = [];
+    const tail: EnvironmentThreadShell[] = [];
+    for (const [workerIndex, thread] of workers.entries()) {
+      const visibleInPreview = coordinator
+        ? needsProjectThreadDecision(thread)
+        : workerIndex < PROJECT_FOLDER_PREVIEW_COUNT ||
+          `${thread.environmentId}:${thread.id}` === input.selectedThreadKey;
+      (visibleInPreview ? preview : tail).push(thread);
+    }
+    const hidden = collapsed ? threads : showAll ? [] : tail;
+    const shown = collapsed
       ? []
       : coordinator
-        ? [
-            coordinator,
-            ...threads
-              .filter((thread) => isForkProjectHandoffThreadId(thread.id))
-              .slice(0, PROJECT_FOLDER_PREVIEW_COUNT),
-          ]
-        : threads.slice(0, PROJECT_FOLDER_PREVIEW_COUNT);
-    const tail = coordinator
-      ? threads.filter((thread) => !preview.includes(thread))
-      : threads.slice(preview.length);
-    const isSelected = (thread: EnvironmentThreadShell) =>
-      !coordinator && `${thread.environmentId}:${thread.id}` === input.selectedThreadKey;
-    const hidden = tail.filter((thread) => !isSelected(thread));
-    const listsAll = showAll || hidden.length === 0;
-    const shown = listsAll
-      ? coordinator
-        ? [coordinator, ...threads.filter((thread) => thread !== coordinator)]
-        : threads
-      : [...preview, ...tail.filter(isSelected)];
-    const hiddenThreads = listsAll ? [] : hidden;
+        ? [coordinator, ...(showAll ? workers : preview)]
+        : showAll
+          ? threads
+          : preview;
     folders.push({
       key: group.key,
       collapsed,
       startIndex: input.startIndex + visibleThreads.length,
       rowCount: shown.length,
-      ...(coordinator ? { threadDisclosure: true } : {}),
-      hiddenCount: hiddenThreads.length,
-      dot: resolveProjectFolderDot(hiddenThreads),
-      canShowLess: showAll && hidden.length > 0,
+      threadsExpanded: coordinator ? showAll : undefined,
+      hiddenCount: hidden.length,
+      dot: resolveProjectFolderDot(hidden),
+      canShowLess: !coordinator && showAll && tail.length > 0,
     });
     visibleThreads.push(...shown);
   }
@@ -583,7 +578,7 @@ export interface ThreadListV2ProjectFolderListItem {
 
 export interface ThreadListV2ProjectFolderMoreListItem {
   readonly type: "v2-project-folder-more";
-  readonly threadDisclosure?: boolean;
+  readonly threadsExpanded?: boolean | undefined;
   readonly key: string;
   readonly folderKey: string;
   readonly hiddenCount: number;
@@ -618,13 +613,16 @@ export function spliceProjectFolderListItems<Item>(
       disabled: shelfDisabled,
     });
     out.push(...threadItems.slice(folder.startIndex, folder.startIndex + folder.rowCount));
-    if ((!folder.collapsed && folder.hiddenCount > 0) || folder.canShowLess) {
+    if (
+      !folder.collapsed &&
+      (folder.threadsExpanded !== undefined || folder.hiddenCount > 0 || folder.canShowLess)
+    ) {
       out.push({
         type: "v2-project-folder-more",
         key: `v2-project-folder-more:${folder.key}`,
         folderKey: folder.key,
-        ...(folder.threadDisclosure ? { threadDisclosure: true } : {}),
-        hiddenCount: folder.collapsed ? 0 : folder.hiddenCount,
+        threadsExpanded: folder.threadsExpanded,
+        hiddenCount: folder.hiddenCount,
       });
     }
   }
@@ -649,7 +647,7 @@ export function projectFolderListItemsAreEqual(
   const prev = previous as ThreadListV2ProjectFolderMoreListItem;
   return (
     prev.type === "v2-project-folder-more" &&
-    prev.threadDisclosure === item.threadDisclosure &&
+    prev.threadsExpanded === item.threadsExpanded &&
     prev.folderKey === item.folderKey &&
     prev.hiddenCount === item.hiddenCount
   );

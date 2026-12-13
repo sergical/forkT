@@ -205,7 +205,7 @@ type Rows = {
     readonly onNewThread?: () => void;
   };
   projectFolderMore: {
-    readonly threadDisclosure: boolean;
+    readonly threadsExpanded: boolean | undefined;
     readonly hiddenCount: number;
     readonly onPress: () => void;
     readonly sidebarPane: boolean;
@@ -296,7 +296,7 @@ const rowContent: NonNullable<ListDataSourceConfig<Rows>["isContentEqualByType"]
     left.data.newThreadProjectKey === right.data.newThreadProjectKey &&
     left.data.sidebarPane === right.data.sidebarPane,
   projectFolderMore: (left, right) =>
-    left.data.threadDisclosure === right.data.threadDisclosure &&
+    left.data.threadsExpanded === right.data.threadsExpanded &&
     left.data.hiddenCount === right.data.hiddenCount &&
     left.data.sidebarPane === right.data.sidebarPane,
   shelf: (left, right) =>
@@ -1267,7 +1267,7 @@ function ChatsContent() {
           type: "projectFolderMore",
           key: entry.key,
           data: {
-            threadDisclosure: entry.threadDisclosure === true,
+            threadsExpanded: entry.threadsExpanded,
             hiddenCount: entry.hiddenCount,
             sidebarPane: inSidebar,
             onPress: () => toggleProjectFolderShowAll(entry.folderKey),

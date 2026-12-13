@@ -40,6 +40,11 @@ test(
       const client = await runPromise(
         rpcClient(T3_HOME, app.baseUrl ?? "").pipe(Effect.provideService(Scope.Scope, scope)),
       );
+      // Seed Main under the original account so teardown can restore a valid selection.
+      const read = (threadId: ThreadId) =>
+        runPromise(client["orchestration.getThreadProjection"]({ threadId }));
+      const main = await runPromise(client["forkCoordinator.open"]({ global: true }));
+      const before = await read(main.threadId);
       settings.forkCoordinatorRouting = {
         excludedDrivers: [],
         excludedInstances: Object.keys(settings.providerInstances),
@@ -82,10 +87,6 @@ test(
         );
       };
       await refresh(5);
-      const read = (threadId: ThreadId) =>
-        runPromise(client["orchestration.getThreadProjection"]({ threadId }));
-      const main = await runPromise(client["forkCoordinator.open"]({ global: true }));
-      const before = await read(main.threadId);
       // The release suite can reuse a Main thread that the onboarding journey already opened.
       await using previous = new AsyncDisposableStack();
       if (before.thread.modelSelection.instanceId !== instanceId) {
@@ -136,7 +137,8 @@ test(
       expect((await read(main.threadId)).subagents).toHaveLength(0);
       await expect(screen.getByText(/Waiting on .*subagent/)).toHaveCount(0);
       const sidebarRow = screen.getByRole("button", /^Packing list, .*Warehouse$/);
-      await expect(sidebarRow).toHaveCount(1);
+      await expect(sidebarRow).toHaveCount(0);
+      await screen.getByRole("button", "Show threads", { exact: true }).tap();
       await sidebarRow.press("Enter");
       await expect(browser).toHaveURL(/project-handoff/);
       const owner = await read(ownerId);
@@ -185,6 +187,8 @@ test(
       await expect(screen.getByText("3 parcels weigh 17 kg.", { exact: true })).toBeVisible();
       await t3.open(main);
       await screen.getByRole("button", "Toggle main sidebar", { exact: true }).tap();
+      await expect(sidebarRow).toHaveCount(0);
+      await screen.getByRole("button", "Show threads", { exact: true }).tap();
       await expect(sidebarRow).toBeVisible();
       await app.screenshot("project-handoff-narrow");
       await sidebarRow.tap();

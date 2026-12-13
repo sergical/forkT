@@ -103,6 +103,11 @@ test(
             Effect.timeout("15 seconds"),
           ),
         );
+      await runPromise(client["forkCoordinator.open"]({ global: true }));
+      const main = (await snapshot()).snapshot.threads.find((thread) =>
+        isForkMainCoordinatorThreadId(thread.id),
+      );
+      if (!main) throw Error("Main did not open a conversation.");
       const projectId = (await snapshot()).snapshot.projects.find(
         (item) => item.title === "Dispatch Desk",
       )?.id;
@@ -139,10 +144,6 @@ test(
       };
       await t3.open();
       await openMain();
-      const main = (await snapshot()).snapshot.threads.find((thread) =>
-        isForkMainCoordinatorThreadId(thread.id),
-      );
-      if (!main) throw Error("Main did not open a conversation.");
       const setModel = (selection: typeof main.modelSelection, command: string) =>
         runPromise(
           client["orchestration.dispatchCommand"]({
@@ -237,13 +238,17 @@ test(
         await NodeFSP.writeFile(NodePath.join(home, `launch-${index}`), "");
 
         await openMain();
-        for (const [title] of journey.workers) {
+        if (index === 0) {
           await expect(
-            screen.getByRole("button", new RegExp(`^${title}, .*Dispatch Desk$`)),
+            screen.getByRole("button", /^Shipment summary, .*Dispatch Desk$/),
           ).toBeVisible({
             timeout: 40_000,
           });
+          await app.screenshot("waiting-for-shipment-answer");
         }
+        await expect
+          .poll(async () => (await newWorkers()).length, { timeout: 40_000 })
+          .toBe(journey.workers.length);
         const workers = await newWorkers();
         expect(workers.map((worker) => worker.title).toSorted()).toEqual(
           journey.workers.map(([title]) => title).toSorted(),
@@ -265,11 +270,13 @@ test(
               ?.status,
           ).toBe("queued");
           expect(await newWorkers()).toHaveLength(1);
-          await screen.getByRole("link", "Thread, Shipment summary", { exact: true }).click();
+          const waitingRow = screen.getByRole("button", /^Shipment summary, .*Dispatch Desk$/);
+          await waitingRow.tap();
           await expect(screen.getByText(shipmentQuestion, { exact: true })).toBeVisible();
           await screen.getByRole("button", /^Use kilograms/).tap();
           await screen.getByRole("button", /^Submit( answer)?$/).tap();
           await openMain();
+          await expect(waitingRow).toHaveCount(0);
         } else {
           await send("How is the Dispatch Desk work going?");
           await expect(
@@ -313,7 +320,6 @@ test(
       }
       await app.screenshot("main-project-coordinator-results");
 
-      await browser.reload();
       const siblingRows = journeys[1].workers.map(([title, result]) => {
         const threadId = workerIdsByTitle.get(title);
         if (!threadId) throw Error(`Missing worker thread for ${title}.`);
@@ -323,14 +329,44 @@ test(
           result,
         };
       });
-      for (const { row } of siblingRows) {
-        await expect(row).toBeVisible();
-      }
-      for (const { row, threadId, result } of siblingRows) {
-        await row.tap();
+      const folder = screen.getByRole("button", /^Dispatch Desk(?:,|$)/);
+      const coordinator = screen.getByRole("button", "Coordinator Dispatch Desk", { exact: true });
+      const showThreads = screen.getByRole("button", "Show threads", { exact: true });
+      const hideThreads = screen.getByRole("button", "Hide threads", { exact: true });
+      const expectHandoffsHidden = async () => {
+        await expect(screen.getByRole("button", /^Shipment summary, .*Dispatch Desk$/)).toHaveCount(
+          0,
+        );
+        for (const { row } of siblingRows) await expect(row).toHaveCount(0);
+      };
+      await expect(coordinator).toBeVisible();
+      await expect(showThreads).toBeVisible();
+      await expectHandoffsHidden();
+      await showThreads.tap();
+      await expect(siblingRows[0]!.row).toBeVisible();
+      await browser.reload();
+      await expect(coordinator).toBeVisible();
+      await expect(showThreads).toBeVisible();
+      await expectHandoffsHidden();
+      await app.screenshot("show-threads-after-reload");
+      await showThreads.press("Enter");
+      await expect(hideThreads).toBeVisible();
+      for (const { row } of siblingRows) await expect(row).toBeVisible();
+      await app.screenshot("all-threads-open");
+      for (const [index, { row, threadId, result }] of siblingRows.entries()) {
+        if (index === 1) await row.press("Enter");
+        else await row.tap();
         await expect(browser).toHaveURL(new RegExp(`/${encodeURIComponent(threadId)}$`));
         await expect(screen.getByText(result, { exact: true })).toBeVisible();
       }
+      await hideThreads.tap();
+      await expectHandoffsHidden();
+      await folder.tap();
+      await expect(folder).toHaveAttribute("aria-expanded", "false");
+      await expect(showThreads).toHaveCount(0);
+      await expect(coordinator).toHaveCount(0);
+      await expectHandoffsHidden();
+      await app.screenshot("entire-project-closed");
     } finally {
       await NodeFSP.writeFile(settingsPath, original);
       await Effect.runPromise(Scope.close(scope, Exit.void));
