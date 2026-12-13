@@ -23304,7 +23304,6 @@
       }
     ]
   ],
-  "d3df661a77f787a3": "Lets Codex ask T3 Code to read a conversation. T3 Code still checks access. Codex did not supply the target conversation.",
   "d54a03d87edf9e8a": "Approves the app request shown here. The provider may omit the target or effect.",
   "b2e4d9ef9583ebf8": "Approval details",
   "9a8ff2288dbb38ed": [
@@ -23323,6 +23322,17 @@
   ],
   "5336101a9f81a872": "The provider did not supply request details.",
   "c5d9baea66232ee7": "The provider did not supply a reason.",
-  "2da65cc8441bf2a9": "Approve answers this request once. Any longer grant is listed under More approval options.",
-  "b79147140510cbf3": "Main coordinator"
+  "b79147140510cbf3": "Main coordinator",
+  "796c328bae03d93f": "Lets Codex ask T3 Code to read a conversation. T3 Code still checks access. The permission prompt does not name the target conversation.",
+  "32f0ddf17aec52d7": [
+    "Nearby tool activity names",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Codex did not link that activity to this approval."
+  ],
+  "ac78bde18c7b5e40": "Approve allows this request once. Decline refuses it.",
+  "104d9469166bc94b": "Any longer grant is listed under More approval options."
 }

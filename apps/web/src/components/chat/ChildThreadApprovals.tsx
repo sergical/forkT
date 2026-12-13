@@ -46,7 +46,11 @@ function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
           <PushHooksApprovalDetails pushHooks={approval.pushHooks} />
         </>
       ) : approval.mcpTool ? (
-        <ApprovalRequestDetails approval={approval} label={gt`App access approval`} />
+        <ApprovalRequestDetails
+          approval={approval}
+          label={gt`App access approval`}
+          environmentId={entry.thread.environmentId}
+        />
       ) : (
         <ApprovalText text={approval.detail || approval.requestKind} />
       )}

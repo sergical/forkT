@@ -23688,7 +23688,6 @@
       }
     ]
   ],
-  "d3df661a77f787a3": "Erlaubt Codex, T3 Code um das Lesen eines Gesprächs zu bitten. T3 Code prüft den Zugriff. Codex hat kein Zielgespräch angegeben.",
   "d54a03d87edf9e8a": "Genehmigt die angezeigte App-Anfrage. Der Anbieter gibt möglicherweise kein Ziel oder keine Auswirkung an.",
   "b2e4d9ef9583ebf8": "Genehmigungsdetails",
   "9a8ff2288dbb38ed": [
@@ -23707,6 +23706,16 @@
   ],
   "5336101a9f81a872": "Der Anbieter hat keine Anfragedetails angegeben.",
   "c5d9baea66232ee7": "Der Anbieter hat keinen Grund angegeben.",
-  "2da65cc8441bf2a9": "Genehmigen beantwortet diese Anfrage einmalig. Länger gültige Freigaben stehen unter Weitere Genehmigungsoptionen.",
-  "b79147140510cbf3": "Hauptkoordinator"
+  "b79147140510cbf3": "Hauptkoordinator",
+  "796c328bae03d93f": "Erlaubt Codex, T3 Code um das Lesen eines Gesprächs zu bitten. T3 Code prüft den Zugriff. Die Berechtigungsabfrage nennt kein Zielgespräch.",
+  "32f0ddf17aec52d7": [
+    "Ein benachbarter Werkzeugaufruf nennt ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Codex hat diesen Aufruf keiner Genehmigung zugeordnet."
+  ],
+  "ac78bde18c7b5e40": "Genehmigen erlaubt diese Anfrage einmalig. Ablehnen verweigert sie.",
+  "104d9469166bc94b": "Länger gültige Freigaben stehen unter Weitere Genehmigungsoptionen."
 }

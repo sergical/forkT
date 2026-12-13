@@ -25275,7 +25275,6 @@
       }
     ]
   ],
-  "d3df661a77f787a3": "Zezwala Codexowi poprosić T3 Code o odczytanie rozmowy. T3 Code sprawdza dostęp. Codex nie wskazał rozmowy docelowej.",
   "d54a03d87edf9e8a": "Zatwierdza wyświetloną prośbę aplikacji. Dostawca może pominąć cel lub skutek.",
   "b2e4d9ef9583ebf8": "Szczegóły zatwierdzenia",
   "9a8ff2288dbb38ed": [
@@ -25294,6 +25293,16 @@
   ],
   "5336101a9f81a872": "Dostawca nie podał szczegółów prośby.",
   "c5d9baea66232ee7": "Dostawca nie podał powodu.",
-  "2da65cc8441bf2a9": "Zatwierdzenie odpowiada na tę prośbę jednorazowo. Dłuższe zezwolenia są w sekcji Więcej opcji zatwierdzenia.",
-  "b79147140510cbf3": "Główny koordynator"
+  "b79147140510cbf3": "Główny koordynator",
+  "796c328bae03d93f": "Zezwala Codexowi poprosić T3 Code o odczytanie rozmowy. T3 Code sprawdza dostęp. Pytanie o uprawnienia nie wskazuje rozmowy docelowej.",
+  "32f0ddf17aec52d7": [
+    "Niedawne wywołanie narzędzia wskazuje ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Codex nie powiązał tego działania z tym zatwierdzeniem."
+  ],
+  "ac78bde18c7b5e40": "Zatwierdzenie zezwala na tę prośbę jednokrotnie. Odrzucenie odmawia zgody.",
+  "104d9469166bc94b": "Dłuższe zezwolenia są w sekcji Więcej opcji zatwierdzenia."
 }

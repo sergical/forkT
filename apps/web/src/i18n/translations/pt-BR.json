@@ -23625,7 +23625,6 @@
       }
     ]
   ],
-  "d3df661a77f787a3": "Permite que o Codex peça ao T3 Code para ler uma conversa. O T3 Code verifica o acesso. O Codex não informou a conversa de destino.",
   "d54a03d87edf9e8a": "Aprova a solicitação de aplicativo exibida. O provedor pode omitir o destino ou o efeito.",
   "b2e4d9ef9583ebf8": "Detalhes da aprovação",
   "9a8ff2288dbb38ed": [
@@ -23644,6 +23643,16 @@
   ],
   "5336101a9f81a872": "O provedor não informou os detalhes da solicitação.",
   "c5d9baea66232ee7": "O provedor não informou o motivo.",
-  "2da65cc8441bf2a9": "Aprovar responde a esta solicitação uma única vez. Permissões mais longas aparecem em Mais opções de aprovação.",
-  "b79147140510cbf3": "Coordenador principal"
+  "b79147140510cbf3": "Coordenador principal",
+  "796c328bae03d93f": "Permite que o Codex peça ao T3 Code para ler uma conversa. O T3 Code verifica o acesso. A solicitação de permissão não indica a conversa de destino.",
+  "32f0ddf17aec52d7": [
+    "Uma chamada de ferramenta próxima menciona ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". O Codex não vinculou essa atividade a esta aprovação."
+  ],
+  "ac78bde18c7b5e40": "Aprovar permite a solicitação uma única vez. Recusar a rejeita.",
+  "104d9469166bc94b": "Permissões mais longas aparecem em Mais opções de aprovação."
 }

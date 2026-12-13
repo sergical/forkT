@@ -23450,7 +23450,6 @@
       }
     ]
   ],
-  "d3df661a77f787a3": "Låter Codex be T3 Code att läsa en konversation. T3 Code kontrollerar åtkomsten. Codex angav ingen målkonversation.",
   "d54a03d87edf9e8a": "Godkänner den appbegäran som visas. Leverantören kan utelämna målet eller effekten.",
   "b2e4d9ef9583ebf8": "Information om godkännandet",
   "9a8ff2288dbb38ed": [
@@ -23469,6 +23468,16 @@
   ],
   "5336101a9f81a872": "Leverantören gav inga uppgifter om begäran.",
   "c5d9baea66232ee7": "Leverantören angav ingen anledning.",
-  "2da65cc8441bf2a9": "Godkänn besvarar begäran en gång. Längre behörigheter visas under Fler godkännandealternativ.",
-  "b79147140510cbf3": "Huvudkoordinator"
+  "b79147140510cbf3": "Huvudkoordinator",
+  "796c328bae03d93f": "Låter Codex be T3 Code att läsa en konversation. T3 Code kontrollerar åtkomsten. Behörighetsfrågan anger ingen målkonversation.",
+  "32f0ddf17aec52d7": [
+    "Ett närliggande verktygsanrop nämner ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Codex kopplade inte den aktiviteten till godkännandet."
+  ],
+  "ac78bde18c7b5e40": "Godkänn tillåter begäran en gång. Neka avslår den.",
+  "104d9469166bc94b": "Längre behörigheter visas under Fler godkännandealternativ."
 }

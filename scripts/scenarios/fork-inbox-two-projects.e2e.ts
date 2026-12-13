@@ -263,7 +263,7 @@ test(
         await worker(
           api,
           "Read two conversations",
-          "Request app access approval for two conversations",
+          `Request app access approval for two conversations. Nearby thread: ${short.threadId}`,
         );
         return [short, long] as const;
       } finally {
@@ -314,6 +314,9 @@ test(
       .getByRole("group", "Inbox decision")
       .filter({ has: screen.getByRole("link", /Read two conversations/) })
       .first();
+    await expect(
+      appCard.getByRole("link", "Inspect the API workspace", { exact: true }),
+    ).toHaveAttribute("href", new RegExp(encodeURIComponent(short.threadId) + "$"));
     await appCard.getByText("Approval details", { exact: true }).tap();
     await expect(
       appCard.getByText('Allow the t3-code MCP server to run tool "t3_thread_read"?', {

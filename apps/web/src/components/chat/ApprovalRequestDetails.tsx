@@ -1,8 +1,12 @@
+import { isForkMainCoordinatorThreadId, type EnvironmentId } from "@t3tools/contracts";
+import { Link } from "@tanstack/react-router";
+import { useQuietThreadShell } from "../../state/entities";
+import { buildThreadRouteParams } from "../../threadRoutes";
 import {
   fullAccessOverrideExplanation,
   type ThreadPendingApproval,
 } from "@t3tools/client-runtime/state/thread-requests";
-import { T, useMessages, Var } from "gt-react";
+import { msg, T, useMessages, Var } from "gt-react";
 import { useState, type ReactNode } from "react";
 import { ApprovalText } from "./ApprovalText";
 import { PushHooksApprovalDetails } from "./PushHooksApprovalDetails";
@@ -12,20 +16,32 @@ export function ApprovalRequestDetails({
   label,
   workspace,
   scope,
+  environmentId,
 }: {
   approval: ThreadPendingApproval;
   label: string;
   workspace?: string | undefined;
   scope?: ReactNode;
+  environmentId?: EnvironmentId | undefined;
 }) {
   const m = useMessages();
   const [expanded, setExpanded] = useState(false);
   const isThreadRead = approval.mcpTool === "t3_thread_read";
+  const isCommand = approval.requestKind === "command";
+  const nearby = approval.nearbyReadTarget;
+  const nearbyEnvironment = nearby?.environmentId ?? environmentId;
+  const nearbyRef =
+    nearby && nearbyEnvironment
+      ? { environmentId: nearbyEnvironment, threadId: nearby.threadId }
+      : null;
+  const nearbyThread = useQuietThreadShell(nearbyRef);
   const preview = approval.mcpTool ?? approval.detail?.trimStart().split("\n", 1)[0];
   return (
     <div className="min-w-0 space-y-1.5 text-xs text-muted-foreground">
       {approval.pushHooks ? (
         <PushHooksApprovalDetails pushHooks={approval.pushHooks} />
+      ) : isCommand && approval.detail ? (
+        <ApprovalText text={approval.detail} label={label} />
       ) : (
         preview && (
           <p className="truncate font-mono text-foreground" dir="auto">
@@ -36,8 +52,8 @@ export function ApprovalRequestDetails({
       {isThreadRead ? (
         <p>
           <T>
-            Lets Codex ask T3 Code to read a conversation. T3 Code still checks access. Codex did
-            not supply the target conversation.
+            Lets Codex ask T3 Code to read a conversation. T3 Code still checks access. The
+            permission prompt does not name the target conversation.
           </T>
         </p>
       ) : approval.requestKind === "mcp-elicitation" ? (
@@ -45,6 +61,30 @@ export function ApprovalRequestDetails({
           <T>Approves the app request shown here. The provider may omit the target or effect.</T>
         </p>
       ) : null}
+      {nearbyRef && nearbyThread && (
+        <p>
+          <T>
+            Nearby tool activity names{" "}
+            <Var>
+              <Link
+                to="/$environmentId/$threadId"
+                params={buildThreadRouteParams(nearbyRef)}
+                className="underline underline-offset-4"
+              >
+                {isForkMainCoordinatorThreadId(nearbyThread.id)
+                  ? m(msg("Main coordinator"))
+                  : nearbyThread.title}
+              </Link>
+            </Var>
+            . Codex did not link that activity to this approval.
+          </T>
+        </p>
+      )}
+      {approval.requestKind === "mcp-elicitation" && (
+        <p>
+          <T>Approve allows this request once. Decline refuses it.</T>
+        </p>
+      )}
       {approval.reason && <p className="line-clamp-2 wrap-anywhere">{approval.reason}</p>}
       <details onToggle={(event) => setExpanded(event.currentTarget.open)}>
         <summary className="w-fit cursor-pointer rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring">
@@ -68,7 +108,7 @@ export function ApprovalRequestDetails({
               </p>
             )}
             {approval.detail ? (
-              <ApprovalText text={approval.detail} label={label} fullText />
+              !isCommand && <ApprovalText text={approval.detail} label={label} fullText />
             ) : (
               <p>
                 <T>The provider did not supply request details.</T>
@@ -77,10 +117,7 @@ export function ApprovalRequestDetails({
             <p>{approval.reason ?? <T>The provider did not supply a reason.</T>}</p>
             {approval.requestKind === "mcp-elicitation" && (
               <p>
-                <T>
-                  Approve answers this request once. Any longer grant is listed under More approval
-                  options.
-                </T>
+                <T>Any longer grant is listed under More approval options.</T>
               </p>
             )}
             {approval.fullAccessOverride && (

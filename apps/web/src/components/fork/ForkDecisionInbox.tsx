@@ -678,7 +678,12 @@ function InboxApproval({
           </div>
         </div>
         <div className="min-w-0 space-y-1">{context}</div>
-        <ApprovalRequestDetails approval={approval} label={label} workspace={workspace} />
+        <ApprovalRequestDetails
+          approval={approval}
+          label={label}
+          workspace={workspace}
+          environmentId={threadRef.environmentId}
+        />
         {!live && (
           <p className="text-xs text-muted-foreground">
             <T>This request can no longer be answered here.</T>

@@ -71,6 +71,25 @@ for await (const line of NodeReadline.createInterface({ input: process.stdin }))
     };
     const prompt = JSON.stringify(params.input);
     if (prompt.includes("Request app access approval")) {
+      const nearbyThread = prompt.match(/Nearby thread: ([a-zA-Z0-9:_-]+)/)?.[1];
+      if (nearbyThread) {
+        send({
+          method: "item/started",
+          params: {
+            threadId,
+            turnId,
+            startedAtMs: Date.now(),
+            item: {
+              type: "mcpToolCall",
+              id: turnId + "-read-activity",
+              server: "t3-code",
+              tool: "t3_thread_read",
+              arguments: { threadId: nearbyThread, limit: 1 },
+              status: "inProgress",
+            },
+          },
+        });
+      }
       for (const index of [1, 2]) {
         const id = turnId + "-read-" + index;
         pendingApprovals.set(id, { threadId, turn, cwd: params.cwd, publish, appAccess: true });

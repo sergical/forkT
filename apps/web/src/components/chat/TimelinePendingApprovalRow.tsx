@@ -84,6 +84,7 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
           approval={approval}
           label={m(presentation.detailLabel)}
           workspace={workspaceRoot}
+          environmentId={threadRef?.environmentId}
           scope={
             threadRef && isForkMainCoordinatorThreadId(threadRef.threadId) ? (
               <p>

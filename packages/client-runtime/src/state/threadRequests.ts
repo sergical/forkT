@@ -1,8 +1,7 @@
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { clientProductName } from "@t3tools/shared/clientProductName";
 import type {
-  EnvironmentId,
   ScopedThreadRef,
-  ThreadId,
   OrchestrationV2ThreadProjection,
   OrchestrationV2RuntimeRequest,
   OrchestrationV2UserInputQuestion,
@@ -62,6 +61,10 @@ export interface ThreadPendingApproval {
   readonly fullAccessOverride?: ProviderApprovalFullAccessOverride;
   readonly appName?: string;
   readonly mcpTool?: string;
+  readonly nearbyReadTarget?: {
+    readonly threadId: ThreadId;
+    readonly environmentId?: EnvironmentId;
+  };
   /** Set when T3 Code itself asks to run a repository's push hooks; `detail` is the same in one sentence. */
   readonly pushHooks?: ProviderApprovalPushHooks;
   readonly options?: ReadonlyArray<ProviderApprovalOption>;
@@ -535,6 +538,45 @@ export function makeThreadRequestsResolvedAnnouncer(
   };
 }
 
+function nearbyReadTarget(
+  approval: ThreadStructure["turnItems"][number],
+  items: ThreadStructure["turnItems"],
+): ThreadPendingApproval["nearbyReadTarget"] {
+  if (
+    approval.type !== "approval_request" ||
+    approval.mcpTool !== "t3_thread_read" ||
+    approval.providerTurnId === null
+  )
+    return;
+  const calls = items.filter(
+    (item) =>
+      item.type === "dynamic_tool" &&
+      item.nativeItemRef?.driver === "codex" &&
+      item.providerTurnId === approval.providerTurnId &&
+      item.ordinal < approval.ordinal &&
+      (item.status === "running" || item.status === "waiting") &&
+      (item.toolName === "t3-code.t3_thread_read" ||
+        item.toolName === "t3-code-direct.t3_thread_read"),
+  );
+  // The permission RPC has no tool item ID. A single nearby call is context for the user.
+  const [call] = calls;
+  if (calls.length !== 1 || call?.type !== "dynamic_tool") return;
+  const input = call.input;
+  if (typeof input !== "object" || input === null) return;
+  const args =
+    "args" in input && typeof input.args === "object" && input.args !== null ? input.args : input;
+  const id = "threadId" in args && typeof args.threadId === "string" ? args.threadId.trim() : "";
+  if (!id) return;
+  const environment =
+    "environmentId" in args && typeof args.environmentId === "string"
+      ? args.environmentId.trim()
+      : "";
+  return {
+    threadId: ThreadId.make(id),
+    ...(environment ? { environmentId: EnvironmentId.make(environment) } : {}),
+  };
+}
+
 export function derivePendingThreadRequests(
   projection: Pick<ThreadStructure, "runtimeRequests" | "turnItems">,
 ): PendingThreadRequests {
@@ -574,6 +616,8 @@ export function derivePendingThreadRequests(
     const item = projection.turnItems.findLast(
       (candidate) => candidate.type === "approval_request" && candidate.requestId === request.id,
     );
+    const nearbyThread =
+      item?.type === "approval_request" ? nearbyReadTarget(item, projection.turnItems) : undefined;
     approvals.push({
       requestId: request.id,
       requestKind: request.kind,
@@ -585,6 +629,7 @@ export function derivePendingThreadRequests(
         : {}),
       ...(item?.type === "approval_request" && item.appName ? { appName: item.appName } : {}),
       ...(item?.type === "approval_request" && item.mcpTool ? { mcpTool: item.mcpTool } : {}),
+      ...(nearbyThread === undefined ? {} : { nearbyReadTarget: nearbyThread }),
       ...(item?.type === "approval_request" && item.pushHooks ? { pushHooks: item.pushHooks } : {}),
       ...(item?.type === "approval_request" && item.options !== undefined
         ? { options: item.options }
