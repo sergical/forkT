@@ -1648,7 +1648,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const routeDraftRowKey = `draft:${routeDraftIdForRows}`;
   const routeRowKey = draftIdByRowKey.has(routeDraftRowKey) ? routeDraftRowKey : routeRowThreadKey;
 
-  const mainCoordinator = findMainCoordinatorInSidebar(allThreads, primaryEnvironmentId);
+  const mainCoordinator = findMainCoordinatorInSidebar(
+    allThreads,
+    primaryEnvironmentId,
+    projectByKey,
+  );
   const firstThreadJumpIndex = primaryEnvironmentId === null ? 0 : 2;
   const jumpLabelByKey = (() => {
     const mapping = new Map<string, string>();

@@ -95,7 +95,7 @@ test(
             client["orchestration.dispatchCommand"]({
               type: "thread.model-selection.set",
               threadId: main.threadId,
-              commandId: CommandId.make(id),
+              commandId: CommandId.make(`handoff:${main.threadId}:${id}`),
               modelSelection: model,
             }),
           );
@@ -110,7 +110,7 @@ test(
             client["orchestration.dispatchCommand"]({
               type: "thread.runtime-mode.set",
               threadId: main.threadId,
-              commandId: CommandId.make(id),
+              commandId: CommandId.make(`handoff:${main.threadId}:${id}`),
               runtimeMode,
             }),
           );

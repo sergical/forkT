@@ -28,13 +28,15 @@ const rowClassName = (active: boolean) =>
 export function findMainCoordinatorInSidebar(
   threads: readonly EnvironmentThreadShell[],
   environmentId: EnvironmentId | null,
+  projectByKey: ReadonlyMap<string, unknown>,
 ) {
   return threads.find(
     (thread) =>
       thread.archivedAt == null &&
       thread.deletedAt == null &&
       isForkMainCoordinatorThreadId(thread.id) &&
-      thread.environmentId === environmentId,
+      thread.environmentId === environmentId &&
+      projectByKey.has(`${thread.environmentId}:${thread.projectId}`),
   );
 }
 

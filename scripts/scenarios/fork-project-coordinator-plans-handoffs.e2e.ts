@@ -10,7 +10,6 @@ import {
   forkProjectReturnRunId,
   isForkProjectBlockerItem,
   isForkProjectHandoffReturnMessageId,
-  isForkMainCoordinatorThreadId,
   type RuntimeMode,
   type RunId,
 } from "@t3tools/contracts";
@@ -106,9 +105,9 @@ test(
             Effect.timeout("15 seconds"),
           ),
         );
-      await runPromise(client["forkCoordinator.open"]({ global: true }));
-      const main = (await snapshot()).snapshot.threads.find((thread) =>
-        isForkMainCoordinatorThreadId(thread.id),
+      const opened = await runPromise(client["forkCoordinator.open"]({ global: true }));
+      const main = (await snapshot()).snapshot.threads.find(
+        (thread) => thread.id === opened.threadId,
       );
       if (!main) throw Error("Main did not open a conversation.");
       const projectId = (await snapshot()).snapshot.projects.find(
