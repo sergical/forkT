@@ -192,4 +192,5 @@ export {
   dreamMemoryKinds,
   dreamResultLabel,
   dreamReviewNote,
+  dreamSuggestionsLabel,
 } from "./forkDreamCopy.ts";

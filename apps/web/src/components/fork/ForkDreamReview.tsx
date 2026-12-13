@@ -7,6 +7,7 @@ import {
   dreamMemoryKinds,
   dreamResultLabel,
   dreamReviewNote,
+  dreamSuggestionsLabel,
 } from "@t3tools/client-runtime/state/fork-memory";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type {
@@ -113,7 +114,7 @@ export function ForkDreamResults({ thread }: { thread: ScopedThreadRef }) {
       className={`${linkClass} flex-wrap`}
       to="/$environmentId/$threadId"
       params={{ environmentId: thread.environmentId, threadId: result.threadId }}
-      hash="dream-review"
+      hash={result.state === "legacy" ? "" : "dream-review"}
       hashScrollIntoView={false}
     >
       <span>{dreamResultLabel(result, m)}</span>
@@ -166,6 +167,15 @@ export function ForkDreamReview({
   );
   if (!canRead) return null;
   const review = query.data;
+  if (!waiting && review?.state === "legacy") return null;
+  const pending =
+    review?.state === "ready"
+      ? review.suggestions.filter((item) => item.status === "pending").length +
+        review.edits.filter((item) => item.status === "pending").length
+      : 0;
+  const hasReview =
+    review?.state === "ready" &&
+    (review.suggestions.length > 0 || review.edits.length > 0 || review.changes.length > 0);
   const note = waiting
     ? gt`Dream is waiting for a response.`
     : review
@@ -185,24 +195,27 @@ export function ForkDreamReview({
     });
   return (
     <>
-      <div className="shrink-0 border-b border-border/60">
-        <div className="chat-content-lane flex flex-wrap items-center gap-x-3 py-2">
-          {scope && <span className="text-sm font-medium">{scope}</span>}
-          {(waiting || review?.state === "legacy" || review?.state === "incomplete") && (
-            <span className="text-sm text-muted-foreground">{note}</span>
-          )}
-          <Link
-            className={linkClass}
-            to="/$environmentId/$threadId"
-            params={thread}
-            replace
-            hash="dream-review"
-            hashScrollIntoView={false}
-          >
-            {gt`Open Dream review`} <ArrowUpRightIcon aria-hidden className="size-3.5" />
-          </Link>
+      {(waiting || review?.state === "incomplete" || hasReview || query.error) && (
+        <div className="shrink-0 border-b border-border/60">
+          <div className="chat-content-lane flex flex-wrap items-center gap-x-3 py-2">
+            {waiting || review?.state === "incomplete" ? (
+              <span className="text-sm text-muted-foreground">{note}</span>
+            ) : (
+              <Link
+                className={linkClass}
+                to="/$environmentId/$threadId"
+                params={thread}
+                replace
+                hash="dream-review"
+                hashScrollIntoView={false}
+              >
+                {gt`Open Dream review`}
+                {pending > 0 && ` · ${dreamSuggestionsLabel(pending, m)}`}
+              </Link>
+            )}
+          </div>
         </div>
-      </div>
+      )}
       <Dialog
         open={open}
         onOpenChange={(next) => {

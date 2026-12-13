@@ -40,16 +40,18 @@ export function dreamChangesLabel(count: number, m: M) {
   );
 }
 
+export function dreamSuggestionsLabel(count: number, m: M) {
+  return m(
+    msg`${plural({ count }, { one: part`${{ count }} suggestion`, other: part`${{ count }} suggestions` })}`,
+  );
+}
+
 export function dreamResultLabel(result: ForkDreamResult, m: M) {
   if (result.state === "legacy") return m(msg("Read earlier Dream review"));
   if (result.cancelled) return m(msg("Dream review stopped"));
   if (result.state === "incomplete") return m(msg("Dream review failed"));
   const review =
-    result.suggestionCount === 0
-      ? null
-      : m(
-          msg`${plural({ count: result.suggestionCount }, { one: part`${{ count: result.suggestionCount }} suggestion`, other: part`${{ count: result.suggestionCount }} suggestions` })}`,
-        );
+    result.suggestionCount === 0 ? null : dreamSuggestionsLabel(result.suggestionCount, m);
   const changed = result.changeCount === 0 ? null : dreamChangesLabel(result.changeCount, m);
   return review && changed
     ? `${changed} · ${review}`
