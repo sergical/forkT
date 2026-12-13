@@ -24,7 +24,12 @@ const response = (method) =>
 const threads = new Map();
 const send = (frame) => process.stdout.write(JSON.stringify(frame) + "\n");
 
-async function respond(input, turn, threadId, mode) {
+async function respond(
+  input,
+  turn,
+  threadId,
+  { collaborationMode, approvalPolicy, sandboxPolicy },
+) {
   const text = input.map((part) => part.text ?? "").join("\n");
   try {
     const userTask = text.split("User message:").at(-1);
@@ -34,9 +39,13 @@ async function respond(input, turn, threadId, mode) {
     const connection = dream ? thread.direct : thread;
     if (
       dream &&
-      (mode !== "plan" || !connection.server?.enabled_tools?.includes("t3_dream_submit"))
+      (collaborationMode?.mode !== "plan" ||
+        approvalPolicy !== "never" ||
+        sandboxPolicy?.type !== "readOnly" ||
+        !connection.server?.enabled_tools?.includes("t3_dream_submit") ||
+        connection.server.tools?.t3_dream_submit?.approval_mode !== "approve")
     ) {
-      throw new Error("Dream must offer the direct submission tool in Plan mode.");
+      throw new Error("Dream must run read-only with only its direct submission pre-authorized.");
     }
     const mcp = (method, params, id) => callMcp(connection, method, params, id);
     if (!connection.session) {
@@ -118,6 +127,19 @@ async function respond(input, turn, threadId, mode) {
       ) {
         throw new Error("Dream's direct tool must be listed as callable in Plan mode.");
       }
+      if (catalog.tools.length !== 1) {
+        throw new Error("The Dream MCP catalog must expose only submission.");
+      }
+      const denied = await mcp(
+        "tools/call",
+        { name: "t3_thread_read", arguments: { threadId: source.threadId } },
+        4,
+      ).then(
+        () => false,
+        (error) => /not found|unknown tool/i.test(error.message),
+      );
+      if (!denied)
+        throw new Error("Dream could read a conversation outside its retained excerpts.");
       if (!incomplete) {
         await mcp(
           "tools/call",
@@ -217,9 +239,7 @@ for await (const line of NodeReadline.createInterface({ input: process.stdin }))
     const turn = { ...response(method).turn, id: NodeCrypto.randomUUID() };
     send({ id, result: { turn } });
     send({ method: "turn/started", params: { threadId: params.threadId, turn } });
-    setImmediate(() =>
-      respond(params.input, turn, params.threadId, params.collaborationMode?.mode),
-    );
+    setImmediate(() => respond(params.input, turn, params.threadId, params));
   } else {
     send({
       id,

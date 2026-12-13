@@ -125,6 +125,7 @@ export type ForkDreamDecideInput = typeof ForkDreamDecideInput.Type;
 export const ForkDreamReview = Schema.Struct({
   threadId: ThreadId,
   projectId: ProjectId,
+  main: Schema.optionalKey(Schema.Literal(true)),
   state: Schema.Literals(["running", "ready", "incomplete", "legacy"]),
   cancelled: Schema.optionalKey(Schema.Literal(true)),
   sourceCount: NonNegativeInt,

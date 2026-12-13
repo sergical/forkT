@@ -1854,6 +1854,7 @@ function codexThreadRuntimeParams(input: {
   readonly config: Readonly<Record<string, Schema.Json>>;
 } {
   const { mcpSession } = input;
+  const dream = input.threadId?.startsWith("fork:dream:") === true;
   const t3Server =
     mcpSession === undefined
       ? undefined
@@ -1869,10 +1870,10 @@ function codexThreadRuntimeParams(input: {
       : {
           // Override only T3's servers so launch-argument MCP servers survive;
           // the user's servers go in the same way, one key each.
-          ...codexUserMcpServers(tools.servers, input.threadId),
+          ...(dream ? {} : codexUserMcpServers(tools.servers, input.threadId)),
           [`mcp_servers.${CODEX_T3_MCP_SERVER}`]: {
             ...t3Server,
-            disabled_tools: CODEX_DIRECT_ONLY_T3_TOOLS,
+            ...(dream ? { enabled: false } : { disabled_tools: CODEX_DIRECT_ONLY_T3_TOOLS }),
           },
           // Code Mode runs a blocking wait or delegate wait as a nested call, and the model
           // keeps polling it. A second, direct-only registration makes it a plain tool call.
@@ -1882,7 +1883,12 @@ function codexThreadRuntimeParams(input: {
               ...t3Server.http_headers,
               [McpProviderSession.MCP_DIRECT_TOOLS_HEADER]: "1",
             },
-            enabled_tools: CODEX_DIRECT_ONLY_T3_TOOLS,
+            ...(dream
+              ? {
+                  enabled_tools: ["t3_dream_submit"],
+                  tools: { t3_dream_submit: { approval_mode: "approve" } },
+                }
+              : { enabled_tools: CODEX_DIRECT_ONLY_T3_TOOLS }),
             omit_tools_from: ["code_mode", "deferred"],
           },
         };
@@ -1891,6 +1897,9 @@ function codexThreadRuntimeParams(input: {
     ...(input.modelSelection === undefined ? {} : { model: input.modelSelection.model }),
     config: {
       ...CODEX_THREAD_CONFIG,
+      ...(dream
+        ? { "features.shell_tool": false, "features.view_image": false, web_search: "disabled" }
+        : {}),
       ...(input.reasoningEffort === undefined
         ? {}
         : { model_reasoning_effort: input.reasoningEffort }),
@@ -1901,7 +1910,7 @@ function codexThreadRuntimeParams(input: {
             [`shell_environment_policy.set.${PortScanner.AGENT_THREAD_ENV}`]: input.threadId,
             // Codex starts the user's stdio MCP servers per thread, outside the shell policy.
             ...Object.fromEntries(
-              (input.mcpServerNames?.stdio ?? [])
+              (dream ? [] : (input.mcpServerNames?.stdio ?? []))
                 // Codex can apply overlapping parent and child overrides in either order.
                 .filter((name) => !Object.hasOwn(mcpServerConfig, `mcp_servers.${name}`))
                 .map((name) => [
@@ -1914,7 +1923,7 @@ function codexThreadRuntimeParams(input: {
       // A partial entry for a server Codex has no definition of fails the thread, so only the
       // names its config defines are switched off.
       ...Object.fromEntries(
-        (tools.disabledAgentMcpServers ?? [])
+        (dream ? (input.mcpServerNames?.all ?? []) : (tools.disabledAgentMcpServers ?? []))
           .filter(
             (name) =>
               (input.mcpServerNames?.all ?? []).includes(name) &&
@@ -7123,6 +7132,10 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               } satisfies CodexSchema.McpServerElicitationRequestResponse;
             }
 
+            if (context.input.threadId.startsWith("fork:dream:")) {
+              return { action: "cancel" } satisfies CodexSchema.McpServerElicitationRequestResponse;
+            }
+
             // T3's own tools leave what they ask with the thread's MCP session while they wait.
             // A request is T3's when it is one of those, whatever a server calls itself.
             const ownRequest = CODEX_T3_MCP_SERVERS.has(payload.serverName)
@@ -7355,6 +7368,10 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 `No active Codex turn context for user input request turn ${payload.turnId}.`,
                 payload,
               );
+            }
+
+            if (context.input.threadId.startsWith("fork:dream:")) {
+              return { answers: {} };
             }
 
             const artifacts = yield* buildUserInputRequestArtifacts({

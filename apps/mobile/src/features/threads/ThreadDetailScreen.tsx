@@ -1649,6 +1649,14 @@ function ThreadDetailBody(
     feedTouchStartRef.current = null;
   };
 
+  const dreamThread = props.selectedThread.id.startsWith("fork:dream:");
+  const dreamWaiting =
+    dreamThread &&
+    (props.activePendingApproval !== null ||
+      props.activePendingUserInput !== null ||
+      props.selectedThread.hasPendingApprovals ||
+      props.selectedThread.hasPendingUserInput);
+
   return (
     <View className="flex-1" onLayout={handleScreenLayout}>
       <ThreadViewEffects threadRef={props.selectedThreadDetailRef} />
@@ -1693,10 +1701,11 @@ function ThreadDetailBody(
                     dreamReview={
                       props.serverConfig?.environment.capabilities.forkDreamReviews === true &&
                       props.selectedThreadDetailRef ? (
-                        props.selectedThread.id.startsWith("fork:dream:") ? (
+                        dreamThread ? (
                           <ForkDreamReview
                             key={selectedThreadKey}
                             thread={props.selectedThreadDetailRef}
+                            waiting={dreamWaiting}
                           />
                         ) : (
                           <ForkDreamResults thread={props.selectedThreadDetailRef} />
@@ -1739,7 +1748,7 @@ function ThreadDetailBody(
                     syncing={props.syncing}
                     threadTitle={props.selectedThread.title}
                     latestRun={props.activityRun}
-                    activeWorkStartedAt={props.activeWorkStartedAt}
+                    activeWorkStartedAt={dreamWaiting ? null : props.activeWorkStartedAt}
                     runlessWorkActive={props.runlessWorkActive ?? false}
                     listRef={listRef}
                     freeze={freeze}

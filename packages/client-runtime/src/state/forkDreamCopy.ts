@@ -59,7 +59,7 @@ export function dreamResultLabel(result: ForkDreamResult, m: M) {
 export function dreamReviewNote(review: ForkDreamReview, m: M) {
   switch (review.state) {
     case "running":
-      return m(msg("Dream is reviewing this project."));
+      return m(msg("Dream is reviewing retained evidence."));
     case "legacy":
       return m(
         msg(

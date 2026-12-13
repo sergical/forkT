@@ -190,6 +190,16 @@ export const layerFromProjectStore: Layer.Layer<
               ),
             ),
           );
+        if (input.thread.id.startsWith("fork:dream:")) {
+          return ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+            runtimeMode: "approval-required",
+            interactionMode: "plan",
+            cwd,
+            ...(maxRuntimeMode === undefined ? {} : { maxRuntimeMode }),
+            approvalPolicy: "never",
+            sandboxPolicy: { type: "readOnly" },
+          });
+        }
         return ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
           runtimeMode: providerRuntimeMode(input.thread.runtimeMode, supportedRuntimeModes),
           interactionMode: input.thread.interactionMode,

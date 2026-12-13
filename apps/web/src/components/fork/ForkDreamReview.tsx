@@ -136,7 +136,15 @@ export function ForkDreamResults({ thread }: { thread: ScopedThreadRef }) {
   );
 }
 
-export function ForkDreamReview({ thread }: { thread: ScopedThreadRef }) {
+export function ForkDreamReview({
+  thread,
+  projectName,
+  waiting,
+}: {
+  thread: ScopedThreadRef;
+  projectName: string | undefined;
+  waiting: boolean;
+}) {
   const gt = useGT();
   const m = useMessages();
   const open = useLocation({
@@ -158,12 +166,15 @@ export function ForkDreamReview({ thread }: { thread: ScopedThreadRef }) {
   );
   if (!canRead) return null;
   const review = query.data;
-  const note = review
-    ? dreamReviewNote(review, m)
-    : (query.error ??
-      (query.isSuccess
-        ? gt`Review details are unavailable. See the conversation.`
-        : gt`Loading review…`));
+  const note = waiting
+    ? gt`Dream is waiting for a response.`
+    : review
+      ? dreamReviewNote(review, m)
+      : (query.error ??
+        (query.isSuccess
+          ? gt`Review details are unavailable. See the conversation.`
+          : gt`Loading review…`));
+  const scope = review?.main ? gt`Main` : review ? projectName : undefined;
   const close = () =>
     void navigate({
       to: "/$environmentId/$threadId",
@@ -176,7 +187,8 @@ export function ForkDreamReview({ thread }: { thread: ScopedThreadRef }) {
     <>
       <div className="shrink-0 border-b border-border/60">
         <div className="chat-content-lane flex flex-wrap items-center gap-x-3 py-2">
-          {(review?.state === "legacy" || review?.state === "incomplete") && (
+          {scope && <span className="text-sm font-medium">{scope}</span>}
+          {(waiting || review?.state === "legacy" || review?.state === "incomplete") && (
             <span className="text-sm text-muted-foreground">{note}</span>
           )}
           <Link
@@ -200,6 +212,7 @@ export function ForkDreamReview({ thread }: { thread: ScopedThreadRef }) {
         <DialogPopup className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>{gt`Dream review`}</DialogTitle>
+            {scope && <p className="text-sm text-muted-foreground">{scope}</p>}
           </DialogHeader>
           <DialogPanel>
             {note && (

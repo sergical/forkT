@@ -3970,6 +3970,13 @@ export default function ChatView(props: ChatViewProps) {
   } = activeThread;
   const detailsTaskList = embedded ? null : findLatestTaskList(serverProjection);
 
+  const dreamThread = threadId.startsWith("fork:dream:");
+  const dreamWaiting =
+    dreamThread &&
+    (pendingApprovals.length > 0 ||
+      pendingUserInputs.length > 0 ||
+      activeThreadShell?.hasPendingUserInput === true ||
+      activeThreadShell?.hasPendingApprovals === true);
   const content = (
     <div
       ref={setWorkspaceLayoutElement}
@@ -4029,7 +4036,7 @@ export default function ChatView(props: ChatViewProps) {
                   ? null
                   : (delegatedFromEnvironment?.label ?? activeThreadShell.linkOrigin.label)
               }
-              activeProject={activeProject ?? null}
+              activeProject={dreamThread ? null : (activeProject ?? null)}
               parentThreadLink={headerParentThreadLink}
               onOpenThread={onOpenRelatedThreadStable}
               rightPanelOpen={inlineRightPanelOwnsTitleBar}
@@ -4050,8 +4057,13 @@ export default function ChatView(props: ChatViewProps) {
         ) : isServerThread &&
           activeThreadRef &&
           serverConfig?.environment.capabilities.forkDreamReviews === true ? (
-          threadId.startsWith("fork:dream:") ? (
-            <ForkDreamReview key={activeThreadKey} thread={activeThreadRef} />
+          dreamThread ? (
+            <ForkDreamReview
+              key={activeThreadKey}
+              thread={activeThreadRef}
+              projectName={activeProject?.title}
+              waiting={dreamWaiting}
+            />
           ) : (
             <ForkDreamResults thread={activeThreadRef} />
           )
@@ -4131,7 +4143,7 @@ export default function ChatView(props: ChatViewProps) {
                   {...(activeProject && !runsOutsideHostCheckout
                     ? { onRunShellCommand: parentPanel?.runShellCommand ?? runShellCommandStable }
                     : {})}
-                  isWorking={isWorking}
+                  isWorking={isWorking && !dreamWaiting}
                   runlessWorkActive={runlessWorkStartedAt !== null}
                   isCompacting={isCompacting}
                   awaitingUser={

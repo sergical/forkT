@@ -654,6 +654,7 @@ it.effect(
         yield* dreams.runDue;
         assert.lengthOf(requests, 3);
         const globalReview = requests[2]!;
+        assert.isTrue((yield* dreams.review(globalReview.threadId!))?.main);
         assert.include(globalReview.initialMessage!.text, "main-message");
         assert.notInclude(globalReview.initialMessage!.text, "source-message");
         const body = "Write a digest for cross-project releases.";

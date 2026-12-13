@@ -21,6 +21,8 @@ import { useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { AppText } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { useProject } from "../../state/entities";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { forkMemory } from "../../state/forkMemory";
 import { useEnvironmentQuery } from "../../state/query";
@@ -78,7 +80,13 @@ export function ForkDreamResults({ thread }: { thread: ScopedThreadRef }) {
   return <DreamDetails label={gt`Dream history`}>{results}</DreamDetails>;
 }
 
-export function ForkDreamReview({ thread }: { thread: ScopedThreadRef }) {
+export function ForkDreamReview({
+  thread,
+  waiting,
+}: {
+  thread: ScopedThreadRef;
+  waiting: boolean;
+}) {
   const gt = useGT();
   const m = useMessages();
   const canRead = useAtomValue(forkMemory.dreamReview.permissionAtom(thread.environmentId));
@@ -90,19 +98,26 @@ export function ForkDreamReview({ thread }: { thread: ScopedThreadRef }) {
         })
       : null,
   );
-  if (!canRead) return null;
   const review = query.data;
-  const note = review
-    ? dreamReviewNote(review, m)
-    : (query.error ??
-      (query.isSuccess
-        ? gt`Review details are unavailable. See the conversation.`
-        : gt`Loading review…`));
+  const project = useProject(
+    review && !review.main ? scopeProjectRef(thread.environmentId, review.projectId) : null,
+  );
+  if (!canRead) return null;
+  const scope = review?.main ? gt`Main` : project?.title;
+  const note = waiting
+    ? gt`Dream is waiting for a response.`
+    : review
+      ? dreamReviewNote(review, m)
+      : (query.error ??
+        (query.isSuccess
+          ? gt`Review details are unavailable. See the conversation.`
+          : gt`Loading review…`));
   return (
     <View className="my-3 gap-3">
       <AppText accessibilityRole="header" className="font-t3-bold text-lg">
         {gt`Dream review`}
       </AppText>
+      {scope && <AppText className="text-foreground-muted">{scope}</AppText>}
       {note && <AppText>{note}</AppText>}
       {query.error && <Button tone="text" label={gt`Retry`} onPress={query.refresh} />}
       {review?.state === "ready" && review.changes.length > 0 && (
