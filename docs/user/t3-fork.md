@@ -33,3 +33,13 @@ In **Sentry → Explore → Agents**, the LLM call count shows how many provider
 To bring existing work over, choose **Import from T3 Code** during setup or in **Settings → Projects** for the computer that has the files. Select the project folders and worktrees you want. forkT opens those checkouts in place, including uncommitted changes. Removing a checkout on disk affects both apps. Chats, credentials and running tasks stay with T3 Code.
 
 New installations keep data in `~/.forkt`. When your existing profile is in `~/.t3-fork-lab`, forkT keeps using it so worktree paths and launchers continue to work. An explicit home directory still takes precedence.
+
+## Try UI changes in forkT desktop
+
+Use [Custom Frontends](custom-frontends.md) for changes to the composer, sidebar or other web views. Start with a checkout that matches your installed **forkT** version. Main, Dream, memory, Inbox and Jev rely on forkT’s server. Changes to that server, the desktop bridge or the messages they exchange need a matching full build.
+
+1. From the checkout root, run `vp i` and then `vp run build:fork-frontend`. Add `--watch` to rebuild as you edit.
+2. Save any unsent work. In forkT, choose **View → Use Custom Frontend…** and select `apps/web/build/fork-frontend` inside that checkout. Only choose **Trust and Use** for code you trust with your conversations and connected environments.
+3. Choose **View → Restore Bundled Frontend** when you finish or before updating forkT. The window reloads when you switch. Your server and running tasks stay up.
+
+For live edits with Vite, run `vp run dev:web` instead and use the printed Local URL. Leave the server address unset so the desktop app supplies its own connections.
