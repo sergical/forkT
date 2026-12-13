@@ -431,7 +431,6 @@ export function usePendingThreadRequests(input: {
       inboxApprovalKey({ environmentId, threadId: activeThreadId }, requestId),
     );
     if (!finish) return;
-    let success = false;
     try {
       const result = await respondToThreadApproval({
         environmentId,
@@ -442,7 +441,6 @@ export function usePendingThreadRequests(input: {
           ...(feedback === undefined ? {} : { feedback }),
         },
       });
-      success = result._tag === "Success";
       if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
         const error = squashAtomCommandFailure(result);
         setThreadError(
@@ -450,9 +448,11 @@ export function usePendingThreadRequests(input: {
           thrownErrorMessage(error, m) ?? m(msg("Failed to submit approval decision.")),
         );
       }
+      finish(result._tag === "Success");
       return result;
-    } finally {
-      finish(success);
+    } catch (error) {
+      finish(false);
+      throw error;
     }
   };
   const onRespondToApprovalStable = useStableCallback(onRespondToApproval);
