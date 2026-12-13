@@ -39,6 +39,8 @@ import { useAtomValue } from "@effect/atom-react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useProjects, useQuietThreadProjection } from "../../state/entities";
+import { useEnvironment } from "../../state/environments";
+import { forkMemory } from "../../state/forkMemory";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { useEnvironmentScope } from "../../state/session";
 import {
@@ -249,20 +251,36 @@ function InboxConversation({
   workspaceRoot: string | undefined;
 }) {
   const [grouped] = useState(() => threads.some((thread) => thread.id !== owner.id));
+  const gt = useGT();
+  const isDream = owner.id.startsWith("fork:dream:");
+  const environment = useEnvironment(isDream ? owner.environmentId : null);
+  const canReadReview = useAtomValue(forkMemory.dreamReview.permissionAtom(owner.environmentId));
+  const reviewQuery = useEnvironmentQuery(
+    isDream && environment?.serverConfig?.environment.capabilities.forkDreamReviews && canReadReview
+      ? forkMemory.dreamReview.query(
+          { environmentId: owner.environmentId, input: { threadId: owner.id } },
+          "conversation",
+        )
+      : null,
+  );
+  const review = reviewQuery.isSuccess && !reviewQuery.isPending ? reviewQuery.data : null;
+  const showWorkspace = !isDream || (review?.projectId === owner.projectId && !review.main);
+  const scopeLabel = showWorkspace ? projectName : review?.main ? gt`Main` : undefined;
   return threads.map((thread) => (
     <InboxThread
       key={thread.id}
       thread={thread}
       groupTitle={
         grouped && firstVisibleThreadId === thread.id
-          ? projectName && projectName !== owner.title
-            ? `${projectName} · ${owner.title}`
+          ? scopeLabel && scopeLabel !== owner.title
+            ? `${scopeLabel} · ${owner.title}`
             : owner.title
           : undefined
       }
-      projectName={grouped ? undefined : projectName}
+      sourceScope={grouped ? undefined : scopeLabel}
+      showWorkspace={showWorkspace}
       workspaceRoot={workspaceRoot}
-      workspaceLabel={projectName}
+      workspaceLabel={scopeLabel}
       mainScope={isForkMainCoordinatorThreadId(owner.id)}
     />
   ));
@@ -273,22 +291,24 @@ function InboxThread({
   groupTitle,
   workspaceLabel,
   mainScope,
-  projectName,
+  sourceScope,
   workspaceRoot,
+  showWorkspace,
 }: {
   thread: EnvironmentThreadShell;
   groupTitle: string | undefined;
   workspaceLabel: string | undefined;
   mainScope: boolean;
-  projectName: string | undefined;
+  sourceScope: string | undefined;
   workspaceRoot: string | undefined;
+  showWorkspace: boolean;
 }) {
   const threadRef = scopeThreadRef(thread.environmentId, thread.id);
   const projection = useQuietThreadProjection(threadRef)?.projection;
   const canReadFiles = useEnvironmentScope(thread.environmentId, AuthFilesystemReadScope);
   const pr = resolveThreadCurrentPullRequestLink(thread.pullRequests) ?? thread.branchPullRequest;
   const folder = useEnvironmentQuery(
-    canReadFiles && thread.worktreePath
+    showWorkspace && canReadFiles && thread.worktreePath
       ? filesystemEnvironment.taskFolder({
           environmentId: thread.environmentId,
           input: { worktreePath: thread.worktreePath },
@@ -323,7 +343,7 @@ function InboxThread({
     return text && text.length > 180 ? text.slice(0, 177).trimEnd() + "…" : text;
   };
   const sourceTitle =
-    projectName && projectName !== thread.title ? `${projectName} · ${thread.title}` : thread.title;
+    sourceScope && sourceScope !== thread.title ? `${sourceScope} · ${thread.title}` : thread.title;
   const toastTitle =
     workspaceLabel && workspaceLabel !== thread.title
       ? `${thread.title} · ${workspaceLabel}`
@@ -362,7 +382,7 @@ function InboxThread({
   const groupHeading = groupTitle && (
     <h2 className="text-sm font-semibold wrap-anywhere">{groupTitle}</h2>
   );
-  const workspace = thread.worktreePath ?? workspaceRoot;
+  const workspace = showWorkspace ? (thread.worktreePath ?? workspaceRoot) : undefined;
 
   return (
     <>
