@@ -28,6 +28,7 @@ import ProjectThreadReturns from "./ForkMigrations/009_ProjectThreadReturns.ts";
 import * as DatabaseMigrationProgress from "./DatabaseMigrationProgress.ts";
 
 import { BUILD_MIGRATION_HEAD, migrationManifest, runMigrations } from "./Migrations.ts";
+import * as SqlitePersistence from "./Sqlite.ts";
 
 const v2Migrations = migrationManifest.filter(([id]) => id >= 55);
 
@@ -128,17 +129,17 @@ describe("runMigrations", () => {
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
-  it.effect("adds project thread returns to the previous forkT release", () =>
+  it.effect("upgrades an older forkT database on startup when upstream is already current", () =>
     Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient;
-      yield* forkReleaseThrough(8);
-      yield* runMigrations();
-      assert.deepStrictEqual(
-        yield* sql`SELECT name FROM sqlite_master WHERE name = 'fork_project_thread_returns'`,
-        [{ name: "fork_project_thread_returns" }],
-      );
-      assert.deepStrictEqual(yield* sql`SELECT * FROM fork_project_thread_returns`, []);
-    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const filename = path.join(yield* fs.makeTempDirectoryScoped(), "statev2.sqlite");
+      yield* forkReleaseThrough(8).pipe(Effect.provide(NodeSqliteClient.layer({ filename })));
+      yield* Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        assert.deepStrictEqual(yield* sql`SELECT * FROM fork_project_thread_returns`, []);
+      }).pipe(Effect.provide(SqlitePersistence.layerFromPath(filename)));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   it.effect("preserves legacy handoff returns when adding checkout selection", () =>

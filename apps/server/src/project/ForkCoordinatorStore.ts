@@ -68,16 +68,23 @@ export const layer = Layer.effect(
   ForkCoordinatorStore,
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const get = Effect.fn("ForkCoordinatorStore.get")(function* (
+    const lookup = Effect.fn("ForkCoordinatorStore.lookup")(function* (
       input: Pick<ForkCoordinatorOpenInput, "projectId" | "global">,
     ) {
-      return (
-        (yield* sql`
-      SELECT scope, project_id AS projectId, generation, thread_id AS threadId, model_json AS modelSelection, runtime_mode AS runtimeMode
-      FROM fork_coordinators WHERE scope = ${scopeOf(input)}
-    `.pipe(Effect.flatMap(decode)))[0] ?? null
-      );
+      // Removing the host project can race Main reopening, leaving a live thread in a deleted project.
+      const rows = yield* sql<{ readonly hostDeletedAt: string | null }>`
+        SELECT c.scope, c.project_id AS projectId, c.generation, c.thread_id AS threadId,
+               c.model_json AS modelSelection, c.runtime_mode AS runtimeMode, p.deleted_at AS hostDeletedAt
+        FROM fork_coordinators c LEFT JOIN projection_projects p ON p.project_id = c.project_id
+        WHERE c.scope = ${scopeOf(input)}
+      `;
+      return {
+        current: (yield* decode(rows))[0] ?? null,
+        hostDeleted: rows[0]?.hostDeletedAt != null,
+      };
     }, Effect.mapError(failure));
+    const get: ForkCoordinatorStore["Service"]["get"] = (input) =>
+      lookup(input).pipe(Effect.map(({ current, hostDeleted }) => (hostDeleted ? null : current)));
     const forThread = Effect.fn("ForkCoordinatorStore.forThread")(function* (threadId: ThreadId) {
       const coordinator = (yield* sql`
       SELECT scope, project_id AS projectId, generation, thread_id AS threadId, model_json AS modelSelection, runtime_mode AS runtimeMode
@@ -113,12 +120,12 @@ export const layer = Layer.effect(
     ) {
       return yield* sql.withTransaction(
         Effect.gen(function* () {
-          const current = yield* get(input);
+          const { current, hostDeleted } = yield* lookup(input);
           const deleted =
             current === null
               ? []
               : yield* sql`SELECT thread_id FROM orchestration_v2_projection_threads WHERE thread_id = ${current.threadId} AND deleted_at IS NOT NULL`;
-          if (current !== null && deleted.length === 0) {
+          if (current !== null && !hostDeleted && deleted.length === 0) {
             const live =
               yield* sql`SELECT thread_id FROM orchestration_v2_projection_threads WHERE thread_id = ${current.threadId}`;
             if (live.length > 0) return current;
