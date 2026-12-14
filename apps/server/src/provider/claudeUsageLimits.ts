@@ -68,13 +68,10 @@ export function windowLimitsModel(
 export function claudeUsageWindowModelScope(
   window: Pick<ServerProviderUsageWindow, "id" | "label">,
 ) {
-  if (
-    window.id.startsWith(SCOPED_WINDOW_PREFIX) &&
-    window.label.startsWith(SCOPED_WINDOW_LABEL_PREFIX)
-  ) {
-    return window.label.slice(SCOPED_WINDOW_LABEL_PREFIX.length);
-  }
-  return undefined;
+  if (!window.id.startsWith(SCOPED_WINDOW_PREFIX)) return undefined;
+  return window.label.startsWith(SCOPED_WINDOW_LABEL_PREFIX)
+    ? window.label.slice(SCOPED_WINDOW_LABEL_PREFIX.length)
+    : window.label;
 }
 
 function scopedWindow(
@@ -85,7 +82,7 @@ function scopedWindow(
   return {
     id: scopedWindowId(displayName),
     kind: "weekly",
-    label: `${SCOPED_WINDOW_LABEL_PREFIX}${displayName}`,
+    label: displayName,
     windowDurationMins: WEEK_MINS,
     usedPercent: clampPercent(usedPercent),
     ...(resetsAt ? { resetsAt } : {}),

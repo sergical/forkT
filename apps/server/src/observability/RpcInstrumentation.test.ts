@@ -7,7 +7,7 @@ import * as Headers from "effect/http/Headers";
 import * as Rpc from "effect/rpc/Rpc";
 import { RequestId } from "effect/rpc/RpcMessage";
 
-import { RpcInstrumentation, rpcInstrumentationLayer } from "./RpcInstrumentation.ts";
+import { RpcInstrumentation, makeRpcInstrumentationLayer } from "./RpcInstrumentation.ts";
 
 it.effect("continues the client's trace when the request carries a client span", () =>
   Effect.gen(function* () {
@@ -32,5 +32,7 @@ it.effect("continues the client's trace when the request carries a client span",
 
     assert.equal(rpcSpan!.traceId, client.traceId);
     assert.equal(Option.getOrUndefined(rpcSpan!.parent)?.spanId, client.spanId);
-  }).pipe(Effect.provide(rpcInstrumentationLayer)),
+  }).pipe(
+    Effect.provide(makeRpcInstrumentationLayer({ userAgent: undefined, surface: undefined })),
+  ),
 );

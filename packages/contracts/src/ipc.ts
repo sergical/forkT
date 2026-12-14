@@ -84,6 +84,7 @@ export type DesktopUpdateStatus =
   | "checking"
   | "up-to-date"
   | "available"
+  | "manual"
   | "downloading"
   | "downloaded"
   | "error";
@@ -99,6 +100,7 @@ export const DesktopUpdateStatusSchema = Schema.Literals([
   "checking",
   "up-to-date",
   "available",
+  "manual",
   "downloading",
   "downloaded",
   "error",
@@ -285,6 +287,7 @@ export const ForkLiveUpdateStateSchema = Schema.Struct({
 export type ForkLiveUpdateState = typeof ForkLiveUpdateStateSchema.Type;
 
 export interface DesktopUpdateState {
+  /** In-app installation is enabled. Only status "disabled" rules out release checks too. */
   enabled: boolean;
   status: DesktopUpdateStatus;
   channel: DesktopUpdateChannel;
