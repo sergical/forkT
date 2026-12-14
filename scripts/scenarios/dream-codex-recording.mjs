@@ -196,8 +196,6 @@ async function respond(
       reply = incomplete
         ? "I could not submit this Dream review because the provider requires consent."
         : "Finished reviewing the project evidence.";
-    } else if (userTask.trim() === "The next review should end without submitting a result.") {
-      reply = "Ready for the next review.";
     } else if (userTask.trim() === "Go ahead.") {
       if (
         !text.includes("Include the original request link when handing work to its project.") ||

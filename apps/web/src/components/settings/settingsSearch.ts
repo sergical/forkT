@@ -1051,6 +1051,13 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("Memories"), msg("Permissions")],
   },
   {
+    id: "automatic-memory-capture",
+    title: msg("Automatic memory capture"),
+    to: "/settings/threads",
+    scope: "environment-defaults",
+    searchTerms: [msg("Memories")],
+  },
+  {
     id: "add-project-starts-in",
     title: msg("Add project starts in"),
     to: "/settings/threads",

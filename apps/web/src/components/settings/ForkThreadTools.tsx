@@ -10,9 +10,6 @@ import { forkMemory } from "../../state/forkMemory";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ForkDecisionInbox } from "../fork/ForkDecisionInbox";
 import { usePrimaryEnvironmentId } from "../../state/environments";
-import { useUpdateEnvironmentSettings } from "../../hooks/useSettings";
-import { serverEnvironment } from "../../state/server";
-import { Switch } from "../ui/switch";
 import { SettingsRow } from "./settingsLayout";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
@@ -47,9 +44,8 @@ export function ForkThreadTools() {
       <>
         {primaryEnvironmentId ? (
           <>
+            <MemorySettings />
             <ForkCoordinatorAccounts environmentId={primaryEnvironmentId} />
-            <DreamSettings />
-            <AutomaticMemoryCapture environmentId={primaryEnvironmentId} />
           </>
         ) : null}
         <p className="text-sm text-muted-foreground">
@@ -59,12 +55,7 @@ export function ForkThreadTools() {
     );
   return (
     <div className="space-y-6">
-      <ForkCoordinatorAccounts
-        key={selected.environmentId}
-        environmentId={selected.environmentId}
-      />
-      <DreamSettings />
-      <AutomaticMemoryCapture environmentId={selected.environmentId} />
+      <MemorySettings />
       <div className="max-w-sm">
         <label className="mb-2 block text-sm font-medium" htmlFor="fork-project">
           <T>Project</T>
@@ -87,6 +78,10 @@ export function ForkThreadTools() {
           </SelectPopup>
         </Select>
       </div>
+      <ForkCoordinatorAccounts
+        key={selected.environmentId}
+        environmentId={selected.environmentId}
+      />
       {selected.projectId ? (
         <CoordinatorControls
           key={`coordinator:${selected.key}`}
@@ -114,67 +109,44 @@ export function ForkThreadTools() {
   );
 }
 
-function DreamSettings() {
+function MemorySettings() {
   const gt = useGT();
   const settings = useScopedSettings();
   const update = useUpdateScopedSettings();
   const setting = useSearchableSetting();
-  const automatic = setting("automatic-dreams");
-  const permission = setting("codex-dream-submission");
-  return (
-    <>
-      <SettingsRow
-        {...automatic}
-        serverScoped
-        settingKeys={["forkAutomaticDreams"]}
-        description={gt`After 30 quiet minutes and at least three finished runs, the coordinator’s model reviews memory, at most once a day per project.`}
-        control={
-          <ScopedSwitch
-            settingKeys={["forkAutomaticDreams"]}
-            aria-label={automatic.title}
-            checked={settings.forkAutomaticDreams}
-            onCheckedChange={(value) => update({ forkAutomaticDreams: value })}
-          />
-        }
-      />
-      <SettingsRow
-        {...permission}
-        serverScoped
-        settingKeys={["forkCodexDreamSubmission"]}
-        description={gt`Codex can submit suggestions without asking. A scheduled review can archive one exact duplicate. You can undo it. Your Codex restrictions still apply.`}
-        control={
-          <ScopedSwitch
-            settingKeys={["forkCodexDreamSubmission"]}
-            aria-label={permission.title}
-            checked={settings.forkCodexDreamSubmission}
-            onCheckedChange={(value) => update({ forkCodexDreamSubmission: value })}
-          />
-        }
-      />
-    </>
-  );
-}
-
-function AutomaticMemoryCapture({ environmentId }: { environmentId: EnvironmentId }) {
-  const gt = useGT();
-  const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
-  const canEdit = useAtomValue(serverEnvironment.updateSettings.permissionAtom(environmentId));
-  const update = useUpdateEnvironmentSettings(environmentId);
-  const title = gt`Automatic memory capture`;
-  return (
+  const rows = [
+    {
+      key: "forkAutomaticDreams",
+      ...setting("automatic-dreams"),
+      description: gt`After 30 quiet minutes and at least three finished runs, the coordinator’s model reviews memory, at most once a day per project.`,
+    },
+    {
+      key: "forkCodexDreamSubmission",
+      ...setting("codex-dream-submission"),
+      description: gt`Codex can submit suggestions without asking. A scheduled review can archive one exact duplicate. You can undo it. Your Codex restrictions still apply.`,
+    },
+    {
+      key: "forkAutomaticMemoryCapture",
+      ...setting("automatic-memory-capture"),
+      description: gt`When a run finishes, your text generation model saves what agents learned. Every change is recorded and can be undone.`,
+    },
+  ] as const;
+  return rows.map(({ key, ...row }) => (
     <SettingsRow
-      title={title}
-      description={gt`When a run finishes, your text generation model saves what agents learned. Every change is recorded and can be undone.`}
+      key={key}
+      {...row}
+      serverScoped
+      settingKeys={[key]}
       control={
-        <Switch
-          aria-label={title}
-          disabled={!canEdit || !settings}
-          checked={settings?.forkAutomaticMemoryCapture ?? false}
-          onCheckedChange={(value) => update({ forkAutomaticMemoryCapture: value })}
+        <ScopedSwitch
+          settingKeys={[key]}
+          aria-label={row.title}
+          checked={settings[key]}
+          onCheckedChange={(value) => update({ [key]: value })}
         />
       }
     />
-  );
+  ));
 }
 
 function CoordinatorControls({

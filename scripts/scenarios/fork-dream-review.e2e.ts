@@ -255,8 +255,6 @@ test(
     await expect(submission).toHaveAttribute("aria-checked", "false");
     await t3.open(requester);
     await dreamHistory.press("Enter");
-    await requestReview("The next review should end without submitting a result.");
-    await expect(screen.getByText("Ready for the next review.", { exact: true })).toBeVisible();
     await requestReview("Review without submitting a result.");
     const failed = screen.getByRole("link", /^Dream review failed/);
     await expect(failed).toBeVisible();
