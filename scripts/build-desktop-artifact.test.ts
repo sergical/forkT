@@ -315,7 +315,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       }),
   );
 
-  it.effect("keeps previews offline and releases on forkT", () =>
+  it.effect("separates forkT releases, local builds and previews", () =>
     Effect.gen(function* () {
       const preview = yield* createBuildConfig(
         "mac",
@@ -336,6 +336,23 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         undefined,
       );
 
+      const local = yield* createBuildConfig(
+        "mac",
+        "zip",
+        "0.1.17-fork.20261214.6183",
+        true,
+        false,
+        undefined,
+        undefined,
+        false,
+        "arm64",
+        undefined,
+        true,
+      );
+      assert.deepStrictEqual(local.publish, [
+        { provider: "generic", url: "http://127.0.0.1:0/", channel: "latest" },
+      ]);
+      assert.isTrue(local.forceCodeSigning);
       const previewChannel = yield* createBuildConfig(
         "mac",
         "dmg",

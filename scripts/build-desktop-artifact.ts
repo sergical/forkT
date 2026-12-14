@@ -22,6 +22,7 @@ import {
   isLocalForkVersion,
 } from "@t3tools/shared/cliRelease";
 import { defaultForkHome } from "@t3tools/shared/forkHome";
+import { compareSemverVersions } from "@t3tools/shared/semver";
 import { fromYaml } from "@t3tools/shared/schemaYaml";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { clerkFrontendApiHostnameFromPublishableKey } from "@t3tools/shared/relayAuth";
@@ -54,7 +55,7 @@ import { resolveTaggedSourceVersion } from "./lib/tagged-source-version.ts";
 
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as Clock from "effect/Clock";
+import * as DateTime from "effect/DateTime";
 import * as Config from "effect/Config";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -898,17 +899,27 @@ const spawnAndCollectOutput = Effect.fn("spawnAndCollectOutput")(function* (
   return { stdout, stderr, exitCode } as const;
 });
 
-const localForkVersion = Effect.fn("localForkVersion")(function* (repoRoot: string) {
-  const tag = yield* spawnAndCollectOutput(
-    ChildProcess.make(
-      "git",
-      ["describe", "--tags", "--abbrev=0", "--match", "v*-nightly.*", "HEAD"],
-      { cwd: repoRoot },
-    ),
+const localForkVersion = Effect.fn("localForkVersion")(function* () {
+  // A shallow checkout can lack the nightly tag, and the source manifest can lag the installed app.
+  const installed = yield* spawnAndCollectOutput(
+    ChildProcess.make("/usr/bin/plutil", [
+      "-extract",
+      "CFBundleShortVersionString",
+      "raw",
+      "/Applications/forkT.app/Contents/Info.plist",
+    ]),
+  ).pipe(
+    Effect.map(({ stdout }) => stdout.trim()),
+    Effect.orElseSucceed(() => ""),
   );
-  const base = /^v(\d+\.\d+\.\d+)-nightly\./.exec(tag.stdout)?.[1] ?? serverPackageJson.version;
-  // Two builds of the same nightly need distinct, ordered versions for electron-updater.
-  return `${base}-fork.${yield* Clock.currentTimeMillis}`;
+  const source = serverPackageJson.version.split("-")[0]!;
+  const base =
+    isLocalForkVersion(installed) && compareSemverVersions(installed, source) > 0
+      ? installed.split("-")[0]!
+      : source;
+  const now = yield* DateTime.now;
+  const day = DateTime.formatIsoDateUtc(now).replaceAll("-", "");
+  return `${base}-fork.${day}.${DateTime.toEpochMillis(now)}`;
 });
 
 const resolveGitCommitHash = Effect.fn("resolveGitCommitHash")(function* (repoRoot: string) {
@@ -999,6 +1010,7 @@ interface ResolvedBuildOptions {
   readonly target: string;
   readonly arch: typeof BuildArch.Type;
   readonly version: string | undefined;
+  readonly localUpdate: boolean;
   readonly outputDir: string;
   readonly skipBuild: boolean;
   readonly keepStage: boolean;
@@ -1864,7 +1876,7 @@ export const resolveBuildOptions = Effect.fn("resolveBuildOptions")(function* (
     });
   }
   const version = input.localUpdate
-    ? yield* localForkVersion(repoRoot)
+    ? yield* localForkVersion()
     : mergeOptions(input.buildVersion, env.version, undefined);
   const releaseDir = resolveBooleanFlag(input.mockUpdates, env.mockUpdates)
     ? "release-mock"
@@ -1911,6 +1923,7 @@ export const resolveBuildOptions = Effect.fn("resolveBuildOptions")(function* (
     target,
     arch,
     version,
+    localUpdate: input.localUpdate,
     outputDir,
     skipBuild,
     keepStage,
@@ -2979,6 +2992,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   wslRuntimeBundled = false,
   arch?: typeof BuildArch.Type,
   commitHash?: string,
+  localUpdate = false,
 ) {
   const buildConfig: Record<string, unknown> = {
     afterPack: (yield* Path.Path).join(yield* RepoRoot, "scripts/prepare-server-compile-cache.cjs"),
@@ -3033,7 +3047,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       buildConfig.publish = [
         { provider: "generic", url: resolveMockUpdateServerUrl(mockUpdateServerPort) },
       ];
-    } else if (platform === "mac" && isLocalForkVersion(version)) {
+    } else if (localUpdate) {
       buildConfig.forceCodeSigning = true;
       buildConfig.publish = [{ provider: "generic", url: FORKT_LOCAL_FEED, channel: "latest" }];
     } else {
@@ -4291,6 +4305,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
       bundlesWslRuntime({ platform: options.platform, runtimeArchivePath: options.wslRuntime }),
       options.arch,
       commitHash,
+      options.localUpdate,
     ),
     dependencies: stageDependencies,
     devDependencies: {
@@ -4475,17 +4490,14 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     yield* validateMacPackagedPayload({ stageDistDir, verbose: options.verbose });
   }
 
-  if (
-    options.platform === "mac" &&
-    isLocalForkVersion(appVersion) &&
-    !(yield* fs.exists(path.join(stageDistDir, "latest-mac.yml")))
-  ) {
+  if (options.localUpdate && !(yield* fs.exists(path.join(stageDistDir, "latest-mac.yml")))) {
     return yield* new InvalidLocalUpdateBuildError({});
   }
   const copiedArtifacts = yield* copyDesktopBuildArtifacts(
     stageDistDir,
     options.outputDir,
     options.target === "dir",
+    options.localUpdate,
   );
 
   if (copiedArtifacts.length === 0) {
@@ -4512,12 +4524,26 @@ export const copyDesktopBuildArtifacts = Effect.fn("copyDesktopBuildArtifacts")(
   stageDistDir: string,
   outputDir: string,
   includeDirectories = false,
+  localUpdate = false,
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const stageEntries = yield* fs.readDirectory(stageDistDir);
   yield* fs.makeDirectory(outputDir, { recursive: true });
 
+  const manifest = path.join(outputDir, "latest-mac.yml");
+  const previous = localUpdate
+    ? yield* fs
+        .readFileString(manifest)
+        .pipe(
+          Effect.flatMap(
+            Schema.decodeEffect(
+              fromYaml(Schema.Struct({ version: Schema.String, path: Schema.String })),
+            ),
+          ),
+          Effect.option,
+        )
+    : Option.none();
   const copiedArtifacts: string[] = [];
   // The running app watches the manifest. Publish it only after its ZIP has finished copying.
   for (const entry of stageEntries.toSorted(
@@ -4552,6 +4578,26 @@ export const copyDesktopBuildArtifacts = Effect.fn("copyDesktopBuildArtifacts")(
     copiedArtifacts.push(to);
   }
 
+  // Retire only the archive we just replaced, never other files in a custom output directory.
+  if (Option.isSome(previous)) {
+    const { version, path: file } = previous.value;
+    const zip = path.join(outputDir, file);
+    if (
+      isLocalForkVersion(version) &&
+      BuildArch.literals.some((arch) => file === `forkT-${version}-mac-${arch}.zip`) &&
+      !copiedArtifacts.includes(zip)
+    ) {
+      for (const old of [zip, `${zip}.blockmap`]) {
+        yield* fs
+          .remove(old, { force: true })
+          .pipe(
+            Effect.catch(() =>
+              Effect.logWarning(`Could not remove the previous local update at ${old}`),
+            ),
+          );
+      }
+    }
+  }
   return copiedArtifacts;
 });
 
