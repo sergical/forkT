@@ -49,7 +49,6 @@ import * as DesktopClientSettings from "../settings/DesktopClientSettings.ts";
 import * as ElectronApp from "../electron/ElectronApp.ts";
 import { m } from "../i18n/messages.ts";
 import * as DesktopRendererHistory from "../telemetry/DesktopRendererHistory.ts";
-import { resolveForkPendingUpdatePaths } from "../updates/forkPendingUpdate.ts";
 import { forkRestartReadiness } from "../updates/forkRestartReadiness.ts";
 import { makeAltMenuTap } from "./AltMenuTap.ts";
 import { makeQuitShortcutHandler } from "./QuitHold.ts";
@@ -421,13 +420,15 @@ export const make = Effect.gen(function* () {
   const clientSettings = yield* DesktopClientSettings.DesktopClientSettings;
   const electronApp = yield* ElectronApp.ElectronApp;
   const rendererHistory = yield* DesktopRendererHistory.DesktopRendererHistory;
-  const forkUpdatePaths = resolveForkPendingUpdatePaths(
-    environment,
-    yield* HostProcess.Environment,
-  );
-  const forkRestart = forkUpdatePaths
-    ? forkRestartReadiness(forkUpdatePaths.stateDir, yield* HostProcess.Arguments)
-    : undefined;
+  // The last installer shipped before native updates waits for this first launch to report ready.
+  const forkRestart =
+    environment.platform === "darwin" && environment.isPackaged
+      ? forkRestartReadiness(
+          (yield* HostProcess.Environment).T3_FORK_SYNC_STATE_DIR ??
+            environment.path.join(environment.homeDirectory, ".t3-fork-lab", "sync"),
+          yield* HostProcess.Arguments,
+        )
+      : undefined;
   let readyBackendUrl: URL | undefined;
   const loadedMainWindows = new WeakSet<Electron.BrowserWindow>();
   const markForkRestartReady = Effect.fn("desktop.window.markForkRestartReady")(function* (

@@ -279,13 +279,6 @@ export interface DesktopRuntimeInfo {
   runningUnderArm64Translation: boolean;
 }
 
-export const ForkLiveUpdateStateSchema = Schema.Struct({
-  ready: Schema.NullOr(
-    Schema.Struct({ version: Schema.String, commits: Schema.Array(Schema.String) }),
-  ),
-});
-export type ForkLiveUpdateState = typeof ForkLiveUpdateStateSchema.Type;
-
 export interface DesktopUpdateState {
   /** In-app installation is enabled. Only status "disabled" rules out release checks too. */
   enabled: boolean;
@@ -1269,11 +1262,6 @@ export interface DesktopBridge {
     threadPopoutName?: string,
   ) => () => void;
   getWindowZoomFactor: () => number;
-  forkLiveUpdate?: {
-    getState: () => Promise<ForkLiveUpdateState>;
-    onState: (listener: (state: ForkLiveUpdateState) => void) => () => void;
-    restart: (version: string) => Promise<boolean>;
-  };
   getUpdateState: () => Promise<DesktopUpdateState>;
   /** `minimumVersion` is a track switch's checked release; nothing older is offered after. */
   setUpdateChannel: (

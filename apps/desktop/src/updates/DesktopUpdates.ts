@@ -20,6 +20,7 @@ import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Path from "effect/Path";
 import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
@@ -48,7 +49,13 @@ import {
   normalizeDesktopUpdateReleaseNotes,
   releaseNotesOfOfferedVersion,
 } from "./releaseNotes.ts";
-import { desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
+import { openForkLocalFeed } from "./forkLocalFeed.ts";
+import {
+  desktopUpdateChannelOf,
+  FORKT_LOCAL_FEED,
+  FORKT_REPOSITORY,
+  isLocalForkVersion,
+} from "@t3tools/shared/cliRelease";
 import { compareSemverVersions } from "@t3tools/shared/semver";
 import {
   createInitialDesktopUpdateState,
@@ -490,9 +497,19 @@ export const make = Effect.gen(function* () {
           )
       : false;
 
+  const localBuild =
+    environment.platform === "darwin" &&
+    !mockUpdates &&
+    policy.feedUrl === undefined &&
+    isLocalForkVersion(environment.appVersion) &&
+    Option.exists(
+      appUpdateYmlConfig,
+      (feed) => feed.provider === "generic" && feed.url === FORKT_LOCAL_FEED,
+    );
+
   const officialFeed = Option.exists(
     appUpdateYmlConfig,
-    (feed) => feed.provider === "github" && feed.owner === "pingdotgg" && feed.repo === "t3code",
+    (feed) => feed.provider === "github" && `${feed.owner}/${feed.repo}` === FORKT_REPOSITORY,
   );
   // AUR also unpacks AppImages. Leave system-owned copies to their package manager.
   const userId = yield* HostProcess.UserId;
@@ -511,6 +528,7 @@ export const make = Effect.gen(function* () {
       Effect.orElseSucceed(() => false),
     ));
 
+  let localFeedUnavailable = false;
   const resolveDisabledReason = Effect.sync(() => {
     return Option.fromNullishOr(
       getAutoUpdateDisabledReason({
@@ -523,7 +541,9 @@ export const make = Effect.gen(function* () {
         manualInstall,
         disabledByEnv: config.disableAutoUpdate,
         hasUpdateFeedConfig:
-          Option.isSome(appUpdateYmlConfig) || mockUpdates || policy.feedUrl !== undefined,
+          (Option.isSome(appUpdateYmlConfig) && !localFeedUnavailable) ||
+          mockUpdates ||
+          policy.feedUrl !== undefined,
       }),
     );
   });
@@ -787,7 +807,7 @@ export const make = Effect.gen(function* () {
       }
       yield* setState(reduceDesktopUpdateStateOnDownloadStart(state));
       yield* electronUpdater.setDisableDifferentialDownload(
-        isArm64HostRunningIntelBuild(environment.runtimeInfo),
+        localBuild || isArm64HostRunningIntelBuild(environment.runtimeInfo),
       );
       yield* logUpdaterInfo("downloading update");
       yield* electronUpdater.downloadUpdate;
@@ -1474,7 +1494,22 @@ export const make = Effect.gen(function* () {
         }
       }
 
-      if (mockUpdates) {
+      const localFeed =
+        localBuild && Option.isNone(yield* resolveDisabledReason)
+          ? yield* openForkLocalFeed(environment.baseDir, environment.appVersion).pipe(
+              Effect.provideService(FileSystem.FileSystem, fileSystem),
+              Effect.provideService(Path.Path, environment.path),
+              Effect.catch((error) => {
+                localFeedUnavailable = true;
+                return logUpdaterWarning("could not open local update feed", {
+                  cause: describeUpdateErrorCause(error),
+                }).pipe(Effect.as(undefined));
+              }),
+            )
+          : undefined;
+      if (localFeed) {
+        yield* electronUpdater.setFeedURL({ provider: "generic", url: localFeed.url });
+      } else if (mockUpdates) {
         yield* electronUpdater.setFeedURL({
           provider: "generic",
           url: `http://localhost:${config.mockUpdateServerPort}`,
@@ -1519,7 +1554,7 @@ export const make = Effect.gen(function* () {
       yield* electronUpdater.setAutoInstallOnAppQuit(false);
       yield* applyAutoUpdaterChannel(settings.updateChannel);
       yield* electronUpdater.setDisableDifferentialDownload(
-        isArm64HostRunningIntelBuild(environment.runtimeInfo),
+        localBuild || isArm64HostRunningIntelBuild(environment.runtimeInfo),
       );
 
       if (isArm64HostRunningIntelBuild(environment.runtimeInfo)) {
@@ -1552,6 +1587,20 @@ export const make = Effect.gen(function* () {
         runEffect(handleUpdateDownloaded(info));
       });
 
+      if (localFeed) {
+        // A local build appears only when requested. No background release polling.
+        yield* localFeed.changes.pipe(
+          Stream.runForEach(() => checkForUpdates("local-build")),
+          Effect.catch((error) =>
+            logUpdaterWarning("local update watch stopped", {
+              cause: describeUpdateErrorCause(error),
+            }),
+          ),
+          Effect.forkScoped,
+        );
+        yield* checkForUpdates("startup").pipe(Effect.forkScoped);
+        return;
+      }
       yield* startUpdatePollers;
     }).pipe(Effect.withSpan("desktop.updates.configure")),
     setChannel: Effect.fn("desktop.updates.setChannel")(function* (

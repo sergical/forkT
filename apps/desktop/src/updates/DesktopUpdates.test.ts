@@ -1,8 +1,11 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import { DESKTOP_UPDATE_RESTART_MARKER_FILE, DesktopUpdateStateSchema } from "@t3tools/contracts";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
+import * as Path from "effect/Path";
 import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
@@ -10,6 +13,7 @@ import * as References from "effect/References";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import { FetchHttpClient, HttpClient } from "effect/http";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as ElectronUpdater from "../electron/ElectronUpdater.ts";
@@ -19,6 +23,7 @@ import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as DesktopState from "../app/DesktopState.ts";
 import * as DesktopUpdatePolicy from "./DesktopUpdatePolicy.ts";
 import * as DesktopUpdates from "./DesktopUpdates.ts";
+import { openForkLocalFeed } from "./forkLocalFeed.ts";
 import { flushCallbacks, makeHarness } from "./updatesTestHarness.ts";
 
 const encodeUpdateState = Schema.encodeEffect(DesktopUpdateStateSchema);
@@ -35,6 +40,38 @@ const nextPublishedState = (emit: () => void) =>
   });
 
 describe("DesktopUpdates", () => {
+  it.live("offers only the staged local Mac build, without following URLs from the manifest", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const base = yield* fs.makeTempDirectoryScoped();
+      const current = "0.1.17-fork.1760000000000";
+      const version = "0.1.17-fork.1760000000001";
+      const { url } = yield* openForkLocalFeed(base, current);
+      const read = (file: string) => HttpClient.get(new URL(file, url));
+      const name = "latest-mac.yml";
+      const directory = path.join(base, "local-updates");
+      const zip = `forkT-${version}-mac-arm64.zip`;
+      const stage = (file: string) =>
+        fs.writeFileString(
+          path.join(directory, name),
+          `version: ${version}\npath: ${file}\nsha512: checksum\n`,
+        );
+      const latest = () => read(name).pipe(Effect.flatMap((response) => response.json));
+      assert.deepEqual(yield* latest(), { version: current, files: [] });
+      yield* fs.writeFileString(path.join(directory, zip), "archive");
+      yield* stage(zip);
+      assert.deepEqual(yield* latest(), {
+        version,
+        files: [{ url: zip, sha512: "checksum", size: 7 }],
+      });
+      const response = yield* read(zip);
+      assert.equal(yield* response.text, "archive");
+      yield* stage("https://example.invalid/other.zip");
+      assert.equal((yield* read(name)).status, 404);
+    }).pipe(Effect.scoped, Effect.provide([NodeServices.layer, FetchHttpClient.layer])),
+  );
+
   it.effect("updates Linux .deb installs and leaves other non-AppImage installs off", () =>
     Effect.gen(function* () {
       const linuxState = (packageType: string | undefined) =>

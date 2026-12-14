@@ -40,6 +40,12 @@ To bring existing work over, choose **Import from T3 Code** during setup or in *
 
 New installations keep data in `~/.forkt`. When your existing profile is in `~/.t3-fork-lab`, forkT keeps using it so worktree paths and launchers continue to work. An explicit home directory still takes precedence.
 
+## Update forkT desktop
+
+Release builds check [forkT releases](https://github.com/sergical/forkT/releases) on GitHub. Use **Check for Updates** to check manually. Save your work before restarting.
+
+A local Mac build uses the same controls and only looks for builds prepared on that Mac. With signing and notarization configured, run `vp run dist:desktop:local` from the checkout to prepare a new build. Open forkT to download and restart when ready. The command does not publish a release or start a scheduled job.
+
 ## Try UI changes in forkT desktop
 
 Use [Custom Frontends](custom-frontends.md) for changes to the composer, sidebar or other web views. Start with a checkout that matches your installed **forkT** version. Main, Dream, memory, Inbox and Jev rely on forkT’s server. Changes to that server, the desktop bridge or the messages they exchange need a matching full build.

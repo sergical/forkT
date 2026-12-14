@@ -103,10 +103,17 @@ export function desktopUpdateChannelOf(version: string): "latest" | "nightly" {
   return cliReleaseChannelOf(version) === "nightly" ? "nightly" : "latest";
 }
 
+export const FORKT_REPOSITORY = "sergical/forkT";
+export const FORKT_RELEASES_URL = `https://github.com/${FORKT_REPOSITORY}/releases`;
+
+// The desktop replaces this inert address with a private, per-launch loopback URL.
+export const FORKT_LOCAL_FEED = "http://127.0.0.1:0/";
+export const FORKT_LOCAL_UPDATES = "local-updates";
+export const isLocalForkVersion = (version: string) =>
+  /^\d+\.\d+\.\d+-fork\.\d+(?:\.\d+)?$/.test(version);
+
 export function desktopDownloadPage(channel: "latest" | "nightly"): string {
-  return channel === "nightly"
-    ? "https://t3.codes/download?channel=nightly"
-    : "https://t3.codes/download";
+  return channel === "nightly" ? FORKT_RELEASES_URL : `${FORKT_RELEASES_URL}/latest`;
 }
 
 /**

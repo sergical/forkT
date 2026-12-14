@@ -18,11 +18,6 @@ function coordinatorRoute(route: string) {
   }
 }
 
-/** Captures the coordinator from Electron's hash route, without its transient search state. */
-export function forkCoordinatorRestartRoute(windowUrl: string) {
-  return coordinatorRoute(windowUrl.slice(windowUrl.indexOf("#/") + 1));
-}
-
 /** Creates a one-shot readiness receipt for an installer-launched desktop. */
 export function forkRestartReadiness(stateDir: string, args: readonly string[]) {
   const attempt = args.find((arg) => arg.startsWith(attemptFlag))?.slice(attemptFlag.length);
@@ -42,17 +37,4 @@ export function forkRestartReadiness(stateDir: string, args: readonly string[]) 
       return true;
     },
   };
-}
-
-/** Reads a failed installer restart once so the next manual launch can surface it. */
-export async function consumeForkRestartFailure(stateDir: string) {
-  const failure = NodePath.join(stateDir, "restart-failure");
-  try {
-    const message = await NodeFSP.readFile(failure, "utf8");
-    await NodeFSP.unlink(failure);
-    return message.trim();
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    return undefined;
-  }
 }

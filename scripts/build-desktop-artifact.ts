@@ -15,6 +15,13 @@ import {
   type DirectoryRecord,
 } from "@electron/asar";
 
+import {
+  FORKT_LOCAL_FEED,
+  FORKT_LOCAL_UPDATES,
+  FORKT_REPOSITORY,
+  isLocalForkVersion,
+} from "@t3tools/shared/cliRelease";
+import { defaultForkHome } from "@t3tools/shared/forkHome";
 import { fromYaml } from "@t3tools/shared/schemaYaml";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { clerkFrontendApiHostnameFromPublishableKey } from "@t3tools/shared/relayAuth";
@@ -47,6 +54,7 @@ import { resolveTaggedSourceVersion } from "./lib/tagged-source-version.ts";
 
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Clock from "effect/Clock";
 import * as Config from "effect/Config";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -183,6 +191,7 @@ interface BuildCliInput {
   readonly target: Option.Option<string>;
   readonly arch: Option.Option<typeof BuildArch.Type>;
   readonly buildVersion: Option.Option<string>;
+  readonly localUpdate: boolean;
   readonly outputDir: Option.Option<string>;
   readonly skipBuild: Option.Option<boolean>;
   readonly keepStage: Option.Option<boolean>;
@@ -711,6 +720,15 @@ export class DesktopBuildArtifactCopyError extends Schema.TaggedError<DesktopBui
   }
 }
 
+class InvalidLocalUpdateBuildError extends Schema.TaggedError<InvalidLocalUpdateBuildError>()(
+  "InvalidLocalUpdateBuildError",
+  {},
+) {
+  override get message() {
+    return "A local update requires a fresh signed macOS ZIP and its update manifest. Run vp run dist:desktop:local.";
+  }
+}
+
 export class DesktopBuildNoArtifactsProducedError extends Schema.TaggedError<DesktopBuildNoArtifactsProducedError>()(
   "DesktopBuildNoArtifactsProducedError",
   {
@@ -878,6 +896,19 @@ const spawnAndCollectOutput = Effect.fn("spawnAndCollectOutput")(function* (
   );
 
   return { stdout, stderr, exitCode } as const;
+});
+
+const localForkVersion = Effect.fn("localForkVersion")(function* (repoRoot: string) {
+  const tag = yield* spawnAndCollectOutput(
+    ChildProcess.make(
+      "git",
+      ["describe", "--tags", "--abbrev=0", "--match", "v*-nightly.*", "HEAD"],
+      { cwd: repoRoot },
+    ),
+  );
+  const base = /^v(\d+\.\d+\.\d+)-nightly\./.exec(tag.stdout)?.[1] ?? serverPackageJson.version;
+  // Two builds of the same nightly need distinct, ordered versions for electron-updater.
+  return `${base}-fork.${yield* Clock.currentTimeMillis}`;
 });
 
 const resolveGitCommitHash = Effect.fn("resolveGitCommitHash")(function* (repoRoot: string) {
@@ -1832,13 +1863,21 @@ export const resolveBuildOptions = Effect.fn("resolveBuildOptions")(function* (
       supportedArchitectures: [...supportedArchitectures],
     });
   }
-  const version = mergeOptions(input.buildVersion, env.version, undefined);
+  const version = input.localUpdate
+    ? yield* localForkVersion(repoRoot)
+    : mergeOptions(input.buildVersion, env.version, undefined);
   const releaseDir = resolveBooleanFlag(input.mockUpdates, env.mockUpdates)
     ? "release-mock"
     : "release";
   const outputDir = path.resolve(
     repoRoot,
-    mergeOptions(input.outputDir, env.outputDir, releaseDir),
+    mergeOptions(
+      input.outputDir,
+      env.outputDir,
+      input.localUpdate
+        ? path.join(defaultForkHome(yield* HostProcess.HomeDirectory), FORKT_LOCAL_UPDATES)
+        : releaseDir,
+    ),
   );
 
   const skipBuild = resolveBooleanFlag(input.skipBuild, env.skipBuild);
@@ -1847,6 +1886,12 @@ export const resolveBuildOptions = Effect.fn("resolveBuildOptions")(function* (
   const verbose = resolveBooleanFlag(input.verbose, env.verbose);
 
   const mockUpdates = resolveBooleanFlag(input.mockUpdates, env.mockUpdates);
+  if (
+    input.localUpdate &&
+    (platform !== "mac" || target !== "zip" || !signed || mockUpdates || skipBuild)
+  ) {
+    return yield* new InvalidLocalUpdateBuildError({});
+  }
   const configuredMockUpdateServerPort = Option.getOrUndefined(env.mockUpdateServerPort);
   const mockUpdateServerPort =
     Option.getOrUndefined(input.mockUpdateServerPort) ??
@@ -2850,17 +2895,11 @@ export function resolveDesktopRuntimeDependencies(
 export const resolveGitHubPublishConfig = Effect.fn("resolveGitHubPublishConfig")(function* (
   updateChannel: "latest" | "nightly",
 ) {
-  const env = yield* Config.all({
-    updateRepository: Config.String("T3CODE_DESKTOP_UPDATE_REPOSITORY").pipe(Config.option),
-    githubRepository: Config.String("GITHUB_REPOSITORY").pipe(Config.option),
-  });
-  const rawRepo = (
-    Option.getOrUndefined(env.updateRepository)?.trim() ||
-    Option.getOrUndefined(env.githubRepository)?.trim() ||
-    ""
-  ).trim();
-  if (!rawRepo) return undefined;
-
+  // GITHUB_REPOSITORY identifies the workflow runner, which can be an upstream checkout.
+  const configured = yield* Config.String("T3CODE_DESKTOP_UPDATE_REPOSITORY").pipe(
+    Config.withDefault(""),
+  );
+  const rawRepo = configured.trim() || FORKT_REPOSITORY;
   const [owner, repo, ...rest] = rawRepo.split("/");
   if (!owner || !repo || rest.length > 0) return undefined;
 
@@ -2990,16 +3029,16 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   // Missing publish config infers a GitHub feed from tokens; staging has no repository, so manifest generation would crash.
   buildConfig.publish = null;
   if (!isDesktopPreviewVersion(version)) {
-    const publishConfig = yield* resolveGitHubPublishConfig(updateChannel);
-    if (publishConfig) {
-      buildConfig.publish = [publishConfig];
-    } else if (mockUpdates) {
+    if (mockUpdates) {
       buildConfig.publish = [
-        {
-          provider: "generic",
-          url: resolveMockUpdateServerUrl(mockUpdateServerPort),
-        },
+        { provider: "generic", url: resolveMockUpdateServerUrl(mockUpdateServerPort) },
       ];
+    } else if (platform === "mac" && isLocalForkVersion(version)) {
+      buildConfig.forceCodeSigning = true;
+      buildConfig.publish = [{ provider: "generic", url: FORKT_LOCAL_FEED, channel: "latest" }];
+    } else {
+      const publishConfig = yield* resolveGitHubPublishConfig(updateChannel);
+      if (publishConfig) buildConfig.publish = [publishConfig];
     }
   }
 
@@ -4436,6 +4475,13 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     yield* validateMacPackagedPayload({ stageDistDir, verbose: options.verbose });
   }
 
+  if (
+    options.platform === "mac" &&
+    isLocalForkVersion(appVersion) &&
+    !(yield* fs.exists(path.join(stageDistDir, "latest-mac.yml")))
+  ) {
+    return yield* new InvalidLocalUpdateBuildError({});
+  }
   const copiedArtifacts = yield* copyDesktopBuildArtifacts(
     stageDistDir,
     options.outputDir,
@@ -4473,13 +4519,23 @@ export const copyDesktopBuildArtifacts = Effect.fn("copyDesktopBuildArtifacts")(
   yield* fs.makeDirectory(outputDir, { recursive: true });
 
   const copiedArtifacts: string[] = [];
-  for (const entry of stageEntries) {
+  // The running app watches the manifest. Publish it only after its ZIP has finished copying.
+  for (const entry of stageEntries.toSorted(
+    (a, b) => Number(a === "latest-mac.yml") - Number(b === "latest-mac.yml"),
+  )) {
     const from = path.join(stageDistDir, entry);
     const stat = yield* fs.stat(from).pipe(Effect.orElseSucceed(() => null));
     if (!stat || (stat.type !== "File" && !(includeDirectories && stat.type === "Directory")))
       continue;
 
     const to = path.join(outputDir, entry);
+    if (entry === "latest-mac.yml") {
+      const temp = yield* fs.makeTempFileScoped({ directory: outputDir });
+      yield* fs.copyFile(from, temp);
+      yield* fs.rename(temp, to);
+      copiedArtifacts.push(to);
+      continue;
+    }
     // Replace whatever a reused output dir already holds at this path. fs.cp refuses to
     // overwrite a directory with a file or a file with a directory, and only merges into
     // an existing directory, so a stale entry of either type must go first.
@@ -4513,6 +4569,9 @@ const buildDesktopArtifactCli = Command.make("build-desktop-artifact", {
   arch: Flag.Literals("arch", BuildArch.literals).pipe(
     Flag.withDescription("Build arch, for example arm64/x64/universal (env: T3CODE_DESKTOP_ARCH)."),
     Flag.optional,
+  ),
+  localUpdate: Flag.Boolean("local-update").pipe(
+    Flag.withDescription("Stage a versioned macOS build for this Mac's forkT updater."),
   ),
   buildVersion: Flag.String("build-version").pipe(
     Flag.withDescription(
