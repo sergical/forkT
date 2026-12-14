@@ -528,7 +528,12 @@ describe("MessagesTimeline work rows", () => {
     const viewport = props.listRef.current!.getScrollableNode()!;
     const distanceFromEnd = () =>
       viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop;
-    await vi.waitFor(() => expect(distanceFromEnd()).toBeLessThan(2));
+    await vi.waitFor(() => {
+      // An empty viewport is also zero pixels from the end, before live follow starts.
+      expect(viewport.scrollTop).toBeGreaterThan(0);
+      expect(distanceFromEnd()).toBeLessThan(2);
+      expect(props.listRef.current!.getState().isFollowingEnd).toBe(true);
+    });
     using scrollTo = vi.spyOn(viewport, "scrollTo");
     const pinnedEnd = (behavior: ScrollBehavior) =>
       vi.waitFor(() => {
