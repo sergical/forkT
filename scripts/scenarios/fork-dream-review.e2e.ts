@@ -140,6 +140,10 @@ test(
       messages: ["Add the request link to outgoing handoffs."],
     });
     await app.open("/settings/threads");
+    const submission = screen.getByRole("switch", "Let Codex save Dream reviews");
+    await expect(submission).toHaveAttribute("aria-checked", "false");
+    await submission.tap();
+    await expect(submission).toHaveAttribute("aria-checked", "true");
     const automatic = screen.getByRole("switch", "Automatic Dream reviews", { exact: true });
     await expect(automatic).toHaveAttribute("aria-checked", "true");
     await automatic.tap();
@@ -156,6 +160,8 @@ test(
     }
     await app.open("/settings/threads");
     await expect(automatic).toHaveAttribute("aria-checked", "false");
+    await expect(submission).toHaveAttribute("aria-checked", "true");
+    await app.screenshot("codex-dream-permission");
     await automatic.tap();
     await expect(automatic).toHaveAttribute("aria-checked", "true");
     await t3.open(requester);
@@ -244,6 +250,11 @@ test(
     const noChange = screen.getByRole("link", /^No changes suggested\./);
     await dreamHistory.press("Enter");
     await expect(noChange).toBeVisible();
+    await app.open("/settings/threads");
+    await submission.tap();
+    await expect(submission).toHaveAttribute("aria-checked", "false");
+    await t3.open(requester);
+    await dreamHistory.press("Enter");
     await requestReview("The next review should end without submitting a result.");
     await expect(screen.getByText("Ready for the next review.", { exact: true })).toBeVisible();
     await requestReview("Review without submitting a result.");

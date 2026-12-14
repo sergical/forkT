@@ -362,7 +362,7 @@ test(
       expect(await NodeFSP.readFile(NodePath.join(home, "question-worker"), "utf8")).toBe(
         shipmentWorker,
       );
-      await screen.getByRole("button", /^Use kilograms/).tap();
+      await screen.getByRole("button", /Use kilograms/).tap();
       await screen.getByRole("button", /^Submit( answer)?$/).tap();
       await openMain();
       await NodeFSP.writeFile(NodePath.join(home, "finish-0"), "");

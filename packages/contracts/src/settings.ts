@@ -1486,6 +1486,7 @@ export const ForkJevSettings = Schema.Struct({
 export const ServerSettings = Schema.Struct({
   forkJev: ForkJevSettings.pipe(Schema.withDecodingDefault(Effect.succeed({ apiKey: "" }))),
   forkAutomaticDreams: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  forkCodexDreamSubmission: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   forkAutomaticMemoryCapture: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   forkCoordinatorRouting: Schema.optionalKey(ForkCoordinatorRoutingSettings),
   /** Main and new project coordinators open on this model, past routing's pools. */
@@ -2225,6 +2226,7 @@ const ModelSelectionPatch = Schema.Struct({
 export const ServerSettingsPatch = Schema.Struct({
   forkJev: Schema.optionalKey(ForkJevSettings),
   forkAutomaticDreams: Schema.optionalKey(Schema.Boolean),
+  forkCodexDreamSubmission: Schema.optionalKey(Schema.Boolean),
   forkAutomaticMemoryCapture: Schema.optionalKey(Schema.Boolean),
   forkCoordinatorAccountAccess: Schema.optionalKey(
     Schema.Struct({ instanceId: ProviderInstanceId, allowed: Schema.Boolean }),

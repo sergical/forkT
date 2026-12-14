@@ -1848,13 +1848,18 @@ const CODEX_T3_MCP_SERVERS: ReadonlySet<string> = new Set([
 const CODEX_DIRECT_ONLY_T3_TOOLS = [...McpProviderSession.CODEX_DIRECT_ONLY_T3_TOOLS];
 
 interface CodexMcpServerNames {
+  readonly directServerUnconfigured: boolean;
   /** The stdio servers, the ones Codex starts per thread. */
   readonly stdio: ReadonlyArray<string>;
   /** Every server, the ones a per-name override can reach. */
   readonly all: ReadonlyArray<string>;
 }
 
-const NO_CODEX_MCP_SERVER_NAMES: CodexMcpServerNames = { stdio: [], all: [] };
+const NO_CODEX_MCP_SERVER_NAMES: CodexMcpServerNames = {
+  stdio: [],
+  all: [],
+  directServerUnconfigured: false,
+};
 
 /** Names of the MCP servers in a `config/read` config. */
 function codexMcpServerNames(mcpServers: unknown): CodexMcpServerNames {
@@ -1864,6 +1869,7 @@ function codexMcpServerNames(mcpServers: unknown): CodexMcpServerNames {
     ([name, server]) => !name.includes(".") && server !== null && typeof server === "object",
   );
   return {
+    directServerUnconfigured: !Object.hasOwn(mcpServers, CODEX_T3_DIRECT_MCP_SERVER),
     stdio: entries
       .filter(([, server]) => typeof Reflect.get(server, "command") === "string")
       .map(([name]) => name),
@@ -1913,6 +1919,13 @@ function codexThreadRuntimeParams(input: {
               t3Server.http_headers.Authorization,
             [`mcp_servers.${CODEX_T3_DIRECT_MCP_SERVER}.http_headers.${McpProviderSession.MCP_DIRECT_TOOLS_HEADER}`]:
               "1",
+            // A saved Codex server can carry its own approval rules. Never override it or
+            // assume permission when config/read failed.
+            ...(mcpSession?.allowCodexDreamSubmission &&
+              input.mcpServerNames?.directServerUnconfigured && {
+                [`mcp_servers.${CODEX_T3_DIRECT_MCP_SERVER}.tools.t3_dream_submit.approval_mode`]:
+                  "approve",
+              }),
           }
         : {
             // Override only T3's servers so launch-argument MCP servers survive;

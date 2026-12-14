@@ -38,6 +38,7 @@ async function respond(
     const dream = userTask.includes(evidenceMarker);
     const thread = threads.get(threadId);
     const connection = dream ? thread.direct : thread;
+    const permission = "tools.t3_dream_submit.approval_mode";
     if (
       dream &&
       (collaborationMode?.mode !== "plan" ||
@@ -52,7 +53,8 @@ async function respond(
               "disabled_tools",
               "tools",
               "default_tools_approval_mode",
-            ].includes(key) || key.startsWith("tools."),
+            ].includes(key) ||
+            (key.startsWith("tools.") && key !== permission),
         ))
     ) {
       throw new Error(
@@ -127,11 +129,7 @@ async function respond(
             },
           ];
       const catalog = await mcp("tools/list", {}, 2);
-      const incomplete = sources.some(
-        (entry) =>
-          entry.role === "user" &&
-          entry.text === "The next review should end without submitting a result.",
-      );
+      const incomplete = connection.server[permission] !== "approve";
       if (
         !catalog.tools.some(
           (tool) => tool.name === "t3_dream_submit" && tool.annotations?.readOnlyHint === false,
@@ -284,6 +282,8 @@ for await (const line of NodeReadline.createInterface({ input: process.stdin }))
           };
     threads.set(threadId, { server, thread, direct: { server: direct } });
     send({ id, result: { ...response("thread/start"), thread } });
+  } else if (method === "config/read") {
+    send({ id, result: { config: { mcp_servers: {} }, origins: {} } });
   } else if (method === "account/read") {
     send({ id, result: { account: null, requiresOpenaiAuth: false } });
   } else if (method === "thread/unsubscribe") {

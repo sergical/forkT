@@ -77,7 +77,8 @@ test(
     expect(position).toBeGreaterThan(0);
     await bottomOrigin.tap();
     await expect(browser).toHaveURL(new RegExp(bottomHref + "$"));
-    await expect(screen.getByRole("button", /^Strict schemas/)).toBeVisible();
+    const strictSchemas = screen.getByRole("button", /Strict schemas/);
+    await expect(strictSchemas).toBeVisible();
     await browser.evaluate(() => {
       history.back();
       return null;
@@ -152,9 +153,9 @@ test(
     await expect(browser).toHaveURL(
       new RegExp(encodeURIComponent(second.threadId) + "#inbox-question="),
     );
-    await expect(screen.getByRole("button", /^Strict schemas/)).toBeVisible();
+    await expect(strictSchemas).toBeVisible();
     await app.screenshot("dark-inbox-origin");
-    await screen.getByRole("button", /^Strict schemas/).tap();
+    await strictSchemas.tap();
     await expect(screen.getByText("plan questions fixture complete", { exact: false })).toHaveCount(
       1,
     );

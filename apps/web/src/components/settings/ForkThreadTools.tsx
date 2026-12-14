@@ -14,6 +14,9 @@ import { useUpdateEnvironmentSettings } from "../../hooks/useSettings";
 import { serverEnvironment } from "../../state/server";
 import { Switch } from "../ui/switch";
 import { SettingsRow } from "./settingsLayout";
+import { ScopedSwitch } from "./ScopedSwitch";
+import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
+import { useSearchableSetting } from "./settingsSearch";
 import { ForkCoordinatorAccounts } from "./ForkCoordinatorAccounts";
 import { Button } from "../ui/button";
 import { Select, SelectTrigger, SelectValue, SelectPopup, SelectItem } from "../ui/select";
@@ -45,7 +48,7 @@ export function ForkThreadTools() {
         {primaryEnvironmentId ? (
           <>
             <ForkCoordinatorAccounts environmentId={primaryEnvironmentId} />
-            <AutomaticDreams environmentId={primaryEnvironmentId} />
+            <DreamSettings />
             <AutomaticMemoryCapture environmentId={primaryEnvironmentId} />
           </>
         ) : null}
@@ -60,7 +63,7 @@ export function ForkThreadTools() {
         key={selected.environmentId}
         environmentId={selected.environmentId}
       />
-      <AutomaticDreams environmentId={selected.environmentId} />
+      <DreamSettings />
       <AutomaticMemoryCapture environmentId={selected.environmentId} />
       <div className="max-w-sm">
         <label className="mb-2 block text-sm font-medium" htmlFor="fork-project">
@@ -111,25 +114,44 @@ export function ForkThreadTools() {
   );
 }
 
-function AutomaticDreams({ environmentId }: { environmentId: EnvironmentId }) {
+function DreamSettings() {
   const gt = useGT();
-  const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
-  const canEdit = useAtomValue(serverEnvironment.updateSettings.permissionAtom(environmentId));
-  const update = useUpdateEnvironmentSettings(environmentId);
-  const title = gt`Automatic Dream reviews`;
+  const settings = useScopedSettings();
+  const update = useUpdateScopedSettings();
+  const setting = useSearchableSetting();
+  const automatic = setting("automatic-dreams");
+  const permission = setting("codex-dream-submission");
   return (
-    <SettingsRow
-      title={title}
-      description={gt`After 30 quiet minutes and at least three finished runs, the coordinator’s model reviews memory, at most once a day per project.`}
-      control={
-        <Switch
-          aria-label={title}
-          disabled={!canEdit || !settings}
-          checked={settings?.forkAutomaticDreams ?? false}
-          onCheckedChange={(value) => update({ forkAutomaticDreams: value })}
-        />
-      }
-    />
+    <>
+      <SettingsRow
+        {...automatic}
+        serverScoped
+        settingKeys={["forkAutomaticDreams"]}
+        description={gt`After 30 quiet minutes and at least three finished runs, the coordinator’s model reviews memory, at most once a day per project.`}
+        control={
+          <ScopedSwitch
+            settingKeys={["forkAutomaticDreams"]}
+            aria-label={automatic.title}
+            checked={settings.forkAutomaticDreams}
+            onCheckedChange={(value) => update({ forkAutomaticDreams: value })}
+          />
+        }
+      />
+      <SettingsRow
+        {...permission}
+        serverScoped
+        settingKeys={["forkCodexDreamSubmission"]}
+        description={gt`Codex can submit suggestions without asking. A scheduled review can archive one exact duplicate. You can undo it. Your Codex restrictions still apply.`}
+        control={
+          <ScopedSwitch
+            settingKeys={["forkCodexDreamSubmission"]}
+            aria-label={permission.title}
+            checked={settings.forkCodexDreamSubmission}
+            onCheckedChange={(value) => update({ forkCodexDreamSubmission: value })}
+          />
+        }
+      />
+    </>
   );
 }
 

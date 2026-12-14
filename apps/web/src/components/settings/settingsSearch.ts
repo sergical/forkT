@@ -1037,6 +1037,20 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "automatic-dreams",
+    title: msg("Automatic Dream reviews"),
+    to: "/settings/threads",
+    scope: "environment-defaults",
+    searchTerms: [msg("Memories")],
+  },
+  {
+    id: "codex-dream-submission",
+    title: msg("Let Codex save Dream reviews"),
+    to: "/settings/threads",
+    scope: "environment-defaults",
+    searchTerms: [msg("Memories"), msg("Permissions")],
+  },
+  {
     id: "add-project-starts-in",
     title: msg("Add project starts in"),
     to: "/settings/threads",
