@@ -4571,6 +4571,7 @@ const buildDesktopArtifactCli = Command.make("build-desktop-artifact", {
     Flag.optional,
   ),
   localUpdate: Flag.Boolean("local-update").pipe(
+    Flag.withDefault(false),
     Flag.withDescription("Stage a versioned macOS build for this Mac's forkT updater."),
   ),
   buildVersion: Flag.String("build-version").pipe(
