@@ -481,22 +481,36 @@ describe("MessagesTimeline work rows", () => {
       container,
     });
     const heading = screen.getByRole("button", { name: /^Worked for/ });
-    await expect.element(heading).toHaveStyle({ pointerEvents: "auto" });
     const viewport = props.listRef.current!.getScrollableNode()!;
-    const distanceFromEnd = () =>
-      viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop;
-    await vi.waitFor(() => expect(distanceFromEnd()).toBeLessThan(2));
+    await vi.waitFor(() => {
+      expect(viewport.scrollTop).toBeGreaterThan(0);
+      expect(props.listRef.current!.getState().isFollowingEnd).toBe(true);
+    });
     await heading.click();
+    await expect.element(heading).toHaveAttribute("aria-expanded", "true");
     await screen.rerender(
       <MessagesTimeline
         {...props}
         timelineEntries={[
           ...entries,
-          message("Streamed reply\n\n".repeat(40), { role: "assistant", runId }, "streamed"),
+          message(
+            "Streamed reply\n\n".repeat(40) + "End of reply.",
+            { role: "assistant", runId },
+            "streamed",
+          ),
         ]}
       />,
     );
-    await vi.waitFor(() => expect(distanceFromEnd()).toBeLessThan(2));
+    await vi.waitFor(() => {
+      const lastLine = screen
+        .getByText("End of reply.", { exact: true })
+        .element()
+        .getBoundingClientRect();
+      const bounds = viewport.getBoundingClientRect();
+      expect(lastLine.height).toBeGreaterThan(0);
+      expect(lastLine.top).toBeGreaterThanOrEqual(bounds.top);
+      expect(lastLine.bottom).toBeLessThanOrEqual(bounds.bottom);
+    });
   });
 
   it("pins the live end immediately when the timeline narrows or shrinks during a turn", async () => {
