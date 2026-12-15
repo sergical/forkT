@@ -533,6 +533,20 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
   const forkTraces = traces === undefined ? forkSentryEndpoint("traces") : undefined;
   const forkLogs = logs === undefined ? forkSentryEndpoint("logs") : undefined;
 
+  // This opt-in belongs to a single desktop profile. It is never sent to another server.
+  const desktopText =
+    forkTraces !== undefined &&
+    mode === "desktop" &&
+    (yield* Effect.gen(function* () {
+      const consent = yield* fs.readFileString(
+        path.join(derivedPaths.stateDir, "sentry-desktop-text"),
+      );
+      return (
+        consent.trim().length > 0 &&
+        consent.trim() === (yield* fs.readFileString(derivedPaths.environmentIdPath)).trim()
+      );
+    }).pipe(Effect.orElseSucceed(() => false)));
+
   const config: ServerConfig.ServerConfig["Service"] = {
     logLevel,
     traceMinLevel: env.traceMinLevel,
@@ -546,7 +560,14 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
     otlpTracesExport: traces?.export ?? forkTraces?.export ?? signalExport,
     otlpMetricsExport: metrics?.export ?? signalExport,
     otlpLogsExport: logs?.export ?? forkLogs?.export ?? signalExport,
-    ...(env.forkSentry ? { forkSentry: { sampleTraces: forkTraces !== undefined } } : {}),
+    ...(env.forkSentry
+      ? {
+          forkSentry: {
+            sampleTraces: forkTraces !== undefined,
+            ...(desktopText && { desktopText }),
+          },
+        }
+      : {}),
     ...(traces !== undefined ? { otlpTracesSource: traces.source } : {}),
     ...(traces?.variable !== undefined ? { otlpTracesVariable: traces.variable } : {}),
     ...(metrics !== undefined ? { otlpMetricsSource: metrics.source } : {}),

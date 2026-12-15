@@ -546,7 +546,7 @@ export const layer = Layer.effectDiscard(
       (service) => service.getEnvironmentId,
     ).pipe(Effect.provide(ServerEnvironment.layerIdentity));
     const readMessages = config.forkSentry.sampleTraces
-      ? yield* ForkTurnMessages.make(recordingSince)
+      ? yield* ForkTurnMessages.make(recordingSince, config.forkSentry.desktopText)
       : undefined;
     const tracing = yield* make(identity, readMessages);
     // The subscriber sees streaming updates; tracing each one would amplify the traffic it observes.

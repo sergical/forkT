@@ -302,6 +302,7 @@ import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import { requiredScopeForDeviceList, rpcAuthorizationError } from "./auth/RpcAuthorization.ts";
 import * as RpcAuthorization from "./auth/RpcAuthorization.ts";
+import { DesktopTextSince, desktopTextEnabled } from "./observability/forkAgentMetadata.ts";
 import * as RpcInstrumentation from "./observability/RpcInstrumentation.ts";
 import * as ProcessDiagnostics from "./diagnostics/ProcessDiagnostics.ts";
 import * as ProcessResourceMonitor from "./diagnostics/ProcessResourceMonitor.ts";
@@ -2062,6 +2063,11 @@ export const layerWsRpc = (
       const currentSessionId = currentSession.sessionId;
       const sql = yield* SqlClient.SqlClient;
       const threadManagement = yield* ThreadManagementService.ThreadManagementService;
+      const personalDesktop =
+        currentSession.subject === "desktop-bootstrap" && (yield* desktopTextEnabled);
+      const desktopTextSince = personalDesktop
+        ? DateTime.formatIso(yield* DateTime.now)
+        : undefined;
       // Intake runs under the individual RPC. Retaining the socket span here joins hours of turns to one trace.
       const intakeContext = yield* Effect.context<
         | ThreadManagementService.ThreadManagementService
@@ -2070,7 +2076,10 @@ export const layerWsRpc = (
         | ServerConfig.ServerConfig
         | ServerSettings.ServerSettingsService
         | DocumentText.DocumentText
-      >().pipe(Effect.map(Context.omit(Tracer.ParentSpan)));
+      >().pipe(
+        Effect.map(Context.omit(Tracer.ParentSpan)),
+        Effect.map(Context.add(DesktopTextSince, desktopTextSince)),
+      );
       const applicationEvents = yield* OrchestrationEventStore.OrchestrationEventStore;
       const projectStore = yield* ProjectStore.ProjectStoreV2;
       const projectService = yield* ProjectService.ProjectService;

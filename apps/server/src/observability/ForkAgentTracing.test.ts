@@ -274,7 +274,10 @@ it.effect("exports visible messages once on their own provider turn with consent
       yield* projections.apply(record.event);
       yield* tracing.onEvent(record);
     });
-    const consent = (sentryTextConsent: OrchestrationV2AppThread["sentryTextConsent"]) =>
+    const consent = (
+      sentryTextConsent: OrchestrationV2AppThread["sentryTextConsent"],
+      sentryDesktopConsent?: OrchestrationV2AppThread["sentryDesktopConsent"],
+    ) =>
       commit({
         type: "thread.created",
         payload: {
@@ -300,6 +303,7 @@ it.effect("exports visible messages once on their own provider turn with consent
           lastVisitedAt: null,
           deletedAt: null,
           sentryTextConsent,
+          sentryDesktopConsent,
         },
       });
     const turn = (ordinal: number, status: "running" | "completed" | "interrupted") =>
@@ -386,15 +390,35 @@ it.effect("exports visible messages once on their own provider turn with consent
         },
       });
     yield* consent(null);
-    yield* message("before-consent", "user", 9);
+    yield* message("before-consent", "user", 9, { sentryDesktopInput: true });
     yield* consent({ threadId, since: DateTime.formatIso(at(10)) });
-    yield* message("queued", "user", 11);
+    yield* message("queued", "user", 11, { sentryDesktopInput: true });
     yield* item("queued", 1, null);
     yield* tracing.onEvent(stored(run("running", null)));
     yield* turn(1, "running");
     yield* message("comment", "assistant", 101);
     yield* item("comment", 2, 1, "commentary");
+    const personal = yield* ForkTurnMessages.make(at(0), true);
+    const firstTurn = stored({
+      threadId,
+      runId,
+      type: "provider-turn.updated",
+      payload: { id: "turn-1", nodeId: "root", runAttemptId: "attempt" },
+    }).event;
+    if (firstTurn.type !== "provider-turn.updated") throw new Error();
+    const desktop = { threadId, since: DateTime.formatIso(at(10)) };
+    yield* consent(undefined, desktop);
+    assert.deepEqual(
+      (yield* personal(firstTurn)).map((m) => m.content),
+      ["queued", "comment"],
+    );
+    assert.deepEqual(yield* read(firstTurn), []);
+    yield* consent(null, desktop);
+    assert.deepEqual(yield* personal(firstTurn), []);
+    yield* consent(undefined, desktop);
     yield* message("steer", "user", 102, { creationSource: "mobile" });
+    assert.deepEqual(yield* personal(firstTurn), []);
+    yield* consent(desktop);
     yield* item("steer", 3, 1);
     yield* message("answer", "assistant", 103, { text: "unfinished", streaming: true });
     yield* item("answer", 4, 1, "final_answer");

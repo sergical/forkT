@@ -6,11 +6,28 @@ import * as SqlClient from "effect/sql/SqlClient";
 
 type TurnEvent = Extract<OrchestrationV2DomainEvent, { type: "provider-turn.updated" }>;
 
-export const make = Effect.fnUntraced(function* (recordingSince: DateTime.Utc) {
+export const make = Effect.fnUntraced(function* (
+  recordingSince: DateTime.Utc,
+  desktopText = false,
+) {
   const sql = yield* SqlClient.SqlClient;
   const since = DateTime.formatIso(recordingSince);
-  // Read the consent and visible text in one snapshot, just before ending the provider span.
+  // An explicit null means the user turned off sharing for this thread.
+  const consent = desktopText
+    ? sql`CASE WHEN json_type(t.payload_json, '$.sentryTextConsent') IS NULL
+             THEN json_extract(t.payload_json, '$.sentryDesktopConsent')
+             ELSE json_extract(t.payload_json, '$.sentryTextConsent') END`
+    : sql`json_extract(t.payload_json, '$.sentryTextConsent')`;
   return Effect.fnUntraced(function* ({ threadId, payload: turn, runId }: TurnEvent) {
+    // A paired client can send to the same thread. Withhold both sides of a mixed run.
+    const scope = desktopText
+      ? sql`
+      AND 1 = (
+        SELECT min(coalesce(json_extract(origin.payload_json, '$.sentryDesktopInput'), 0))
+        FROM orchestration_v2_projection_messages AS origin
+        WHERE origin.run_id = ${runId ?? null} AND origin.thread_id = ${threadId} AND origin.role = 'user'
+      )`
+      : sql``;
     return yield* sql<{
       id: string;
       role: "user" | "assistant";
@@ -21,7 +38,7 @@ export const make = Effect.fnUntraced(function* (recordingSince: DateTime.Utc) {
     }>`
       SELECT m.message_id AS id, m.role, json_extract(m.payload_json, '$.text') AS content,
         i.ordinal, json_extract(i.payload_json, '$.phase') AS phase,
-        max(${since}, json_extract(t.payload_json, '$.sentryTextConsent.since')) AS since
+        max(${since}, json_extract(${consent}, '$.since')) AS since
       FROM orchestration_v2_projection_threads AS t
       CROSS JOIN orchestration_v2_projection_turn_items AS i ON (
         i.provider_turn_id = ${turn.id} OR (
@@ -36,9 +53,10 @@ export const make = Effect.fnUntraced(function* (recordingSince: DateTime.Utc) {
       CROSS JOIN orchestration_v2_projection_messages AS m
         ON m.message_id = json_extract(i.payload_json, '$.messageId')
       WHERE t.thread_id = ${threadId}
-        AND json_extract(t.payload_json, '$.sentryTextConsent.threadId') = t.thread_id
+        AND json_extract(${consent}, '$.threadId') = t.thread_id
+        ${scope}
         AND m.thread_id = t.thread_id AND m.run_id IS i.run_id
-        AND m.created_at > max(${since}, json_extract(t.payload_json, '$.sentryTextConsent.since'))
+        AND m.created_at > max(${since}, json_extract(${consent}, '$.since'))
         AND m.streaming = 0 AND length(json_extract(m.payload_json, '$.text')) > 0
         AND (
           (i.type = 'assistant_message' AND m.role = 'assistant'

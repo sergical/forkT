@@ -8,7 +8,12 @@ import {
   projectHandoffWorkerThreadId,
 } from "../project/projectHandoffReturn.ts";
 import { hashTelemetryId } from "@t3tools/shared/telemetryId";
-import { privateForkTraces } from "../observability/forkAgentMetadata.ts";
+import {
+  DesktopTextSince,
+  privateForkTraces,
+  markDesktopInput,
+  desktopTextEnabled,
+} from "../observability/forkAgentMetadata.ts";
 import type {
   OrchestrationV2ThreadLinkMetadata,
   GuestShareId,
@@ -5599,6 +5604,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       }
       markUnreadVisitedAt = DateTime.subtract(latestRunCompletedAt, { milliseconds: 1 });
     }
+    const desktopConsent =
+      command.type === "thread.metadata.update" &&
+      command.captureSentryText &&
+      (yield* desktopTextEnabled);
     const updatedThread: OrchestrationV2AppThread = (() => {
       switch (command.type) {
         case "thread.archive":
@@ -5793,11 +5802,17 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             ...(command.title === undefined ? {} : { title: command.title, titleRenamed: true }),
             ...(command.captureSentryText === undefined
               ? {}
-              : {
-                  sentryTextConsent: command.captureSentryText
-                    ? { threadId: thread.id, since: DateTime.formatIso(now) }
-                    : null,
-                }),
+              : desktopConsent
+                ? {
+                    sentryTextConsent: undefined,
+                    sentryDesktopConsent: { threadId: thread.id, since: DateTime.formatIso(now) },
+                  }
+                : {
+                    sentryDesktopConsent: undefined,
+                    sentryTextConsent: command.captureSentryText
+                      ? { threadId: thread.id, since: DateTime.formatIso(now) }
+                      : null,
+                  }),
             ...(command.limitRecovery === undefined ? {} : { limitRecovery }),
             ...(command.limitRecovery !== undefined &&
             limitRecovery?.snooze === true &&
@@ -8345,6 +8360,30 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         payload: {
           ...projection.thread,
           lastVisitedAt: DateTime.subtract(now, { milliseconds: 1 }),
+        },
+      });
+      projection = applyToProjection(projection, event);
+    }
+
+    const desktopSince = yield* DesktopTextSince;
+    if (
+      desktopSince !== undefined &&
+      projection.thread.sentryTextConsent === undefined &&
+      projection.thread.sentryDesktopConsent?.threadId !== command.threadId &&
+      command.createdBy === "user" &&
+      command.context?.guest === undefined &&
+      command.creationSource === "web"
+    ) {
+      const event = yield* emit(
+        events,
+        command,
+      )({
+        type: "thread.metadata-updated",
+        threadId: command.threadId,
+        occurredAt: yield* DateTime.now,
+        payload: {
+          ...projection.thread,
+          sentryDesktopConsent: { threadId: command.threadId, since: desktopSince },
         },
       });
       projection = applyToProjection(projection, event);
@@ -14284,6 +14323,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       occurredAt: now,
       payload: withoutGuestAttribution({
         ...(command.modelSelection === undefined ? queuedMessage : pinnedMessage),
+        sentryDesktopInput:
+          (yield* DesktopTextSince) === undefined ? undefined : queuedMessage.sentryDesktopInput,
         text: command.text,
         ...editedAttachments,
         ...(command.context ? { context: command.context } : {}),
@@ -18857,8 +18898,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       default:
         return yield* dispatchUnsupported(command);
     }
+    const planned = yield* Ref.get(events);
     return {
-      events: yield* Ref.get(events),
+      events:
+        (yield* DesktopTextSince) === undefined ? planned : markDesktopInput(command, planned),
       effects: yield* Ref.get(effects),
       ...(cancelUnsettledEffects === undefined ? {} : { cancelUnsettledEffects }),
       ...(updateDelegatedCompletionOnlyRunId === undefined

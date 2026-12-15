@@ -632,6 +632,8 @@ export const OrchestrationV2AppThread = Schema.Struct({
   sentryTextConsent: Schema.optional(
     Schema.NullOr(Schema.Struct({ threadId: ThreadId, since: IsoDateTime })),
   ),
+  // Older builds must never read a desktop-only preference as unrestricted thread consent.
+  sentryDesktopConsent: Schema.optional(Schema.Struct({ threadId: ThreadId, since: IsoDateTime })),
   limitRecovery: Schema.optional(Schema.NullOr(OrchestrationV2LimitRecovery)),
   guestShare: Schema.optional(Schema.NullOr(ThreadGuestShare)),
   pinnedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
@@ -1673,6 +1675,7 @@ export const OrchestrationV2IdleCompaction = Schema.Literals(["beforeCacheExpire
 export type OrchestrationV2IdleCompaction = typeof OrchestrationV2IdleCompaction.Type;
 
 export const OrchestrationV2ConversationMessage = Schema.Struct({
+  sentryDesktopInput: Schema.optional(Schema.Literal(true)),
   notification: Schema.optional(OrchestrationV2Notification),
   ...OrchestrationV2CreationFields,
   scheduledTaskId: Schema.optional(ScheduledTaskId),

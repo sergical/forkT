@@ -86,7 +86,7 @@ export class ServerConfig extends Context.Service<
     readonly otlpLogsVariable?: string;
     readonly otelEnvironment: OtelEnvironment.OtelEnvironment;
     /** T3 fork: set in packaged builds. `sampleTraces` when traces go to the fork's Sentry project. */
-    readonly forkSentry?: { readonly sampleTraces: boolean };
+    readonly forkSentry?: { readonly sampleTraces: boolean; readonly desktopText?: boolean };
     readonly mode: RuntimeMode;
     readonly port: number;
     readonly host: string | undefined;

@@ -2,12 +2,46 @@ import {
   forkCoordinatorProjectId,
   isForkMainCoordinatorThreadId,
   type OrchestrationV2AppThread,
+  type OrchestrationV2ServerCommand,
+  type OrchestrationV2DomainEvent,
 } from "@t3tools/contracts";
 import type { ProviderAdapterV2TurnMessage } from "@t3tools/provider-core/server/ProviderAdapter";
 import { hashTelemetryId } from "@t3tools/shared/telemetryId";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { ServerConfig } from "../config.ts";
+
+export const DesktopTextSince = Context.Reference<string | undefined>("fork/DesktopTextSince", {
+  defaultValue: () => undefined,
+});
+
+export function markDesktopInput(
+  command: OrchestrationV2ServerCommand,
+  events: ReadonlyArray<OrchestrationV2DomainEvent>,
+) {
+  const id =
+    command.type === "message.dispatch" && command.guestMessageId === undefined
+      ? command.messageId
+      : command.type === "thread.create"
+        ? command.initialMessage?.messageId
+        : undefined;
+  if (id === undefined) return events;
+  return events.map((event) =>
+    event.type === "message.updated" &&
+    event.payload.id === id &&
+    event.payload.role === "user" &&
+    event.payload.createdBy === "user" &&
+    event.payload.creationSource === "web" &&
+    event.payload.context?.guest === undefined
+      ? { ...event, payload: { ...event.payload, sentryDesktopInput: true as const } }
+      : event,
+  );
+}
+
+export const desktopTextEnabled = Effect.serviceOption(ServerConfig).pipe(
+  Effect.map((config) => Option.getOrUndefined(config)?.forkSentry?.desktopText === true),
+);
 
 export const privateForkTraces = Effect.serviceOption(ServerConfig).pipe(
   Effect.map((config) => Option.getOrUndefined(config)?.forkSentry?.sampleTraces === true),
