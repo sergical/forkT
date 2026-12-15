@@ -17,7 +17,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Tracer from "effect/Tracer";
 
-import { toolPreview } from "./forkToolPreview.ts";
+import { TOOL_BUFFER_BYTES, takeToolCall, toolCallBytes, toolPreview } from "./forkToolPreview.ts";
 import * as ForkTurnMessages from "./ForkTurnMessages.ts";
 import { privateForkTraces } from "./forkAgentMetadata.ts";
 import * as ServerConfig from "../config.ts";
@@ -147,7 +147,8 @@ interface OpenRun {
     completedAt: DateTime.Utc;
     failed: boolean;
     attributes: Record<string, unknown>;
-    preview: NonNullable<ReturnType<typeof toolPreview>>;
+    call: NonNullable<ReturnType<typeof toolPreview>>;
+    bytes: number;
   }>;
   pendingTurn?: TurnEvent;
   span?: Tracer.Span;
@@ -163,6 +164,7 @@ export const make = Effect.fnUntraced(function* (
   environmentId: string,
   readTurnMessages?: Effect.Success<ReturnType<typeof ForkTurnMessages.make>>,
   canShareTools?: Effect.Success<ReturnType<typeof ForkTurnMessages.makeToolConsent>>,
+  toolConfig?: ServerConfig.ServerConfig["Service"]["forkSentry"],
 ) {
   const environmentRef = hashTelemetryId(environmentId);
   // Fork-owned thread IDs such as fork:global:1 repeat on fresh installations.
@@ -265,6 +267,7 @@ export const make = Effect.fnUntraced(function* (
   };
 
   let pendingToolCount = 0;
+  let pendingBytes = 0;
   const flushTools = Effect.fnUntraced(function* (id: string, run: OpenRun, settled = true) {
     if (!run.pendingTools || !canShareTools) return;
     const tools = run.pendingTools;
@@ -272,10 +275,14 @@ export const make = Effect.fnUntraced(function* (
     pendingToolCount -= tools.length;
     const allowed =
       settled && (yield* canShareTools(run.threadId, id, DateTime.formatIso(run.requestedAt)));
-    for (const { name, startedAt, completedAt, failed, attributes, preview } of tools) {
+    for (const { name, startedAt, completedAt, failed, attributes, call, bytes } of tools) {
+      pendingBytes -= bytes;
       if (allowed) {
-        attributes["gen_ai.tool.call.arguments"] = preview.input;
-        attributes["gen_ai.tool.call.result"] = preview.output;
+        attributes["gen_ai.tool.call.arguments"] = call.input;
+        attributes["gen_ai.tool.call.result"] = call.output;
+        if (toolConfig?.desktopTools === "full" && call.output !== undefined) {
+          attributes["gen_ai.tool.call.result.size"] = Buffer.byteLength(call.output);
+        }
       }
       complete(name, id, startedAt, completedAt, failed, attributes);
     }
@@ -522,20 +529,23 @@ export const make = Effect.fnUntraced(function* (
         item.type === "subagent" ? (item.childThreadId ?? undefined) : undefined,
     };
     const spanName = `execute_tool ${name}`;
-    // A phone can still steer this run or the user can revoke consent. Hold only bounded,
-    // already filtered previews until the run settles, then check all its human inputs.
+    // A phone can still steer this run or the user can revoke consent before it settles.
     if (canShareTools && item.runId && pendingToolCount < MAX_REMEMBERED) {
       const run = runs.get(item.runId) ?? finished.get(item.runId);
       if (run?.threadId === item.threadId && nanos(item.startedAt) >= run.startedAt) {
-        const preview = toolPreview(item);
-        if (preview) {
+        const call =
+          toolConfig?.desktopTools === "full" ? takeToolCall(toolConfig, item) : toolPreview(item);
+        const bytes = call ? toolCallBytes(call) : 0;
+        if (call && pendingBytes + bytes <= TOOL_BUFFER_BYTES) {
+          pendingBytes += bytes;
           (run.pendingTools ??= []).push({
             name: spanName,
             startedAt: item.startedAt,
             completedAt: item.completedAt,
             failed,
             attributes,
-            preview,
+            call,
+            bytes,
           });
           pendingToolCount++;
           if (finished.has(item.runId)) yield* flushTools(item.runId, run);
@@ -721,7 +731,7 @@ export const layer = Layer.effectDiscard(
       readMessages && config.forkSentry.desktopTools
         ? yield* ForkTurnMessages.makeToolConsent(recordingSince)
         : undefined;
-    const tracing = yield* make(identity, readMessages, canShareTools);
+    const tracing = yield* make(identity, readMessages, canShareTools, config.forkSentry);
     if (canShareTools) yield* Effect.addFinalizer(() => tracing.flushToolSizes);
     // The subscriber sees streaming updates; tracing each one would amplify the traffic it observes.
     const onStored = Effect.fnUntraced(

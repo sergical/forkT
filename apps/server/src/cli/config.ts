@@ -547,10 +547,15 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
   );
   const desktopText =
     forkTraces !== undefined && mode === "desktop" && (yield* optedIn("sentry-desktop-text"));
-  const desktopTools =
+  const optedInToTools =
     desktopText &&
     (yield* HostProcess.Platform) === "darwin" &&
     (yield* optedIn("sentry-desktop-tools"));
+  const desktopTools = !optedInToTools
+    ? undefined
+    : (yield* optedIn("sentry-desktop-tools-full"))
+      ? "full"
+      : "preview";
 
   const config: ServerConfig.ServerConfig["Service"] = {
     logLevel,

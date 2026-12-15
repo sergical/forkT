@@ -139,6 +139,7 @@ import {
 } from "../../attachmentStore.ts";
 import * as PortScanner from "../../preview/PortScanner.ts";
 import { getCodexServiceTierOptionValue } from "../../codexModelOptions.ts";
+import { recordNativeToolCall } from "../../observability/forkToolPreview.ts";
 import { traceMessage, traceThread } from "../../observability/forkAgentMetadata.ts";
 import { ServerConfig } from "../../config.ts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
@@ -5190,6 +5191,9 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               type: "dynamic_tool",
               ...projection,
             };
+            if (item.type === "mcpToolCall" && item.result && !item.error) {
+              recordNativeToolCall(serverConfig.forkSentry, turnItem, item.arguments, item.result);
+            }
             return { node, turnItem };
           },
         );

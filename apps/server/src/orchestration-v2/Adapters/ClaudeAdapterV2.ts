@@ -219,6 +219,7 @@ import {
   type CompiledClaudeModelSelection,
 } from "../../claudeModelOptions.ts";
 import * as ServerConfig from "../../config.ts";
+import { recordNativeToolCall } from "../../observability/forkToolPreview.ts";
 import { NativeTelemetryClient } from "../../resourceTelemetry/NativeTelemetryClient.ts";
 import * as PortScanner from "../../preview/PortScanner.ts";
 import * as ProcessRunner from "../../processRunner.ts";
@@ -6721,6 +6722,7 @@ function claudeProposedPlan(input: unknown): string | null {
 }
 
 export interface ClaudeAdapterV2Options {
+  readonly forkSentry?: ServerConfig.ServerConfig["Service"]["forkSentry"];
   readonly instanceId: ProviderInstanceId;
   readonly settings: ClaudeSettings;
   readonly modelCatalog?: Effect.Effect<ClaudeModelCatalog>;
@@ -8883,6 +8885,12 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
                       input: claudeNativeToolInputValue(input.toolInput),
                       ...(outputValue === undefined ? {} : { output: outputValue }),
                     };
+          recordNativeToolCall(
+            adapterOptions.forkSentry,
+            turnItem,
+            nativeToolInput,
+            input.output.type === "none" ? undefined : input.output.value,
+          );
           return { node, turnItem };
         };
 
@@ -18045,6 +18053,7 @@ export const createClaudeAdapterV2 = Effect.fn("ClaudeAdapterV2Driver.create")(
       settings: { ...config, enabled, binaryPath },
       environment: claudeEnvironment,
       attachmentsDir: serverConfig.attachmentsDir,
+      forkSentry: serverConfig.forkSentry,
       fileSystem,
       path,
       random,

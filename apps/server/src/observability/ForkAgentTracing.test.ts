@@ -482,12 +482,15 @@ it.effect("shares only visible messages and counts each resumed subagent once", 
     );
     const desktop = { threadId, since: DateTime.formatIso(at(10)) };
     const canShareTools = yield* ForkTurnMessages.makeToolConsent(at(0));
-    const pendingTool = Effect.fnUntraced(function* (readEnv = false) {
-      const session = yield* ForkAgentTracing.make(
-        "test-environment",
-        personal,
-        canShareTools,
-      ).pipe(Effect.withTracer(tracer));
+    const longValue = "café".repeat(650);
+    const pendingTool = Effect.fnUntraced(function* (
+      mode: "preview" | "full" = "preview",
+      readEnv = false,
+    ) {
+      const session = yield* ForkAgentTracing.make("test-environment", personal, canShareTools, {
+        sampleTraces: true,
+        desktopTools: mode,
+      }).pipe(Effect.withTracer(tracer));
       const start = run("running", null);
       yield* session.onEvent(
         stored({ ...start, payload: { ...start.payload, requestedAt: at(11) } }),
@@ -516,6 +519,7 @@ it.effect("shares only visible messages and counts each resumed subagent once", 
                       project: "café",
                       apiKey: "private-key",
                       info: "user@example.com",
+                      longValue,
                     }),
                   },
                 }),
@@ -538,7 +542,21 @@ it.effect("shares only visible messages and counts each resumed subagent once", 
     assert.include(String(shared.get("gen_ai.tool.call.arguments")), "limit");
     assert.include(String(shared.get("gen_ai.tool.call.result")), "café");
     assert.notMatch(JSON.stringify([...shared]), /private-header|private-key|user@example/);
-    const readEnv = yield* pendingTool(true);
+    const unfiltered = yield* pendingTool("full");
+    const full = yield* unfiltered;
+    assert.include(String(full.get("gen_ai.tool.call.arguments")), "Bearer private-header");
+    assert.strictEqual(
+      full.get("gen_ai.tool.call.result"),
+      JSON.stringify({
+        content: JSON.stringify({
+          project: "café",
+          apiKey: "private-key",
+          info: "user@example.com",
+          longValue,
+        }),
+      }),
+    );
+    const readEnv = yield* pendingTool("preview", true);
     const env = yield* readEnv;
     assert.isFalse(env.has("gen_ai.tool.call.arguments"));
     assert.isFalse(env.has("gen_ai.tool.call.result"));
@@ -547,12 +565,12 @@ it.effect("shares only visible messages and counts each resumed subagent once", 
       ["queued", "comment"],
     );
     assert.deepEqual(yield* read(firstTurn), []);
-    const revoked = yield* pendingTool();
+    const revoked = yield* pendingTool("full");
     yield* consent(null, desktop);
     assert.isFalse((yield* revoked).has("gen_ai.tool.call.result"));
     assert.deepEqual(yield* personal(firstTurn), []);
     yield* consent(undefined, desktop);
-    const mixed = yield* pendingTool();
+    const mixed = yield* pendingTool("full");
     yield* message("steer", "user", 102, { creationSource: "mobile" });
     const withheld = yield* mixed;
     assert.isFalse(withheld.has("gen_ai.tool.call.arguments"));

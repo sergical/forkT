@@ -699,7 +699,7 @@ class LocalFileSpan implements Tracer.Span {
       (key === "url.full" || key === "url.query") && typeof value === "string"
         ? redactUrlCredentials(value)
         : value;
-    // Opted-in tool previews belong only in the remote trace, never in local diagnostic files.
+    // Opted-in tool contents belong only in the remote trace, never in local diagnostic files.
     if (key !== "gen_ai.tool.call.arguments" && key !== "gen_ai.tool.call.result") {
       this.attributes.set(key, recorded);
     }

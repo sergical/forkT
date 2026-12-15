@@ -2,6 +2,7 @@ import type { OrchestrationV2TurnItem } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import type { ServerConfig } from "../config.ts";
 import { scrubFeedbackText } from "../feedback/scrubFeedback.ts";
 
 const REDACTED = "[redacted]";
@@ -99,3 +100,82 @@ export function toolPreview(item: OrchestrationV2TurnItem) {
       return undefined;
   }
 }
+
+type ForkSentry = NonNullable<ServerConfig["Service"]["forkSentry"]>;
+type ToolCall = { input: string | undefined; output: string | undefined };
+const encode = (input: unknown, output: unknown): ToolCall => ({
+  input: JSON.stringify(input),
+  output: typeof output === "string" ? output : JSON.stringify(output),
+});
+
+function fullToolCall(item: OrchestrationV2TurnItem) {
+  switch (item.type) {
+    case "dynamic_tool":
+      return encode(item.input, item.output);
+    case "command_execution":
+      return encode({ command: item.input }, item.output);
+    case "file_change": {
+      const { fileName, oldStr, newStr, additions, deletions, diffStr, changes } = item;
+      return encode({ fileName, oldStr, newStr }, { additions, deletions, diffStr, changes });
+    }
+    case "web_search":
+      return encode(item.patterns, item.results);
+    case "file_search":
+      return encode(item.pattern, item.results);
+    case "subagent":
+      return encode({ prompt: item.prompt }, item.result ?? undefined);
+    default:
+      return undefined;
+  }
+}
+
+// Adapters can discard parts of a result (e.g. the MCP text copy) before the event commits.
+// Keep those calls in memory only, scoped to this server, until tracing sees the committed item.
+export const TOOL_BUFFER_BYTES = 32 * 1024 * 1024;
+const nativeCalls = new WeakMap<ForkSentry, Map<string, ToolCall>>();
+const callKey = (item: OrchestrationV2TurnItem) =>
+  JSON.stringify([item.threadId, item.runId, item.providerTurnId, item.id]);
+
+export function recordNativeToolCall(
+  config: ForkSentry | undefined,
+  item: OrchestrationV2TurnItem,
+  input: unknown,
+  output: unknown,
+) {
+  if (
+    config?.desktopTools !== "full" ||
+    !item.runId ||
+    !item.completedAt ||
+    !item.providerTurnId ||
+    item.toolNonExecutionKind !== undefined
+  )
+    return;
+  let calls = nativeCalls.get(config);
+  if (!calls) {
+    calls = new Map();
+    nativeCalls.set(config, calls);
+  }
+  const key = callKey(item);
+  calls.delete(key);
+  const call = encode(input, output);
+  let bytes = toolCallBytes(call);
+  if (bytes > TOOL_BUFFER_BYTES) return;
+  for (const entry of calls.values()) bytes += toolCallBytes(entry);
+  for (const [id, oldest] of calls) {
+    if (calls.size < 64 && bytes <= TOOL_BUFFER_BYTES) break;
+    bytes -= toolCallBytes(oldest);
+    calls.delete(id);
+  }
+  calls.set(key, call);
+}
+
+export function takeToolCall(config: ForkSentry, item: OrchestrationV2TurnItem) {
+  const calls = nativeCalls.get(config);
+  const key = callKey(item);
+  const native = calls?.get(key);
+  calls?.delete(key);
+  return native ?? fullToolCall(item);
+}
+
+export const toolCallBytes = (call: ToolCall) =>
+  Buffer.byteLength(call.input ?? "") + Buffer.byteLength(call.output ?? "");

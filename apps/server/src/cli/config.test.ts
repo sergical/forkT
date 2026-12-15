@@ -109,6 +109,43 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
     );
   });
 
+  it.effect(
+    "keeps existing Mac preview consent filtered until this profile opts in to full tool calls",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const baseDir = yield* fs.makeTempDirectoryScoped();
+        const state = path.join(baseDir, "userdata");
+        yield* fs.makeDirectory(state);
+        const write = (file: string, id = "local") =>
+          fs.writeFileString(path.join(state, file), id);
+        const resolve = resolveServerConfig(
+          { ...minimalWebFlags(baseDir), mode: Option.some("desktop") },
+          Option.none(),
+        ).pipe(
+          Effect.provide(
+            Layer.merge(
+              NetService.layer,
+              ConfigProvider.layer(ConfigProvider.fromEnv({ env: { T3_FORK_SENTRY: "1" } })),
+            ),
+          ),
+          Effect.provideService(HostProcess.Platform, "darwin"),
+          Effect.map((c) => c.forkSentry?.desktopTools),
+        );
+        yield* write("environment-id");
+        yield* write("sentry-desktop-text");
+        yield* write("sentry-desktop-tools");
+        assert.equal(yield* resolve, "preview");
+        yield* write("sentry-desktop-tools-full", "different-profile");
+        assert.equal(yield* resolve, "preview");
+        yield* write("sentry-desktop-tools-full");
+        assert.equal(yield* resolve, "full");
+        yield* fs.remove(path.join(state, "sentry-desktop-text"));
+        assert.isUndefined(yield* resolve);
+      }),
+  );
+
   it.effect("keeps stale records and supervised startup out of the manual launch preflight", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

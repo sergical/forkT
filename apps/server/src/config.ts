@@ -89,7 +89,7 @@ export class ServerConfig extends Context.Service<
     readonly forkSentry?: {
       readonly sampleTraces: boolean;
       readonly desktopText?: boolean;
-      readonly desktopTools?: boolean;
+      readonly desktopTools?: "preview" | "full";
     };
     readonly mode: RuntimeMode;
     readonly port: number;
