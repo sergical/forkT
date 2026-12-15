@@ -173,12 +173,21 @@ test(
     await expect(screen.getByRole("link", "Release schedule")).toBeVisible();
     await expect(body).toHaveValue("Ship the weekly release on Friday.");
     await app.screenshot("saved-memory");
-    await app.open("/settings/memories#review");
+    const tabs = screen.getByRole("navigation", "Memories");
+    const pendingReview = tabs.getByRole("button", /^Review\s*1$/);
+    await tabs.getByRole("button", "Settings").tap();
+    await expect(screen.getByRole("switch", "Automatic Dream reviews")).toBeVisible();
+    await expect(pendingReview).toBeVisible();
+    await app.screenshot("pending-comparison");
+    await tabs.getByRole("button", "Activity").tap();
+    await expect(screen.getByRole("heading", "Dream history")).toBeVisible();
+    await pendingReview.tap();
     await screen.getByText(/Inbox decisions use stackable undo toasts/).tap();
     await expect(screen.getByText("Keep answered cards visible until Undo expires.")).toBeVisible();
     await app.screenshot("compare-main");
     await screen.getByRole("button", "Replace Main’s note").tap();
     await expect(screen.getByRole("button", "Replace Main’s note")).toHaveCount(0);
+    await expect(pendingReview).toHaveCount(0);
     const updated = await runPromise(
       Effect.scoped(
         Effect.gen(function* () {

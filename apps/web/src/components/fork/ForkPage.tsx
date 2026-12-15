@@ -114,7 +114,7 @@ function MemoriesPage() {
       filter === "all" || (row.main ? MAIN_COORDINATOR_MEMORY_SCOPE : row.projectId) === filter,
   );
   const index = useEnvironmentQuery(
-    inbox && canRead && environmentId && connected && page !== "settings" && page !== "activity"
+    inbox && environmentId && connected && canRead
       ? forkMemory.index({ environmentId, input: { query: "" } })
       : null,
   );
