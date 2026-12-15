@@ -1,3 +1,4 @@
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NetService from "@t3tools/shared/Net";
 import { isWildcardHost, normalizeHostname } from "@t3tools/shared/hostClassification";
 import {
@@ -534,18 +535,22 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
   const forkLogs = logs === undefined ? forkSentryEndpoint("logs") : undefined;
 
   // A copied preference must not opt in a different environment.
-  const desktopText =
-    forkTraces !== undefined &&
-    mode === "desktop" &&
-    (yield* Effect.gen(function* () {
-      const consent = yield* fs.readFileString(
-        path.join(derivedPaths.stateDir, "sentry-desktop-text"),
-      );
+  const optedIn = Effect.fn("config.desktopOptIn")(
+    function* (file: string) {
+      const consent = (yield* fs.readFileString(path.join(derivedPaths.stateDir, file))).trim();
       return (
-        consent.trim().length > 0 &&
-        consent.trim() === (yield* fs.readFileString(derivedPaths.environmentIdPath)).trim()
+        consent.length > 0 &&
+        consent === (yield* fs.readFileString(derivedPaths.environmentIdPath)).trim()
       );
-    }).pipe(Effect.orElseSucceed(() => false)));
+    },
+    Effect.orElseSucceed(() => false),
+  );
+  const desktopText =
+    forkTraces !== undefined && mode === "desktop" && (yield* optedIn("sentry-desktop-text"));
+  const desktopTools =
+    desktopText &&
+    (yield* HostProcess.Platform) === "darwin" &&
+    (yield* optedIn("sentry-desktop-tools"));
 
   const config: ServerConfig.ServerConfig["Service"] = {
     logLevel,
@@ -565,6 +570,7 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
           forkSentry: {
             sampleTraces: forkTraces !== undefined,
             ...(desktopText && { desktopText }),
+            ...(desktopTools && { desktopTools }),
           },
         }
       : {}),

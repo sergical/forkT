@@ -17,6 +17,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Tracer from "effect/Tracer";
 
+import { toolPreview } from "./forkToolPreview.ts";
 import * as ForkTurnMessages from "./ForkTurnMessages.ts";
 import { privateForkTraces } from "./forkAgentMetadata.ts";
 import * as ServerConfig from "../config.ts";
@@ -138,6 +139,16 @@ type TurnEvent = Extract<OrchestrationV2DomainEvent, { type: "provider-turn.upda
 
 interface OpenRun {
   readonly instanceId: string;
+  readonly threadId: string;
+  readonly requestedAt: DateTime.Utc;
+  pendingTools?: Array<{
+    name: string;
+    startedAt: DateTime.Utc;
+    completedAt: DateTime.Utc;
+    failed: boolean;
+    attributes: Record<string, unknown>;
+    preview: NonNullable<ReturnType<typeof toolPreview>>;
+  }>;
   pendingTurn?: TurnEvent;
   span?: Tracer.Span;
   setup?: Tracer.Span;
@@ -151,6 +162,7 @@ interface OpenRun {
 export const make = Effect.fnUntraced(function* (
   environmentId: string,
   readTurnMessages?: Effect.Success<ReturnType<typeof ForkTurnMessages.make>>,
+  canShareTools?: Effect.Success<ReturnType<typeof ForkTurnMessages.makeToolConsent>>,
 ) {
   const environmentRef = hashTelemetryId(environmentId);
   // Fork-owned thread IDs such as fork:global:1 repeat on fresh installations.
@@ -252,12 +264,29 @@ export const make = Effect.fnUntraced(function* (
     span.end(nanos(completedAt), failed ? Exit.fail(name) : Exit.void);
   };
 
+  let pendingToolCount = 0;
+  const flushTools = Effect.fnUntraced(function* (id: string, run: OpenRun) {
+    if (!run.pendingTools || !canShareTools) return;
+    const tools = run.pendingTools;
+    delete run.pendingTools;
+    pendingToolCount -= tools.length;
+    const allowed = yield* canShareTools(run.threadId, id, DateTime.formatIso(run.requestedAt));
+    for (const { name, startedAt, completedAt, failed, attributes, preview } of tools) {
+      if (allowed) {
+        attributes["gen_ai.tool.call.arguments"] = preview.input;
+        attributes["gen_ai.tool.call.result"] = preview.output;
+      }
+      complete(name, id, startedAt, completedAt, failed, attributes);
+    }
+  });
+
   const endRun = Effect.fnUntraced(function* (
     id: string,
     open: OpenRun,
     status: string,
     endTime: bigint,
   ) {
+    if (open.pendingTools) yield* flushTools(id, open);
     if (open.pendingTurn) yield* flushTurn(open);
     runs.delete(id);
     remember(finished, id, open);
@@ -298,6 +327,8 @@ export const make = Effect.fnUntraced(function* (
         "t3.run.id": run.id,
       };
       runs.set(run.id, {
+        threadId: run.threadId,
+        requestedAt: run.requestedAt,
         startedAt: nanos(startedAt),
         origin: origins.get(run.userMessageId),
         parentId,
@@ -429,7 +460,10 @@ export const make = Effect.fnUntraced(function* (
     else yield* emitTurn(event);
   });
 
-  const onTurnItem = (item: OrchestrationV2TurnItem, occurredAt: DateTime.Utc) => {
+  const onTurnItem = Effect.fnUntraced(function* (
+    item: OrchestrationV2TurnItem,
+    occurredAt: DateTime.Utc,
+  ) {
     if (!TERMINAL_ITEM.has(item.status) || item.startedAt === null || item.completedAt === null) {
       return;
     }
@@ -478,15 +512,38 @@ export const make = Effect.fnUntraced(function* (
       });
       return;
     }
-    complete(`execute_tool ${name}`, item.runId, item.startedAt, item.completedAt, failed, {
+    const attributes = {
       "sentry.op": "gen_ai.execute_tool",
       "gen_ai.operation.name": "execute_tool",
       "gen_ai.tool.name": name,
       "gen_ai.tool.call.result.size": toolResultBytes(item),
       "t3.subagent.thread.id":
         item.type === "subagent" ? (item.childThreadId ?? undefined) : undefined,
-    });
-  };
+    };
+    const spanName = `execute_tool ${name}`;
+    // A phone can still steer this run or the user can revoke consent. Hold only bounded,
+    // already filtered previews until the run settles, then check all its human inputs.
+    if (canShareTools && item.runId && pendingToolCount < MAX_REMEMBERED) {
+      const run = runs.get(item.runId) ?? finished.get(item.runId);
+      if (run?.threadId === item.threadId && nanos(item.startedAt) >= run.startedAt) {
+        const preview = toolPreview(item);
+        if (preview) {
+          (run.pendingTools ??= []).push({
+            name: spanName,
+            startedAt: item.startedAt,
+            completedAt: item.completedAt,
+            failed,
+            attributes,
+            preview,
+          });
+          pendingToolCount++;
+          if (finished.has(item.runId)) yield* flushTools(item.runId, run);
+          return;
+        }
+      }
+    }
+    complete(spanName, item.runId, item.startedAt, item.completedAt, failed, attributes);
+  });
 
   // Resolution commits the answer before the adapter or a subsequent turn receives it.
   const onRuntimeRequest = (
@@ -596,7 +653,7 @@ export const make = Effect.fnUntraced(function* (
       case "provider-turn.updated":
         return yield* onProviderTurn(event);
       case "turn-item.updated":
-        return onTurnItem(event.payload, event.occurredAt);
+        return yield* onTurnItem(event.payload, event.occurredAt);
       case "runtime-request.updated":
         return onRuntimeRequest(event);
       default:
@@ -656,7 +713,11 @@ export const layer = Layer.effectDiscard(
     const readMessages = config.forkSentry.sampleTraces
       ? yield* ForkTurnMessages.make(recordingSince, config.forkSentry.desktopText)
       : undefined;
-    const tracing = yield* make(identity, readMessages);
+    const canShareTools =
+      readMessages && config.forkSentry.desktopTools
+        ? yield* ForkTurnMessages.makeToolConsent(recordingSince)
+        : undefined;
+    const tracing = yield* make(identity, readMessages, canShareTools);
     // The subscriber sees streaming updates; tracing each one would amplify the traffic it observes.
     const onStored = Effect.fnUntraced(
       function* (stored: OrchestrationV2StoredEvent) {

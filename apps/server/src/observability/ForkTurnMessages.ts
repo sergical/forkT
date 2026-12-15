@@ -6,6 +6,38 @@ import * as SqlClient from "effect/sql/SqlClient";
 
 type TurnEvent = Extract<OrchestrationV2DomainEvent, { type: "provider-turn.updated" }>;
 
+// An agent wake can steer a desktop run. A second human must not share its consent.
+const desktopScope = (
+  sql: SqlClient.SqlClient,
+  threadId: string,
+  runId: string | null | undefined,
+) => sql`
+      AND 1 = (
+        SELECT min(coalesce(json_extract(origin.payload_json, '$.sentryDesktopInput'), 0))
+        FROM orchestration_v2_projection_messages AS origin
+        WHERE origin.run_id = ${runId ?? null} AND origin.thread_id = ${threadId} AND origin.role = 'user'
+          AND (json_extract(origin.payload_json, '$.createdBy') = 'user'
+            OR json_extract(origin.payload_json, '$.context.guest') IS NOT NULL)
+      )`;
+
+export const makeToolConsent = Effect.fnUntraced(function* (recordingSince: DateTime.Utc) {
+  const sql = yield* SqlClient.SqlClient;
+  const since = DateTime.formatIso(recordingSince);
+  return (threadId: string, runId: string, requestedAt: string) =>
+    sql`
+      SELECT 1 FROM orchestration_v2_projection_threads AS t
+      WHERE t.thread_id = ${threadId}
+        AND json_type(t.payload_json, '$.sentryTextConsent') IS NULL
+        AND json_extract(t.payload_json, '$.sentryDesktopConsent.threadId') = t.thread_id
+        AND ${requestedAt} > max(${since}, json_extract(t.payload_json, '$.sentryDesktopConsent.since'))
+        ${desktopScope(sql, threadId, runId)}
+    `.pipe(
+      NodeSqliteClient.readOnly,
+      Effect.map((rows) => rows.length === 1),
+      Effect.orElseSucceed(() => false),
+    );
+});
+
 export const make = Effect.fnUntraced(function* (
   recordingSince: DateTime.Utc,
   desktopText = false,
@@ -19,17 +51,7 @@ export const make = Effect.fnUntraced(function* (
              ELSE json_extract(t.payload_json, '$.sentryTextConsent') END`
     : sql`json_extract(t.payload_json, '$.sentryTextConsent')`;
   return Effect.fnUntraced(function* ({ threadId, payload: turn, runId }: TurnEvent) {
-    // An agent wake can steer a desktop run. A second human must not share its consent.
-    const scope = desktopText
-      ? sql`
-      AND 1 = (
-        SELECT min(coalesce(json_extract(origin.payload_json, '$.sentryDesktopInput'), 0))
-        FROM orchestration_v2_projection_messages AS origin
-        WHERE origin.run_id = ${runId ?? null} AND origin.thread_id = ${threadId} AND origin.role = 'user'
-          AND (json_extract(origin.payload_json, '$.createdBy') = 'user'
-            OR json_extract(origin.payload_json, '$.context.guest') IS NOT NULL)
-      )`
-      : sql``;
+    const scope = desktopText ? desktopScope(sql, threadId, runId) : sql``;
     return yield* sql<{
       id: string;
       role: "user" | "assistant";

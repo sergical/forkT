@@ -238,6 +238,7 @@ it.effect("keeps late tools on their finished run and ignores re-saved old recor
     assert.strictEqual(tool!.attributes.get("t3.thread.id"), "thread-1");
     assert.strictEqual(tool!.attributes.get("gen_ai.tool.call.result.size"), 19);
     assert.notInclude(JSON.stringify([...tool!.attributes]), "café");
+    assert.isFalse(tool!.attributes.has("gen_ai.tool.call.arguments"));
   }),
 );
 
@@ -480,16 +481,67 @@ it.effect("shares only visible messages and counts each resumed subagent once", 
       },
     );
     const desktop = { threadId, since: DateTime.formatIso(at(10)) };
+    const canShareTools = yield* ForkTurnMessages.makeToolConsent(at(0));
+    const pendingTool = Effect.fnUntraced(function* () {
+      const session = yield* ForkAgentTracing.make(
+        "test-environment",
+        personal,
+        canShareTools,
+      ).pipe(Effect.withTracer(tracer));
+      const start = run("running", null);
+      yield* session.onEvent(
+        stored({ ...start, payload: { ...start.payload, requestedAt: at(11) } }),
+      );
+      yield* session.onEvent(
+        stored({
+          type: "turn-item.updated",
+          payload: {
+            id: "project-list",
+            threadId,
+            runId,
+            providerTurnId: "turn-1",
+            type: "dynamic_tool",
+            toolName: "t3_project_list",
+            input: { limit: 3, headers: { Authorization: "Bearer private-header" } },
+            output: {
+              content: JSON.stringify({
+                project: "café",
+                apiKey: "private-key",
+                info: "user@example.com",
+              }),
+            },
+            status: "completed",
+            startedAt: at(103),
+            completedAt: at(104),
+          },
+        }),
+      );
+      const end = spans.length;
+      return Effect.gen(function* () {
+        yield* session.onEvent(stored(run("completed", 150)));
+        return spans.slice(end).find((s) => s.name === "execute_tool t3_project_list")!.attributes;
+      });
+    });
     yield* consent(undefined, desktop);
+    const shared = yield* yield* pendingTool();
+    assert.include(String(shared.get("gen_ai.tool.call.arguments")), "limit");
+    assert.include(String(shared.get("gen_ai.tool.call.result")), "café");
+    assert.notMatch(JSON.stringify([...shared]), /private-header|private-key|user@example/);
     assert.deepEqual(
       (yield* personal(firstTurn)).map((m) => m.content),
       ["queued", "comment"],
     );
     assert.deepEqual(yield* read(firstTurn), []);
+    const revoked = yield* pendingTool();
     yield* consent(null, desktop);
+    assert.isFalse((yield* revoked).has("gen_ai.tool.call.result"));
     assert.deepEqual(yield* personal(firstTurn), []);
     yield* consent(undefined, desktop);
+    const mixed = yield* pendingTool();
     yield* message("steer", "user", 102, { creationSource: "mobile" });
+    const withheld = yield* mixed;
+    assert.isFalse(withheld.has("gen_ai.tool.call.arguments"));
+    assert.isFalse(withheld.has("gen_ai.tool.call.result"));
     assert.deepEqual(yield* personal(firstTurn), []);
     yield* consent(desktop);
     yield* item("steer", 3, 1);
