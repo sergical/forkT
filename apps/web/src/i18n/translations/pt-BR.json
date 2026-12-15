@@ -23738,16 +23738,12 @@
   "519b1286c48e3b8b": "Histórico do Dream",
   "19d4a503270e719f": "Esta nota mudou após a revisão do Dream.",
   "f645ece3b0ebb6b2": "Salvar nota",
-  "d376473ed9d486a0": "Texto, motivo e fontes",
   "74ec89327d76bcbe": "Texto atual",
   "593fe273ee410cbc": "Texto sugerido",
-  "e861546c2df47d46": "Motivo",
-  "690457c7f9f9ce6c": "Mensagens de origem",
   "c4146a707ae9860e": "Desfazer alterações salvas",
   "b53882454675090b": "Notas alteradas",
   "150faade87b4e81b": ["Adicionar a ", ["path"]],
   "691d2d3f37c95ee9": ["Editar ", ["path"]],
-  "0d8b8cfba6415915": "Edição, motivo e fontes",
   "9587f6b9d8420303": "Uma conversa oculta precisa da sua resposta.",
   "4b9ac01944c7b2a0": "Uma conversa oculta falhou.",
   "4fae0e48505c7322": "Uma conversa oculta está em andamento.",
@@ -23848,5 +23844,8 @@
   "5fd3e9d8430ef53c": "Na fila",
   "4494d827b3bf7fb0": "Coordenador do projeto",
   "0ed9ab6a5093e04b": "Aguardando relatório",
-  "b725d5af5e6ac805": "Agente"
+  "b725d5af5e6ac805": "Agente",
+  "2b90a6fd5fba3a74": "Motivo e fontes",
+  "333f2fb7a5ccef62": "Atualizar nota",
+  "fb3c0e3c4ae0e73d": ["Sugestões para ", ["scope"]]
 }

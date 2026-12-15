@@ -23793,16 +23793,12 @@
   "519b1286c48e3b8b": "Dream-Verlauf",
   "19d4a503270e719f": "Diese Notiz wurde seit der Dream-Prüfung geändert.",
   "f645ece3b0ebb6b2": "Notiz speichern",
-  "d376473ed9d486a0": "Wortlaut, Grund und Quellen",
   "74ec89327d76bcbe": "Aktueller Wortlaut",
   "593fe273ee410cbc": "Vorgeschlagener Wortlaut",
-  "e861546c2df47d46": "Grund",
-  "690457c7f9f9ce6c": "Quellnachrichten",
   "c4146a707ae9860e": "Gespeicherte Änderungen rückgängig machen",
   "b53882454675090b": "Geänderte Notizen",
   "150faade87b4e81b": ["Hinzufügen zu ", ["path"]],
   "691d2d3f37c95ee9": ["Bearbeiten: ", ["path"]],
-  "0d8b8cfba6415915": "Änderung, Grund und Quellen",
   "9587f6b9d8420303": "Ein ausgeblendeter Thread benötigt deine Eingabe.",
   "4b9ac01944c7b2a0": "Ein ausgeblendeter Thread ist fehlgeschlagen.",
   "4fae0e48505c7322": "Ein ausgeblendeter Thread ist in Arbeit.",
@@ -23903,5 +23899,8 @@
   "5fd3e9d8430ef53c": "In Warteschlange",
   "4494d827b3bf7fb0": "Projektkoordinator",
   "0ed9ab6a5093e04b": "Bericht ausstehend",
-  "b725d5af5e6ac805": "Agent"
+  "b725d5af5e6ac805": "Agent",
+  "2b90a6fd5fba3a74": "Begründung und Quellen",
+  "333f2fb7a5ccef62": "Notiz aktualisieren",
+  "fb3c0e3c4ae0e73d": ["Vorschläge für ", ["scope"]]
 }

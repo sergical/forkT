@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 // oxlint-disable effecttsgo/node-builtin-import -- The isolated Codex peer uses the native process protocol.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeSqlite from "node:sqlite";
@@ -229,21 +230,31 @@ test(
     await automatic.tap();
     await expect(automatic).toHaveAttribute("aria-checked", "true");
     await t3.open(requester);
-    const dreamHistory = screen.getByText("Dream history", { exact: true });
-    await dreamHistory.press("Enter");
-    const receipt = screen.getByRole(
-      "link",
-      /Dream (?:saved|changed) 1 note · (?:Review )?3 suggestions/i,
-    );
-    await expect(receipt).toBeVisible();
-    await expect(receipt).toHaveCount(1);
-    await app.screenshot("dream-history-desktop");
+    const dream = screen.getByRole("button", /^Dream · 3 suggestions$/);
+    const panel = screen.getByRole("dialog", "Dream", { exact: true });
+    const activity = panel.getByRole("button", "Activity", { exact: true });
+    const composer = screen.getByRole("textbox", /^Message /);
+    await composer.fill("Keep this draft while I review.");
+    await dream.press("Enter");
+    const updateNote = panel.getByRole("button", "Update note", { exact: true });
+    await expect(updateNote).toBeVisible();
+    await browser.evaluate(async () => {
+      const popup = document.querySelector('[data-slot="popover-popup"]');
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      await Promise.allSettled((popup?.getAnimations() ?? []).map((a) => a.finished));
+      return null;
+    });
+    await app.screenshot("dream-panel-desktop");
+    await panel.getByRole("button", "Say what was checked").tap();
+    await panel.getByText("Reason and sources", { exact: true }).press("Enter");
+    await panel.getByRole("link", "Open source message").tap();
+    await screen.getByRole("link", "Back to Dream review").tap();
+    await expect(panel.getByRole("button", "Save note", { exact: true })).toBeVisible();
+    await panel.getByRole("button", "Project handoffs").tap();
+    await expect(composer).toHaveText("Keep this draft while I review.");
     await browser.setViewport({ width: 390, height: 844 });
-    await expect(receipt).toBeVisible();
-    await app.screenshot("dream-history-narrow");
-    await browser.setViewport({ width: 1280, height: 800 });
-    const reviewHref = await receipt.getAttribute("href");
-    if (!reviewHref) throw new Error("The review receipt has no destination.");
+    await expect(updateNote).toBeVisible();
+    await app.screenshot("dream-panel-narrow");
     const getMemory = (id: string) =>
       runPromise(
         Effect.gen(function* () {
@@ -253,20 +264,36 @@ test(
       );
     const beforeReview = await getMemory("project-handoffs");
     expect((await getMemory("release-day-copy"))?.archived).toBe(true);
-    await app.open("/settings/memories#review");
-    await expect(screen.getByRole("region", "Project handoffs")).toBeVisible();
-    await app.screenshot("memory-queue");
-    await screen.getByRole("button", "Save note", { exact: true }).tap();
+    await updateNote.tap();
     await expect(
-      screen.getByRole("region", "Fax handoffs").getByRole("button", "Archive", { exact: true }),
+      panel.getByRole("region", "Fax handoffs").getByRole("button", "Archive", { exact: true }),
     ).toBeVisible();
-    await screen.getByText("Project handoffs · Saved").tap();
-    await screen
+    await expect(screen.getByRole("button", /^Dream · 2 suggestions$/)).toBeVisible();
+    await app.screenshot("dream-undo");
+    await panel
       .getByRole("region", "Project handoffs")
       .getByRole("button", "Undo", { exact: true })
       .tap();
-    await expect(screen.getByRole("button", "Save note", { exact: true })).toBeVisible();
+    await expect(updateNote).toBeVisible();
     expect((await getMemory("project-handoffs"))?.body).toBe(beforeReview?.body);
+    await updateNote.press("Escape");
+    await expect(panel).not.toBeVisible();
+    await expect(composer).toHaveText("Keep this draft while I review.");
+    await composer.fill("");
+    await browser.setViewport({ width: 1280, height: 800 });
+    await dream.press("Enter");
+    await activity.tap();
+    const receipt = panel.getByRole(
+      "link",
+      /Dream (?:saved|changed) 1 note · (?:Review )?3 suggestions/i,
+    );
+    await expect(receipt).toBeVisible();
+    await app.screenshot("dream-activity");
+    const reviewHref = await receipt.getAttribute("href");
+    if (!reviewHref) throw new Error("The review receipt has no destination.");
+    await app.open("/settings/memories#review");
+    await expect(screen.getByRole("region", "Project handoffs")).toBeVisible();
+    await app.screenshot("memory-queue");
     await app.open(reviewHref);
     const review = screen.getByRole("dialog", "Dream review");
     // Housekeeping is already applied; one tap puts the note back.
@@ -274,21 +301,23 @@ test(
     await expect(housekeeping.getByText("Release day", { exact: false })).toBeVisible();
     const update = review.getByRole("region", "Project handoffs");
     const addition = review.getByRole("region", "Say what was checked");
+    await addition.getByRole("button", "Say what was checked").tap();
     await expect(
       addition
         .getByText("When Main says something works, say what was checked and what was observed.")
         .first(),
     ).toBeVisible();
+    await update.getByRole("button", "Project handoffs").tap();
     await expect(update.getByRole("link", "Open source message")).not.toBeVisible();
     expect((await getMemory("project-handoffs"))?.body).toBe(beforeReview?.body);
     expect(await getMemory("say-what-was-checked")).toBeNull();
     await app.screenshot("dream-summary-desktop");
     await browser.setViewport({ width: 390, height: 844 });
-    await expect(update.getByRole("button", "Save note", { exact: true })).toBeVisible();
+    await expect(update.getByRole("button", "Update note", { exact: true })).toBeVisible();
     await app.screenshot("dream-summary-narrow");
     await housekeeping.getByRole("button", /Undo/).tap();
     await expect(housekeeping.getByRole("status")).toHaveText("Undone");
-    const details = update.getByText("Wording, reason and sources", { exact: true });
+    const details = update.getByText("Reason and sources", { exact: true });
     await details.press("Enter");
     await expect(update.getByText("Send work to the responsible project.")).toBeVisible();
     await expect(
@@ -308,10 +337,11 @@ test(
         .first(),
     ).toBeVisible();
     await screen.getByRole("link", "Back to Dream review").tap();
-    await update.getByRole("button", "Save note", { exact: true }).tap();
-    await addition.getByRole("button", "Keep as is").tap();
+    await update.getByRole("button", "Update note", { exact: true }).tap();
+
     const fax = review.getByRole("region", "Fax handoffs");
     await fax.getByRole("button", "Archive", { exact: true }).tap();
+    await addition.getByRole("button", "Dismiss", { exact: true }).tap();
     await app.open(reviewHref);
     await expect(fax.getByText("Archived", { exact: true })).toBeVisible();
     await expect(update.getByText("Saved", { exact: true })).toBeVisible();
@@ -326,9 +356,14 @@ test(
     ).toBeVisible();
     await requestReview("Review the project again now that the changes are settled.");
     const noChange = screen.getByRole("link", /^No changes suggested\./);
-    await dreamHistory.press("Enter");
+    const idle = screen.getByRole("button", "Dream", { exact: true });
+    await idle.press("Enter");
+    await activity.tap();
     await expect(noChange).toBeVisible();
+    await noChange.press("Escape");
     await requestReview("Review the updated project notes.");
+    await idle.press("Enter");
+    await activity.tap();
     const failed = screen.getByRole("link", /^Dream review failed/);
     await expect(failed).toBeVisible();
     await failed.tap();

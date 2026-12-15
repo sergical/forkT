@@ -23408,16 +23408,12 @@
   "519b1286c48e3b8b": "Dream history",
   "19d4a503270e719f": "This note changed since Dream reviewed it.",
   "f645ece3b0ebb6b2": "Save note",
-  "d376473ed9d486a0": "Wording, reason and sources",
   "74ec89327d76bcbe": "Current wording",
   "593fe273ee410cbc": "Suggested wording",
-  "e861546c2df47d46": "Reason",
-  "690457c7f9f9ce6c": "Source messages",
   "c4146a707ae9860e": "Undo saved changes",
   "b53882454675090b": "Changed notes",
   "150faade87b4e81b": ["Add to ", ["path"]],
   "691d2d3f37c95ee9": ["Edit ", ["path"]],
-  "0d8b8cfba6415915": "Edit, reason and sources",
   "9587f6b9d8420303": "A hidden thread needs your input.",
   "4b9ac01944c7b2a0": "A hidden thread failed.",
   "4fae0e48505c7322": "A hidden thread is working.",
@@ -23519,5 +23515,8 @@
   "5fd3e9d8430ef53c": "Queued",
   "4494d827b3bf7fb0": "Project coordinator",
   "0ed9ab6a5093e04b": "Awaiting report",
-  "b725d5af5e6ac805": "Worker"
+  "b725d5af5e6ac805": "Worker",
+  "2b90a6fd5fba3a74": "Reason and sources",
+  "333f2fb7a5ccef62": "Update note",
+  "fb3c0e3c4ae0e73d": ["Suggestions for ", ["scope"]]
 }

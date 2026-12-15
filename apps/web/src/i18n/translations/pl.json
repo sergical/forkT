@@ -25418,16 +25418,12 @@
   "519b1286c48e3b8b": "Historia Dream",
   "19d4a503270e719f": "Ta notatka zmieniła się od czasu przeglądu Dream.",
   "f645ece3b0ebb6b2": "Zapisz notatkę",
-  "d376473ed9d486a0": "Treść, powód i źródła",
   "74ec89327d76bcbe": "Obecna treść",
   "593fe273ee410cbc": "Proponowana treść",
-  "e861546c2df47d46": "Powód",
-  "690457c7f9f9ce6c": "Wiadomości źródłowe",
   "c4146a707ae9860e": "Cofnij zapisane zmiany",
   "b53882454675090b": "Zmienione notatki",
   "150faade87b4e81b": ["Dodaj do ", ["path"]],
   "691d2d3f37c95ee9": ["Edytuj ", ["path"]],
-  "0d8b8cfba6415915": "Edycja, powód i źródła",
   "9587f6b9d8420303": "Ukryty wątek wymaga odpowiedzi.",
   "4b9ac01944c7b2a0": "Ukryty wątek zakończył się błędem.",
   "4fae0e48505c7322": "Ukryty wątek jest w toku.",
@@ -25530,5 +25526,8 @@
   "5fd3e9d8430ef53c": "W kolejce",
   "4494d827b3bf7fb0": "Koordynator projektu",
   "0ed9ab6a5093e04b": "Oczekiwanie na raport",
-  "b725d5af5e6ac805": "Agent"
+  "b725d5af5e6ac805": "Agent",
+  "2b90a6fd5fba3a74": "Uzasadnienie i źródła",
+  "333f2fb7a5ccef62": "Zaktualizuj notatkę",
+  "fb3c0e3c4ae0e73d": ["Sugestie dla ", ["scope"]]
 }

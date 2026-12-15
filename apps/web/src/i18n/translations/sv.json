@@ -23558,16 +23558,12 @@
   "519b1286c48e3b8b": "Dream-historik",
   "19d4a503270e719f": "Anteckningen ändrades efter Dream-granskningen.",
   "f645ece3b0ebb6b2": "Spara anteckning",
-  "d376473ed9d486a0": "Formulering, skäl och källor",
   "74ec89327d76bcbe": "Nuvarande formulering",
   "593fe273ee410cbc": "Föreslagen formulering",
-  "e861546c2df47d46": "Skäl",
-  "690457c7f9f9ce6c": "Källmeddelanden",
   "c4146a707ae9860e": "Ångra sparade ändringar",
   "b53882454675090b": "Ändrade anteckningar",
   "150faade87b4e81b": ["Lägg till i ", ["path"]],
   "691d2d3f37c95ee9": ["Redigera ", ["path"]],
-  "0d8b8cfba6415915": "Ändring, skäl och källor",
   "9587f6b9d8420303": "En dold tråd behöver ditt svar.",
   "4b9ac01944c7b2a0": "En dold tråd misslyckades.",
   "4fae0e48505c7322": "En dold tråd är aktiv.",
@@ -23668,5 +23664,8 @@
   "5fd3e9d8430ef53c": "I kö",
   "4494d827b3bf7fb0": "Projektsamordnare",
   "0ed9ab6a5093e04b": "Väntar på rapport",
-  "b725d5af5e6ac805": "Agent"
+  "b725d5af5e6ac805": "Agent",
+  "2b90a6fd5fba3a74": "Motivering och källor",
+  "333f2fb7a5ccef62": "Uppdatera anteckning",
+  "fb3c0e3c4ae0e73d": ["Förslag för ", ["scope"]]
 }

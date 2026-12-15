@@ -23829,16 +23829,12 @@
   "519b1286c48e3b8b": "Historique de Dream",
   "19d4a503270e719f": "Cette note a changé depuis la revue Dream.",
   "f645ece3b0ebb6b2": "Enregistrer la note",
-  "d376473ed9d486a0": "Texte, motif et sources",
   "74ec89327d76bcbe": "Texte actuel",
   "593fe273ee410cbc": "Texte suggéré",
-  "e861546c2df47d46": "Motif",
-  "690457c7f9f9ce6c": "Messages sources",
   "c4146a707ae9860e": "Annuler les modifications enregistrées",
   "b53882454675090b": "Notes modifiées",
   "150faade87b4e81b": ["Ajouter à ", ["path"]],
   "691d2d3f37c95ee9": ["Modifier ", ["path"]],
-  "0d8b8cfba6415915": "Modification, motif et sources",
   "9587f6b9d8420303": "Un fil masqué attend votre réponse.",
   "4b9ac01944c7b2a0": "Un fil masqué a échoué.",
   "4fae0e48505c7322": "Un fil masqué est en cours.",
@@ -23939,5 +23935,8 @@
   "5fd3e9d8430ef53c": "En attente",
   "4494d827b3bf7fb0": "Coordinateur du projet",
   "0ed9ab6a5093e04b": "En attente du rapport",
-  "b725d5af5e6ac805": "Agent"
+  "b725d5af5e6ac805": "Agent",
+  "2b90a6fd5fba3a74": "Motif et sources",
+  "333f2fb7a5ccef62": "Mettre à jour la note",
+  "fb3c0e3c4ae0e73d": ["Suggestions pour ", ["scope"]]
 }

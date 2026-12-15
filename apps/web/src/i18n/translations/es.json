@@ -23725,16 +23725,12 @@
   "519b1286c48e3b8b": "Historial de Dream",
   "19d4a503270e719f": "Esta nota cambió después de la revisión de Dream.",
   "f645ece3b0ebb6b2": "Guardar nota",
-  "d376473ed9d486a0": "Texto, motivo y fuentes",
   "74ec89327d76bcbe": "Texto actual",
   "593fe273ee410cbc": "Texto sugerido",
-  "e861546c2df47d46": "Motivo",
-  "690457c7f9f9ce6c": "Mensajes de origen",
   "c4146a707ae9860e": "Deshacer cambios guardados",
   "b53882454675090b": "Notas modificadas",
   "150faade87b4e81b": ["Añadir a ", ["path"]],
   "691d2d3f37c95ee9": ["Editar ", ["path"]],
-  "0d8b8cfba6415915": "Edición, motivo y fuentes",
   "9587f6b9d8420303": "Un hilo oculto necesita tu respuesta.",
   "4b9ac01944c7b2a0": "Un hilo oculto ha fallado.",
   "4fae0e48505c7322": "Un hilo oculto está en curso.",
@@ -23835,5 +23831,8 @@
   "5fd3e9d8430ef53c": "En cola",
   "4494d827b3bf7fb0": "Coordinador del proyecto",
   "0ed9ab6a5093e04b": "Esperando informe",
-  "b725d5af5e6ac805": "Agente"
+  "b725d5af5e6ac805": "Agente",
+  "2b90a6fd5fba3a74": "Motivo y fuentes",
+  "333f2fb7a5ccef62": "Actualizar nota",
+  "fb3c0e3c4ae0e73d": ["Sugerencias para ", ["scope"]]
 }

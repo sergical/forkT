@@ -5,7 +5,6 @@ import {
   dreamDecisions,
   dreamEditStatuses,
   dreamMemoryKinds,
-  dreamResultLabel,
   dreamReviewNote,
   dreamSuggestionsLabel,
 } from "@t3tools/client-runtime/state/fork-memory";
@@ -15,15 +14,22 @@ import type {
   ForkDreamReview as ForkDreamReviewData,
   ForkDreamSuggestion,
   ScopedThreadRef,
+  ThreadId,
 } from "@t3tools/contracts";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
-import { useGT, useLocale, useMessages } from "gt-react";
-import { ArrowUpRightIcon } from "lucide-react";
+import { useGT, useMessages } from "gt-react";
+import {
+  ArchiveIcon,
+  ArrowUpRightIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  FilePenLineIcon,
+  MessageSquareTextIcon,
+  PencilIcon,
+  PlusIcon,
+} from "lucide-react";
 import { useEnvironment } from "../../state/environments";
-import { useProjects } from "../../state/entities";
-import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
-import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
 import { forkMemory } from "../../state/forkMemory";
 import { useEnvironmentQuery } from "../../state/query";
 import { isThreadRoutePathname } from "../../threadRoutes";
@@ -34,16 +40,30 @@ import { Dialog, DialogHeader, DialogPanel, DialogPopup, DialogTitle } from "../
 declare module "@tanstack/react-router" {
   interface HistoryState {
     dreamReviewOrigin?: string;
+    dreamPanel?: { threadId: ThreadId; source?: { review: ThreadId; item: string } } | null;
   }
 }
 
 const linkClass =
   "inline-flex items-center gap-1 pointer-coarse:min-h-11 text-sm font-medium underline decoration-muted-foreground/50 underline-offset-4 hover:text-primary";
 
-function DreamDetails({ label, children }: { label: string; children: ReactNode }) {
+function DreamDetails({
+  label,
+  children,
+  onReveal,
+}: {
+  label: string;
+  children: ReactNode;
+  onReveal?: () => void;
+}) {
   return (
-    <details>
-      <summary className="w-fit cursor-pointer py-1 text-sm font-medium text-primary pointer-coarse:min-h-11">
+    <details
+      onToggle={(event) => {
+        if (event.currentTarget.open) onReveal?.();
+      }}
+    >
+      <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-1.5 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+        <MessageSquareTextIcon className="size-3.5" aria-hidden />
         {label}
       </summary>
       <div className="space-y-3 py-2">{children}</div>
@@ -104,73 +124,6 @@ export function useDreamRefresh(running: boolean, refresh: () => void) {
     const timer = window.setInterval(refresh, 5000);
     return () => window.clearInterval(timer);
   }, [running, refresh]);
-}
-
-export function ForkDreamResults({ thread }: { thread: ScopedThreadRef }) {
-  const gt = useGT();
-  const m = useMessages();
-  const locale = useLocale();
-  const canRead = useAtomValue(forkMemory.dreamResults.permissionAtom(thread.environmentId));
-  const projects = useProjects();
-  const providers =
-    useAtomValue(serverEnvironment.providersValueAtom(thread.environmentId)) ??
-    EMPTY_SERVER_PROVIDERS;
-  const { data, refresh } = useEnvironmentQuery(
-    canRead
-      ? forkMemory.dreamResults.query({
-          environmentId: thread.environmentId,
-          input: { threadId: thread.threadId },
-        })
-      : null,
-  );
-  useDreamRefresh(data?.some((result) => result.state === "running") ?? false, refresh);
-  const [limit, setLimit] = useState(20);
-  if (!canRead || !data?.length) return null;
-  const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
-  const results = data.slice(0, limit).map((result) => {
-    const provider = providers.find((entry) => entry.instanceId === result.instanceId);
-    const scope = result.main
-      ? gt`Main`
-      : projects.find((p) => p.environmentId === thread.environmentId && p.id === result.projectId)
-          ?.title;
-    return (
-      <Link
-        key={result.threadId}
-        className={`${linkClass} flex-wrap`}
-        to="/$environmentId/$threadId"
-        params={{ environmentId: thread.environmentId, threadId: result.threadId }}
-        hash={result.state === "legacy" ? "" : "dream-review"}
-        hashScrollIntoView={false}
-      >
-        <span>{dreamResultLabel(result, m)}</span>
-        <span className="text-xs font-normal text-muted-foreground">
-          {[scope, provider ? resolveProviderInstanceDisplayName(provider) : result.instanceId]
-            .filter(Boolean)
-            .join(" · ")}
-        </span>
-        <time
-          className="whitespace-nowrap text-xs font-normal text-muted-foreground"
-          dateTime={result.completedAt}
-        >
-          {date.format(new Date(result.completedAt))}
-        </time>
-      </Link>
-    );
-  });
-  return (
-    <div className="max-h-40 shrink-0 overflow-y-auto border-b border-border/60">
-      <div className="chat-content-lane px-4 sm:px-0">
-        <DreamDetails label={gt`Dream history`}>
-          <div className="flex flex-col items-start gap-1">
-            {results}
-            {data.length > limit && (
-              <Button variant="link" onClick={() => setLimit(limit + 20)}>{gt`Show more`}</Button>
-            )}
-          </div>
-        </DreamDetails>
-      </div>
-    </div>
-  );
 }
 
 export function ForkDreamReview({
@@ -290,18 +243,7 @@ export function ForkDreamReview({
             {review?.state === "ready" && review.changes.length > 0 && (
               <DreamChanges thread={thread} changes={review.changes} />
             )}
-            {review?.state === "ready" &&
-              review.edits.map((edit) => (
-                <DreamEdit key={edit.editId} thread={thread} edit={edit} />
-              ))}
-            {review?.state === "ready" &&
-              review.suggestions.map((suggestion) => (
-                <DreamSuggestion
-                  key={suggestion.suggestionId}
-                  thread={thread}
-                  suggestion={suggestion}
-                />
-              ))}
+            {review?.state === "ready" && <DreamItems thread={thread} review={review} />}
             <Button variant="link" onClick={close}>
               {gt`View conversation`}
             </Button>
@@ -309,25 +251,6 @@ export function ForkDreamReview({
         </DialogPopup>
       </Dialog>
     </>
-  );
-}
-
-function MemoryWording({
-  label,
-  wording,
-}: {
-  label: string;
-  wording: ForkDreamSuggestion["proposed"];
-}) {
-  const m = useMessages();
-  return (
-    <div className="min-w-0 space-y-1">
-      <p className="text-xs text-muted-foreground">
-        {label} · {m(dreamMemoryKinds[wording.kind])}
-      </p>
-      <p className="whitespace-pre-wrap wrap-anywhere font-medium">{wording.title}</p>
-      <p className="whitespace-pre-wrap wrap-anywhere">{wording.body}</p>
-    </div>
   );
 }
 
@@ -355,94 +278,263 @@ export function ReviewSettingsLink({
   );
 }
 
-export function DreamSuggestion({
+export interface DreamQueueControls {
+  initialItem: string | undefined;
+  active: boolean;
+  metadata: ReactNode;
+  activate: () => void;
+  pin: () => void;
+  advance: () => void;
+}
+
+export function DreamItems({
   thread,
-  suggestion,
-  onDecision,
+  review,
+  queue,
 }: {
-  onDecision?: () => void;
   thread: ScopedThreadRef;
-  suggestion: ForkDreamSuggestion;
+  review: ForkDreamReviewData;
+  queue?: DreamQueueControls | undefined;
 }) {
-  const gt = useGT();
-  const m = useMessages();
+  const [selected, setSelected] = useState<string | null | undefined>(queue?.initialItem);
+  const [lastDecision, setLastDecision] = useState<string>();
+  const first =
+    review.suggestions.find((s) => s.status === "pending")?.memoryId ??
+    review.edits.find((e) => e.status === "pending")?.editId;
+  const expanded = queue && !queue.active ? null : selected === undefined ? first : selected;
   const decide = useAtomCommand(forkMemory.decideDream);
   const canDecide = useAtomValue(forkMemory.decideDream.permissionAtom(thread.environmentId));
   const canUndo = useEnvironment(thread.environmentId)?.serverConfig?.environment.capabilities
     .forkDreamInbox;
-  const { busy, confirmed, error } = useAtomValue(
-    forkMemory.dreamDecisionState(thread, suggestion.suggestionId),
-  );
-  const status =
-    suggestion.status === "saved" || suggestion.status === "kept"
-      ? suggestion.status
-      : (confirmed ?? suggestion.status);
-  const choose = (decision: "save" | "keep" | "undo") => {
-    onDecision?.();
-    return decide({
+  const choose = async (id: string, key: string, decision: "save" | "keep" | "undo" | "branch") => {
+    queue?.pin();
+    const result = await decide({
       environmentId: thread.environmentId,
-      input: { threadId: thread.threadId, suggestionId: suggestion.suggestionId, decision },
+      input: { threadId: thread.threadId, suggestionId: id, decision },
+    });
+    if (result._tag === "Success") {
+      setLastDecision(key);
+      if (decision === "undo" || decision === "branch") {
+        queue?.activate();
+        setSelected(key);
+      } else {
+        setSelected(undefined);
+        if (
+          !result.value.suggestions.some((s) => s.status === "pending") &&
+          !result.value.edits.some((e) => e.status === "pending")
+        )
+          queue?.advance();
+      }
+    }
+  };
+  const items = [...review.suggestions, ...review.edits];
+  return (
+    <div className="divide-y divide-border/60">
+      {items.map((item) => {
+        const id = "editId" in item ? item.editId : item.suggestionId;
+        const key = "editId" in item ? item.editId : item.memoryId;
+        if (queue && item.status !== "pending" && key !== lastDecision) return null;
+        const open = expanded === key;
+        return (
+          <DreamItem
+            key={key}
+            thread={thread}
+            item={item}
+            id={id}
+            open={open}
+            toggle={() => {
+              queue?.activate();
+              setSelected(open ? null : key);
+            }}
+            metadata={queue?.metadata}
+            canDecide={canDecide}
+            canUndo={!!canUndo}
+            choose={(decision) => void choose(id, key, decision)}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+function DreamItem({
+  thread,
+  item,
+  id,
+  open,
+  toggle,
+  metadata,
+  canDecide,
+  canUndo,
+  choose,
+}: {
+  thread: ScopedThreadRef;
+  item: ForkDreamSuggestion | ForkDreamEdit;
+  id: string;
+  open: boolean;
+  toggle: () => void;
+  metadata: ReactNode;
+  canDecide: boolean;
+  canUndo: boolean;
+  choose: (decision: "save" | "keep" | "undo" | "branch") => void;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const navigate = useNavigate();
+  const inPanel = useLocation({ select: (location) => !!location.state.dreamPanel });
+  const rememberSource = () => {
+    if (!inPanel) return;
+    void navigate({
+      replace: true,
+      search: true,
+      hash: true,
+      resetScroll: false,
+      state: (state) => ({
+        ...state,
+        dreamPanel: state.dreamPanel
+          ? {
+              ...state.dreamPanel,
+              source: {
+                review: thread.threadId,
+                item: "editId" in item ? item.editId : item.memoryId,
+              },
+            }
+          : null,
+      }),
     });
   };
-  const wording =
-    suggestion.action === "retire"
-      ? (suggestion.original ?? suggestion.proposed)
-      : suggestion.proposed;
-  const statusLabel =
-    suggestion.action === "retire" && status === "saved" ? gt`Archived` : m(dreamDecisions[status]);
+  const { busy, error } = useAtomValue(forkMemory.dreamDecisionState(thread, id));
+  const edit = "editId" in item;
+  const retire = !edit && item.action === "retire";
+  const update = !edit && item.action === "update";
+  const wording = edit ? null : retire ? (item.original ?? item.proposed) : item.proposed;
+  const title = edit
+    ? item.find === ""
+      ? gt`Add to ${{ path: item.path }}`
+      : gt`Edit ${{ path: item.path }}`
+    : retire && item.original
+      ? item.original.title
+      : item.proposed.title;
+  const Icon = edit ? FilePenLineIcon : retire ? ArchiveIcon : update ? PencilIcon : PlusIcon;
+  const status = edit
+    ? m(dreamEditStatuses[item.status])
+    : retire && item.status === "saved"
+      ? gt`Archived`
+      : m(dreamDecisions[item.status]);
+  const Chevron = open ? ChevronDownIcon : ChevronRightIcon;
   return (
-    <section aria-label={suggestion.proposed.title} className="space-y-3 border-b pb-5 text-sm">
-      <p role="status" className="text-xs text-muted-foreground">
-        {statusLabel}
-      </p>
-      {suggestion.original && suggestion.action === "update" && (
-        <div className="text-muted-foreground">
-          <MemoryWording label={gt`Current wording`} wording={suggestion.original} />
-        </div>
-      )}
-      <MemoryWording
-        label={suggestion.action === "retire" ? gt`Archive` : gt`Suggested wording`}
-        wording={wording}
-      />
-      {status === "stale" && <p>{gt`This note changed since Dream reviewed it.`}</p>}
-      {error && <p role="alert">{error}</p>}
-      {canUndo && (status === "saved" || status === "kept") && (
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={busy || !canDecide}
-          onClick={() => void choose("undo")}
-        >{gt`Undo`}</Button>
-      )}
-      {(status === "pending" || status === "stale") && (
-        <div className="flex flex-wrap gap-2">
-          {status === "pending" && (
-            <Button
-              size="multiline"
-              disabled={!canDecide || busy}
-              onClick={() => void choose("save")}
-            >
-              {suggestion.action === "retire" ? gt`Archive` : gt`Save note`}
-            </Button>
+    <section aria-label={title} className="py-1 text-sm">
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={toggle}
+          className="flex min-h-12 min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-start hover:bg-accent/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        >
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-foreground/5 text-muted-foreground">
+            <Icon className="size-4" aria-hidden />
+          </span>
+          <span className="min-w-0 flex-1 font-medium wrap-anywhere">{title}</span>
+          {item.status !== "pending" && (
+            <span role="status" className="text-xs font-normal text-muted-foreground">
+              {status}
+            </span>
           )}
+          <Chevron className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+        </button>
+        {canUndo && !edit && (item.status === "saved" || item.status === "kept") && (
           <Button
             variant="outline"
-            size="multiline"
-            disabled={!canDecide || busy}
-            onClick={() => void choose("keep")}
-          >
-            {gt`Keep as is`}
-          </Button>
+            size="sm"
+            disabled={busy || !canDecide}
+            onClick={() => choose("undo")}
+          >{gt`Undo`}</Button>
+        )}
+      </div>
+      {error && (
+        <p role="alert" className="px-2 py-1 text-destructive">
+          {error}
+        </p>
+      )}
+      {open && (
+        <div className="px-2 leading-relaxed sm:ps-12">
+          {edit ? (
+            <>
+              {item.branchThreadId && (
+                <Link
+                  className={linkClass}
+                  to="/$environmentId/$threadId"
+                  params={{ environmentId: thread.environmentId, threadId: item.branchThreadId }}
+                >
+                  {gt`Open branch thread`} <ArrowUpRightIcon aria-hidden className="size-3.5" />
+                </Link>
+              )}
+              {item.find && (
+                <pre className="whitespace-pre-wrap wrap-anywhere text-muted-foreground line-through">
+                  {item.find}
+                </pre>
+              )}
+              <pre className="whitespace-pre-wrap wrap-anywhere">{item.replace}</pre>
+            </>
+          ) : (
+            <>
+              {item.original && update && (
+                <div className="mb-3 text-muted-foreground">
+                  <p className="mb-1 text-xs">
+                    {gt`Current wording`} · {m(dreamMemoryKinds[item.original.kind])}
+                  </p>
+                  {item.original.title !== title && (
+                    <p className="font-medium wrap-anywhere">{item.original.title}</p>
+                  )}
+                  <p className="whitespace-pre-wrap wrap-anywhere">{item.original.body}</p>
+                </div>
+              )}
+              {wording && (
+                <>
+                  <p className="mb-1 text-xs text-muted-foreground">
+                    {retire ? gt`Archive` : update ? gt`Suggested wording` : gt`New note`} ·{" "}
+                    {m(dreamMemoryKinds[wording.kind])}
+                  </p>
+                  <p className="whitespace-pre-wrap wrap-anywhere">{wording.body}</p>
+                </>
+              )}
+              {item.status === "stale" && <p>{gt`This note changed since Dream reviewed it.`}</p>}
+            </>
+          )}
+          {(item.status === "pending" || item.status === "stale") && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {item.status === "pending" && (
+                <Button
+                  size="multiline"
+                  disabled={!canDecide || busy}
+                  onClick={() => choose(edit ? "branch" : "save")}
+                >
+                  {edit
+                    ? gt`Open as branch`
+                    : retire
+                      ? gt`Archive`
+                      : update
+                        ? gt`Update note`
+                        : gt`Save note`}
+                </Button>
+              )}
+              <Button
+                variant="outline"
+                size="multiline"
+                disabled={!canDecide || busy}
+                onClick={() => choose("keep")}
+              >
+                {!edit && item.action === "new" ? gt`Dismiss` : gt`Keep as is`}
+              </Button>
+            </div>
+          )}
+          <DreamDetails label={gt`Reason and sources`} onReveal={rememberSource}>
+            <p className="whitespace-pre-wrap wrap-anywhere">{item.reason}</p>
+            <DreamSources thread={thread} sources={item.sources} />
+            {metadata}
+          </DreamDetails>
         </div>
       )}
-      <DreamDetails label={gt`Wording, reason and sources`}>
-        <p className="font-medium">{gt`Reason`}</p>
-        <p className="whitespace-pre-wrap wrap-anywhere text-muted-foreground">
-          {suggestion.reason}
-        </p>
-        <p className="font-medium">{gt`Source messages`}</p>
-        <DreamSources thread={thread} sources={suggestion.sources} />
-      </DreamDetails>
     </section>
   );
 }
@@ -507,69 +599,6 @@ export function DreamChanges({
         changedNotes
       )}
       {error && <p role="alert">{error}</p>}
-    </section>
-  );
-}
-
-export function DreamEdit({ thread, edit }: { thread: ScopedThreadRef; edit: ForkDreamEdit }) {
-  const gt = useGT();
-  const m = useMessages();
-  const decide = useAtomCommand(forkMemory.decideDream);
-  const canDecide = useAtomValue(forkMemory.decideDream.permissionAtom(thread.environmentId));
-  const { busy, error } = useAtomValue(forkMemory.dreamDecisionState(thread, edit.editId));
-  const choose = (decision: "branch" | "keep") =>
-    decide({
-      environmentId: thread.environmentId,
-      input: { threadId: thread.threadId, suggestionId: edit.editId, decision },
-    });
-  return (
-    <section aria-label={edit.path} className="space-y-3 border-b pb-5 text-sm">
-      <p className="wrap-anywhere font-medium">
-        {edit.find === "" ? gt`Add to ${{ path: edit.path }}` : gt`Edit ${{ path: edit.path }}`}
-      </p>
-      <p role="status" className="text-xs text-muted-foreground">
-        {m(dreamEditStatuses[edit.status])}
-      </p>
-      {edit.branchThreadId && (
-        <Link
-          className={linkClass}
-          to="/$environmentId/$threadId"
-          params={{ environmentId: thread.environmentId, threadId: edit.branchThreadId }}
-        >
-          {gt`Open branch thread`} <ArrowUpRightIcon aria-hidden className="size-3.5" />
-        </Link>
-      )}
-      {edit.find && (
-        <pre className="whitespace-pre-wrap wrap-anywhere text-muted-foreground line-through">
-          {edit.find}
-        </pre>
-      )}
-      <pre className="whitespace-pre-wrap wrap-anywhere">{edit.replace}</pre>
-      {error && <p role="alert">{error}</p>}
-      {edit.status === "pending" && (
-        <div className="flex flex-wrap gap-2">
-          <Button
-            size="multiline"
-            disabled={!canDecide || busy}
-            onClick={() => void choose("branch")}
-          >
-            {gt`Open as branch`}
-          </Button>
-          <Button
-            variant="outline"
-            size="multiline"
-            disabled={!canDecide || busy}
-            onClick={() => void choose("keep")}
-          >
-            {gt`Keep as is`}
-          </Button>
-        </div>
-      )}
-      <DreamDetails label={gt`Edit, reason and sources`}>
-        <p className="font-medium">{gt`Reason`}</p>
-        <p className="whitespace-pre-wrap wrap-anywhere text-muted-foreground">{edit.reason}</p>
-        <DreamSources thread={thread} sources={edit.sources} />
-      </DreamDetails>
     </section>
   );
 }

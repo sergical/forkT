@@ -1,6 +1,6 @@
 import { isForkMainCoordinatorThreadId } from "@t3tools/contracts";
 import { ProjectProgress } from "./fork/ProjectProgress";
-import { ForkDreamResults, ForkDreamReview, ForkDreamSourceReturn } from "./fork/ForkDreamReview";
+import { ForkDreamReview, ForkDreamSourceReturn } from "./fork/ForkDreamReview";
 import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useGT, useMessages, plural, part as gtPart } from "gt-react";
@@ -4078,6 +4078,12 @@ export default function ChatView(props: ChatViewProps) {
             {!rightPanelControlsAtRoot && !rightPanelControlsInPanel ? panelLayoutControls : null}
             {inlineRightPanelOwnsTitleBar ? threadPanelHeaderControl : null}
             <ChatHeader
+              showDreamReviews={
+                isServerThread &&
+                !dreamThread &&
+                !sourceDream &&
+                serverConfig?.environment.capabilities.forkDreamReviews === true
+              }
               activeThreadEnvironmentId={activeThread.environmentId}
               activeThreadId={activeThread.id}
               isServerThread={isServerThread}
@@ -4115,17 +4121,14 @@ export default function ChatView(props: ChatViewProps) {
           />
         ) : isServerThread &&
           activeThreadRef &&
+          dreamThread &&
           serverConfig?.environment.capabilities.forkDreamReviews === true ? (
-          dreamThread ? (
-            <ForkDreamReview
-              key={activeThreadKey}
-              thread={activeThreadRef}
-              projectName={activeProject?.title}
-              waiting={dreamWaiting}
-            />
-          ) : (
-            <ForkDreamResults thread={activeThreadRef} />
-          )
+          <ForkDreamReview
+            key={activeThreadKey}
+            thread={activeThreadRef}
+            projectName={activeProject?.title}
+            waiting={dreamWaiting}
+          />
         ) : null}
 
         <div className="relative flex min-h-0 min-w-0 flex-1">
