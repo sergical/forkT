@@ -11,7 +11,6 @@ import {
   MessageId,
   MAIN_COORDINATOR_MEMORY_SCOPE,
   EnvironmentId,
-  type ForkDreamSubmitInput,
   WS_METHODS,
   WsRpcGroup,
   AuthOrchestrationReadScope,
@@ -68,6 +67,7 @@ const testServices = Effect.gen(function* () {
     runtimeMode: "full-access",
   });
   const requests: Array<Launch.ThreadLaunchInput> = [];
+  const corrections: Array<ThreadManagement.ThreadManagementSendInput> = [];
   let fail = false;
   const selectedModel = { instanceId: ProviderInstanceId.make("devReplay"), model: "question" };
   let currentModel = selectedModel;
@@ -87,6 +87,15 @@ const testServices = Effect.gen(function* () {
           ),
           modelSelection: currentModel,
         }),
+      sendToThread: (input) =>
+        Effect.gen(function* () {
+          corrections.push(input);
+          yield* sql`INSERT OR IGNORE INTO orchestration_v2_projection_runs (run_id, thread_id, ordinal, provider, provider_instance_id, status, requested_at, payload_json)
+            SELECT ${input.commandId}, ${input.threadId}, MAX(ordinal) + 1, 'codex', ${input.modelSelection?.instanceId ?? null}, 'running', '1970-01-01', '{}'
+            FROM orchestration_v2_projection_runs WHERE thread_id = ${input.threadId}`;
+          yield* sql`INSERT OR IGNORE INTO orchestration_v2_projection_messages (message_id, thread_id, run_id, role, streaming, created_at, updated_at, payload_json) VALUES (${input.messageId}, ${input.threadId}, ${input.commandId}, 'user', 0, '1970-01-01', '1970-01-01', ${JSON.stringify({ text: input.text })})`;
+          return {} as never;
+        }).pipe(Effect.orDie),
     }),
     Layer.succeed(Store.ForkCoordinatorStore, store),
     Layer.succeed(SqlClient.SqlClient, sql),
@@ -109,7 +118,7 @@ const testServices = Effect.gen(function* () {
           yield* sql`INSERT OR IGNORE INTO orchestration_v2_projection_threads (thread_id, project_id, title, default_provider, runtime_mode, interaction_mode, created_at, updated_at, payload_json) VALUES (${threadId}, ${projectId}, 'Dream', 'codex', 'approval-required', 'plan', '1970-01-01', '1970-01-01', '{}')`.pipe(
             Effect.orDie,
           );
-          yield* sql`INSERT OR IGNORE INTO orchestration_v2_projection_runs (run_id, thread_id, ordinal, provider, status, requested_at, payload_json) VALUES (${input.commandId}, ${threadId}, 1, 'codex', 'running', '1970-01-01', '{}')`.pipe(
+          yield* sql`INSERT OR IGNORE INTO orchestration_v2_projection_runs (run_id, thread_id, ordinal, provider, provider_instance_id, status, requested_at, payload_json) VALUES (${input.commandId}, ${threadId}, 1, 'codex', ${input.modelSelection.instanceId}, 'running', '1970-01-01', '{}')`.pipe(
             Effect.orDie,
           );
           return {
@@ -125,6 +134,7 @@ const testServices = Effect.gen(function* () {
     services: Dream.layer.pipe(Layer.provideMerge(services)),
     claimed,
     requests,
+    corrections,
     selectedModel,
     failLaunch: () => {
       fail = true;
@@ -135,13 +145,28 @@ const testServices = Effect.gen(function* () {
     },
   };
 });
+const reply = (runId: string, answer: unknown, completedAt = "1970-01-01T00:30:00.000Z") =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const [run] = yield* sql<{
+      thread_id: string;
+    }>`SELECT thread_id FROM orchestration_v2_projection_runs WHERE run_id = ${runId}`;
+    yield* sql`UPDATE orchestration_v2_projection_runs SET status = 'completed', completed_at = ${completedAt} WHERE run_id = ${runId}`;
+    if (answer !== null) {
+      const text = typeof answer === "string" ? answer : JSON.stringify(answer);
+      yield* sql`INSERT INTO orchestration_v2_projection_messages (message_id, thread_id, run_id, role, streaming, created_at, updated_at, payload_json) VALUES (${`reply:${runId}`}, ${run!.thread_id}, ${runId}, 'assistant', 0, '1970-01-01', '1970-01-01', ${JSON.stringify({ text })})`;
+    }
+    yield* Effect.flatMap(Dream.ForkDreamService, (dreams) => dreams.collectReplies);
+  });
+
 it.effect(
   "resumes the same retained Dream snapshot after failure and reuses active or unchanged reviews",
   () =>
     Effect.gen(function* () {
       yield* seed;
       const sql = yield* SqlClient.SqlClient;
-      const { services, requests, selectedModel, failLaunch, finishRecovery } = yield* testServices;
+      const { services, requests, corrections, selectedModel, failLaunch, finishRecovery } =
+        yield* testServices;
       failLaunch();
       yield* Effect.gen(function* () {
         const dreams = yield* Dream.ForkDreamService;
@@ -166,8 +191,7 @@ it.effect(
           commandId: CommandId.make("while-running"),
         });
         assert.strictEqual(active.threadId, resumed.threadId);
-        yield* dreams.submit(resumed.threadId, RunId.make(input.commandId), { suggestions: [] });
-        yield* sql`UPDATE orchestration_v2_projection_runs SET status = 'completed' WHERE thread_id = ${resumed.threadId}`;
+        yield* reply(input.commandId, { suggestions: [] });
         yield* sql`INSERT INTO orchestration_v2_projection_messages (message_id, thread_id, run_id, role, streaming, created_at, updated_at, payload_json) VALUES ('source-message', 'worker-source', 'source-run', 'assistant', 0, '1970-01-01', '1970-01-01', ${JSON.stringify({ text: "Retain the retry key across reconnects. The watchdog fallback has been removed." })})`;
         const unchanged = yield* dreams.start({
           ...input,
@@ -180,8 +204,31 @@ it.effect(
         assert.isFalse(next.reused);
         assert.notEqual(next.threadId, resumed.threadId);
         assert.include(requests.at(-1)?.initialMessage?.text ?? "", "request body");
-        yield* sql`UPDATE orchestration_v2_projection_runs SET status='completed' WHERE thread_id=${next.threadId}`;
-        assert.strictEqual((yield* dreams.review(next.threadId))?.state, "incomplete");
+        yield* reply("new-evidence", "I reviewed the notes and found nothing.");
+        yield* dreams.collectReplies;
+        const [correction] = corrections;
+        assert.lengthOf(corrections, 1);
+        assert.strictEqual(correction?.threadId, next.threadId);
+        assert.deepStrictEqual(correction?.modelSelection, currentModel);
+        assert.strictEqual((yield* dreams.review(next.threadId))?.state, "running");
+        yield* reply(correction!.commandId, {
+          suggestions: [
+            {
+              memoryId: "retry",
+              expectedRevision: 2,
+              kind: "lesson",
+              title: "Retries",
+              body: "Reuse the retry key.",
+              reason: "Reconnects must keep the key.",
+              sources: [{ threadId: "worker-source", messageId: "source-message" }],
+            },
+          ],
+        });
+        assert.lengthOf(corrections, 1);
+        assert.deepInclude(yield* dreams.review(next.threadId), {
+          state: "incomplete",
+          failure: "invalid",
+        });
         assert.deepEqual((yield* dreams.review(resumed.threadId))?.suggestions, []);
         assert.strictEqual((yield* dreams.review(resumed.threadId))?.state, "ready");
         assert.strictEqual(
@@ -196,11 +243,11 @@ it.effect(
 );
 
 it.effect(
-  "uses the chosen backup when out of allowance and checks reply permission again before saving",
+  "uses the chosen backup when out of allowance, corrects one unusable reply and refuses other accounts",
   () =>
     Effect.gen(function* () {
       yield* seed;
-      const { services, requests } = yield* testServices;
+      const { services, requests, corrections } = yield* testServices;
       const primary = { instanceId: ProviderInstanceId.make("work"), model: "fast" };
       const backup = { instanceId: ProviderInstanceId.make("local"), model: "small" };
       const providers = [primary, backup].map(({ instanceId, model }): ServerProvider => ({
@@ -229,39 +276,31 @@ it.effect(
       }));
       yield* Effect.gen(function* () {
         const dreams = yield* Dream.ForkDreamService;
-        const settings = yield* ServerSettings.ServerSettingsService;
         const sql = yield* SqlClient.SqlClient;
-        const reply = {
-          text:
-            "Here is the review:\n" +
-            JSON.stringify({
-              suggestions: [
-                {
-                  memoryId: "retry",
-                  expectedRevision: 0,
-                  kind: "lesson",
-                  title: "Retries",
-                  body: "Reuse the retry key.",
-                  reason: "Reconnects must preserve the key.",
-                  sources: [{ threadId: "worker-source", messageId: "source-message" }],
-                },
-              ],
-            }),
+        const suggestion = {
+          memoryId: "retry",
+          expectedRevision: 0,
+          kind: "lesson",
+          title: "Retries",
+          body: "Reuse the retry key.",
+          reason: "Reconnects must preserve the key.",
+          sources: [{ threadId: "worker-source", messageId: "source-message" }],
         };
-        const complete = Effect.fnUntraced(function* (commandId: CommandId) {
-          const { threadId } = yield* dreams.start({ projectId, commandId });
-          assert.deepEqual(requests.at(-1)?.modelSelection, backup);
-          yield* sql`UPDATE orchestration_v2_projection_runs SET status='completed',provider_instance_id=${backup.instanceId} WHERE thread_id=${threadId}`;
-          yield* sql`INSERT INTO orchestration_v2_projection_messages (message_id,thread_id,run_id,role,streaming,created_at,updated_at,payload_json) VALUES (${threadId},${threadId},${commandId},'assistant',0,'1970-01-01','1970-01-01',${JSON.stringify(reply)})`;
-          return threadId;
+        const { threadId } = yield* dreams.start({ projectId, commandId: CommandId.make("retry") });
+        assert.deepEqual(requests.at(-1)?.modelSelection, backup);
+        yield* reply("retry", {
+          suggestions: [
+            { ...suggestion, sources: [{ threadId: "elsewhere", messageId: "source-message" }] },
+          ],
         });
-        const revoked = yield* complete(CommandId.make("cancel"));
-        yield* settings.updateSettings({ forkDreamReplyProviders: [] });
-        yield* dreams.collectReplies;
-        assert.strictEqual((yield* dreams.review(revoked))?.failure, "permission");
-        yield* settings.updateSettings({ forkDreamReplyProviders: [backup.instanceId] });
-        const threadId = yield* complete(CommandId.make("retry"));
-        yield* dreams.collectReplies;
+        const [correction] = corrections;
+        assert.strictEqual(correction?.threadId, threadId);
+        assert.deepEqual(correction?.modelSelection, backup);
+        assert.include(correction!.text, "messageId");
+        yield* reply(
+          correction!.commandId,
+          `Here is the review:\n${JSON.stringify({ suggestions: [suggestion] })}`,
+        );
         assert.strictEqual(
           (yield* dreams.review(threadId))?.suggestions[0]?.proposed.body,
           "Reuse the retry key.",
@@ -270,6 +309,15 @@ it.effect(
           (yield* dreams.results()).find((r) => r.threadId === threadId)?.pendingCount,
           1,
         );
+        yield* sql`UPDATE orchestration_v2_projection_messages SET payload_json = ${JSON.stringify({ text: "Retries must keep the request body too." })} WHERE message_id = 'source-message'`;
+        const other = yield* dreams.start({
+          projectId,
+          commandId: CommandId.make("other-account"),
+        });
+        yield* sql`UPDATE orchestration_v2_projection_runs SET provider_instance_id = ${primary.instanceId} WHERE run_id = 'other-account'`;
+        yield* reply("other-account", { suggestions: [] });
+        assert.strictEqual((yield* dreams.review(other.threadId))?.failure, "permission");
+        assert.lengthOf(corrections, 1);
       }).pipe(
         Effect.provide(
           services.pipe(
@@ -284,7 +332,6 @@ it.effect(
                 },
                 forkDreamModel: primary,
                 forkDreamFallback: backup,
-                forkDreamReplyProviders: [backup.instanceId],
               }),
             ),
             Layer.provideMerge(
@@ -355,7 +402,7 @@ it.effect(
       ];
       const first = Effect.gen(function* () {
         yield* seed;
-        const { services, claimed } = yield* testServices;
+        const { services, claimed, corrections } = yield* testServices;
         return yield* Effect.gen(function* () {
           const memory = yield* Memory.ForkMemoryService;
           const dreams = yield* Dream.ForkDreamService;
@@ -458,37 +505,9 @@ it.effect(
             candidates.map((entry) => entry.id),
             "deploy-day",
           );
-          const submit = (input: ForkDreamSubmitInput) => call(threadId, "t3_dream_submit", input);
-          assert.isTrue(
-            yield* call(caller, "t3_dream_submit", { suggestions }).pipe(
-              Effect.match({ onFailure: () => true, onSuccess: (r) => r.isError === true }),
-            ),
-          );
-          assert.isTrue(
-            (yield* submit({
-              suggestions: [{ ...proposed, sources: [{ ...source, threadId: caller }] }],
-            })).isError,
-          );
-          assert.isTrue(
-            (yield* submit({ suggestions: [{ ...proposed, expectedRevision: 2 }] })).isError,
-          );
-          // Decisions change only through a reviewed suggestion.
-          assert.isTrue(
-            (yield* submit({
-              suggestions: [],
-              housekeeping: [
-                {
-                  action: "date",
-                  memoryId: key.id,
-                  expectedRevision: 1,
-                  body: "Keep the request key as of 2026-11-17.",
-                  reason: "Dated.",
-                },
-              ],
-            })).isError,
-          );
-          assert.isTrue(
-            (yield* submit({
+          yield* reply(
+            start.commandId,
+            {
               suggestions,
               housekeeping: [
                 {
@@ -501,21 +520,18 @@ it.effect(
                   reason: "The two lessons say the same thing.",
                 },
               ],
-            })).isError,
+            },
+            "2026-11-17T01:30:00Z",
           );
-          // A retry after a lost response gets the same answer and writes nothing more.
-          for (let attempt = 0; attempt < 2; attempt++) {
-            assert.deepEqual((yield* submit({ suggestions })).structuredContent, {
-              suggestionCount: 4,
-              changeCount: 0,
-              editCount: 0,
-            });
-          }
+          yield* dreams.collectReplies;
+          const [correction] = corrections;
+          assert.lengthOf(corrections, 1);
           assert.isUndefined((yield* memory.get({ projectId, id: "retry-lesson-copy" }))?.archived);
-          assert.isUndefined((yield* memory.get({ projectId, id: "deploy-day" }))?.archived);
           assert.deepEqual(yield* dreams.results(caller), []);
+          const completedAt = "2026-11-17T01:31:00Z";
+          yield* reply(correction!.commandId, { suggestions }, completedAt);
+          assert.isUndefined((yield* memory.get({ projectId, id: "deploy-day" }))?.archived);
           assert.lengthOf(yield* memory.history(key), 1);
-          yield* sql`UPDATE orchestration_v2_projection_runs SET status='completed', completed_at='2026-11-17T01:30:00Z' WHERE thread_id = ${threadId}`;
           yield* sql`DELETE FROM orchestration_v2_projection_messages WHERE message_id = ${source.messageId}`;
           const result = [
             {
@@ -528,7 +544,7 @@ it.effect(
               pendingCount: 4,
               suggestionCount: 4,
               changeCount: 0,
-              completedAt: "2026-11-17T01:30:00Z",
+              completedAt,
             },
           ];
           assert.deepEqual(yield* dreams.results(caller), result);
@@ -682,13 +698,48 @@ it.effect(
       for (const id of [claimed.threadId, main.threadId]) {
         yield* sql`INSERT INTO orchestration_v2_projection_threads (thread_id,project_id,title,default_provider,runtime_mode,interaction_mode,created_at,updated_at,payload_json) SELECT ${id},project_id,'Coordinator',default_provider,runtime_mode,interaction_mode,created_at,updated_at,payload_json FROM orchestration_v2_projection_threads WHERE thread_id='worker-source'`;
       }
+      const automatic = services.pipe(Layer.provideMerge(ServerSettings.layerTest()));
       yield* Effect.gen(function* () {
         const dreams = yield* Dream.ForkDreamService;
+        const memory = yield* Memory.ForkMemoryService;
         const complete = (runId: string, completedAt: string) =>
           Effect.gen(function* () {
             yield* sql`UPDATE orchestration_v2_projection_runs SET status='running' WHERE run_id=${runId}`;
             yield* sql`UPDATE orchestration_v2_projection_runs SET status='completed', completed_at=${completedAt} WHERE run_id=${runId}`;
           });
+        const duplicate = { projectId, id: "retry-lesson-copy" };
+        const lesson = {
+          projectId,
+          kind: "lesson" as const,
+          title: "Retry key",
+          body: "Retain the retry key across reconnects.",
+          reason: "Learned from the worker.",
+          sources: [
+            {
+              threadId: ThreadId.make("worker-source"),
+              messageId: MessageId.make("source-message"),
+            },
+          ],
+        };
+        yield* memory.save({
+          ...lesson,
+          id: "retry-lesson",
+          commandId: CommandId.make("lesson"),
+          expectedRevision: 0,
+        });
+        yield* memory.save({
+          ...lesson,
+          ...duplicate,
+          title: "Retry key copy",
+          commandId: CommandId.make("copy"),
+          expectedRevision: 0,
+        });
+        yield* memory.save({
+          ...lesson,
+          ...duplicate,
+          commandId: CommandId.make("copy-renamed"),
+          expectedRevision: 1,
+        });
         yield* complete("source-run", "1970-01-01T00:00:00.000Z");
         yield* dreams.runDue;
         assert.lengthOf(requests, 0);
@@ -715,7 +766,6 @@ it.effect(
         yield* sql`UPDATE orchestration_v2_projection_runs
           SET status='completed', completed_at='1970-01-01T00:30:00.000Z'
           WHERE thread_id=${initial.threadId!}`;
-        assert.strictEqual((yield* dreams.review(initial.threadId!))?.state, "incomplete");
         yield* TestClock.adjust("15 minutes");
         // Migration 011 leaves existing Dream rows with a null launch counter.
         yield* sql`UPDATE fork_dream_reviews SET launch_attempts = NULL WHERE thread_id = ${initial.threadId!}`;
@@ -723,9 +773,10 @@ it.effect(
         yield* sql`ALTER TABLE fork_dream_reviews DROP COLUMN reply_status`;
         yield* sql`DELETE FROM fork_sql_migrations WHERE migration_id > 11`;
         yield* runForkMigrations();
+        assert.strictEqual((yield* dreams.review(initial.threadId!))?.state, "incomplete");
         // Recreate the service using the same persisted state, as on server startup.
         yield* Effect.flatMap(Dream.ForkDreamService, (restarted) => restarted.runDue).pipe(
-          Effect.provide(Layer.fresh(services)),
+          Effect.provide(Layer.fresh(automatic)),
         );
         const first = requests[1]!;
         assert.lengthOf(requests, 2);
@@ -733,8 +784,21 @@ it.effect(
         assert.strictEqual(first.initialMessage?.text, initial.initialMessage?.text);
         assert.strictEqual(first.createdBy, "system");
         assert.include(first.initialMessage!.text, "source-message");
-        yield* dreams.submit(first.threadId!, RunId.make(first.commandId), { suggestions: [] });
-        yield* sql`UPDATE orchestration_v2_projection_runs SET status='completed',completed_at='1970-01-01T00:30:00.000Z' WHERE thread_id=${first.threadId!}`;
+        yield* reply(first.commandId, {
+          suggestions: [],
+          housekeeping: [
+            {
+              action: "merge",
+              memoryId: "retry-lesson",
+              expectedRevision: 1,
+              mergeIds: [{ memoryId: duplicate.id, expectedRevision: 2 }],
+              title: "Retry key",
+              body: "Retain the retry key across reconnects.",
+              reason: "The two lessons say the same thing.",
+            },
+          ],
+        });
+        assert.isTrue((yield* memory.get(duplicate))?.archived);
         for (const recipient of [main.threadId, claimed.threadId, requester]) {
           const results = yield* dreams.results(recipient);
           assert.deepEqual(
@@ -744,9 +808,11 @@ it.effect(
               suggestionCount,
               changeCount,
             })),
-            [{ threadId: first.threadId, state: "ready", suggestionCount: 0, changeCount: 0 }],
+            [{ threadId: first.threadId, state: "ready", suggestionCount: 0, changeCount: 1 }],
           );
         }
+        yield* memory.undo({ batchId: `dream:${first.threadId}` });
+        assert.notOk((yield* memory.get(duplicate))?.archived);
         yield* sql`UPDATE orchestration_v2_projection_threads
           SET deleted_at = '1970-01-01T00:45:00.000Z' WHERE thread_id = ${first.threadId!}`;
         for (const recipient of [main.threadId, claimed.threadId, requester]) {
@@ -771,7 +837,7 @@ it.effect(
         assert.include(globalReview.initialMessage!.text, "main-message");
         assert.notInclude(globalReview.initialMessage!.text, "source-message");
         const body = "Write a digest for cross-project releases.";
-        yield* dreams.submit(globalReview.threadId!, RunId.make(globalReview.commandId), {
+        yield* reply(globalReview.commandId, {
           suggestions: [
             {
               memoryId: "digest",
@@ -784,13 +850,11 @@ it.effect(
             },
           ],
         });
-        yield* sql`UPDATE orchestration_v2_projection_runs SET status='completed' WHERE thread_id=${globalReview.threadId!}`;
         yield* dreams.decide({
           threadId: globalReview.threadId!,
           suggestionId: "digest",
           decision: "save",
         });
-        const memory = yield* Memory.ForkMemoryService;
         assert.strictEqual(
           (yield* memory.get({ projectId: MAIN_COORDINATOR_MEMORY_SCOPE, id: "digest" }))?.body,
           body,
@@ -821,7 +885,7 @@ it.effect(
         assert.lengthOf(requests, 4);
         assert.isTrue((yield* dreams.review(cancelled.threadId!))?.cancelled);
         assert.isTrue((yield* dreams.results(main.threadId))[0]?.cancelled);
-      }).pipe(Effect.provide(services));
+      }).pipe(Effect.provide(automatic));
     }).pipe(Effect.provide(database(":memory:"))),
 );
 
@@ -871,10 +935,8 @@ it.effect("Dream rotates past unreviewed offers and records only acknowledged pr
       const firstOffer = yield* offered(first.threadId);
       assert.strictEqual(firstOffer[0], "note-12");
       assert.isBelow(firstOffer.length, ids.length);
-      const submit = { suggestions: [], reviewedIds: ["note-12"] };
-      yield* dreams.submit(first.threadId, RunId.make("review-one"), submit);
-      yield* dreams.submit(first.threadId, RunId.make("review-one"), submit);
-      yield* sql`UPDATE orchestration_v2_projection_runs SET status='completed' WHERE thread_id=${first.threadId}`;
+      yield* reply("review-one", { suggestions: [], reviewedIds: ["note-12"] });
+      yield* dreams.collectReplies;
       assert.strictEqual((yield* dreams.review(first.threadId))?.state, "ready");
       const acknowledged = yield* sql<{ scope: string; memory_id: string }>`
         SELECT scope, memory_id FROM fork_memories WHERE dream_reviewed_revision IS NOT NULL`;

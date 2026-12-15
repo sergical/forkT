@@ -1,4 +1,3 @@
-import { dreamReplyAccounts } from "@t3tools/client-runtime/state/fork-memory";
 import type { ModelSelection, ServerSettingsPatch } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
@@ -6,7 +5,6 @@ import { useEnvironmentServerConfig } from "../../state/entities";
 import { buildModelOptions } from "../../lib/modelOptions";
 import { CatalogPicker } from "./CatalogPicker";
 import { SettingsRow } from "./components/SettingsRow";
-import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { SettingsSection } from "./components/SettingsSection";
 import type { ScopedMobileSettingsTarget } from "./settings-scoped-server";
 
@@ -35,8 +33,6 @@ export function DreamSettings({
     account: option.providerLabel,
     selection: option.selection,
   }));
-  const enabled = settings.forkDreamReplyProviders;
-  const accounts = dreamReplyAccounts(config?.providers ?? [], enabled);
   const fields = {
     forkDreamModel: { title: gt`Dream reviewer`, empty: gt`Follow coordinator` },
     forkDreamFallback: { title: gt`Fallback reviewer`, empty: gt`Off` },
@@ -86,30 +82,6 @@ export function DreamSettings({
           empty={gt`No models found`}
           showAllLabel={() => gt`Show more`}
         />
-      )}
-      {accounts.length > 0 && (
-        <SettingsSection
-          title={gt`Save reviews from provider replies`}
-          footer={gt`Choose which accounts can return a review without calling tools. A scheduled review can archive one exact duplicate with Undo. You approve other changes.`}
-        >
-          {accounts.map(({ instanceId: id, displayName: name }) => (
-            <SettingsSwitchRow
-              key={id}
-              icon="moon"
-              label={name}
-              subtitle={id}
-              value={enabled.includes(id)}
-              disabled={disabledFor("forkDreamReplyProviders")}
-              onValueChange={(checked) =>
-                write({
-                  forkDreamReplyProviders: checked
-                    ? [...enabled, id]
-                    : enabled.filter((entry) => entry !== id),
-                })
-              }
-            />
-          ))}
-        </SettingsSection>
       )}
     </>
   );

@@ -83,7 +83,6 @@ import * as TestClock from "effect/testing/TestClock";
 import { attachmentRelativePath } from "../../attachmentStore.ts";
 import { EnvironmentToolkit } from "../../mcp/toolkits/environment/tools.ts";
 import { HtmlToolkit } from "../../mcp/toolkits/html/tools.ts";
-import { MemoryToolkit } from "../../mcp/toolkits/memory/tools.ts";
 import { MessageToolkit } from "../../mcp/toolkits/message/tools.ts";
 import { OrchestratorToolkit } from "../../mcp/toolkits/orchestrator/tools.ts";
 import { PreviewControlsToolkit } from "../../mcp/toolkits/previewControls/tools.ts";
@@ -753,8 +752,7 @@ describe("ClaudeAdapterV2 query policy, launch args, MCP config & redaction", ()
       readOnlySandbox: true,
       dream: true,
     });
-    assert.isUndefined(dream.allowedTools);
-    assert.deepEqual(dream.mcpServers, T3_MCP_SERVERS);
+    assert.deepEqual(dream, {});
 
     const readOnlyToolNames = [
       ...Object.values(OrchestratorToolkit.tools),
@@ -766,7 +764,6 @@ describe("ClaudeAdapterV2 query policy, launch args, MCP config & redaction", ()
       ...Object.values(PreviewControlsToolkit.tools),
       ...Object.values(HtmlToolkit.tools),
       ...Object.values(MessageToolkit.tools),
-      MemoryToolkit.tools.t3_dream_submit,
     ]
       .filter((tool) => Context.get(tool.annotations, Tool.Readonly))
       .map((tool) => `mcp__t3-code__${tool.name}`)

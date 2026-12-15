@@ -15435,9 +15435,8 @@
   "51da2f08ffbc85a3": "Trwa przegląd",
   "1ce670e62f7d33d7": "Przegląd zakończony",
   "ee5d2371a2fed945": "Osiągnięto limit użycia. Poczekaj na odnowienie limitu lub wybierz inny model.",
-  "62b04e45695ba304": "Brak uprawnień do zapisania przeglądu. Sprawdź konto w ustawieniach pamięci.",
   "16992617f291f26f": "Odpowiedź jest niezgodna ze źródłami lub formatem przeglądu. Nie zapisano zmian.",
-  "1de5a724f427dd79": "Przegląd zakończono bez zapisu. Sprawdź uprawnienia do przesyłania wyników.",
+  "d779c44d4bba4d6e": "Nie zapisano tego przeglądu. Rozpocznij nowy przegląd, aby spróbować ponownie.",
   "3009d94c3a8ef189": "Nie udało się zakończyć przeglądu. Sprawdź połączenie z dostawcą i spróbuj ponownie.",
   "738457efdbc0fe59": "Model przeglądu Dream",
   "4785d730939d8fd6": "Tak jak koordynator",
@@ -15445,9 +15444,7 @@
   "b9d6bcefee338334": "Po wyczerpaniu limitu te same fragmenty trafią na to konto. Mogą obowiązywać opłaty.",
   "a08041ce01ad26cd": "Szukaj modeli",
   "1c0ea80db888744e": "Nie znaleziono modeli",
-  "1998e252e9c784aa": "Zapisuj przeglądy z odpowiedzi dostawców",
-  "61c19e4e84388161": "Wybierz konta, które mogą zwracać wyniki bez wywołania narzędzi. Zaplanowany przegląd może zarchiwizować jeden dokładny duplikat. Można to cofnąć. Pozostałe zmiany zatwierdzasz samodzielnie.",
-  "bd9407c106329e6f": "Po trzech zakończonych zadaniach i 30 minutach bezczynności Dream sprawdza Main i każdy projekt osobno, najwyżej raz dziennie.",
+  "f3b4c7a9e68687c8": "Po trzech uruchomieniach i 30 minutach bezczynności Dream sprawdza Main i każdy projekt najwyżej raz dziennie. Może zarchiwizować jeden identyczny duplikat. Możesz cofnąć tę czynność. Pozostałe zmiany wymagają Twojej zgody.",
   "415f692c72ab00f5": "Zaloguj się na konto do przeglądów w sekcji Dostawcy i spróbuj ponownie. Nie zapisano zmian.",
   "82a7b06474b2e5d5": "Ten model nie mógł przeprowadzić przeglądu. Wybierz inny model lub inne konto i spróbuj ponownie."
 }

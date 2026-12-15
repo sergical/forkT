@@ -1043,12 +1043,6 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("Memories")],
   },
   {
-    id: "codex-dream-submission",
-    title: msg("Let Codex save Dream reviews"),
-    to: "/settings/memories",
-    searchTerms: [msg("Memories"), msg("Permissions")],
-  },
-  {
     id: "automatic-memory-capture",
     title: msg("Automatic memory capture"),
     to: "/settings/memories",

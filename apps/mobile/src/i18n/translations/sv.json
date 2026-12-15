@@ -14177,9 +14177,8 @@
   "51da2f08ffbc85a3": "Granskning pågår",
   "1ce670e62f7d33d7": "Granskning klar",
   "ee5d2371a2fed945": "Granskaren har nått sin användningsgräns. Vänta tills den återställs eller välj en annan granskare.",
-  "62b04e45695ba304": "Behörighet att spara granskningen saknades. Kontrollera granskaren i minnesinställningarna.",
   "16992617f291f26f": "Svaret stämde inte med underlaget eller formatet. Inga ändringar sparades.",
-  "1de5a724f427dd79": "Granskaren avslutade utan att spara. Kontrollera behörigheten att lämna in granskningen.",
+  "d779c44d4bba4d6e": "Granskningen sparades inte. Starta en ny granskning för att försöka igen.",
   "3009d94c3a8ef189": "Granskaren kunde inte slutföra uppgiften. Kontrollera anslutningen till leverantören och försök igen.",
   "738457efdbc0fe59": "Granskare för Dream",
   "4785d730939d8fd6": "Följ samordnaren",
@@ -14187,9 +14186,7 @@
   "b9d6bcefee338334": "Om granskarens kvot tar slut skickas samma utdrag till det här kontot. Avgifter kan tillkomma.",
   "a08041ce01ad26cd": "Sök modeller",
   "1c0ea80db888744e": "Inga modeller hittades",
-  "1998e252e9c784aa": "Spara granskningar från leverantörssvar",
-  "61c19e4e84388161": "Välj vilka konton som får lämna en granskning utan att anropa verktyg. En schemalagd granskning kan arkivera en exakt dubblett. Det går att ångra. Övriga ändringar godkänner du själv.",
-  "bd9407c106329e6f": "Efter tre slutförda körningar och 30 minuters inaktivitet granskar Dream Main och varje projekt separat, högst en gång per dag vardera.",
+  "f3b4c7a9e68687c8": "Dream granskar Main och varje projekt högst en gång per dag efter tre körningar och 30 minuters inaktivitet. Dream kan arkivera en exakt dubblett. Du kan ångra det. Du godkänner övriga ändringar.",
   "415f692c72ab00f5": "Logga in på granskningskontot under Leverantörer och försök igen. Inga ändringar sparades.",
   "82a7b06474b2e5d5": "Modellen kunde inte utföra granskningen. Välj en annan modell eller ett annat konto och försök igen."
 }

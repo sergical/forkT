@@ -14361,9 +14361,8 @@
   "51da2f08ffbc85a3": "Examen en cours",
   "1ce670e62f7d33d7": "Examen terminé",
   "ee5d2371a2fed945": "Le modèle a atteint sa limite d’utilisation. Attendez le renouvellement du quota ou choisissez un autre modèle.",
-  "62b04e45695ba304": "L’autorisation d’enregistrer cet examen manquait. Vérifiez le modèle dans les réglages de la mémoire.",
   "16992617f291f26f": "La réponse ne correspond ni aux sources attendues ni au format requis. Aucune modification enregistrée.",
-  "1de5a724f427dd79": "Le modèle a terminé sans enregistrer l’examen. Vérifiez son autorisation d’envoi.",
+  "d779c44d4bba4d6e": "Cette analyse n’a pas été enregistrée. Lancez une nouvelle analyse pour réessayer.",
   "3009d94c3a8ef189": "L’examen a échoué. Vérifiez la connexion au fournisseur et réessayez.",
   "738457efdbc0fe59": "Modèle pour Dream",
   "4785d730939d8fd6": "Comme le coordinateur",
@@ -14371,9 +14370,7 @@
   "b9d6bcefee338334": "Si le quota est épuisé, ce compte recevra les mêmes extraits. Des frais peuvent s’appliquer.",
   "a08041ce01ad26cd": "Rechercher des modèles",
   "1c0ea80db888744e": "Aucun modèle trouvé",
-  "1998e252e9c784aa": "Enregistrer les examens à partir des réponses",
-  "61c19e4e84388161": "Choisissez les comptes autorisés à soumettre un examen sans outil. Un examen planifié peut archiver un doublon exact. Vous pouvez annuler cet archivage. Vous validez les autres modifications.",
-  "bd9407c106329e6f": "Après trois exécutions et 30 minutes d’inactivité, Dream examine Main et chaque projet séparément, au plus une fois par jour chacun.",
+  "f3b4c7a9e68687c8": "Après trois exécutions et 30 minutes d’inactivité, Dream analyse Main et chaque projet au maximum une fois par jour. Il peut archiver un doublon exact. Vous pouvez annuler cette action. Les autres changements nécessitent votre accord.",
   "415f692c72ab00f5": "Connectez le compte de vérification dans Fournisseurs et réessayez. Aucune modification enregistrée.",
   "82a7b06474b2e5d5": "Ce modèle n’a pas pu effectuer la vérification. Choisissez un autre modèle ou compte et réessayez."
 }

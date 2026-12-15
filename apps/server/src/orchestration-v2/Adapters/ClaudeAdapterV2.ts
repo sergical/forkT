@@ -3199,17 +3199,16 @@ export function claudeMcpQueryOverrides(input: {
     return input.allowedTools === undefined ? {} : { allowedTools: input.allowedTools };
   }
   const tools = session.tools ?? McpProviderSession.EMPTY_MCP_PROVIDER_SESSION_TOOLS;
+  if (input.dream) return claudeToolSwitchSettings(tools);
   const mcpAllowedTools = input.readOnlySandbox
     ? CLAUDE_READ_ONLY_T3_MCP_ALLOWED_TOOLS
     : [CLAUDE_T3_MCP_TOOL_WILDCARD];
   // The user's servers are not pre-approved: full access already skips the
   // prompt, so an allow rule would only bypass the modes that ask to approve.
   return {
-    ...(input.dream
-      ? {}
-      : { allowedTools: Array.from(new Set([...(input.allowedTools ?? []), ...mcpAllowedTools])) }),
+    allowedTools: Array.from(new Set([...(input.allowedTools ?? []), ...mcpAllowedTools])),
     mcpServers: {
-      ...(input.dream ? {} : claudeUserMcpServers(tools.servers)),
+      ...claudeUserMcpServers(tools.servers),
       [CLAUDE_T3_MCP_SERVER]: {
         type: "http",
         url: session.endpoint,
@@ -14596,10 +14595,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             } satisfies PermissionResult;
           }
 
-          if (
-            context.input.threadId.startsWith("fork:dream:") &&
-            toolName !== "mcp__t3-code__t3_dream_submit"
-          ) {
+          if (context.input.threadId.startsWith("fork:dream:")) {
             return {
               behavior: "deny",
               message: "Dream uses the retained evidence supplied with the review.",

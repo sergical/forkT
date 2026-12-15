@@ -685,9 +685,6 @@ export function applyServerSettingsPatch(
     ...(patch.forkDreamFallback !== undefined
       ? { forkDreamFallback: patch.forkDreamFallback }
       : {}),
-    ...(patch.forkDreamReplyProviders !== undefined
-      ? { forkDreamReplyProviders: patch.forkDreamReplyProviders }
-      : {}),
     ...(patch.forkCoordinatorModelSelection !== undefined
       ? { forkCoordinatorModelSelection: patch.forkCoordinatorModelSelection }
       : {}),

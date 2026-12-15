@@ -592,7 +592,6 @@ export const layerWithOptions = (
         function* (threadId: ThreadId) {
           if (Option.isNone(serverSettings))
             return {
-              allowCodexDreamSubmission: false,
               mcpProject: undefined,
               browser: true,
               device: false,
@@ -602,8 +601,6 @@ export const layerWithOptions = (
           return yield* Effect.gen(function* () {
             const settings = yield* serverSettings.value.getSettings;
             settingsRead = settings;
-            const allowCodexDreamSubmission =
-              threadId.startsWith("fork:dream:") && settings.forkCodexDreamSubmission;
             const thread = yield* projectionStore.getThread(threadId);
             const mcpProject = {
               id: thread.projectId,
@@ -626,7 +623,6 @@ export const layerWithOptions = (
                 : Option.none();
               if (Option.isNone(project))
                 return {
-                  allowCodexDreamSubmission,
                   mcpProject,
                   browser: browserOverridden ? false : settings.enableAgentBrowserAccess,
                   device:
@@ -642,7 +638,6 @@ export const layerWithOptions = (
             }
             const effective = resolveProjectSettings(settings, thread.projectId).settings;
             return {
-              allowCodexDreamSubmission,
               mcpProject,
               browser: effective.enableAgentBrowserAccess,
               device: settings.enableDeviceSupport && effective.enableAgentDeviceAccess,
@@ -676,7 +671,6 @@ export const layerWithOptions = (
                   Effect.orElseSucceed(() => []),
                 );
                 return {
-                  allowCodexDreamSubmission: false,
                   browser: false,
                   device: false,
                   mcpProject: undefined,
@@ -801,7 +795,6 @@ export const layerWithOptions = (
           Effect.gen(function* () {
             // Live providers build MCP clients once; reuse credentials across workspace handoffs.
             const {
-              allowCodexDreamSubmission,
               mcpProject,
               browser: browserToolsAvailable,
               device: deviceToolsAvailable,
@@ -861,7 +854,6 @@ export const layerWithOptions = (
                 yield* Effect.gen(function* () {
                   yield* mcpSessions.set({
                     ...existing,
-                    allowCodexDreamSubmission,
                     mcpProject,
                     ...gatewaySignInRequiredFor(threadId),
                     tools: yield* routeThroughGateway(
@@ -901,7 +893,6 @@ export const layerWithOptions = (
             });
             yield* mcpSessions.set({
               ...credential.config,
-              allowCodexDreamSubmission,
               mcpProject,
               ...gatewaySignInRequiredFor(threadId),
               tools: yield* routeThroughGateway(

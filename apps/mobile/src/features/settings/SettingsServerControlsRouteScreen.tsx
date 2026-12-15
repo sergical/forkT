@@ -416,7 +416,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     <SettingsSwitchRow
                       icon="moon"
                       label={gt`Automatic Dream reviews`}
-                      subtitle={gt`After three finished runs and 30 quiet minutes, Dream reviews Main and each project separately, at most once a day each.`}
+                      subtitle={gt`Dream reviews Main and each project up to once a day after three runs and 30 quiet minutes. It can archive one exact duplicate with Undo. You approve other changes.`}
                       value={uniform("forkAutomaticDreams")}
                       disabled={disabledFor("forkAutomaticDreams")}
                       onValueChange={(value) => write({ forkAutomaticDreams: value })}

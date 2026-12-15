@@ -1,7 +1,6 @@
 import {
   ForkDream,
   ForkDreamInput,
-  ForkDreamSubmitInput,
   ForkCoordinator,
   ForkCoordinatorOpenInput,
   ForkMemory,
@@ -12,7 +11,7 @@ import {
   OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
 } from "@t3tools/contracts";
-import { McpSchema, Tool, Toolkit } from "effect/ai";
+import { Tool, Toolkit } from "effect/ai";
 import * as Schema from "effect/Schema";
 import * as ForkCoordinatorStore from "../../../project/ForkCoordinatorStore.ts";
 import * as ForkDreamService from "../../../project/ForkDreamService.ts";
@@ -125,30 +124,4 @@ const Dream = Tool.make("t3_dream_start", {
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, true);
 
-const SubmitDream = Tool.make("t3_dream_submit", {
-  ...shared,
-  description:
-    "Cite snapshot evidence. Revise a changed decision by ID and revision; retire:true withdraws an obsolete rule. Use revision 0 for new memories or [] for no change.",
-  parameters: ForkDreamSubmitInput,
-  success: Schema.Struct({
-    suggestionCount: Schema.Number,
-    changeCount: Schema.Number,
-    editCount: Schema.Number,
-  }),
-  dependencies: [...shared.dependencies, ForkDreamService.ForkDreamService],
-})
-  // An automatic submission can archive a duplicate note.
-  .annotate(Tool.Readonly, false)
-  .annotate(Tool.Destructive, false)
-  .annotate(Tool.Idempotent, true)
-  .annotate(McpSchema.EnabledWhen, McpInvocationContext.dreamThreadOnly);
-
-export const MemoryToolkit = Toolkit.make(
-  Search,
-  Read,
-  Save,
-  Forget,
-  Coordinator,
-  Dream,
-  SubmitDream,
-);
+export const MemoryToolkit = Toolkit.make(Search, Read, Save, Forget, Coordinator, Dream);

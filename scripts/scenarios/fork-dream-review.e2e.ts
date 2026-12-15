@@ -192,11 +192,7 @@ test(
     );
     expect(updated?.body).toBe("Remove the card and offer Undo for twelve seconds.");
     expect(updated?.sources).toHaveLength(0);
-    await app.open("/settings/memories#codex-dream-submission");
-    const submission = screen.getByRole("switch", "Let Codex save Dream reviews");
-    await expect(submission).toHaveAttribute("aria-checked", "false");
-    await submission.tap();
-    await expect(submission).toHaveAttribute("aria-checked", "true");
+    await app.open("/settings/memories#dream-model");
     const automatic = screen.getByRole("switch", "Automatic Dream reviews", { exact: true });
     await expect(automatic).toHaveAttribute("aria-checked", "true");
     await automatic.tap();
@@ -211,10 +207,9 @@ test(
         .run("1970-01-01T00:00:00.000Z", requester.threadId);
       expect(Number(due.changes)).toBe(1);
     }
-    await app.open("/settings/memories#codex-dream-submission");
+    await app.open("/settings/memories#dream-model");
     await expect(automatic).toHaveAttribute("aria-checked", "false");
-    await expect(submission).toHaveAttribute("aria-checked", "true");
-    await app.screenshot("codex-dream-permission");
+    await app.screenshot("dream-settings");
     await automatic.tap();
     await expect(automatic).toHaveAttribute("aria-checked", "true");
     await t3.open(requester);
@@ -317,12 +312,7 @@ test(
     const noChange = screen.getByRole("link", /^No changes suggested\./);
     await dreamHistory.press("Enter");
     await expect(noChange).toBeVisible();
-    await app.open("/settings/memories#codex-dream-submission");
-    await submission.tap();
-    await expect(submission).toHaveAttribute("aria-checked", "false");
-    await t3.open(requester);
-    await dreamHistory.press("Enter");
-    await requestReview("Review without submitting a result.");
+    await requestReview("Review the updated project notes.");
     const failed = screen.getByRole("link", /^Dream review failed/);
     await expect(failed).toBeVisible();
     await failed.tap();
@@ -330,18 +320,12 @@ test(
     const incomplete = await runPromise(
       Effect.gen(function* () {
         const client = yield* rpcClient(T3_HOME, origin);
-        const threadId = ThreadId.make("fork:dream:review-without-submission");
+        const threadId = ThreadId.make("fork:dream:review-invalid-reply");
         return yield* client["orchestration.getThreadProjection"]({ threadId });
       }).pipe(Effect.scoped),
     );
     expect(incomplete.runtimeRequests).toHaveLength(0);
-    expect(
-      incomplete.messages.some((message) =>
-        message.text.includes(
-          "I could not submit this Dream review because the provider requires consent.",
-        ),
-      ),
-    ).toBe(true);
+    expect(incomplete.runs.map((run) => run.status)).toEqual(["completed", "completed"]);
     {
       using db = new NodeSqlite.DatabaseSync(NodePath.join(T3_HOME, "userdata/statev2.sqlite"), {
         readOnly: true,

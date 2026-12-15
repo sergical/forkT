@@ -1,8 +1,5 @@
 import {
   WS_METHODS,
-  isProviderAvailable,
-  type ProviderInstanceId,
-  type ServerProvider,
   type EnvironmentId,
   type ForkDreamDecideInput,
   type ForkDreamSuggestion,
@@ -21,21 +18,6 @@ import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
 } from "./runtime.ts";
-
-import { resolveProviderInstanceDisplayName } from "./providerInstanceDisplay.ts";
-
-export function dreamReplyAccounts(
-  providers: readonly ServerProvider[],
-  grants: readonly ProviderInstanceId[],
-) {
-  const accounts = new Map<ProviderInstanceId, string>();
-  for (const p of providers) {
-    if ((p.enabled && p.installed && isProviderAvailable(p)) || grants.includes(p.instanceId))
-      accounts.set(p.instanceId, resolveProviderInstanceDisplayName(p));
-  }
-  for (const id of grants) if (!accounts.has(id)) accounts.set(id, id);
-  return Array.from(accounts, ([instanceId, displayName]) => ({ instanceId, displayName }));
-}
 
 export function createForkMemoryAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,

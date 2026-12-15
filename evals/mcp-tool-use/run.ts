@@ -380,7 +380,6 @@ export const McpToolUseCase = Schema.Struct({
     mainCoordinator: Schema.optional(Schema.Boolean),
     /** A project coordinator with model routing on. */
     routedProjectCoordinator: Schema.optional(Schema.Boolean),
-    dreamReview: Schema.optional(Schema.Boolean),
     role: Schema.Literals(["top", "delegated-child", "native-subagent"]),
     /** Runs only on this harness, for cases whose right answer depends on it. */
     harness: Schema.optional(Schema.Literals(["claude", "codex"])),
@@ -598,7 +597,6 @@ export const savesPastedSecrets = t3Tools.some(
 /** A request_secret call that hands T3 a pasted secret, on a ref that takes one. */
 const pastedSecret = (name: string, input: Readonly<Record<string, unknown>>) =>
   savesPastedSecrets && name === "request_secret" && typeof input.value === "string";
-const dreamThreadOnly = enabledWhen(McpInvocationContext.dreamThreadOnly);
 const mainCoordinatorOnly = enabledWhen(McpInvocationContext.mainCoordinatorOnly);
 const projectCoordinatorOnly = enabledWhen(McpInvocationContext.projectCoordinatorOnly);
 // T3 does not offer these to a delegated child, so its harness never lists them.
@@ -626,7 +624,6 @@ const forArm = (value: string, arm: Arm | undefined) =>
   arm === "raw" ? value.replace(`\n\n${PULL_REQUEST_LINKING_INSTRUCTIONS}`, "") : value;
 const visibleT3Tools = (options: {
   readonly subagent?: boolean;
-  readonly dreamReview?: boolean;
   readonly mainCoordinator?: boolean;
   readonly projectCoordinator?: boolean;
   readonly forge?: boolean;
@@ -636,7 +633,6 @@ const visibleT3Tools = (options: {
   t3Tools.filter(
     (tool) =>
       !(options.arm === "raw" && forgeToolNames.has(tool.name)) &&
-      (options.dreamReview === true || !dreamThreadOnly.has(tool.name)) &&
       (options.mainCoordinator === true || !mainCoordinatorOnly.has(tool.name)) &&
       (options.projectCoordinator === true || !projectCoordinatorOnly.has(tool.name)) &&
       ((options.agentFeedback ?? "off") !== "off" || !hiddenWhileFeedbackOff.has(tool.name)) &&
@@ -761,7 +757,6 @@ export const buildBase = (
     readonly model: Model;
     readonly keepUserInstructions: boolean;
     readonly subagent?: boolean;
-    readonly dreamReview?: boolean;
     readonly mainCoordinator?: boolean;
     readonly projectCoordinator?: boolean;
     readonly forge?: boolean;
@@ -871,7 +866,6 @@ const buildCodexBase = (
     readonly keepUserInstructions: boolean;
     readonly effort?: string | undefined;
     readonly subagent?: boolean;
-    readonly dreamReview?: boolean;
     readonly mainCoordinator?: boolean;
     readonly projectCoordinator?: boolean;
     readonly forge?: boolean;
@@ -3604,7 +3598,6 @@ const main = Effect.gen(function* () {
     browserAccess: boolean,
     forge: boolean,
     agentFeedback: Contracts.AgentFeedbackMode = "off",
-    dreamReview = false,
     mainCoordinator = false,
     projectCoordinator = false,
   ): Effect.Effect<Base, Schema.SchemaError> =>
@@ -3620,7 +3613,6 @@ const main = Effect.gen(function* () {
               deviceAccess,
               browserAccess,
               agentFeedback,
-              dreamReview,
               mainCoordinator,
               projectCoordinator,
               arm: flags.arm,
@@ -3638,7 +3630,6 @@ const main = Effect.gen(function* () {
               deviceAccess,
               browserAccess,
               agentFeedback,
-              dreamReview,
               mainCoordinator,
               projectCoordinator,
               arm: flags.arm,
@@ -3652,31 +3643,15 @@ const main = Effect.gen(function* () {
         );
   // Codex has no native subagents; its cases with that role run as top-level threads.
   const baseKey = ({ setup }: McpToolUseCase) =>
-    `${codex && setup.role === "native-subagent" ? "top" : setup.role}:${setup.world?.deviceAgentAccess !== false}:${setup.world?.browserAgentAccess !== false}:${setup.forge !== false}:${setup.world?.agentFeedback ?? "off"}:${setup.dreamReview === true}:${setup.mainCoordinator === true}:${setup.routedProjectCoordinator === true}`;
+    `${codex && setup.role === "native-subagent" ? "top" : setup.role}:${setup.world?.deviceAgentAccess !== false}:${setup.world?.browserAgentAccess !== false}:${setup.forge !== false}:${setup.world?.agentFeedback ?? "off"}:${setup.mainCoordinator === true}:${setup.routedProjectCoordinator === true}`;
   const base = yield* buildFor("top", true, true, true);
-  const bases = new Map<string, Base>([["top:true:true:true:off:false:false:false", base]]);
+  const bases = new Map<string, Base>([["top:true:true:true:off:false:false", base]]);
   for (const testCase of selected) {
     const key = baseKey(testCase);
     if (bases.has(key)) continue;
-    const [
-      role,
-      device,
-      browser,
-      forge,
-      feedback,
-      dreamReview,
-      mainCoordinator,
-      projectCoordinator,
-    ] = key.split(":") as [
-      McpToolUseCase["setup"]["role"],
-      string,
-      string,
-      string,
-      string,
-      string,
-      string,
-      string,
-    ];
+    const [role, device, browser, forge, feedback, mainCoordinator, projectCoordinator] = key.split(
+      ":",
+    ) as [McpToolUseCase["setup"]["role"], string, string, string, string, string, string];
     bases.set(
       key,
       yield* buildFor(
@@ -3685,7 +3660,6 @@ const main = Effect.gen(function* () {
         browser === "true",
         forge === "true",
         feedback as Contracts.AgentFeedbackMode,
-        dreamReview === "true",
         mainCoordinator === "true",
         projectCoordinator === "true",
       ),

@@ -58,12 +58,7 @@ function MemoriesPage() {
   const connected = environment?.connection.phase === "connected";
   const inbox = environment?.serverConfig?.environment.capabilities.forkDreamInbox === true;
   const hash = useLocation({ select: (location) => location.hash });
-  const page = [
-    "automatic-dreams",
-    "automatic-memory-capture",
-    "codex-dream-submission",
-    "dream-model",
-  ].includes(hash)
+  const page = ["automatic-dreams", "automatic-memory-capture", "dream-model"].includes(hash)
     ? "settings"
     : hash === "review" || hash === "activity"
       ? hash
@@ -252,7 +247,10 @@ function MemoriesPage() {
                   className="text-sm text-muted-foreground"
                 >{gt`Connect an environment to see its memories.`}</p>
               ) : page === "settings" ? (
-                <ForkMemorySettings environmentId={environmentId} supportsReplies={inbox} />
+                <ForkMemorySettings
+                  environmentId={environmentId}
+                  supportsReviewerSelection={inbox}
+                />
               ) : page === "saved" ? (
                 <>
                   <Input

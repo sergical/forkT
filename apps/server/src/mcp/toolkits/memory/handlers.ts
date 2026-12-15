@@ -52,25 +52,6 @@ const refuseDreamWrite = McpInvocationContext.McpInvocationContext.pipe(
 );
 
 export const layer = McpToolAccess.toLayer(MemoryToolkit, {
-  t3_dream_submit: McpToolAccess.actsAsCaller((input) =>
-    Effect.gen(function* () {
-      const { scope, caller } = yield* readCaller();
-      if (
-        !scope.thread ||
-        !caller?.activeRunId ||
-        scope.thread.subagent ||
-        !scope.thread.threadId.startsWith("fork:dream:")
-      )
-        return yield* new OrchestratorMcpFailure({
-          code: "capability_denied",
-          message: "Only the Dream's own session can submit this review.",
-        });
-      const dreams = yield* ForkDreamService.ForkDreamService;
-      return yield* dreams
-        .submit(scope.thread.threadId, caller.activeRunId, input)
-        .pipe(Effect.mapError(dreamFailure));
-    }),
-  ),
   t3_dream_start: McpToolAccess.writesEnvironment((input) =>
     Effect.gen(function* () {
       const dreams = yield* ForkDreamService.ForkDreamService;

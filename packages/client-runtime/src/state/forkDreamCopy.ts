@@ -92,20 +92,13 @@ export function dreamReviewNote(review: ForkDreamReview, m: M) {
               "The reviewer reached its usage limit. Wait for a reset or choose another reviewer.",
             ),
           );
-        case "permission":
-          return m(
-            msg(
-              "Permission to save this review was missing. Check the reviewer in Memory settings.",
-            ),
-          );
         case "invalid":
           return m(
             msg("The reply did not match the evidence or review format. No changes were saved."),
           );
+        case "permission":
         case "missing":
-          return m(
-            msg("The reviewer finished without saving a review. Check its permission to submit."),
-          );
+          return m(msg("This review wasn’t saved. Start a new review to try again."));
         default:
           return m(
             msg("The reviewer couldn’t finish. Check the provider connection and try again."),

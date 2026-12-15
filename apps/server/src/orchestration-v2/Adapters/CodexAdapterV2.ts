@@ -1848,7 +1848,6 @@ const CODEX_T3_MCP_SERVERS: ReadonlySet<string> = new Set([
 const CODEX_DIRECT_ONLY_T3_TOOLS = [...McpProviderSession.CODEX_DIRECT_ONLY_T3_TOOLS];
 
 interface CodexMcpServerNames {
-  readonly directServerUnconfigured: boolean;
   /** The stdio servers, the ones Codex starts per thread. */
   readonly stdio: ReadonlyArray<string>;
   /** Every server, the ones a per-name override can reach. */
@@ -1858,7 +1857,6 @@ interface CodexMcpServerNames {
 const NO_CODEX_MCP_SERVER_NAMES: CodexMcpServerNames = {
   stdio: [],
   all: [],
-  directServerUnconfigured: false,
 };
 
 /** Names of the MCP servers in a `config/read` config. */
@@ -1869,7 +1867,6 @@ function codexMcpServerNames(mcpServers: unknown): CodexMcpServerNames {
     ([name, server]) => !name.includes(".") && server !== null && typeof server === "object",
   );
   return {
-    directServerUnconfigured: !Object.hasOwn(mcpServers, CODEX_T3_DIRECT_MCP_SERVER),
     stdio: entries
       .filter(([, server]) => typeof Reflect.get(server, "command") === "string")
       .map(([name]) => name),
@@ -1905,28 +1902,16 @@ function codexThreadRuntimeParams(input: {
     t3Server === undefined
       ? {}
       : dream
-        ? {
-            // Keep Codex’s stored per-tool rules. The MCP endpoint narrows discovery and calls.
-            [`mcp_servers.${CODEX_T3_MCP_SERVER}.enabled`]: false,
-            // Codex validates disabled servers too. Supply a transport only when none is configured.
-            ...(!input.mcpServerNames?.all.includes(CODEX_T3_MCP_SERVER) && {
-              [`mcp_servers.${CODEX_T3_MCP_SERVER}.url`]: t3Server.url,
-            }),
-            [`mcp_servers.${CODEX_T3_DIRECT_MCP_SERVER}.url`]: t3Server.url,
-            [`mcp_servers.${CODEX_T3_DIRECT_MCP_SERVER}.tool_timeout_sec`]:
-              t3Server.tool_timeout_sec,
-            [`mcp_servers.${CODEX_T3_DIRECT_MCP_SERVER}.http_headers.Authorization`]:
-              t3Server.http_headers.Authorization,
-            [`mcp_servers.${CODEX_T3_DIRECT_MCP_SERVER}.http_headers.${McpProviderSession.MCP_DIRECT_TOOLS_HEADER}`]:
-              "1",
-            // A saved Codex server can carry its own approval rules. Never override it or
-            // assume permission when config/read failed.
-            ...(mcpSession?.allowCodexDreamSubmission &&
-              input.mcpServerNames?.directServerUnconfigured && {
-                [`mcp_servers.${CODEX_T3_DIRECT_MCP_SERVER}.tools.t3_dream_submit.approval_mode`]:
-                  "approve",
-              }),
-          }
+        ? // Codex validates disabled servers too, so supply a transport only for a server its
+          // config does not define.
+          Object.fromEntries(
+            [...CODEX_T3_MCP_SERVERS].flatMap((name) => [
+              [`mcp_servers.${name}.enabled`, false],
+              ...(input.mcpServerNames?.all.includes(name)
+                ? []
+                : [[`mcp_servers.${name}.url`, t3Server.url]]),
+            ]),
+          )
         : {
             // Override only T3's servers so launch-argument MCP servers survive;
             // the user's servers go in the same way, one key each.

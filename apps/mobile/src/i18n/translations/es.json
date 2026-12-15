@@ -14320,9 +14320,8 @@
   "51da2f08ffbc85a3": "Revisión en curso",
   "1ce670e62f7d33d7": "Revisión completada",
   "ee5d2371a2fed945": "El revisor ha alcanzado el límite de uso. Espera a que se restablezca o elige otro revisor.",
-  "62b04e45695ba304": "Faltaba permiso para guardar la revisión. Comprueba el revisor en los ajustes de memoria.",
   "16992617f291f26f": "La respuesta no coincide con las fuentes o el formato de revisión. No se guardaron cambios.",
-  "1de5a724f427dd79": "El revisor terminó sin guardar la revisión. Comprueba si tiene permiso para enviarla.",
+  "d779c44d4bba4d6e": "No se guardó esta revisión. Inicia una nueva para volver a intentarlo.",
   "3009d94c3a8ef189": "El revisor no pudo terminar. Comprueba la conexión con el proveedor e inténtalo de nuevo.",
   "738457efdbc0fe59": "Revisor de Dream",
   "4785d730939d8fd6": "Usar el del coordinador",
@@ -14330,9 +14329,7 @@
   "b9d6bcefee338334": "Si el revisor agota su cuota, se enviarán los mismos fragmentos a esta cuenta. Podría haber cargos.",
   "a08041ce01ad26cd": "Buscar modelos",
   "1c0ea80db888744e": "No se encontraron modelos",
-  "1998e252e9c784aa": "Guardar revisiones desde las respuestas del proveedor",
-  "61c19e4e84388161": "Elige qué cuentas pueden entregar una revisión sin usar herramientas. Una revisión programada puede archivar un duplicado exacto. Puedes deshacerlo. Tú apruebas los demás cambios.",
-  "bd9407c106329e6f": "Tras tres ejecuciones y 30 minutos de inactividad, Dream revisa Main y cada proyecto por separado, como máximo una vez al día cada uno.",
+  "f3b4c7a9e68687c8": "Dream revisa Main y cada proyecto como máximo una vez al día tras tres ejecuciones y 30 minutos de inactividad. Puede archivar un duplicado exacto. Puedes deshacerlo. Tú apruebas los demás cambios.",
   "415f692c72ab00f5": "Inicia sesión con la cuenta del revisor en Proveedores y vuelve a intentarlo. No se guardaron cambios.",
   "82a7b06474b2e5d5": "Este modelo no pudo realizar la revisión. Elige otro modelo u otra cuenta y vuelve a intentarlo."
 }

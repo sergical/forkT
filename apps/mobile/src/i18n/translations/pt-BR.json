@@ -14308,9 +14308,8 @@
   "51da2f08ffbc85a3": "Revisão em andamento",
   "1ce670e62f7d33d7": "Revisão concluída",
   "ee5d2371a2fed945": "O revisor atingiu o limite de uso. Aguarde a renovação ou escolha outro revisor.",
-  "62b04e45695ba304": "Faltou permissão para salvar a revisão. Verifique o revisor nos ajustes de memória.",
   "16992617f291f26f": "A resposta não corresponde às fontes ou ao formato de revisão. Nenhuma alteração foi salva.",
-  "1de5a724f427dd79": "O revisor terminou sem salvar a revisão. Verifique se ele tem permissão para enviá-la.",
+  "d779c44d4bba4d6e": "Esta revisão não foi salva. Inicie uma nova revisão para tentar novamente.",
   "3009d94c3a8ef189": "O revisor não conseguiu terminar. Verifique a conexão com o provedor e tente de novo.",
   "738457efdbc0fe59": "Revisor do Dream",
   "4785d730939d8fd6": "Usar o do coordenador",
@@ -14318,9 +14317,7 @@
   "b9d6bcefee338334": "Se a cota do revisor acabar, os mesmos trechos serão enviados para esta conta. Pode haver cobranças.",
   "a08041ce01ad26cd": "Buscar modelos",
   "1c0ea80db888744e": "Nenhum modelo encontrado",
-  "1998e252e9c784aa": "Salvar revisões das respostas dos provedores",
-  "61c19e4e84388161": "Escolha quais contas podem enviar revisões sem usar ferramentas. Uma revisão agendada pode arquivar uma duplicata exata. Você pode desfazer essa ação. As demais alterações precisam da sua aprovação.",
-  "bd9407c106329e6f": "Após três execuções e 30 minutos de inatividade, o Dream revisa Main e cada projeto separadamente, no máximo uma vez por dia cada.",
+  "f3b4c7a9e68687c8": "Após três execuções e 30 minutos de inatividade, o Dream revisa o Main e cada projeto no máximo uma vez por dia. Ele pode arquivar uma duplicata exata. Você pode desfazer essa ação. As outras alterações precisam da sua aprovação.",
   "415f692c72ab00f5": "Entre na conta de revisão em Provedores e tente novamente. Nenhuma alteração foi salva.",
   "82a7b06474b2e5d5": "Este modelo não conseguiu fazer a revisão. Escolha outro modelo ou outra conta e tente novamente."
 }

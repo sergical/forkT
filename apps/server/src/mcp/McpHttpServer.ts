@@ -1861,8 +1861,8 @@ const registerToolCall = Effect.fn("McpHttpServer.registerToolCall")(function* (
 /**
  * A provider session sending `MCP_TOOL_EXPOSURE_HEADER` (`deferred` or `deferred-proxy`)
  * lists only its core set (plus any tools dynamically loaded in `deferred` mode).
- * Dream sessions can only discover and call their own submission tool. Other clients list
- * everything except `tool_search`/`tool_call`, and deferred exposure does not limit calls.
+ * Other clients list everything except `tool_search`/`tool_call`, and deferred exposure does
+ * not limit calls.
  */
 const layerDeferredListing = McpServer.visibility(
   Effect.gen(function* () {
@@ -1871,9 +1871,7 @@ const layerDeferredListing = McpServer.visibility(
     return Effect.fnUntraced(function* ({ method, target, headers }: McpServer.MiddlewareOptions) {
       const scope = yield* Effect.serviceOption(McpInvocationContext.McpInvocationContext);
       const thread = Option.getOrUndefined(scope)?.thread;
-      if (thread?.threadId.startsWith("fork:dream:")) {
-        return target === "t3_dream_submit" && !thread.subagent;
-      }
+      if (thread?.threadId.startsWith("fork:dream:")) return false;
       if (method !== "tools/list") return true;
       const providerSessionId = thread?.providerSessionId;
       if (

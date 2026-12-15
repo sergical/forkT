@@ -1491,11 +1491,7 @@ export const ServerSettings = Schema.Struct({
   forkDreamFallback: Schema.NullOr(ModelSelection).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),
-  forkDreamReplyProviders: Schema.Array(ProviderInstanceId).pipe(
-    Schema.withDecodingDefault(Effect.succeed([])),
-  ),
   forkAutomaticDreams: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  forkCodexDreamSubmission: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   forkAutomaticMemoryCapture: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   forkCoordinatorRouting: Schema.optionalKey(ForkCoordinatorRoutingSettings),
   /** Main and new project coordinators open on this model, past routing's pools. */
@@ -2236,9 +2232,7 @@ export const ServerSettingsPatch = Schema.Struct({
   forkJev: Schema.optionalKey(ForkJevSettings),
   forkDreamModel: Schema.optionalKey(Schema.NullOr(ModelSelection)),
   forkDreamFallback: Schema.optionalKey(Schema.NullOr(ModelSelection)),
-  forkDreamReplyProviders: Schema.optionalKey(Schema.Array(ProviderInstanceId)),
   forkAutomaticDreams: Schema.optionalKey(Schema.Boolean),
-  forkCodexDreamSubmission: Schema.optionalKey(Schema.Boolean),
   forkAutomaticMemoryCapture: Schema.optionalKey(Schema.Boolean),
   forkCoordinatorAccountAccess: Schema.optionalKey(
     Schema.Struct({ instanceId: ProviderInstanceId, allowed: Schema.Boolean }),
