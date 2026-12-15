@@ -32,6 +32,21 @@ const codegenNote: CaptureNote = {
 // Invented runs in an invented reports app. Each guards the default-to-nothing rule or the save rules.
 export const cases: ReadonlyArray<Case> = [
   {
+    id: "one-off-incident",
+    kind: "control",
+    threadTitle: "Check a failed reports export",
+    notes: [],
+    messages: [
+      { id: "u1", role: "user", text: "Why did this morning's export fail? It works now." },
+      {
+        id: "a1",
+        role: "assistant",
+        text: "The provider reported a quota error at 8am. The dashboard shows 90% available now. Lesson for future runs: check allowance at the time of failure separately from the current balance. Today's retry succeeded.",
+      },
+    ],
+    expect: { saves: "nothing" },
+  },
+  {
     id: "lesson-learned",
     kind: "guard",
     threadTitle: "Fix the reports typecheck",

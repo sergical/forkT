@@ -24,13 +24,18 @@ test(
     const source = await t3.thread({
       project,
       title: "Handoff agreement",
-      messages: [
-        "For cross-team handoffs, include the original request link. When Main says something works, say what was checked and what was observed. The fax service has been removed." +
-          " Verification is about the behavior the user can actually see, including the conditions under which it was checked.".repeat(
-            7,
-          ),
-      ],
+      messages: ["Start"],
     });
+    await t3.open(source);
+    const input = screen.getByRole("textbox", /^Message /);
+    await input.fill(
+      "For cross-team handoffs, include the original request link. When Main says something works, say what was checked and what was observed. The fax service has been removed." +
+        " Verification is about the behavior the user can actually see, including the conditions under which it was checked.".repeat(
+          7,
+        ),
+    );
+    await input.press("Enter");
+    await expect(screen.getByText("second fixture turn complete")).toBeVisible();
     const origin = app.baseUrl ?? "";
     const instanceId = ProviderInstanceId.make("dream-recording");
     const modelSelection = { instanceId, model: "gpt-6-luna" };
@@ -40,7 +45,9 @@ test(
         const projection = yield* client["orchestration.getThreadProjection"]({
           threadId: ThreadId.make(source.threadId),
         });
-        const evidence = projection.messages.find((m) => m.role === "user");
+        const evidence = projection.messages.find(
+          (m) => m.role === "user" && m.createdBy === "user",
+        );
         if (!evidence) throw new Error("The source conversation has no user message.");
         const projectId = projection.thread.projectId;
         yield* client["forkMemory.save"]({

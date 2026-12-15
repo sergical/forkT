@@ -43,6 +43,8 @@ export function buildCapturePrompt(input: {
   return `You keep forkT's memory for ${input.scope}. A coding agent run just finished. Decide whether it taught something durable that future agents in this scope need. Default to no change: return {"changes": []} unless the run clearly established something worth keeping.
 
 Rules:
+- Ask what a future agent would do differently here. Skip generic advice, isolated incidents, current balances, status checks, and advice inferred from a single assistant report. A quota failure followed by a successful retry is not a durable lesson.
+- Require a standing user instruction or repeated correction, a stable constraint, or a specific cause and verified fix that will recur in this project. A one-time request does not establish a preference. Main keeps only cross-project guidance supported by the user's own words.
 - Save only new notes. Leave extensions, corrections and conflicting claims about an existing note for Dream review.
 - lesson: a reusable how-to or pitfall learned by doing the work. fact: a stable fact about the project. decision: a rule the user stated for future work, such as "from now on" or "never", even when the task itself was routine. preference: how the user wants work done.
 - A decision or preference needs userQuote: the user's exact words, copied from a cited user message. Never infer one from what the agent did. Otherwise userQuote is "".
@@ -83,6 +85,8 @@ export function planCapture(input: {
       return message ? [message] : [];
     });
     if (cited.length === 0 || cited.length !== new Set(change.sourceMessageIds).size) continue;
+    if (input.projectId === MAIN_COORDINATOR_MEMORY_SCOPE && !cited.some((m) => m.role === "user"))
+      continue;
     if (change.action !== "add" || change.expectedRevision !== 0) continue;
     const { kind } = change;
     if (kind === "decision" || kind === "preference") {

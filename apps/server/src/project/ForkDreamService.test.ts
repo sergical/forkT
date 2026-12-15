@@ -345,6 +345,72 @@ it.effect(
     }).pipe(Effect.provide(database(":memory:"))),
 );
 
+it.effect("repeated Dreams leave one decision per proposal, including after an upgrade", () =>
+  Effect.gen(function* () {
+    yield* seed;
+    const { services } = yield* testServices;
+    yield* Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const dreams = yield* Dream.ForkDreamService;
+      const proposal = {
+        memoryId: "retry-key",
+        expectedRevision: 0,
+        kind: "lesson",
+        title: "Reuse the retry key",
+        body: "Reuse the key after reconnecting.",
+        reason: "Avoid double delivery.",
+        sources: [{ threadId: "worker-source", messageId: "source-message" }],
+      };
+      const first = yield* dreams.start({ projectId, commandId: CommandId.make("first") });
+      yield* reply("first", { suggestions: [proposal] });
+      yield* sql`UPDATE orchestration_v2_projection_messages SET updated_at='1970-01-02' WHERE message_id='source-message'`;
+      const second = yield* dreams.start({ projectId, commandId: CommandId.make("second") });
+      const repeat = {
+        ...proposal,
+        memoryId: "retain-key",
+        body: "Keep the key when reconnecting.",
+      };
+      const other = {
+        ...proposal,
+        memoryId: "watchdog",
+        title: "Remove the watchdog",
+        body: "The fallback is gone.",
+      };
+      yield* reply("second", { suggestions: [repeat, other] });
+      const pending = () =>
+        dreams
+          .results()
+          .pipe(Effect.map((rows) => rows.reduce((n, row) => n + (row.pendingCount ?? 0), 0)));
+      assert.strictEqual(yield* pending(), 2);
+      assert.deepEqual(
+        (yield* dreams.review(second.threadId))?.suggestions.map((s) => s.memoryId),
+        ["watchdog"],
+      );
+
+      yield* sql`UPDATE fork_dream_reviews SET suggestions_json=json_insert(suggestions_json,
+          '$[#]',json_object('memoryId','older-format','expectedRevision',0,'status','pending'),
+          '$[#]',
+          json((SELECT suggestions_json -> 0 FROM fork_dream_reviews WHERE thread_id=${first.threadId})))
+          WHERE thread_id=${second.threadId}`;
+      yield* sql`DELETE FROM fork_sql_migrations WHERE migration_id=14`;
+      yield* runMigrations();
+      assert.strictEqual(yield* pending(), 3);
+      yield* dreams.decide({
+        threadId: first.threadId,
+        suggestionId: "retry-key",
+        decision: "keep",
+      });
+      assert.strictEqual(yield* pending(), 2);
+      yield* dreams.decide({
+        threadId: first.threadId,
+        suggestionId: "retry-key",
+        decision: "undo",
+      });
+      assert.strictEqual(yield* pending(), 3);
+    }).pipe(Effect.provide(services));
+  }).pipe(Effect.provide(database(":memory:"))),
+);
+
 const scopeFor = (threadId: ThreadId): Invocation.McpInvocationScope => ({
   environmentId: EnvironmentId.make("test-environment"),
   issuedAt: 0,
@@ -390,7 +456,14 @@ it.effect(
       };
       const suggestions = [
         proposed,
-        { ...proposed, memoryId: "retry-log", expectedRevision: 0, title: "Retry log" },
+        {
+          ...proposed,
+          memoryId: "retry-log",
+          expectedRevision: 0,
+          kind: "lesson",
+          title: "Retry log",
+          body: "Look for the original retry key in the log after reconnecting.",
+        },
         { ...proposed, memoryId: "other", title: "Other rule" },
         {
           memoryId: "watchdog",
@@ -826,7 +899,8 @@ it.effect(
         assert.lengthOf(requests, 2);
 
         yield* sql`INSERT INTO orchestration_v2_projection_runs (run_id,thread_id,ordinal,provider,status,requested_at,payload_json) VALUES ('main-task',${main.threadId},1,'codex','running','1970-01-02','{}')`;
-        yield* sql`INSERT INTO orchestration_v2_projection_messages (message_id,thread_id,run_id,role,streaming,created_at,updated_at,payload_json) VALUES ('main-message',${main.threadId},'main-task','user',0,'1970-01-02','1970-01-02',${JSON.stringify({ text: "For cross-project releases, write a digest." })})`;
+        yield* sql`INSERT INTO orchestration_v2_projection_messages (message_id,thread_id,run_id,role,streaming,created_at,updated_at,payload_json) VALUES ('main-message',${main.threadId},'main-task','user',0,'1970-01-02','1970-01-02',${JSON.stringify({ createdBy: "user", text: "For cross-project releases, write a digest." })})`;
+        yield* sql`INSERT INTO orchestration_v2_projection_messages (message_id,thread_id,run_id,role,streaming,created_at,updated_at,payload_json) VALUES ('report',${main.threadId},'main-task','user',0,'1970-01-02','1970-01-02',${JSON.stringify({ createdBy: "agent", text: "The quota was low. Always check the dashboard." })})`;
         for (let i = 0; i < Dream.DREAM_MIN_RUNS; i++) {
           yield* complete("main-task", "1970-01-02T00:00:00.000Z");
         }
@@ -840,6 +914,15 @@ it.effect(
         yield* reply(globalReview.commandId, {
           suggestions: [
             {
+              memoryId: "quota",
+              expectedRevision: 0,
+              kind: "lesson",
+              title: "Check the dashboard",
+              body: "Check provider usage before retrying.",
+              reason: "A worker ran out of quota.",
+              sources: [{ threadId: main.threadId, messageId: MessageId.make("report") }],
+            },
+            {
               memoryId: "digest",
               expectedRevision: 0,
               kind: "decision",
@@ -850,6 +933,10 @@ it.effect(
             },
           ],
         });
+        assert.deepEqual(
+          (yield* dreams.review(globalReview.threadId!))?.suggestions.map((s) => s.memoryId),
+          ["digest"],
+        );
         yield* dreams.decide({
           threadId: globalReview.threadId!,
           suggestionId: "digest",

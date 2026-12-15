@@ -18,6 +18,8 @@ import BackfillDreamRecovery from "./ForkMigrations/012_BackfillDreamRecovery.ts
 
 import DreamReplies from "./ForkMigrations/013_DreamReplies.ts";
 
+import DreamQueue from "./ForkMigrations/014_DreamQueue.ts";
+
 const migrations = {
   "1_ForkMemory": Memory,
   "2_ForkCoordinators": Coordinators,
@@ -32,6 +34,7 @@ const migrations = {
   "11_DreamRecovery": DreamRecovery,
   "12_BackfillDreamRecovery": BackfillDreamRecovery,
   "13_DreamReplies": DreamReplies,
+  "14_DreamQueue": DreamQueue,
 };
 const loader = Migrator.fromRecord(migrations);
 const latestForkMigration = Math.max(...Object.keys(migrations).map((key) => Number.parseInt(key)));
