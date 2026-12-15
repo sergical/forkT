@@ -265,12 +265,13 @@ export const make = Effect.fnUntraced(function* (
   };
 
   let pendingToolCount = 0;
-  const flushTools = Effect.fnUntraced(function* (id: string, run: OpenRun) {
+  const flushTools = Effect.fnUntraced(function* (id: string, run: OpenRun, settled = true) {
     if (!run.pendingTools || !canShareTools) return;
     const tools = run.pendingTools;
     delete run.pendingTools;
     pendingToolCount -= tools.length;
-    const allowed = yield* canShareTools(run.threadId, id, DateTime.formatIso(run.requestedAt));
+    const allowed =
+      settled && (yield* canShareTools(run.threadId, id, DateTime.formatIso(run.requestedAt)));
     for (const { name, startedAt, completedAt, failed, attributes, preview } of tools) {
       if (allowed) {
         attributes["gen_ai.tool.call.arguments"] = preview.input;
@@ -286,7 +287,7 @@ export const make = Effect.fnUntraced(function* (
     status: string,
     endTime: bigint,
   ) {
-    if (open.pendingTools) yield* flushTools(id, open);
+    if (open.pendingTools) yield* flushTools(id, open, status !== "untracked");
     if (open.pendingTurn) yield* flushTurn(open);
     runs.delete(id);
     remember(finished, id, open);
@@ -695,7 +696,10 @@ export const make = Effect.fnUntraced(function* (
   };
   const needsDreamResult = (run: OrchestrationV2Run) =>
     privateMetadata && !traced.has(`dream-result:${run.id}`);
-  return { onEvent, dreamResult, needsDreamResult };
+  const flushToolSizes = Effect.gen(function* () {
+    for (const [id, run] of runs) if (run.pendingTools) yield* flushTools(id, run, false);
+  });
+  return { onEvent, dreamResult, needsDreamResult, flushToolSizes };
 });
 
 export const layer = Layer.effectDiscard(
@@ -718,6 +722,7 @@ export const layer = Layer.effectDiscard(
         ? yield* ForkTurnMessages.makeToolConsent(recordingSince)
         : undefined;
     const tracing = yield* make(identity, readMessages, canShareTools);
+    if (canShareTools) yield* Effect.addFinalizer(() => tracing.flushToolSizes);
     // The subscriber sees streaming updates; tracing each one would amplify the traffic it observes.
     const onStored = Effect.fnUntraced(
       function* (stored: OrchestrationV2StoredEvent) {

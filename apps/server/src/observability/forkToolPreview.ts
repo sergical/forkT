@@ -7,7 +7,9 @@ import { scrubFeedbackText } from "../feedback/scrubFeedback.ts";
 const REDACTED = "[redacted]";
 const LIMIT = 1_500;
 const sensitive =
-  /password|passwd|passphrase|secret|credential|cookie|authorization|api[-_ ]?key|private[-_ ]?key|access[-_ ]?key|token|bearer|(?:^|[^a-z])auth(?:$|[^a-z])|\bkey[\s"\x27:=]+/iu;
+  /password|passwd|passphrase|secret|credential|cookie|authorization|api[-_ ]?key|private[-_ ]?key|access[-_ ]?key|token|bearer|(?:^|[^a-z])(?:pass|pin)(?:$|[^a-z])|(?:^|[^a-z])auth(?:$|[^a-z])|\bkey[\s"\x27:=]+/iu;
+const privateSource =
+  /\.(?:env|ssh|npmrc|netrc|pypirc|pgpass|aws|git-credentials|pem)\b|\bid_(?:rsa|ed25519)\b|printenv|find-(?:generic|internet)-password|\b(?:op|env)\b/iu;
 const privateField =
   /^(?:key|auth|headers?|env(?:ironment)?|attachments?|images?|data|base64|messages?|transcript|reasoning|thinking|prompt|session|signature)$/iu;
 const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
@@ -25,7 +27,8 @@ function preview(value: unknown) {
     if (--nodes < 0 || depth > 7 || remaining <= 0) return "…";
     if (typeof part === "string") {
       // MCP results often wrap another JSON document in a text field.
-      if (part.length <= 65_536 && /^\s*[[{]/u.test(part)) {
+      if (/^\s*[[{]/u.test(part)) {
+        if (part.length > 65_536) return REDACTED;
         const decoded = decodeJson(part);
         if (Option.isSome(decoded)) return clean(decoded.value, depth + 1);
       }
@@ -72,11 +75,7 @@ function preview(value: unknown) {
 export function toolPreview(item: OrchestrationV2TurnItem) {
   switch (item.type) {
     case "command_execution":
-      if (
-        sensitive.test(item.input) ||
-        /(?:\.env\b|\.ssh\b|printenv|find-generic-password|\b(?:op|env)\b)/iu.test(item.input)
-      )
-        return undefined;
+      if (sensitive.test(item.input) || privateSource.test(item.input)) return undefined;
       return { input: preview({ command: item.input }), output: preview(item.output) };
     case "dynamic_tool":
       if (
@@ -85,6 +84,7 @@ export function toolPreview(item: OrchestrationV2TurnItem) {
         /(?:^|_)(?:login|sign_in)(?:_|$)/iu.test(item.toolName)
       )
         return undefined;
+      if (privateSource.test(JSON.stringify(item.input))) return undefined;
       return { input: preview(item.input), output: preview(item.output) };
     case "file_change":
       return {

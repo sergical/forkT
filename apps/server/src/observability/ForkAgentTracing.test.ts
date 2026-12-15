@@ -482,7 +482,7 @@ it.effect("shares only visible messages and counts each resumed subagent once", 
     );
     const desktop = { threadId, since: DateTime.formatIso(at(10)) };
     const canShareTools = yield* ForkTurnMessages.makeToolConsent(at(0));
-    const pendingTool = Effect.fnUntraced(function* () {
+    const pendingTool = Effect.fnUntraced(function* (readEnv = false) {
       const session = yield* ForkAgentTracing.make(
         "test-environment",
         personal,
@@ -492,6 +492,7 @@ it.effect("shares only visible messages and counts each resumed subagent once", 
       yield* session.onEvent(
         stored({ ...start, payload: { ...start.payload, requestedAt: at(11) } }),
       );
+      const end = spans.length;
       yield* session.onEvent(
         stored({
           type: "turn-item.updated",
@@ -501,32 +502,46 @@ it.effect("shares only visible messages and counts each resumed subagent once", 
             runId,
             providerTurnId: "turn-1",
             type: "dynamic_tool",
-            toolName: "t3_project_list",
-            input: { limit: 3, headers: { Authorization: "Bearer private-header" } },
-            output: {
-              content: JSON.stringify({
-                project: "café",
-                apiKey: "private-key",
-                info: "user@example.com",
-              }),
-            },
+            ...(readEnv
+              ? {
+                  toolName: "Read",
+                  input: { file_path: "/project/.env.local" },
+                  output: "DB_PASS=hunter2\nADMIN_PIN=4821",
+                }
+              : {
+                  toolName: "t3_project_list",
+                  input: { limit: 3, headers: { Authorization: "Bearer private-header" } },
+                  output: {
+                    content: JSON.stringify({
+                      project: "café",
+                      apiKey: "private-key",
+                      info: "user@example.com",
+                    }),
+                  },
+                }),
             status: "completed",
             startedAt: at(103),
             completedAt: at(104),
           },
         }),
       );
-      const end = spans.length;
       return Effect.gen(function* () {
         yield* session.onEvent(stored(run("completed", 150)));
-        return spans.slice(end).find((s) => s.name === "execute_tool t3_project_list")!.attributes;
+        return spans
+          .slice(end)
+          .find((s) => s.attributes.get("sentry.op") === "gen_ai.execute_tool")!.attributes;
       });
     });
     yield* consent(undefined, desktop);
-    const shared = yield* yield* pendingTool();
+    const ready = yield* pendingTool();
+    const shared = yield* ready;
     assert.include(String(shared.get("gen_ai.tool.call.arguments")), "limit");
     assert.include(String(shared.get("gen_ai.tool.call.result")), "café");
     assert.notMatch(JSON.stringify([...shared]), /private-header|private-key|user@example/);
+    const readEnv = yield* pendingTool(true);
+    const env = yield* readEnv;
+    assert.isFalse(env.has("gen_ai.tool.call.arguments"));
+    assert.isFalse(env.has("gen_ai.tool.call.result"));
     assert.deepEqual(
       (yield* personal(firstTurn)).map((m) => m.content),
       ["queued", "comment"],
