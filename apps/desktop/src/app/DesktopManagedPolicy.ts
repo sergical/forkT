@@ -11,6 +11,9 @@ import {
   readManagedPolicy,
   WindowsRegistry,
 } from "@t3tools/shared/managedPolicyFile";
+import { FORK_SENTRY_ENV, forkSentryEnabled } from "@t3tools/shared/forkSentry";
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import { isDoNotTrackSet } from "@t3tools/shared/otelEnvironment";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -30,6 +33,16 @@ export class DesktopManagedPolicy extends Context.Service<
     readonly read: Effect.Effect<FoundPolicy, ManagedPolicyFileError>;
   }
 >()("@t3tools/desktop/app/DesktopManagedPolicy") {}
+
+export const allowForkSentry = Effect.gen(function* () {
+  const env = yield* HostProcess.Environment;
+  const { isPackaged } = yield* DesktopEnvironment.DesktopEnvironment;
+  if (isDoNotTrackSet(env) || !forkSentryEnabled(env[FORK_SENTRY_ENV], isPackaged)) return false;
+  return yield* (yield* DesktopManagedPolicy).read.pipe(
+    Effect.map((policy) => policy?.document.limits?.telemetry !== false),
+    Effect.orElseSucceed(() => false),
+  );
+});
 
 export const layer = Layer.effect(
   DesktopManagedPolicy,

@@ -24,12 +24,8 @@ export const FORK_TRACED_RPCS: ReadonlyArray<string> = [
 /** `1` turns Sentry on and `0` off, whatever the build; the desktop sets it for its server. */
 export const FORK_SENTRY_ENV = "T3_FORK_SENTRY";
 
-/**
- * Only T3 fork's own builds report: the fork's sync stamps their version `X.Y.Z-fork.<date>.<n>`.
- * Other builds of this code, and dev servers, send nothing unless `setting` is `1`.
- */
-export const forkSentryEnabled = (setting: string | undefined, version: string): boolean =>
-  setting === "1" || (setting !== "0" && /-fork\.\d+\.\d+$/.test(version));
+export const forkSentryEnabled = (setting: string | undefined, packaged: boolean): boolean =>
+  setting === "1" || (setting !== "0" && packaged);
 
 export interface SentryOtlpEndpoint {
   readonly url: string;

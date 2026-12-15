@@ -11,11 +11,17 @@ import * as Tracer from "effect/Tracer";
 import { APP_VERSION } from "../branding";
 import { isElectron } from "../env";
 
-/** T3 fork: Sentry for the web client, in fork builds or with `VITE_T3_FORK_SENTRY=1`. */
-export const forkSentryEnabled = isForkSentryEnabled(
-  import.meta.env.VITE_T3_FORK_SENTRY,
-  APP_VERSION,
-);
+export const forkSentryEnabled =
+  import.meta.env.VITE_T3_FORK_SENTRY !== "0" &&
+  (isElectron
+    ? window.desktopBridge?.getForkSentryEnabled?.() === true
+    : typeof navigator !== "undefined" &&
+      navigator.doNotTrack !== "1" &&
+      isForkSentryEnabled(
+        import.meta.env.VITE_T3_FORK_SENTRY,
+        typeof document !== "undefined" &&
+          document.querySelector('meta[name="fork-sentry"]')?.getAttribute("content") === "enabled",
+      ));
 
 // Every client trace is sampled so the server decides on its own spans; filterTransaction decides
 // what the browser sends.
@@ -69,6 +75,7 @@ export function initForkSentry(): void {
   if (!forkSentryEnabled) return;
   Sentry.init({
     dsn: FORK_SENTRY_DSN.web,
+    dataCollection: { userInfo: false },
     release: `t3-fork@${APP_VERSION}`,
     environment: import.meta.env.PROD ? "production" : "development",
     initialScope: { tags: { surface: isElectron ? "desktop" : "web" } },

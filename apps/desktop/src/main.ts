@@ -261,5 +261,9 @@ const layerDesktopRuntime = layerDesktopClerk.pipe(
   Layer.provideMerge(DesktopPreReadyPlatform.layer),
 );
 
-initForkSentry();
-DesktopApp.program.pipe(Effect.provide(layerDesktopRuntime), NodeRuntime.runMain);
+initForkSentry.pipe(
+  Effect.andThen(DesktopApp.program),
+  Effect.scoped,
+  Effect.provide(layerDesktopRuntime),
+  NodeRuntime.runMain,
+);

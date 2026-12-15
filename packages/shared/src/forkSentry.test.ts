@@ -20,12 +20,10 @@ describe("sentryOtlpEndpoint", () => {
 
 describe("forkSentryEnabled", () => {
   it.each([
-    [undefined, "0.1.12-fork.20261121.5051", true],
-    [undefined, "0.1.12-nightly.20261121.5051", false],
-    [undefined, "0.1.12", false],
-    ["0", "0.1.12-fork.20261121.5051", false],
-    ["1", "0.1.12", true],
-  ] as const)("setting %s on %s is %s", (setting, version, enabled) =>
-    expect(forkSentryEnabled(setting, version)).toBe(enabled),
+    [undefined, false, false],
+    ["0", true, false],
+    ["1", false, true],
+  ] as const)("setting %s with packaged=%s is %s", (setting, packaged, enabled) =>
+    expect(forkSentryEnabled(setting, packaged)).toBe(enabled),
   );
 });

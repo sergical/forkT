@@ -34,6 +34,7 @@ export const layer = Layer.effectDiscard(
     }
     Sentry.init({
       dsn: FORK_SENTRY_DSN.server,
+      dataCollection: { userInfo: false },
       release: `t3-fork@${packageJson.version}`,
       environment:
         config.otelEnvironment.resourceAttributes["deployment.environment.name"] ?? "production",

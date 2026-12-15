@@ -1031,6 +1031,13 @@ const handleStaticAndDevRequest = Effect.fn("handleStaticAndDevRequest")(
     }
 
     const contentType = isHtml ? "text/html; charset=utf-8" : mimeType;
+    if (relativePath === "index.html" && config.forkSentry !== undefined) {
+      const html = yield* (yield* FileSystem.FileSystem).readFileString(filePath);
+      return HttpServerResponse.text(
+        html.replace("<head>", '<head><meta name="fork-sentry" content="enabled">'),
+        { headers, contentType },
+      );
+    }
     if (opened.file === null && request.method !== "HEAD") {
       const fileSystem = yield* FileSystem.FileSystem;
       // Complete fallback reads before success headers; stream errors arrive too late for a 500.

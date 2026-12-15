@@ -1136,6 +1136,7 @@ export interface DesktopBridge {
     readonly relayUrl: string;
   } | null;
   getAppBranding: () => DesktopAppBranding | null;
+  getForkSentryEnabled?: () => boolean;
   getDatabaseMigrationProgress?: () => Promise<DatabaseMigrationProgress | null>;
   /** `null` until the desktop host has read the login shell's environment; ask again later. */
   getRelayTelemetryEnabled: () => boolean | null;
