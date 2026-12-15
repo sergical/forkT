@@ -240,6 +240,7 @@ export const make = Effect.gen(function* () {
       sideChats: true,
       forkDreamReviews: true,
       forkDreamInbox: true,
+      forkProjectProgress: true,
       vcsBranchStatus: true,
       inlineMessageContext: true,
       requiredWorktreeBootstrap: true,

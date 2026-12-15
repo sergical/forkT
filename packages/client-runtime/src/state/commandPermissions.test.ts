@@ -125,6 +125,7 @@ describe("command permissions", () => {
     { method: WS_METHODS.forkSuggestProjects, scope: AuthSettingsWriteScope },
     { method: WS_METHODS.forkDreamReview, scope: AuthOrchestrationReadScope },
     { method: WS_METHODS.forkDreamResults, scope: AuthOrchestrationReadScope },
+    { method: WS_METHODS.forkProjectProgress, scope: AuthOrchestrationReadScope },
     { method: WS_METHODS.serverReclaimDatabaseSpace, scope: AuthEnvironmentMaintainScope },
     { method: WS_METHODS.providerMcpSignInStart, scope: AuthProvidersManageScope },
   ])("requires the destination $scope grant for $method", ({ method, scope }) =>

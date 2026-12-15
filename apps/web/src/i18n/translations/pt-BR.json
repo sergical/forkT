@@ -23843,5 +23843,17 @@
   "85e5c6c9951cb37a": "Permitir que a ferramenta Codex salve revisões quando o salvamento por respostas estiver desligado. As restrições do Codex continuam valendo.",
   "10a04d1f73f27ae7": "Alternativa",
   "415f692c72ab00f5": "Entre na conta de revisão em Provedores e tente novamente. Nenhuma alteração foi salva.",
-  "82a7b06474b2e5d5": "Este modelo não conseguiu fazer a revisão. Escolha outro modelo ou outra conta e tente novamente."
+  "82a7b06474b2e5d5": "Este modelo não conseguiu fazer a revisão. Escolha outro modelo ou outra conta e tente novamente.",
+  "de96668ab125392f": "Decisão de projeto mais recente",
+  "54e14700af17adef": "Main foi atualizado com base em uma decisão de projeto.",
+  "688d61ec6aadaca5": "A nota do Main foi mantida após a comparação com uma decisão de projeto.",
+  "b43738b16df3829e": "Substituir a nota do Main compartilha o texto com outros projetos. A nota do projeto permanece igual.",
+  "2d4ea322bc0f1f23": "Manter a nota do Main",
+  "68c925606c82bc87": "Substituir a nota do Main",
+  "ba06bb0ed9f69a89": "Uma nota mudou.",
+  "eae67ee55f02ba4a": "Revertido",
+  "5fd3e9d8430ef53c": "Na fila",
+  "4494d827b3bf7fb0": "Coordenador do projeto",
+  "0ed9ab6a5093e04b": "Aguardando relatório",
+  "b725d5af5e6ac805": "Agente"
 }

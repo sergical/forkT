@@ -1,3 +1,5 @@
+import { isForkMainCoordinatorThreadId } from "@t3tools/contracts";
+import { ProjectProgress } from "./fork/ProjectProgress";
 import { ForkDreamResults, ForkDreamReview, ForkDreamSourceReturn } from "./fork/ForkDreamReview";
 import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -4098,6 +4100,13 @@ export default function ChatView(props: ChatViewProps) {
             />
           </header>
         )}
+
+        {isServerThread &&
+          activeThreadRef &&
+          isForkMainCoordinatorThreadId(activeThreadRef.threadId) &&
+          serverConfig?.environment.capabilities.forkProjectProgress && (
+            <ProjectProgress key={activeThreadKey} thread={activeThreadRef} />
+          )}
 
         {sourceDream?.startsWith("fork:dream:") ? (
           <ForkDreamSourceReturn

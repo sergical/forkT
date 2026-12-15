@@ -21,6 +21,7 @@ import { WS_METHODS } from "./rpc.ts";
 export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.forkDreamReview]: AuthOrchestrationReadScope,
   [WS_METHODS.forkDreamResults]: AuthOrchestrationReadScope,
+  [WS_METHODS.forkProjectProgress]: AuthOrchestrationReadScope,
   [WS_METHODS.forkDreamDecide]: AuthOrchestrationOperateScope,
   [WS_METHODS.forkDreamStart]: AuthOrchestrationOperateScope,
   [WS_METHODS.forkSuggestProjects]: AuthSettingsWriteScope,

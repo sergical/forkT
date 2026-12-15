@@ -2,6 +2,8 @@ import { mFallback, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 import {
   ORCHESTRATION_V2_WS_METHODS,
+  isForkProjectHandoffWorkerThreadId,
+  forkCoordinatorProjectId,
   type EnvironmentId,
   type ExecutionEnvironmentDescriptor,
   type OrchestrationV2ShellSnapshot,
@@ -77,7 +79,11 @@ export interface EnvironmentShellState {
   readonly removedAt: ReadonlyMap<ThreadId, number>;
   /** Last Dream completion observed since the authoritative snapshot, for open result readers. */
   readonly dreamResultSequence?: number;
+  readonly projectWorkSequence?: number;
 }
+
+const tracksProjectWork = (id: ThreadId) =>
+  isForkProjectHandoffWorkerThreadId(id) || forkCoordinatorProjectId(id) !== null;
 
 interface ShellCommandDispatch {
   readonly session: RpcSession;
@@ -548,6 +554,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
         let sequence = next.snapshot.value.snapshotSequence;
         let removedAt: Map<ThreadId, number> | undefined;
         let dreamResultSequence = next.dreamResultSequence;
+        let projectWorkSequence = next.projectWorkSequence;
         for (const delta of deltas) {
           if (delta.sequence <= sequence || delta.sequence > appliedSequence) continue;
           switch (delta.kind) {
@@ -556,6 +563,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
               removedAt.set(delta.threadId, delta.sequence);
               break;
             case "thread.updated":
+              if (tracksProjectWork(delta.thread.id)) projectWorkSequence = delta.sequence;
               if (delta.thread.id.startsWith("fork:dream:") && delta.thread.latestRunCompletedAt) {
                 const before = next.snapshot.value.threads.find(
                   (thread) => thread.id === delta.thread.id,
@@ -576,6 +584,13 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
               }
               break;
             case "thread.patched":
+              if (
+                (delta.patch.latestRunId !== undefined ||
+                  delta.patch.status !== undefined ||
+                  delta.patch.latestRunCompletedAt !== undefined) &&
+                tracksProjectWork(delta.threadId)
+              )
+                projectWorkSequence = delta.sequence;
               if (delta.threadId.startsWith("fork:dream:") && delta.patch.latestRunCompletedAt) {
                 dreamResultSequence = delta.sequence;
               }
@@ -600,6 +615,7 @@ export const makeEnvironmentShellState = Effect.fn("EnvironmentShellState.make")
           ...next,
           removedAt: removedAt ?? next.removedAt,
           ...(dreamResultSequence === undefined ? {} : { dreamResultSequence }),
+          ...(projectWorkSequence === undefined ? {} : { projectWorkSequence }),
           snapshot: Option.some(applied.snapshot),
           status: waiting ? "synchronizing" : "live",
           error: Option.none(),

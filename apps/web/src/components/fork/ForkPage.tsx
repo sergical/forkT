@@ -118,7 +118,21 @@ function MemoriesPage() {
     (row) =>
       filter === "all" || (row.main ? MAIN_COORDINATOR_MEMORY_SCOPE : row.projectId) === filter,
   );
-  const pending = rows.reduce((n, row) => n + (row.pendingCount ?? row.suggestionCount), 0);
+  const index = useEnvironmentQuery(
+    inbox && canRead && environmentId && connected && page !== "settings" && page !== "activity"
+      ? forkMemory.index({ environmentId, input: { query: "" } })
+      : null,
+  );
+  const comparisons = (index.data ?? []).flatMap((note) =>
+    note.newerDecision &&
+    (filter === "all" ||
+      filter === MAIN_COORDINATOR_MEMORY_SCOPE ||
+      filter === note.newerDecision.projectId)
+      ? [{ main: note, decision: note.newerDecision }]
+      : [],
+  );
+  const pending =
+    comparisons.length + rows.reduce((n, row) => n + (row.pendingCount ?? row.suggestionCount), 0);
   const pages = [
     { key: "saved", label: gt`Saved` },
     ...(inbox && canRead && filter !== "personal" ? [{ key: "review", label: gt`Review` }] : []),
@@ -303,6 +317,7 @@ function MemoriesPage() {
                         key={JSON.stringify([page, environmentId, filter])}
                         environmentId={environmentId}
                         rows={rows}
+                        comparisons={comparisons}
                         activity={page === "activity"}
                         scope={scope?.projectId}
                         scopeLabel={scopeLabel}
@@ -387,6 +402,7 @@ function EnvironmentMemories({
                     className="block min-h-11 truncate rounded-md px-2 py-3 text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-[current=page]:bg-accent"
                   >
                     {entry.title}
+                    {entry.newerDecision && <> · {gt`Newer project decision`}</>}
                     {entry.archived && <> · {gt`Archived`}</>}
                     {entry.flagged && <> · {gt`Code changed`}</>}
                     {entry.origin && (

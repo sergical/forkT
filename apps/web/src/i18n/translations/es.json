@@ -23830,5 +23830,17 @@
   "85e5c6c9951cb37a": "Permite que la herramienta de Codex guarde revisiones cuando el guardado desde respuestas esté desactivado. Se siguen aplicando tus restricciones de Codex.",
   "10a04d1f73f27ae7": "Alternativa",
   "415f692c72ab00f5": "Inicia sesión con la cuenta del revisor en Proveedores y vuelve a intentarlo. No se guardaron cambios.",
-  "82a7b06474b2e5d5": "Este modelo no pudo realizar la revisión. Elige otro modelo u otra cuenta y vuelve a intentarlo."
+  "82a7b06474b2e5d5": "Este modelo no pudo realizar la revisión. Elige otro modelo u otra cuenta y vuelve a intentarlo.",
+  "de96668ab125392f": "Decisión de proyecto más reciente",
+  "54e14700af17adef": "Se actualizó Main a partir de una decisión de proyecto.",
+  "688d61ec6aadaca5": "Se conservó la nota de Main tras compararla con una decisión de proyecto.",
+  "b43738b16df3829e": "Al reemplazar la nota de Main, el texto del proyecto se comparte entre proyectos. La nota original del proyecto se mantiene.",
+  "2d4ea322bc0f1f23": "Conservar la nota de Main",
+  "68c925606c82bc87": "Reemplazar la nota de Main",
+  "ba06bb0ed9f69a89": "Una nota cambió.",
+  "eae67ee55f02ba4a": "Revertido",
+  "5fd3e9d8430ef53c": "En cola",
+  "4494d827b3bf7fb0": "Coordinador del proyecto",
+  "0ed9ab6a5093e04b": "Esperando informe",
+  "b725d5af5e6ac805": "Agente"
 }

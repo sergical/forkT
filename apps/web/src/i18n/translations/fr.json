@@ -23934,5 +23934,17 @@
   "85e5c6c9951cb37a": "Autoriser l’outil Codex à enregistrer les examens quand l’enregistrement des réponses est désactivé. Vos restrictions Codex restent en vigueur.",
   "10a04d1f73f27ae7": "Secours",
   "415f692c72ab00f5": "Connectez le compte de vérification dans Fournisseurs et réessayez. Aucune modification enregistrée.",
-  "82a7b06474b2e5d5": "Ce modèle n’a pas pu effectuer la vérification. Choisissez un autre modèle ou compte et réessayez."
+  "82a7b06474b2e5d5": "Ce modèle n’a pas pu effectuer la vérification. Choisissez un autre modèle ou compte et réessayez.",
+  "de96668ab125392f": "Décision de projet plus récente",
+  "54e14700af17adef": "Main a été mis à jour à partir d’une décision de projet.",
+  "688d61ec6aadaca5": "Note de Main conservée après comparaison avec une décision de projet.",
+  "b43738b16df3829e": "Remplacer la note de Main rend le texte du projet accessible aux autres projets. La note du projet reste inchangée.",
+  "2d4ea322bc0f1f23": "Garder la note de Main",
+  "68c925606c82bc87": "Remplacer la note de Main",
+  "ba06bb0ed9f69a89": "Une note a changé.",
+  "eae67ee55f02ba4a": "Annulé",
+  "5fd3e9d8430ef53c": "En attente",
+  "4494d827b3bf7fb0": "Coordinateur du projet",
+  "0ed9ab6a5093e04b": "En attente du rapport",
+  "b725d5af5e6ac805": "Agent"
 }

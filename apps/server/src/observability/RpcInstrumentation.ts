@@ -155,6 +155,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.pullRequestsReviewGuide]: "pull-requests",
   [WS_METHODS.forkDreamReview]: "orchestration",
   [WS_METHODS.forkDreamResults]: "orchestration",
+  [WS_METHODS.forkProjectProgress]: "orchestration",
   [WS_METHODS.forkDreamDecide]: "orchestration",
   [WS_METHODS.forkDreamStart]: "orchestration",
   [WS_METHODS.forkSuggestProjects]: "orchestration",

@@ -44,6 +44,28 @@ test(
         if (!evidence) throw new Error("The source conversation has no user message.");
         const projectId = projection.thread.projectId;
         yield* client["forkMemory.save"]({
+          commandId: CommandId.make("seed-main-inbox"),
+          projectId: MAIN_COORDINATOR_MEMORY_SCOPE,
+          id: "inbox-cards",
+          expectedRevision: 0,
+          kind: "fact",
+          title: "Inbox decisions use stackable undo toasts",
+          body: "Keep answered cards visible until Undo expires.",
+          reason: "Previous agreement.",
+          sources: [],
+        });
+        yield* client["forkMemory.save"]({
+          commandId: CommandId.make("seed-new-inbox"),
+          projectId,
+          id: "inbox-undo",
+          expectedRevision: 0,
+          kind: "decision",
+          title: "Remove queued Inbox cards immediately and keep Undo in the toast",
+          body: "Remove the card and offer Undo for twelve seconds.",
+          reason: "Updated agreement.",
+          sources: [{ threadId: projection.thread.id, messageId: evidence.id }],
+        });
+        yield* client["forkMemory.save"]({
           commandId: CommandId.make("seed-old-handoff"),
           projectId,
           id: "project-handoffs",
@@ -151,6 +173,25 @@ test(
     await expect(screen.getByRole("link", "Release schedule")).toBeVisible();
     await expect(body).toHaveValue("Ship the weekly release on Friday.");
     await app.screenshot("saved-memory");
+    await app.open("/settings/memories#review");
+    await screen.getByText(/Inbox decisions use stackable undo toasts/).tap();
+    await expect(screen.getByText("Keep answered cards visible until Undo expires.")).toBeVisible();
+    await app.screenshot("compare-main");
+    await screen.getByRole("button", "Replace Main’s note").tap();
+    await expect(screen.getByRole("button", "Replace Main’s note")).toHaveCount(0);
+    const updated = await runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const client = yield* rpcClient(T3_HOME, origin);
+          return yield* client["forkMemory.get"]({
+            projectId: MAIN_COORDINATOR_MEMORY_SCOPE,
+            id: "inbox-cards",
+          });
+        }),
+      ),
+    );
+    expect(updated?.body).toBe("Remove the card and offer Undo for twelve seconds.");
+    expect(updated?.sources).toHaveLength(0);
     await app.open("/settings/memories#codex-dream-submission");
     const submission = screen.getByRole("switch", "Let Codex save Dream reviews");
     await expect(submission).toHaveAttribute("aria-checked", "false");

@@ -136,6 +136,9 @@ test(
       expect(ownerId).toMatch(/^fork:project:/);
       expect((await read(main.threadId)).subagents).toHaveLength(0);
       await expect(screen.getByText(/Waiting on .*subagent/)).toHaveCount(0);
+      const progress = screen.getByRole("link", /Packing list.*Running/);
+      await expect(progress).toBeVisible({ timeout: 15_000 });
+      await app.screenshot("main-live-progress");
       const sidebarRow = screen.getByRole("button", /^Packing list, .*Warehouse$/);
       await expect(sidebarRow).toHaveCount(0);
       await screen.getByRole("button", "Show threads", { exact: true }).tap();
@@ -163,6 +166,7 @@ test(
       const report = screen.getByText("3 parcels weigh 17 kg.", { exact: true });
       await expect(report).toBeVisible();
       await expect(report).toHaveCount(1);
+      await expect(progress).toHaveCount(0);
       const final = await read(main.threadId);
       const returns = final.turnItems.filter(
         (item) => item.type === "notification" && item.detail?.includes(receipt.link),

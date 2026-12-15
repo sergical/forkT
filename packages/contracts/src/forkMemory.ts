@@ -77,6 +77,12 @@ export const ForkMemorySummary = Schema.Struct({
 });
 export type ForkMemorySummary = typeof ForkMemorySummary.Type;
 
+const ProjectDecisionRef = Schema.Struct({
+  projectId: ProjectId,
+  id: MemoryId,
+  revision: PositiveInt,
+});
+
 export const ForkMemorySaveInput = Schema.Struct({
   archived: Schema.optionalKey(Schema.Boolean),
   ...ForkMemoryKey.fields,
@@ -90,6 +96,12 @@ export const ForkMemorySaveInput = Schema.Struct({
   reason: MemoryReason,
 });
 export type ForkMemorySaveInput = typeof ForkMemorySaveInput.Type;
+
+export const ForkMemoryClientSaveInput = Schema.Struct({
+  ...ForkMemorySaveInput.fields,
+  reviewedDecision: Schema.optionalKey(ProjectDecisionRef),
+});
+export type ForkMemoryClientSaveInput = typeof ForkMemoryClientSaveInput.Type;
 
 export const ForkMemoryForgetInput = Schema.Struct({
   ...ForkMemoryKey.fields,
@@ -111,6 +123,7 @@ export const ForkMemoryIndexInput = Schema.Struct({
 export type ForkMemoryIndexInput = typeof ForkMemoryIndexInput.Type;
 
 export const ForkMemoryIndexEntry = Schema.Struct({
+  newerDecision: Schema.optionalKey(ProjectDecisionRef),
   archived: Schema.optionalKey(Schema.Boolean),
   origin: Schema.optionalKey(ForkMemoryOrigin),
   flagged: Schema.optionalKey(Schema.Boolean),

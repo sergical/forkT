@@ -8,7 +8,7 @@ import {
   ForkMemoryIndexEntry,
   ForkMemoryIndexInput,
   ForkMemoryKey,
-  ForkMemorySaveInput,
+  ForkMemoryClientSaveInput,
   ForkMemorySearchInput,
   ForkMemorySource,
   ForkMemorySummary,
@@ -53,12 +53,12 @@ export class ForkMemoryService extends Context.Service<
       input: ForkMemoryKey,
     ) => Effect.Effect<ReadonlyArray<ForkMemory>, ForkMemoryError>;
     readonly save: (
-      input: ForkMemorySaveInput,
+      input: ForkMemoryClientSaveInput,
       options?: SaveOptions,
     ) => Effect.Effect<ForkMemory, ForkMemoryError>;
     readonly undoReviewed: (commandId: string) => Effect.Effect<number | null, ForkMemoryError>;
     readonly saveReviewed: (
-      input: ForkMemorySaveInput,
+      input: ForkMemoryClientSaveInput,
       sources: ReadonlyArray<typeof ForkMemorySource.Type>,
     ) => Effect.Effect<ForkMemory, ForkMemoryError>;
     /** Records that an agent read these memories. */
@@ -119,6 +119,7 @@ const RECENT_BRIEFS = 5;
 const MAX_CITED_LINES = 80;
 
 const MemoryRow = Schema.Struct({
+  inactive: Schema.optionalKey(Schema.Number),
   payload: Schema.NullOr(Schema.fromJsonString(ForkMemory)),
   revision: Schema.Number,
   flagged: Schema.optionalKey(Schema.NullOr(Schema.Number)),
@@ -133,10 +134,61 @@ const withFlag = (row: typeof MemoryRow.Type) =>
     : row.flagged
       ? { ...row.payload, flagged: true as const }
       : row.payload;
+// Compare titles only in the all-scopes review index. A shared topic warrants a
+// question, never a change to the notes or to another project's agent context.
+const topicWords = (title: string) =>
+  new Set(
+    title
+      .normalize("NFKC")
+      .toLowerCase()
+      .match(/[\p{L}\p{N}]+/gu)
+      ?.filter(
+        (word) =>
+          word.length >= 3 &&
+          !/^(the|for|and|from|with|this|that|use|how|project|projects|decision|decisions|should|when|only|keep|main|coordinator|coordinators)$/.test(
+            word,
+          ),
+      ),
+  );
+
+function decisionMatches(rows: ReadonlyArray<typeof MemoryRow.Type>) {
+  const live = rows.flatMap((row) =>
+    row.payload &&
+    !row.payload.archived &&
+    !row.flagged &&
+    !row.inactive &&
+    row.payload.projectId !== null
+      ? [row.payload]
+      : [],
+  );
+  const decisions = live
+    .flatMap((note) =>
+      note.projectId !== MAIN_COORDINATOR_MEMORY_SCOPE && note.kind === "decision"
+        ? [{ note, words: topicWords(note.title) }]
+        : [],
+    )
+    .sort((a, b) => b.note.updatedAt.localeCompare(a.note.updatedAt));
+  const matches = new Map<string, NonNullable<ForkMemoryIndexEntry["newerDecision"]>>();
+  for (const main of live) {
+    if (main.projectId !== MAIN_COORDINATOR_MEMORY_SCOPE || main.kind === "preference") continue;
+    const words = [...topicWords(main.title)];
+    const newer = decisions.find(
+      ({ note, words: other }) =>
+        note.updatedAt > main.updatedAt &&
+        note.body !== main.body &&
+        (note.title.toLowerCase() === main.title.toLowerCase() ||
+          words.filter((word) => other.has(word)).length >= 2),
+    )?.note;
+    if (newer?.projectId)
+      matches.set(main.id, { projectId: newer.projectId, id: newer.id, revision: newer.revision });
+  }
+  return matches;
+}
+
 const decodeRows = Schema.decodeUnknownEffect(Schema.Array(MemoryRow));
 const decodeSources = Schema.decodeUnknownEffect(Schema.Array(ForkMemorySource));
 const encodeMemory = Schema.encodeEffect(Schema.fromJsonString(ForkMemory));
-const decodeSave = Schema.decodeEffect(ForkMemorySaveInput);
+const decodeSave = Schema.decodeEffect(ForkMemoryClientSaveInput);
 const BriefReferences = Schema.fromJsonString(
   Schema.Array(
     Schema.Struct({
@@ -414,7 +466,8 @@ const make = Effect.gen(function* () {
     const rows = yield* (
       match === ""
         ? sql`
-          SELECT m.payload_json AS payload, m.revision, m.check_failed AS flagged FROM fork_memories m
+          SELECT m.payload_json AS payload, m.revision, m.check_failed AS flagged,
+            p.archived_at IS NOT NULL AS inactive FROM fork_memories m
           LEFT JOIN projection_projects p ON p.project_id = substr(m.scope, 9)
           WHERE m.payload_json IS NOT NULL
             AND (m.scope IN ('personal', ${scopeOf(MAIN_COORDINATOR_MEMORY_SCOPE)}) OR (p.project_id IS NOT NULL AND p.deleted_at IS NULL))
@@ -433,11 +486,16 @@ const make = Effect.gen(function* () {
           LIMIT 50
         `
     ).pipe(Effect.flatMap(decodeRows));
+    const matches = match === "" ? decisionMatches(rows) : undefined;
     const entries = rows.flatMap((row) =>
       row.payload === null
         ? []
         : [
             {
+              ...(row.payload.projectId === MAIN_COORDINATOR_MEMORY_SCOPE &&
+              matches?.has(row.payload.id)
+                ? { newerDecision: matches.get(row.payload.id)! }
+                : {}),
               ...(row.payload.archived && { archived: true }),
               ...(row.payload.origin && { origin: row.payload.origin }),
               ...(row.flagged && !row.payload.archived && { flagged: true }),
@@ -635,7 +693,7 @@ const make = Effect.gen(function* () {
   });
 
   const save = Effect.fn("fork.memory.save")(function* (
-    raw: ForkMemorySaveInput,
+    raw: ForkMemoryClientSaveInput,
     options: SaveOptions = {},
   ) {
     const input = yield* decodeSave(raw).pipe(
@@ -682,6 +740,22 @@ const make = Effect.gen(function* () {
         }
         if ((current?.revision ?? 0) !== input.expectedRevision) {
           return yield* new ForkMemoryError({ reason: "conflict" });
+        }
+        if (input.reviewedDecision) {
+          const ref = input.reviewedDecision;
+          const decision = yield* read(ref);
+          const active = yield* sql`SELECT 1 FROM projection_projects
+            WHERE project_id = ${ref.projectId} AND deleted_at IS NULL AND archived_at IS NULL`;
+          if (
+            input.projectId !== MAIN_COORDINATOR_MEMORY_SCOPE ||
+            !active.length ||
+            decision?.payload?.kind !== "decision" ||
+            decision.payload.archived ||
+            decision.flagged ||
+            decision.revision !== ref.revision
+          ) {
+            return yield* new ForkMemoryError({ reason: "conflict" });
+          }
         }
         if (input.expectedRevision === 0) {
           const duplicates = yield* sql`

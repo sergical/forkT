@@ -114,6 +114,7 @@ export const ExecutionEnvironmentCapabilities = Schema.Struct({
   sideChats: Schema.optionalKey(Schema.Boolean),
   forkDreamReviews: Schema.optionalKey(Schema.Boolean),
   forkDreamInbox: Schema.optionalKey(Schema.Boolean),
+  forkProjectProgress: Schema.optionalKey(Schema.Boolean),
   vcsBranchStatus: Schema.optionalKey(Schema.Boolean),
   /** Every protocol-2 server sends this; older mobile builds still read it. */
   inlineMessageContext: Schema.optionalKey(Schema.Boolean),

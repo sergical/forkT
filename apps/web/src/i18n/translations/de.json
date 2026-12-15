@@ -23898,5 +23898,17 @@
   "85e5c6c9951cb37a": "Erlaube dem Codex-Werkzeug, Prüfungen zu speichern, wenn das Speichern aus Antworten deaktiviert ist. Deine Codex-Einschränkungen gelten weiterhin.",
   "10a04d1f73f27ae7": "Ersatz",
   "415f692c72ab00f5": "Melde dich unter „Anbieter“ mit dem Prüfkonto an und versuche es erneut. Es wurde nichts gespeichert.",
-  "82a7b06474b2e5d5": "Dieses Modell konnte die Prüfung nicht ausführen. Wähle ein anderes Modell oder Konto und versuche es erneut."
+  "82a7b06474b2e5d5": "Dieses Modell konnte die Prüfung nicht ausführen. Wähle ein anderes Modell oder Konto und versuche es erneut.",
+  "de96668ab125392f": "Neuere Projektentscheidung",
+  "54e14700af17adef": "Main anhand einer Projektentscheidung aktualisiert.",
+  "688d61ec6aadaca5": "Notiz von Main nach dem Vergleich mit der Projektentscheidung beibehalten.",
+  "b43738b16df3829e": "Beim Ersetzen von Mains Notiz wird der Projekttext projektübergreifend verfügbar. Die Projektnotiz bleibt unverändert.",
+  "2d4ea322bc0f1f23": "Mains Notiz behalten",
+  "68c925606c82bc87": "Mains Notiz ersetzen",
+  "ba06bb0ed9f69a89": "Eine Notiz wurde geändert.",
+  "eae67ee55f02ba4a": "Zurückgesetzt",
+  "5fd3e9d8430ef53c": "In Warteschlange",
+  "4494d827b3bf7fb0": "Projektkoordinator",
+  "0ed9ab6a5093e04b": "Bericht ausstehend",
+  "b725d5af5e6ac805": "Agent"
 }

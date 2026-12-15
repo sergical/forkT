@@ -25525,5 +25525,17 @@
   "85e5c6c9951cb37a": "Zezwól narzędziu Codex na zapisywanie przeglądów, gdy zapis z odpowiedzi jest wyłączony. Ograniczenia Codex nadal obowiązują.",
   "10a04d1f73f27ae7": "Opcja zapasowa",
   "415f692c72ab00f5": "Zaloguj się na konto do przeglądów w sekcji Dostawcy i spróbuj ponownie. Nie zapisano zmian.",
-  "82a7b06474b2e5d5": "Ten model nie mógł przeprowadzić przeglądu. Wybierz inny model lub inne konto i spróbuj ponownie."
+  "82a7b06474b2e5d5": "Ten model nie mógł przeprowadzić przeglądu. Wybierz inny model lub inne konto i spróbuj ponownie.",
+  "de96668ab125392f": "Nowsza decyzja w projekcie",
+  "54e14700af17adef": "Zaktualizowano Main na podstawie decyzji w projekcie.",
+  "688d61ec6aadaca5": "Po porównaniu z decyzją w projekcie zachowano notatkę Main.",
+  "b43738b16df3829e": "Zastąpienie notatki Main udostępni treść innym projektom. Notatka w projekcie pozostanie bez zmian.",
+  "2d4ea322bc0f1f23": "Zachowaj notatkę Main",
+  "68c925606c82bc87": "Zastąp notatkę Main",
+  "ba06bb0ed9f69a89": "Notatka uległa zmianie.",
+  "eae67ee55f02ba4a": "Wycofano",
+  "5fd3e9d8430ef53c": "W kolejce",
+  "4494d827b3bf7fb0": "Koordynator projektu",
+  "0ed9ab6a5093e04b": "Oczekiwanie na raport",
+  "b725d5af5e6ac805": "Agent"
 }

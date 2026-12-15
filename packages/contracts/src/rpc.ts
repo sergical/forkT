@@ -15,6 +15,8 @@ import {
   ForkCoordinatorError,
 } from "./forkCoordinator.ts";
 import {
+  OrchestrationV2Subagent,
+  OrchestrationV2RunStatus,
   OrchestrationV2SearchThreadError,
   OrchestrationV2SearchThreadInput,
   OrchestrationV2SearchThreadResult,
@@ -74,6 +76,7 @@ import {
   NonNegativeInt,
   ProjectId,
   ThreadId,
+  RunId,
   TrimmedNonEmptyString,
   TurnItemId,
 } from "./baseSchemas.ts";
@@ -280,7 +283,7 @@ import {
   ForkMemoryIndexEntry,
   ForkMemoryIndexInput,
   ForkMemoryKey,
-  ForkMemorySaveInput,
+  ForkMemoryClientSaveInput,
   ForkMemorySearchInput,
   ForkMemorySummary,
 } from "./forkMemory.ts";
@@ -756,6 +759,7 @@ export const WS_METHODS = {
   pullRequestsReviewGuide: "pullRequests.reviewGuide",
   forkDreamReview: "forkDream.review",
   forkDreamResults: "forkDream.results",
+  forkProjectProgress: "forkCoordinator.progress",
   forkDreamDecide: "forkDream.decide",
   forkDreamStart: "forkDream.start",
   forkCoordinatorOpen: "forkCoordinator.open",
@@ -2771,6 +2775,24 @@ export const WsRpcGroup = RpcGroup.make(
     success: Schema.NullOr(ForkDreamReview),
     error: ForkCoordinatorError,
   }),
+  Rpc.make(WS_METHODS.forkProjectProgress, {
+    payload: Schema.Struct({ threadId: ThreadId }),
+    success: Schema.Array(
+      Schema.Struct({
+        runId: RunId,
+        threadId: ThreadId,
+        status: OrchestrationV2RunStatus,
+        workers: Schema.Array(
+          Schema.Struct({
+            threadId: ThreadId,
+            title: Schema.NullOr(Schema.String),
+            status: OrchestrationV2Subagent.fields.status,
+          }),
+        ),
+      }),
+    ),
+    error: ForkCoordinatorError,
+  }),
   Rpc.make(WS_METHODS.forkDreamResults, {
     payload: ForkDreamResultsInput,
     success: Schema.Array(ForkDreamResult),
@@ -2816,7 +2838,7 @@ export const WsRpcGroup = RpcGroup.make(
     error: ForkMemoryError,
   }),
   Rpc.make(WS_METHODS.forkMemorySave, {
-    payload: ForkMemorySaveInput,
+    payload: ForkMemoryClientSaveInput,
     success: ForkMemory,
     error: ForkMemoryError,
   }),

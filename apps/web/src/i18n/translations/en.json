@@ -23514,5 +23514,17 @@
   "85e5c6c9951cb37a": "Allow the Codex tool to save reviews when reply saving is off. Your Codex restrictions still apply.",
   "10a04d1f73f27ae7": "Fallback",
   "415f692c72ab00f5": "Sign in to the review account in Providers and retry. No changes were saved.",
-  "82a7b06474b2e5d5": "This model couldn’t run the review. Choose another model or account and retry."
+  "82a7b06474b2e5d5": "This model couldn’t run the review. Choose another model or account and retry.",
+  "de96668ab125392f": "Newer project decision",
+  "54e14700af17adef": "Updated Main from a project decision.",
+  "688d61ec6aadaca5": "Kept Main’s note after comparing a project decision.",
+  "b43738b16df3829e": "Replacing Main’s note shares the project wording across projects. The project note stays as it is.",
+  "2d4ea322bc0f1f23": "Keep Main’s note",
+  "68c925606c82bc87": "Replace Main’s note",
+  "ba06bb0ed9f69a89": "A note changed.",
+  "eae67ee55f02ba4a": "Rolled back",
+  "5fd3e9d8430ef53c": "Queued",
+  "4494d827b3bf7fb0": "Project coordinator",
+  "0ed9ab6a5093e04b": "Awaiting report",
+  "b725d5af5e6ac805": "Worker"
 }

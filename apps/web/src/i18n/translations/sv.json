@@ -23663,5 +23663,17 @@
   "85e5c6c9951cb37a": "Tillåt Codex-verktyget att spara granskningar när svar inte sparas. Dina Codex-begränsningar gäller fortfarande.",
   "10a04d1f73f27ae7": "Reserv",
   "415f692c72ab00f5": "Logga in på granskningskontot under Leverantörer och försök igen. Inga ändringar sparades.",
-  "82a7b06474b2e5d5": "Modellen kunde inte utföra granskningen. Välj en annan modell eller ett annat konto och försök igen."
+  "82a7b06474b2e5d5": "Modellen kunde inte utföra granskningen. Välj en annan modell eller ett annat konto och försök igen.",
+  "de96668ab125392f": "Nyare projektbeslut",
+  "54e14700af17adef": "Main uppdaterades utifrån ett projektbeslut.",
+  "688d61ec6aadaca5": "Anteckningen i Main behölls efter jämförelse med ett projektbeslut.",
+  "b43738b16df3829e": "Om du ersätter anteckningen i Main delas texten med andra projekt. Projektets anteckning ändras inte.",
+  "2d4ea322bc0f1f23": "Behåll anteckningen i Main",
+  "68c925606c82bc87": "Ersätt anteckningen i Main",
+  "ba06bb0ed9f69a89": "En anteckning har ändrats.",
+  "eae67ee55f02ba4a": "Återställt",
+  "5fd3e9d8430ef53c": "I kö",
+  "4494d827b3bf7fb0": "Projektsamordnare",
+  "0ed9ab6a5093e04b": "Väntar på rapport",
+  "b725d5af5e6ac805": "Agent"
 }

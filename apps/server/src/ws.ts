@@ -282,6 +282,7 @@ import * as ReviewService from "./review/ReviewService.ts";
 import * as ProjectEnrichmentService from "./project/ProjectEnrichmentService.ts";
 import * as ProjectService from "./project/ProjectService.ts";
 import * as ForkDreamService from "./project/ForkDreamService.ts";
+import { projectProgress } from "./project/ProjectHandoffReturns.ts";
 import * as ForkCoordinatorService from "./project/ForkCoordinatorService.ts";
 import * as ForkLayer from "./project/forkLayer.ts";
 import * as ForkMemoryService from "./project/ForkMemoryService.ts";
@@ -3886,6 +3887,11 @@ export const layerWsRpc = (
           withPullRequestViewer(input, reviewGuides.get(input)),
         [WS_METHODS.forkDreamStart]: (input) => dreams.start(input),
         [WS_METHODS.forkDreamReview]: ({ threadId }) => dreams.review(threadId),
+        [WS_METHODS.forkProjectProgress]: ({ threadId }) =>
+          projectProgress(threadId).pipe(
+            Effect.provideService(SqlClient.SqlClient, sql),
+            Effect.provideService(Orchestrator.OrchestratorV2, orchestrationEngine),
+          ),
         [WS_METHODS.forkDreamResults]: ({ threadId }) => dreams.results(threadId),
         [WS_METHODS.forkDreamDecide]: dreams.decide,
         [WS_METHODS.forkSuggestProjects]: (input) => coordinators.suggestProjects(input),

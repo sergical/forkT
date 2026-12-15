@@ -94,6 +94,16 @@ export function createForkMemoryAtoms<R, E>(
           input: { threadId: thread.threadId, suggestionId },
         }),
       ),
+    projectProgress: createGuardedEnvironmentRpcQuery(runtime, {
+      label: "fork-coordinator:progress",
+      tag: WS_METHODS.forkProjectProgress,
+      refreshTrigger: ({ environmentId, input }) =>
+        Atom.make((get) => {
+          const run = get(threadShell({ environmentId, threadId: input.threadId }))?.latestRun;
+          const shell = get(shellState(environmentId));
+          return `${shell.generation}/${shell.projectWorkSequence}/${run?.runId}/${run?.status}`;
+        }),
+    }),
     dreamResults: createGuardedEnvironmentRpcQuery(runtime, {
       label: "fork-dream:results",
       tag: WS_METHODS.forkDreamResults,

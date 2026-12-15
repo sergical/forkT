@@ -1,5 +1,7 @@
 import {
   CommandId,
+  ForkCoordinatorError,
+  isForkMainCoordinatorThreadId,
   EventId,
   type MessageId,
   type OrchestrationV2Notification,
@@ -147,7 +149,7 @@ const pendingDecisions = Effect.fn("ProjectHandoffReturns.pendingDecisions")(fun
   return blockers;
 });
 
-const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handoff: Handoff) {
+const handoffWork = Effect.fn("ProjectHandoffReturns.handoffWork")(function* (handoff: Handoff) {
   const engine = yield* OrchestratorV2;
   const threadId = handoff.project_thread_id;
   const sql = yield* SqlClient.SqlClient;
@@ -209,6 +211,45 @@ const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handof
       task.childThreadId !== null &&
       isForkProjectHandoffWorkerThreadId(task.childThreadId),
   );
+  return { run, workers, projection, owned, runs, plans, answeredPlans, threadId };
+});
+
+export const projectProgress = Effect.fn("ProjectHandoffReturns.progress")(
+  function* (source: ThreadId) {
+    if (!isForkMainCoordinatorThreadId(source)) return [];
+    const sql = yield* SqlClient.SqlClient;
+    const pending =
+      yield* sql<Handoff>`SELECT run_id, source_thread_id, project_thread_id, environment_id
+    FROM fork_project_thread_returns WHERE source_thread_id = ${source} AND delivered = 0 ORDER BY rowid`;
+    const progress = [];
+    for (const row of pending) {
+      const work = yield* handoffWork(row);
+      if (!work) continue;
+      progress.push({
+        runId: row.run_id,
+        threadId: row.project_thread_id,
+        status: work.run.status,
+        workers: work.workers.flatMap(({ childThreadId, title, status }) =>
+          childThreadId ? [{ threadId: childThreadId, title, status }] : [],
+        ),
+      });
+    }
+    return progress;
+  },
+  (effect) =>
+    effect.pipe(
+      Effect.tapError((cause) => Effect.logWarning("Could not read project progress", cause)),
+      Effect.mapError(
+        () => new ForkCoordinatorError({ message: "Could not read project progress." }),
+      ),
+    ),
+);
+
+const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handoff: Handoff) {
+  const work = yield* handoffWork(handoff);
+  if (!work) return;
+  const engine = yield* OrchestratorV2;
+  const { run, workers, projection, owned, runs, plans, answeredPlans, threadId } = work;
   const blockers = yield* pendingDecisions(threadId, [...owned]);
   for (const task of workers) {
     if (task.childThreadId !== null && isOrchestrationV2WorkActive(task.status)) {

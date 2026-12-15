@@ -1,10 +1,11 @@
-import { useAtomValue } from "@effect/atom-react";
+import { useAtomValue, useAtomSet } from "@effect/atom-react";
 import { Link } from "@tanstack/react-router";
 import {
   CommandId,
   MAIN_COORDINATOR_MEMORY_SCOPE,
   type EnvironmentId,
   type ForkDreamResult,
+  type ForkMemoryIndexEntry,
   type ProjectId,
   type ScopedThreadRef,
   type ThreadId,
@@ -32,15 +33,145 @@ import {
   useDreamRefresh,
 } from "./ForkDreamReview";
 
+interface Comparison {
+  main: ForkMemoryIndexEntry;
+  decision: NonNullable<ForkMemoryIndexEntry["newerDecision"]>;
+}
+
+function DecisionComparison({
+  main,
+  decision,
+  environmentId,
+  project,
+}: Comparison & { environmentId: EnvironmentId; project: string }) {
+  const gt = useGT();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const canSave = useAtomValue(forkMemory.save.permissionAtom(environmentId));
+  const save = useAtomCommand(forkMemory.save);
+  const changed = useAtomSet(forkMemory.changes(environmentId));
+  const current = useEnvironmentQuery(
+    open
+      ? forkMemory.get({ environmentId, input: { id: main.id, projectId: main.projectId } })
+      : null,
+  );
+  const candidate = useEnvironmentQuery(
+    open
+      ? forkMemory.get({ environmentId, input: { id: decision.id, projectId: decision.projectId } })
+      : null,
+  );
+  const a = current.data;
+  const b = candidate.data;
+  const ready =
+    a &&
+    b &&
+    a.revision === main.revision &&
+    b.revision === decision.revision &&
+    !a.flagged &&
+    !b.flagged;
+  const choose = async (replace: boolean) => {
+    if (!ready || busy || !canSave) return;
+    setBusy(true);
+    const chosen = replace ? b : a;
+    const result = await save({
+      environmentId,
+      input: {
+        projectId: MAIN_COORDINATOR_MEMORY_SCOPE,
+        id: main.id,
+        commandId: CommandId.make(randomUUID()),
+        expectedRevision: main.revision,
+        reviewedDecision: decision,
+        title: chosen.title,
+        kind: chosen.kind,
+        body: chosen.body,
+        reason: replace
+          ? gt`Updated Main from a project decision.`
+          : gt`Kept Main’s note after comparing a project decision.`,
+        sources: replace ? [] : a.sources,
+        ...(!replace &&
+          a.citations && { citations: a.citations.map(({ text: _text, ...ref }) => ref) }),
+      },
+    });
+    if (result._tag === "Failure") {
+      setError(String(squashAtomCommandFailure(result)));
+      setBusy(false);
+    } else changed((count) => count + 1);
+  };
+  return (
+    <details
+      className="rounded-lg border text-sm"
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <summary className="min-h-11 cursor-pointer px-3 py-3 font-medium wrap-anywhere">
+        {main.title}{" "}
+        <span className="text-muted-foreground font-normal">
+          · {gt`Newer project decision`} · {project}
+        </span>
+      </summary>
+      {open && (
+        <div className="space-y-3 px-3 pb-3">
+          {ready && (
+            <>
+              <div className="grid gap-4 md:grid-cols-2">
+                {[a, b].map((note) => (
+                  <div key={note.projectId} className="min-w-0 space-y-1 wrap-anywhere">
+                    <p className="text-xs text-muted-foreground">
+                      {note === a ? gt`Main` : project}
+                    </p>
+                    <p className="font-medium">{note.title}</p>
+                    <p className="whitespace-pre-wrap">{note.body}</p>
+                  </div>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">{gt`Replacing Main’s note shares the project wording across projects. The project note stays as it is.`}</p>
+              {canSave && (
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    disabled={busy}
+                    variant="outline"
+                    onClick={() => void choose(false)}
+                  >{gt`Keep Main’s note`}</Button>
+                  <Button
+                    disabled={busy}
+                    variant="outline"
+                    onClick={() => void choose(true)}
+                  >{gt`Replace Main’s note`}</Button>
+                </div>
+              )}
+            </>
+          )}
+          {error || (!ready && !current.isPending && !candidate.isPending) ? (
+            <div role="alert">
+              {error ?? current.error ?? candidate.error ?? gt`A note changed.`}{" "}
+              <Button
+                variant="link"
+                onClick={() => {
+                  setError(null);
+                  changed((count) => count + 1);
+                }}
+              >{gt`Refresh`}</Button>
+            </div>
+          ) : (
+            !ready && <p role="status">{gt`Loading review…`}</p>
+          )}
+        </div>
+      )}
+    </details>
+  );
+}
+
 export function MemoryReviews({
   environmentId,
   rows,
+  comparisons,
   activity,
   scope,
   scopeLabel,
 }: {
   environmentId: EnvironmentId;
   rows: ReadonlyArray<ForkDreamResult>;
+  comparisons: ReadonlyArray<Comparison>;
   activity: boolean;
   scope: ProjectId | null | undefined;
   scopeLabel: (ref: { environmentId: EnvironmentId; projectId: ProjectId | null }) => string;
@@ -100,7 +231,9 @@ export function MemoryReviews({
             onClick={() => void run(scope)}
           >{gt`Review now`}</Button>
         ) : (
-          <span className="text-xs text-muted-foreground">{gt`Choose Main or a project to start a review.`}</span>
+          (activity || !comparisons.length) && (
+            <span className="text-xs text-muted-foreground">{gt`Choose Main or a project to start a review.`}</span>
+          )
         )}
       </div>
       {error && (
@@ -108,6 +241,16 @@ export function MemoryReviews({
           {error}
         </p>
       )}
+      {!activity &&
+        comparisons.map(({ main, decision }) => (
+          <DecisionComparison
+            key={JSON.stringify([main.id, main.revision, decision])}
+            environmentId={environmentId}
+            main={main}
+            decision={decision}
+            project={scopeLabel({ environmentId, projectId: decision.projectId })}
+          />
+        ))}
       {active ? (
         <div className="space-y-4">
           {current && (
@@ -131,7 +274,7 @@ export function MemoryReviews({
             </Button>
           )}
         </div>
-      ) : !shown.length ? (
+      ) : !shown.length && (activity || !comparisons.length) ? (
         <p role="status" className="text-sm text-muted-foreground">
           {activity ? gt`No reviews yet.` : gt`No suggestions waiting for review.`}
         </p>
