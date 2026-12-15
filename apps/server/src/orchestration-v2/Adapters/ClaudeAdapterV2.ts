@@ -229,6 +229,7 @@ import { signalProcessGroup } from "@t3tools/provider-core/server/processGroup";
 import {
   claudeLocalSettingsDirectory,
   claudeSignedOutMessage,
+  hasClaudeManagedMcpConfig,
   makeClaudeEnvironment,
   mergeClaudeProcessEnvironment,
   resolveClaudeHomePath,
@@ -15600,7 +15601,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               : claudeSdkLaunchArgSettings(launchArgSettings),
             mcpOverrides.sdkSettings,
           );
-          const queryOptions = makeClaudeQueryOptions({
+          const baseOptions = makeClaudeQueryOptions({
             agentFeedback: turnInput.agentFeedback ?? "off",
             modelSelection: turnInput.modelSelection,
             modelCatalog: catalog,
@@ -15650,6 +15651,18 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
             ...(toolSearchOverride === undefined ? {} : { toolSearchOverride }),
             claudeInChrome,
           });
+          // Dream already has its evidence. Loading unrelated skills and MCP tools can
+          // exhaust the context window before the first reply.
+          const queryOptions = dream
+            ? {
+                ...baseOptions,
+                extraArgs: { ...baseOptions.extraArgs, "disable-slash-commands": null },
+                strictMcpConfig: !(yield* hasClaudeManagedMcpConfig().pipe(
+                  Effect.provideService(FileSystem.FileSystem, fileSystem),
+                  Effect.provideService(HostProcess.Platform, hostPlatform),
+                )),
+              }
+            : baseOptions;
           if (shouldResume) {
             yield* adoptClaudeSessionTaskList({
               environment: adapterOptions.environment,

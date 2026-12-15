@@ -139,7 +139,19 @@ test(
       title: "Implement the handoff",
       messages: ["Add the request link to outgoing handoffs."],
     });
-    await app.open("/settings/threads");
+    await app.open("/settings/memories");
+    await screen.getByRole("button", "New note").tap();
+    const title = screen.getByRole("textbox", "Title", { exact: true });
+    await title.fill("Release schedule");
+    const body = screen.getByRole("textbox", "What to remember");
+    await body.fill("Ship the weekly release on Friday.");
+    await screen.getByRole("combobox", "Save to").tap();
+    await screen.getByRole("option", "Release notes").tap();
+    await screen.getByRole("button", "Save memory").tap();
+    await expect(screen.getByRole("link", "Release schedule")).toBeVisible();
+    await expect(body).toHaveValue("Ship the weekly release on Friday.");
+    await app.screenshot("saved-memory");
+    await app.open("/settings/memories#codex-dream-submission");
     const submission = screen.getByRole("switch", "Let Codex save Dream reviews");
     await expect(submission).toHaveAttribute("aria-checked", "false");
     await submission.tap();
@@ -158,7 +170,7 @@ test(
         .run("1970-01-01T00:00:00.000Z", requester.threadId);
       expect(Number(due.changes)).toBe(1);
     }
-    await app.open("/settings/threads");
+    await app.open("/settings/memories#codex-dream-submission");
     await expect(automatic).toHaveAttribute("aria-checked", "false");
     await expect(submission).toHaveAttribute("aria-checked", "true");
     await app.screenshot("codex-dream-permission");
@@ -189,7 +201,21 @@ test(
       );
     const beforeReview = await getMemory("project-handoffs");
     expect((await getMemory("release-day-copy"))?.archived).toBe(true);
-    await receipt.press("Enter");
+    await app.open("/settings/memories#review");
+    await expect(screen.getByRole("region", "Project handoffs")).toBeVisible();
+    await app.screenshot("memory-queue");
+    await screen.getByRole("button", "Save note", { exact: true }).tap();
+    await expect(
+      screen.getByRole("region", "Fax handoffs").getByRole("button", "Archive", { exact: true }),
+    ).toBeVisible();
+    await screen.getByText("Project handoffs · Saved").tap();
+    await screen
+      .getByRole("region", "Project handoffs")
+      .getByRole("button", "Undo", { exact: true })
+      .tap();
+    await expect(screen.getByRole("button", "Save note", { exact: true })).toBeVisible();
+    expect((await getMemory("project-handoffs"))?.body).toBe(beforeReview?.body);
+    await app.open(reviewHref);
     const review = screen.getByRole("dialog", "Dream review");
     // Housekeeping is already applied; one tap puts the note back.
     const housekeeping = review.getByRole("region", "Changes Dream made");
@@ -202,7 +228,7 @@ test(
         .first(),
     ).toBeVisible();
     await expect(update.getByRole("link", "Open source message")).not.toBeVisible();
-    expect(await getMemory("project-handoffs")).toEqual(beforeReview);
+    expect((await getMemory("project-handoffs"))?.body).toBe(beforeReview?.body);
     expect(await getMemory("say-what-was-checked")).toBeNull();
     await app.screenshot("dream-summary-desktop");
     await browser.setViewport({ width: 390, height: 844 });
@@ -250,7 +276,7 @@ test(
     const noChange = screen.getByRole("link", /^No changes suggested\./);
     await dreamHistory.press("Enter");
     await expect(noChange).toBeVisible();
-    await app.open("/settings/threads");
+    await app.open("/settings/memories#codex-dream-submission");
     await submission.tap();
     await expect(submission).toHaveAttribute("aria-checked", "false");
     await t3.open(requester);
@@ -259,9 +285,7 @@ test(
     const failed = screen.getByRole("link", /^Dream review failed/);
     await expect(failed).toBeVisible();
     await failed.tap();
-    await expect(review.getByRole("status")).toHaveText(
-      "Dream review failed. See the conversation for details.",
-    );
+    await expect(review.getByRole("link", "Memory and Dream settings")).toBeVisible();
     const incomplete = await runPromise(
       Effect.gen(function* () {
         const client = yield* rpcClient(T3_HOME, origin);
@@ -300,7 +324,7 @@ test(
         });
       }).pipe(Effect.scoped),
     );
-    expect(history.map((m) => m.revision)).toEqual([2, 1]);
+    expect(history.map((m) => m.revision)).toEqual([4, 3, 2, 1]);
     const releaseDay = await getMemory("release-day-copy");
     expect(releaseDay?.body).toBe("Releases run on Fridays.");
     expect(releaseDay?.archived).toBeFalsy();

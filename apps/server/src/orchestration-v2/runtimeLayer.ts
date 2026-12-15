@@ -444,6 +444,7 @@ const automaticDreams = Layer.effectDiscard(
     const scheduler = yield* Scheduler.Scheduler;
     const dreams = yield* ForkDream.ForkDreamService;
     const settings = yield* ServerSettings.ServerSettingsService;
+    yield* scheduler.register("fork-dream-replies", dreams.collectReplies);
     yield* scheduler.register(
       "fork-dream",
       settings.getSettings.pipe(

@@ -16,6 +16,8 @@ import ProjectHandoffCheckout from "./ForkMigrations/010_ProjectHandoffCheckout.
 import DreamRecovery from "./ForkMigrations/011_DreamRecovery.ts";
 import BackfillDreamRecovery from "./ForkMigrations/012_BackfillDreamRecovery.ts";
 
+import DreamReplies from "./ForkMigrations/013_DreamReplies.ts";
+
 const migrations = {
   "1_ForkMemory": Memory,
   "2_ForkCoordinators": Coordinators,
@@ -29,6 +31,7 @@ const migrations = {
   "10_ProjectHandoffCheckout": ProjectHandoffCheckout,
   "11_DreamRecovery": DreamRecovery,
   "12_BackfillDreamRecovery": BackfillDreamRecovery,
+  "13_DreamReplies": DreamReplies,
 };
 const loader = Migrator.fromRecord(migrations);
 const latestForkMigration = Math.max(...Object.keys(migrations).map((key) => Number.parseInt(key)));

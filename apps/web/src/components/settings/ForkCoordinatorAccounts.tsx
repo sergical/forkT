@@ -64,7 +64,7 @@ export function ForkCoordinatorAccounts({ environmentId }: { environmentId: Envi
           />
         }
       />
-      <CoordinatorModel environmentId={environmentId} />
+      <EnvironmentModel environmentId={environmentId} field="forkCoordinatorModelSelection" />
       {policy === undefined ? null : (
         <>
           <SettingsRow
@@ -145,14 +145,20 @@ export function ForkCoordinatorAccounts({ environmentId }: { environmentId: Envi
   );
 }
 
-function CoordinatorModel({ environmentId }: { environmentId: EnvironmentId }) {
+export function EnvironmentModel({
+  environmentId,
+  field,
+}: {
+  environmentId: EnvironmentId;
+  field: "forkCoordinatorModelSelection" | "forkDreamModel" | "forkDreamFallback";
+}) {
   const gt = useGT();
   const settings = useEnvironmentSettings(environmentId);
   const providers =
     useAtomValue(serverEnvironment.providersValueAtom(environmentId)) ?? EMPTY_SERVER_PROVIDERS;
   const canEdit = useAtomValue(serverEnvironment.updateSettings.permissionAtom(environmentId));
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
-  const chosen = settings.forkCoordinatorModelSelection;
+  const chosen = settings[field];
   const entries = providerInstanceEntriesFor(providers, settings, null);
   const shown =
     chosen ??
@@ -160,17 +166,34 @@ function CoordinatorModel({ environmentId }: { environmentId: EnvironmentId }) {
     (entries[0]?.models[0]
       ? { instanceId: entries[0].instanceId, model: entries[0].models[0].slug }
       : null);
-  const title = gt`Coordinator model`;
+  const title =
+    field === "forkDreamModel"
+      ? gt`Dream reviewer`
+      : field === "forkDreamFallback"
+        ? gt`Fallback reviewer`
+        : gt`Coordinator model`;
+  const automatic =
+    field === "forkDreamModel"
+      ? gt`Follow coordinator`
+      : field === "forkDreamFallback"
+        ? gt`Off`
+        : gt({ context: "model picked for you" })`Automatic`;
   return (
     <SettingsRow
       title={title}
-      description={gt`Main and new project coordinators start on this model. Automatic picks from the Plan pool.`}
+      description={
+        field === "forkDreamModel"
+          ? gt`Only reviews use this model. Your chats keep their current model.`
+          : field === "forkDreamFallback"
+            ? gt`If the reviewer has no allowance left, send the same excerpts to this account instead. Usage charges may apply.`
+            : gt`Main and new project coordinators start on this model. Automatic picks from the Plan pool.`
+      }
       resetAction={
         chosen === null ? null : (
           <SettingResetButton
-            ariaLabel={gt`Reset coordinator model to automatic`}
+            ariaLabel={gt`Reset ${{ title }}`}
             disabled={!canEdit}
-            onClick={() => updateSettings({ forkCoordinatorModelSelection: null })}
+            onClick={() => updateSettings({ [field]: null })}
           />
         )
       }
@@ -195,12 +218,10 @@ function CoordinatorModel({ environmentId }: { environmentId: EnvironmentId }) {
             disabled={!canEdit}
             triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
             triggerAriaLabel={title}
-            {...(chosen === null
-              ? { triggerLabel: gt({ context: "model picked for you" })`Automatic` }
-              : {})}
+            {...(chosen === null ? { triggerLabel: automatic } : {})}
             onInstanceModelChange={(instanceId, model) =>
               updateSettings({
-                forkCoordinatorModelSelection: pickModelSelection(chosen, instanceId, model),
+                [field]: pickModelSelection(chosen, instanceId, model),
               })
             }
           />

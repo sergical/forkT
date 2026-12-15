@@ -10,10 +10,6 @@ import { forkMemory } from "../../state/forkMemory";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ForkDecisionInbox } from "../fork/ForkDecisionInbox";
 import { usePrimaryEnvironmentId } from "../../state/environments";
-import { SettingsRow } from "./settingsLayout";
-import { ScopedSwitch } from "./ScopedSwitch";
-import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
-import { useSearchableSetting } from "./settingsSearch";
 import { ForkCoordinatorAccounts } from "./ForkCoordinatorAccounts";
 import { Button } from "../ui/button";
 import { Select, SelectTrigger, SelectValue, SelectPopup, SelectItem } from "../ui/select";
@@ -111,42 +107,14 @@ export function ForkThreadTools() {
 
 function MemorySettings() {
   const gt = useGT();
-  const settings = useScopedSettings();
-  const update = useUpdateScopedSettings();
-  const setting = useSearchableSetting();
-  const rows = [
-    {
-      key: "forkAutomaticDreams",
-      ...setting("automatic-dreams"),
-      description: gt`After 30 quiet minutes and at least three finished runs, the coordinator’s model reviews memory, at most once a day per project.`,
-    },
-    {
-      key: "forkCodexDreamSubmission",
-      ...setting("codex-dream-submission"),
-      description: gt`Codex can submit suggestions without asking. A scheduled review can archive one exact duplicate. You can undo it. Your Codex restrictions still apply.`,
-    },
-    {
-      key: "forkAutomaticMemoryCapture",
-      ...setting("automatic-memory-capture"),
-      description: gt`When a run finishes, your text generation model saves what agents learned. Every change is recorded and can be undone.`,
-    },
-  ] as const;
-  return rows.map(({ key, ...row }) => (
-    <SettingsRow
-      key={key}
-      {...row}
-      serverScoped
-      settingKeys={[key]}
-      control={
-        <ScopedSwitch
-          settingKeys={[key]}
-          aria-label={row.title}
-          checked={settings[key]}
-          onCheckedChange={(value) => update({ [key]: value })}
-        />
-      }
-    />
-  ));
+  return (
+    <Link
+      to="/settings/memories"
+      search={{}}
+      hash="automatic-dreams"
+      className="inline-flex min-h-11 items-center text-sm underline underline-offset-4"
+    >{gt`Memory and Dream settings`}</Link>
+  );
 }
 
 function CoordinatorControls({

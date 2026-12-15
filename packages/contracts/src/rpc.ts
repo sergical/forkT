@@ -1,6 +1,7 @@
 import {
   ForkDreamDecideInput,
   ForkDreamResult,
+  ForkDreamResultsInput,
   ForkDreamReview,
   ForkDreamThreadInput,
 } from "./forkDream.ts";
@@ -2771,7 +2772,7 @@ export const WsRpcGroup = RpcGroup.make(
     error: ForkCoordinatorError,
   }),
   Rpc.make(WS_METHODS.forkDreamResults, {
-    payload: ForkDreamThreadInput,
+    payload: ForkDreamResultsInput,
     success: Schema.Array(ForkDreamResult),
     error: ForkCoordinatorError,
   }),

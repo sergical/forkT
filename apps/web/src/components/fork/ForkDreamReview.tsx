@@ -16,10 +16,14 @@ import type {
   ForkDreamSuggestion,
   ScopedThreadRef,
 } from "@t3tools/contracts";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { useGT, useLocale, useMessages } from "gt-react";
 import { ArrowUpRightIcon } from "lucide-react";
+import { useEnvironment } from "../../state/environments";
+import { useProjects } from "../../state/entities";
+import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
+import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
 import { forkMemory } from "../../state/forkMemory";
 import { useEnvironmentQuery } from "../../state/query";
 import { isThreadRoutePathname } from "../../threadRoutes";
@@ -93,12 +97,25 @@ export function ForkDreamSourceReturn({
   );
 }
 
+export function useDreamRefresh(running: boolean, refresh: () => void) {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Reply validation can finish after the last thread event.
+  useEffect(() => {
+    if (!running) return;
+    const timer = window.setInterval(refresh, 5000);
+    return () => window.clearInterval(timer);
+  }, [running, refresh]);
+}
+
 export function ForkDreamResults({ thread }: { thread: ScopedThreadRef }) {
   const gt = useGT();
   const m = useMessages();
   const locale = useLocale();
   const canRead = useAtomValue(forkMemory.dreamResults.permissionAtom(thread.environmentId));
-  const { data } = useEnvironmentQuery(
+  const projects = useProjects();
+  const providers =
+    useAtomValue(serverEnvironment.providersValueAtom(thread.environmentId)) ??
+    EMPTY_SERVER_PROVIDERS;
+  const { data, refresh } = useEnvironmentQuery(
     canRead
       ? forkMemory.dreamResults.query({
           environmentId: thread.environmentId,
@@ -106,31 +123,50 @@ export function ForkDreamResults({ thread }: { thread: ScopedThreadRef }) {
         })
       : null,
   );
+  useDreamRefresh(data?.some((result) => result.state === "running") ?? false, refresh);
+  const [limit, setLimit] = useState(20);
   if (!canRead || !data?.length) return null;
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
-  const results = data.map((result) => (
-    <Link
-      key={result.threadId}
-      className={`${linkClass} flex-wrap`}
-      to="/$environmentId/$threadId"
-      params={{ environmentId: thread.environmentId, threadId: result.threadId }}
-      hash={result.state === "legacy" ? "" : "dream-review"}
-      hashScrollIntoView={false}
-    >
-      <span>{dreamResultLabel(result, m)}</span>
-      <time
-        className="whitespace-nowrap text-xs font-normal text-muted-foreground"
-        dateTime={result.completedAt}
+  const results = data.slice(0, limit).map((result) => {
+    const provider = providers.find((entry) => entry.instanceId === result.instanceId);
+    const scope = result.main
+      ? gt`Main`
+      : projects.find((p) => p.environmentId === thread.environmentId && p.id === result.projectId)
+          ?.title;
+    return (
+      <Link
+        key={result.threadId}
+        className={`${linkClass} flex-wrap`}
+        to="/$environmentId/$threadId"
+        params={{ environmentId: thread.environmentId, threadId: result.threadId }}
+        hash={result.state === "legacy" ? "" : "dream-review"}
+        hashScrollIntoView={false}
       >
-        {date.format(new Date(result.completedAt))}
-      </time>
-    </Link>
-  ));
+        <span>{dreamResultLabel(result, m)}</span>
+        <span className="text-xs font-normal text-muted-foreground">
+          {[scope, provider ? resolveProviderInstanceDisplayName(provider) : result.instanceId]
+            .filter(Boolean)
+            .join(" · ")}
+        </span>
+        <time
+          className="whitespace-nowrap text-xs font-normal text-muted-foreground"
+          dateTime={result.completedAt}
+        >
+          {date.format(new Date(result.completedAt))}
+        </time>
+      </Link>
+    );
+  });
   return (
     <div className="max-h-40 shrink-0 overflow-y-auto border-b border-border/60">
       <div className="chat-content-lane px-4 sm:px-0">
         <DreamDetails label={gt`Dream history`}>
-          <div className="flex flex-col items-start gap-1">{results}</div>
+          <div className="flex flex-col items-start gap-1">
+            {results}
+            {data.length > limit && (
+              <Button variant="link" onClick={() => setLimit(limit + 20)}>{gt`Show more`}</Button>
+            )}
+          </div>
         </DreamDetails>
       </div>
     </div>
@@ -165,6 +201,7 @@ export function ForkDreamReview({
         )
       : null,
   );
+  useDreamRefresh(query.data?.state === "running", query.refresh);
   if (!canRead) return null;
   const review = query.data;
   if (!waiting && review?.state === "legacy") return null;
@@ -195,11 +232,20 @@ export function ForkDreamReview({
     });
   return (
     <>
-      {(waiting || review?.state === "incomplete" || hasReview || query.error) && (
+      {(waiting ||
+        review?.state === "running" ||
+        review?.state === "incomplete" ||
+        hasReview ||
+        query.error) && (
         <div className="shrink-0 border-b border-border/60">
           <div className="chat-content-lane flex flex-wrap items-center gap-x-3 py-2">
-            {waiting || review?.state === "incomplete" ? (
-              <span className="text-sm text-muted-foreground">{note}</span>
+            {waiting || review?.state === "running" || review?.state === "incomplete" ? (
+              <>
+                <span className="text-sm text-muted-foreground">{note}</span>
+                {review?.state === "incomplete" && !review.cancelled && (
+                  <ReviewSettingsLink thread={thread} signIn={review.failure === "sign-in"} />
+                )}
+              </>
             ) : (
               <Link
                 className={linkClass}
@@ -232,6 +278,9 @@ export function ForkDreamReview({
               <p className="text-sm" role="status">
                 {note}
               </p>
+            )}
+            {review?.state === "incomplete" && !review.cancelled && (
+              <ReviewSettingsLink thread={thread} signIn={review.failure === "sign-in"} />
             )}
             {query.error && (
               <Button variant="outline" onClick={query.refresh}>
@@ -282,10 +331,36 @@ function MemoryWording({
   );
 }
 
-function DreamSuggestion({
+export function ReviewSettingsLink({
+  thread,
+  signIn,
+}: {
+  thread: ScopedThreadRef;
+  signIn: boolean;
+}) {
+  const gt = useGT();
+  return signIn ? (
+    <Link
+      className={linkClass}
+      to="/settings/providers"
+      search={{ environmentId: thread.environmentId }}
+    >{gt`Providers`}</Link>
+  ) : (
+    <Link
+      className={linkClass}
+      to="/settings/memories"
+      search={{ environmentId: thread.environmentId }}
+      hash="dream-model"
+    >{gt`Memory and Dream settings`}</Link>
+  );
+}
+
+export function DreamSuggestion({
   thread,
   suggestion,
+  onDecision,
 }: {
+  onDecision?: () => void;
   thread: ScopedThreadRef;
   suggestion: ForkDreamSuggestion;
 }) {
@@ -293,6 +368,8 @@ function DreamSuggestion({
   const m = useMessages();
   const decide = useAtomCommand(forkMemory.decideDream);
   const canDecide = useAtomValue(forkMemory.decideDream.permissionAtom(thread.environmentId));
+  const canUndo = useEnvironment(thread.environmentId)?.serverConfig?.environment.capabilities
+    .forkDreamInbox;
   const { busy, confirmed, error } = useAtomValue(
     forkMemory.dreamDecisionState(thread, suggestion.suggestionId),
   );
@@ -300,11 +377,13 @@ function DreamSuggestion({
     suggestion.status === "saved" || suggestion.status === "kept"
       ? suggestion.status
       : (confirmed ?? suggestion.status);
-  const choose = (decision: "save" | "keep") =>
-    decide({
+  const choose = (decision: "save" | "keep" | "undo") => {
+    onDecision?.();
+    return decide({
       environmentId: thread.environmentId,
       input: { threadId: thread.threadId, suggestionId: suggestion.suggestionId, decision },
     });
+  };
   const wording =
     suggestion.action === "retire"
       ? (suggestion.original ?? suggestion.proposed)
@@ -316,10 +395,25 @@ function DreamSuggestion({
       <p role="status" className="text-xs text-muted-foreground">
         {statusLabel}
       </p>
-      <h3 className="wrap-anywhere font-medium">{wording.title}</h3>
-      <p className="line-clamp-2 wrap-anywhere">{wording.body}</p>
+      {suggestion.original && suggestion.action === "update" && (
+        <div className="text-muted-foreground">
+          <MemoryWording label={gt`Current wording`} wording={suggestion.original} />
+        </div>
+      )}
+      <MemoryWording
+        label={suggestion.action === "retire" ? gt`Archive` : gt`Suggested wording`}
+        wording={wording}
+      />
       {status === "stale" && <p>{gt`This note changed since Dream reviewed it.`}</p>}
       {error && <p role="alert">{error}</p>}
+      {canUndo && (status === "saved" || status === "kept") && (
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={busy || !canDecide}
+          onClick={() => void choose("undo")}
+        >{gt`Undo`}</Button>
+      )}
       {(status === "pending" || status === "stale") && (
         <div className="flex flex-wrap gap-2">
           {status === "pending" && (
@@ -342,12 +436,6 @@ function DreamSuggestion({
         </div>
       )}
       <DreamDetails label={gt`Wording, reason and sources`}>
-        {suggestion.original && (
-          <MemoryWording label={gt`Current wording`} wording={suggestion.original} />
-        )}
-        {suggestion.action !== "retire" && (
-          <MemoryWording label={gt`Suggested wording`} wording={suggestion.proposed} />
-        )}
         <p className="font-medium">{gt`Reason`}</p>
         <p className="whitespace-pre-wrap wrap-anywhere text-muted-foreground">
           {suggestion.reason}
@@ -359,7 +447,7 @@ function DreamSuggestion({
   );
 }
 
-function DreamChanges({
+export function DreamChanges({
   thread,
   changes,
 }: {
@@ -423,7 +511,7 @@ function DreamChanges({
   );
 }
 
-function DreamEdit({ thread, edit }: { thread: ScopedThreadRef; edit: ForkDreamEdit }) {
+export function DreamEdit({ thread, edit }: { thread: ScopedThreadRef; edit: ForkDreamEdit }) {
   const gt = useGT();
   const m = useMessages();
   const decide = useAtomCommand(forkMemory.decideDream);
@@ -451,7 +539,12 @@ function DreamEdit({ thread, edit }: { thread: ScopedThreadRef; edit: ForkDreamE
           {gt`Open branch thread`} <ArrowUpRightIcon aria-hidden className="size-3.5" />
         </Link>
       )}
-      <p className="line-clamp-2 wrap-anywhere">{edit.replace}</p>
+      {edit.find && (
+        <pre className="whitespace-pre-wrap wrap-anywhere text-muted-foreground line-through">
+          {edit.find}
+        </pre>
+      )}
+      <pre className="whitespace-pre-wrap wrap-anywhere">{edit.replace}</pre>
       {error && <p role="alert">{error}</p>}
       {edit.status === "pending" && (
         <div className="flex flex-wrap gap-2">
@@ -473,14 +566,6 @@ function DreamEdit({ thread, edit }: { thread: ScopedThreadRef; edit: ForkDreamE
         </div>
       )}
       <DreamDetails label={gt`Edit, reason and sources`}>
-        {edit.find !== "" && (
-          <pre className="whitespace-pre-wrap wrap-anywhere rounded-md bg-muted/50 p-2 text-xs line-through decoration-muted-foreground/60">
-            {edit.find}
-          </pre>
-        )}
-        <pre className="whitespace-pre-wrap wrap-anywhere rounded-md bg-muted/50 p-2 text-xs">
-          {edit.replace}
-        </pre>
         <p className="font-medium">{gt`Reason`}</p>
         <p className="whitespace-pre-wrap wrap-anywhere text-muted-foreground">{edit.reason}</p>
         <DreamSources thread={thread} sources={edit.sources} />

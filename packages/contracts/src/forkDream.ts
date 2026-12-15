@@ -1,4 +1,5 @@
 import * as Schema from "effect/Schema";
+import { ProviderInstanceId } from "./providerInstance.ts";
 import {
   IsoDateTime,
   NonNegativeInt,
@@ -118,14 +119,31 @@ export const ForkDreamDecideInput = Schema.Struct({
   /** A suggestionId, or an editId for a proposed file edit. */
   suggestionId: ForkDreamSuggestion.fields.suggestionId,
   /** save and keep decide a memory suggestion; branch and keep decide a file edit. */
-  decision: Schema.Literals(["save", "keep", "branch"]),
+  decision: Schema.Literals(["save", "keep", "branch", "undo"]),
 });
 export type ForkDreamDecideInput = typeof ForkDreamDecideInput.Type;
 
+const reviewInfo = {
+  main: Schema.optionalKey(Schema.Literal(true)),
+  instanceId: Schema.optionalKey(ProviderInstanceId),
+  model: Schema.optionalKey(Schema.String),
+  reviewedCount: Schema.optionalKey(NonNegativeInt),
+  failure: Schema.optionalKey(
+    Schema.Literals([
+      "allowance",
+      "permission",
+      "invalid",
+      "provider",
+      "missing",
+      "sign-in",
+      "model",
+    ]),
+  ),
+};
 export const ForkDreamReview = Schema.Struct({
+  ...reviewInfo,
   threadId: ThreadId,
   projectId: ProjectId,
-  main: Schema.optionalKey(Schema.Literal(true)),
   state: Schema.Literals(["running", "ready", "incomplete", "legacy"]),
   cancelled: Schema.optionalKey(Schema.Literal(true)),
   sourceCount: NonNegativeInt,
@@ -136,10 +154,13 @@ export const ForkDreamReview = Schema.Struct({
 });
 export type ForkDreamReview = typeof ForkDreamReview.Type;
 
+export const ForkDreamResultsInput = Schema.Struct({ threadId: Schema.optionalKey(ThreadId) });
 export const ForkDreamResult = Schema.Struct({
+  ...reviewInfo,
+  pendingCount: Schema.optionalKey(NonNegativeInt),
   threadId: ThreadId,
   projectId: ProjectId,
-  state: Schema.Literals(["ready", "incomplete", "legacy"]),
+  state: Schema.Literals(["running", "ready", "incomplete", "legacy"]),
   cancelled: Schema.optionalKey(Schema.Literal(true)),
   suggestionCount: NonNegativeInt,
   changeCount: NonNegativeInt,

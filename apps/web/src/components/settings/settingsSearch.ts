@@ -1039,23 +1039,26 @@ const SETTINGS_SEARCH_ITEMS = [
   {
     id: "automatic-dreams",
     title: msg("Automatic Dream reviews"),
-    to: "/settings/threads",
-    scope: "environment-defaults",
+    to: "/settings/memories",
     searchTerms: [msg("Memories")],
   },
   {
     id: "codex-dream-submission",
     title: msg("Let Codex save Dream reviews"),
-    to: "/settings/threads",
-    scope: "environment-defaults",
+    to: "/settings/memories",
     searchTerms: [msg("Memories"), msg("Permissions")],
   },
   {
     id: "automatic-memory-capture",
     title: msg("Automatic memory capture"),
-    to: "/settings/threads",
-    scope: "environment-defaults",
+    to: "/settings/memories",
     searchTerms: [msg("Memories")],
+  },
+  {
+    id: "dream-model",
+    title: msg("Dream reviewer"),
+    to: "/settings/memories",
+    searchTerms: [msg("Memories"), msg("Model"), msg("Fallback")],
   },
   {
     id: "add-project-starts-in",

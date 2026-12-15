@@ -2,16 +2,19 @@ import { MAIN_COORDINATOR_MEMORY_SCOPE } from "@t3tools/contracts";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { randomUUID } from "../../lib/utils";
 import { Link, useLocation, useNavigate, useSearch } from "@tanstack/react-router";
-import { T, useGT, useMessages } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { useState } from "react";
-import { CommandId, type EnvironmentId, type ForkMemory, type ProjectId } from "@t3tools/contracts";
+import { CommandId, EnvironmentId, type ForkMemory, type ProjectId } from "@t3tools/contracts";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { dreamChangeActions } from "@t3tools/client-runtime/state/fork-memory";
 import { forkMemory } from "../../state/forkMemory";
+import { useDreamRefresh } from "./ForkDreamReview";
+import { MemoryReviews } from "./MemoryReviews";
+import { ForkMemorySettings } from "../settings/ForkMemorySettings";
 import { useProjects } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { useDebouncedValue } from "../../state/queries";
-import { useEnvironments } from "../../state/environments";
+import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
 import { useEnvironmentLookups } from "../CommandPaletteLookups";
 import {
   groupMemoryEntries,
@@ -49,107 +52,266 @@ function MemoriesPage() {
   const { environments } = useEnvironments();
   const { projectEnvironmentLocationById } = useEnvironmentLookups();
   const projects = useProjects();
+  const primary = usePrimaryEnvironmentId();
+  const environmentId = search.environmentId ?? primary ?? environments[0]?.environmentId;
+  const environment = environments.find((e) => e.environmentId === environmentId);
+  const connected = environment?.connection.phase === "connected";
+  const inbox = environment?.serverConfig?.environment.capabilities.forkDreamInbox === true;
+  const hash = useLocation({ select: (location) => location.hash });
+  const page = [
+    "automatic-dreams",
+    "automatic-memory-capture",
+    "codex-dream-submission",
+    "dream-model",
+  ].includes(hash)
+    ? "settings"
+    : hash === "review" || hash === "activity"
+      ? hash
+      : "saved";
+  const [filter, setFilter] = useState<string>("all");
+  const canRead = useAtomValue(forkMemory.dreamResults.permissionAtom(environmentId ?? null));
+  const results = useEnvironmentQuery(
+    inbox && environmentId && connected && canRead
+      ? forkMemory.dreamResults.query({ environmentId, input: {} })
+      : null,
+  );
+  useDreamRefresh(results.data?.some((row) => row.state === "running") ?? false, results.refresh);
   const several = environments.length > 1;
   const environmentLabel = (environmentId: EnvironmentId) =>
     several ? (projectEnvironmentLocationById.get(environmentId)?.label ?? null) : null;
   const scopeLabel = (ref: Pick<MemoryRef, "environmentId" | "projectId">) => {
     const scope =
       ref.projectId === null
-        ? "Personal"
+        ? gt`Personal`
         : ref.projectId === MAIN_COORDINATOR_MEMORY_SCOPE
           ? gt`Main coordinator`
           : (projects.find(
               (project) =>
                 project.environmentId === ref.environmentId && project.id === ref.projectId,
-            )?.title ?? "Unknown project");
+            )?.title ?? gt`Unknown project`);
     const location = environmentLabel(ref.environmentId);
     return location === null ? scope : `${scope} · ${location}`;
   };
-  const connected = environments.filter(
-    (environment) => environment.connection.phase === "connected",
-  );
-  const targets = connected.flatMap((environment) => [
-    { environmentId: environment.environmentId, projectId: null },
-    { environmentId: environment.environmentId, projectId: MAIN_COORDINATOR_MEMORY_SCOPE },
-    ...projects
-      .filter(
-        (project) =>
-          project.environmentId === environment.environmentId && project.archivedAt == null,
-      )
-      .map((project) => ({ environmentId: environment.environmentId, projectId: project.id })),
-  ]);
+  const targets = environments
+    .filter((e) => e.connection.phase === "connected")
+    .flatMap((environment) => [
+      { environmentId: environment.environmentId, projectId: null },
+      { environmentId: environment.environmentId, projectId: MAIN_COORDINATOR_MEMORY_SCOPE },
+      ...projects
+        .filter(
+          (project) =>
+            project.environmentId === environment.environmentId && project.archivedAt == null,
+        )
+        .map((project) => ({ environmentId: environment.environmentId, projectId: project.id })),
+    ]);
   const open = (ref: MemoryRef | null) => {
     setCreating(false);
     void navigate({
       to: "/settings/memories",
-      search: ref === null ? {} : memoryDetailSearch(ref),
+      search: ref ? memoryDetailSearch(ref) : environmentId ? { environmentId } : {},
+      state: true,
+    });
+  };
+  const scopes = targets.filter((t) => t.environmentId === environmentId);
+  const scope = scopes.find((t) => (t.projectId ?? "personal") === filter);
+  const rows = (results.data ?? []).filter(
+    (row) =>
+      filter === "all" || (row.main ? MAIN_COORDINATOR_MEMORY_SCOPE : row.projectId) === filter,
+  );
+  const pending = rows.reduce((n, row) => n + (row.pendingCount ?? row.suggestionCount), 0);
+  const pages = [
+    { key: "saved", label: gt`Saved` },
+    ...(inbox && canRead && filter !== "personal" ? [{ key: "review", label: gt`Review` }] : []),
+    { key: "activity", label: gt`Activity` },
+    { key: "settings", label: gt`Settings` },
+  ];
+  const go = (next: string, id = environmentId) => {
+    void navigate({
+      to: "/settings/memories",
+      search: id ? { environmentId: id } : {},
+      hash: next === "settings" ? "dream-model" : next === "saved" ? "" : next,
       state: true,
     });
   };
   return (
     <ScrollArea className="min-h-0 flex-1" observeContent>
-      <div className="mx-auto w-full max-w-5xl p-6">
-        <section id="memories" className="space-y-4" aria-label={gt`Memories`}>
-          <div className="flex gap-2">
-            <div className="flex-1">
-              <Input
-                type="search"
-                aria-label={gt`Search memories`}
-                placeholder={gt`Search memories`}
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                maxLength={500}
-              />
-            </div>
-            <Button disabled={targets.length === 0} onClick={() => setCreating(true)}>
-              <T>Remember something</T>
-            </Button>
+      <div className="mx-auto w-full max-w-4xl p-4 sm:p-6">
+        <section id="memories" className="space-y-5" aria-label={gt`Memories`}>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="me-1 text-lg font-semibold">{gt`Memories`}</h2>
+            {!creating && several && (
+              <Select
+                value={environmentId}
+                onValueChange={(value) => {
+                  if (value) {
+                    setFilter("all");
+                    go(page, value);
+                  }
+                }}
+              >
+                <SelectTrigger aria-label={gt`Environment`}>
+                  <SelectValue>
+                    {environmentId && (environmentLabel(environmentId) ?? environmentId)}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectPopup>
+                  {environments.map((e) => (
+                    <SelectItem value={e.environmentId} key={e.environmentId}>
+                      {environmentLabel(e.environmentId) ?? e.environmentId}
+                    </SelectItem>
+                  ))}
+                </SelectPopup>
+              </Select>
+            )}
+            {!creating && connected && page !== "settings" && (
+              <Select
+                value={filter}
+                onValueChange={(value) => {
+                  if (value) {
+                    setFilter(value);
+                    if (selected || (value === "personal" && page === "review")) go("saved");
+                  }
+                }}
+              >
+                <SelectTrigger aria-label={gt`Memory scope`}>
+                  <SelectValue>
+                    {filter === "all"
+                      ? gt`All memories`
+                      : scope
+                        ? scopeLabel(scope)
+                        : gt`Unavailable`}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectPopup>
+                  <SelectItem value="all">{gt`All memories`}</SelectItem>
+                  {scopes.map((t) => (
+                    <SelectItem value={t.projectId ?? "personal"} key={t.projectId ?? "personal"}>
+                      {scopeLabel(t)}
+                    </SelectItem>
+                  ))}
+                </SelectPopup>
+              </Select>
+            )}
+            {page === "saved" && !creating && (
+              <div className="ms-auto">
+                <Button
+                  disabled={!scopes.length}
+                  onClick={() => setCreating(true)}
+                >{gt`New note`}</Button>
+              </div>
+            )}
           </div>
-          <div className="grid gap-6 md:grid-cols-2">
-            <div className="space-y-6">
-              {environments.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  <T>Connect an environment to see its memories.</T>
-                </p>
-              ) : null}
-              {environments.map((environment) => (
-                <EnvironmentMemories
-                  key={environment.environmentId}
-                  environmentId={environment.environmentId}
-                  label={environmentLabel(environment.environmentId)}
-                  connected={environment.connection.phase === "connected"}
-                  query={settledQuery}
-                  selected={selected}
-                />
-              ))}
-            </div>
-            <div>
-              {creating ? (
-                <NewMemory
-                  targets={targets}
-                  scopeLabel={scopeLabel}
-                  onSaved={open}
-                  onClose={() => setCreating(false)}
-                />
-              ) : selected ? (
-                <div className="space-y-2">
-                  <p className="text-sm text-muted-foreground">{scopeLabel(selected)}</p>
-                  <MemorySelection
-                    key={memoryRefKey(selected)}
-                    environmentId={selected.environmentId}
-                    projectId={selected.projectId}
-                    memoryId={selected.id}
-                    onSaved={(saved) => open(saved === null ? null : selected)}
-                    onClose={() => open(null)}
+          {creating ? (
+            <NewMemory
+              targets={targets}
+              initial={scope ?? scopes[0]}
+              scopeLabel={scopeLabel}
+              onSaved={(ref) => {
+                setFilter("all");
+                open(ref);
+              }}
+              onClose={() => setCreating(false)}
+            />
+          ) : (
+            <>
+              <nav className="flex flex-wrap gap-x-4 border-b sm:gap-x-6" aria-label={gt`Memories`}>
+                {pages.map((item) => (
+                  <button
+                    type="button"
+                    key={item.key}
+                    aria-pressed={page === item.key}
+                    onClick={() => go(item.key)}
+                    className="flex min-h-11 items-center gap-1.5 border-b-2 border-transparent text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-pressed:border-foreground aria-pressed:text-foreground"
+                  >
+                    {item.label}
+                    {item.key === "review" && pending > 0 && (
+                      <span className="min-w-5 rounded-md bg-muted px-1 text-xs tabular-nums">
+                        {pending}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </nav>
+              {!connected || !environmentId ? (
+                <p
+                  role="status"
+                  className="text-sm text-muted-foreground"
+                >{gt`Connect an environment to see its memories.`}</p>
+              ) : page === "settings" ? (
+                <ForkMemorySettings environmentId={environmentId} supportsReplies={inbox} />
+              ) : page === "saved" ? (
+                <>
+                  <Input
+                    type="search"
+                    aria-label={gt`Search memories`}
+                    placeholder={gt`Search memories`}
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    maxLength={500}
                   />
-                </div>
+                  <div className="grid gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+                    <div className={selected ? "max-md:hidden" : ""}>
+                      <EnvironmentMemories
+                        key={JSON.stringify([environmentId, settledQuery, filter])}
+                        environmentId={environmentId}
+                        label={environmentLabel(environmentId)}
+                        connected={connected}
+                        query={settledQuery}
+                        selected={selected}
+                        filter={filter}
+                      />
+                    </div>
+                    {selected ? (
+                      <div className="min-w-0 space-y-2">
+                        <p className="text-sm text-muted-foreground">{scopeLabel(selected)}</p>
+                        <MemorySelection
+                          key={memoryRefKey(selected)}
+                          environmentId={selected.environmentId}
+                          projectId={selected.projectId}
+                          memoryId={selected.id}
+                          onSaved={(saved) => open(saved === null ? null : selected)}
+                          onClose={() => go("saved")}
+                        />
+                      </div>
+                    ) : (
+                      <p className="hidden text-sm text-muted-foreground md:block">
+                        {filter === "personal"
+                          ? gt`Personal preferences apply across projects on this environment.`
+                          : filter === MAIN_COORDINATOR_MEMORY_SCOPE
+                            ? gt`Main keeps its own cross-project notes.`
+                            : filter === "all"
+                              ? gt`Select a memory to see its sources and history.`
+                              : gt`All threads and worktrees in this project share these notes.`}
+                      </p>
+                    )}
+                  </div>
+                </>
               ) : (
-                <p className="text-sm text-muted-foreground">
-                  <T>Select a memory.</T>
-                </p>
+                <div className="space-y-5">
+                  {page === "activity" && (
+                    <AutomaticChanges environmentId={environmentId} filter={filter} />
+                  )}
+                  {canRead &&
+                    inbox &&
+                    filter !== "personal" &&
+                    (results.error ? (
+                      <p role="alert">{results.error}</p>
+                    ) : results.data === null ? (
+                      <p role="status">{gt`Loading review…`}</p>
+                    ) : (
+                      <MemoryReviews
+                        key={JSON.stringify([page, environmentId, filter])}
+                        environmentId={environmentId}
+                        rows={rows}
+                        activity={page === "activity"}
+                        scope={scope?.projectId}
+                        scopeLabel={scopeLabel}
+                      />
+                    ))}
+                </div>
               )}
-            </div>
-          </div>
+            </>
+          )}
         </section>
       </div>
     </ScrollArea>
@@ -162,19 +324,25 @@ function EnvironmentMemories({
   connected,
   query,
   selected,
+  filter,
 }: {
   environmentId: EnvironmentId;
   label: string | null;
   connected: boolean;
   query: string;
   selected: MemoryRef | null;
+  filter: string;
 }) {
   const gt = useGT();
   const projects = useProjects().filter((project) => project.environmentId === environmentId);
   const entries = useEnvironmentQuery(
     connected ? forkMemory.index({ environmentId, input: { query } }) : null,
   );
-  const groups = groupMemoryEntries(entries.data ?? [], projects, gt`Main coordinator`);
+  const [limit, setLimit] = useState(50);
+  const matches = (entries.data ?? []).filter(
+    (entry) => filter === "all" || (entry.projectId ?? "personal") === filter,
+  );
+  const groups = groupMemoryEntries(matches.slice(0, limit), projects, gt`Main coordinator`);
   const body = !connected ? (
     <p className="text-sm text-muted-foreground">
       Unavailable while {label ?? "this environment"} is disconnected.
@@ -216,7 +384,7 @@ function EnvironmentMemories({
                     search={memoryDetailSearch(ref)}
                     state={true}
                     aria-current={current ? "page" : undefined}
-                    className="block truncate rounded-md px-2 py-1.5 text-sm hover:bg-accent aria-[current=page]:bg-accent aria-[current=page]:font-medium"
+                    className="block min-h-11 truncate rounded-md px-2 py-3 text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-[current=page]:bg-accent"
                   >
                     {entry.title}
                     {entry.archived && <> · {gt`Archived`}</>}
@@ -238,8 +406,10 @@ function EnvironmentMemories({
   return (
     <div className="space-y-4">
       {label === null ? null : <h2 className="text-sm font-medium">{label}</h2>}
-      {connected && query === "" ? <AutomaticChanges environmentId={environmentId} /> : null}
       {body}
+      {matches.length > limit && (
+        <Button variant="outline" onClick={() => setLimit(limit + 50)}>{gt`Show more`}</Button>
+      )}
     </div>
   );
 }
@@ -311,14 +481,22 @@ function AutomaticChangeNotice({
   );
 }
 
-function AutomaticChanges({ environmentId }: { environmentId: EnvironmentId }) {
+function AutomaticChanges({
+  environmentId,
+  filter,
+}: {
+  environmentId: EnvironmentId;
+  filter: string;
+}) {
   const gt = useGT();
   const m = useMessages();
   const changes = useEnvironmentQuery(forkMemory.automaticChanges({ environmentId, input: {} }));
   const undo = useAtomCommand(forkMemory.undo, { label: "undo memory change" });
   const canUndo = useAtomValue(forkMemory.undo.permissionAtom(environmentId));
   const [error, setError] = useState<string | null>(null);
-  const recent = (changes.data ?? []).slice(0, 8);
+  const recent = (changes.data ?? [])
+    .filter((change) => filter === "all" || (change.projectId ?? "personal") === filter)
+    .slice(0, 20);
   if (recent.length === 0) return null;
   const run = async (batchId: string, changeId: string) => {
     setError(null);
@@ -376,10 +554,12 @@ function AutomaticChanges({ environmentId }: { environmentId: EnvironmentId }) {
 
 function NewMemory({
   targets,
+  initial,
   scopeLabel,
   onSaved,
   onClose,
 }: {
+  initial: Pick<MemoryRef, "environmentId" | "projectId"> | undefined;
   targets: ReadonlyArray<{ environmentId: EnvironmentId; projectId: ProjectId | null }>;
   scopeLabel: (ref: Pick<MemoryRef, "environmentId" | "projectId">) => string;
   onSaved: (ref: MemoryRef) => void;
@@ -387,17 +567,19 @@ function NewMemory({
 }) {
   const keyOf = (target: (typeof targets)[number]) =>
     `${target.environmentId}/${target.projectId ?? "personal"}`;
-  const [targetKey, setTargetKey] = useState(() => (targets[0] ? keyOf(targets[0]) : ""));
-  const target = targets.find((candidate) => keyOf(candidate) === targetKey) ?? targets[0];
+  const gt = useGT();
+  const [target, setTarget] = useState(initial);
   if (!target) return null;
+  const available = targets.some((candidate) => keyOf(candidate) === keyOf(target));
   return (
     <div className="space-y-3">
       <div className="space-y-2 text-sm">
-        <label htmlFor="memory-scope">Save to</label>
+        <label htmlFor="memory-scope">{gt`Save to`}</label>
         <Select
           value={keyOf(target)}
           onValueChange={(value) => {
-            if (value) setTargetKey(value);
+            const next = targets.find((t) => keyOf(t) === value);
+            if (next) setTarget(next);
           }}
         >
           <SelectTrigger id="memory-scope">
@@ -412,8 +594,11 @@ function NewMemory({
           </SelectPopup>
         </Select>
       </div>
+      {!available && (
+        <p role="alert">{gt`The destination is offline. Reconnect or choose another destination to save this draft.`}</p>
+      )}
       <MemoryEditor
-        key={keyOf(target)}
+        available={available}
         environmentId={target.environmentId}
         projectId={target.projectId}
         memory={null}
@@ -479,6 +664,7 @@ function MemorySelection({
 }
 
 function MemoryEditor({
+  available = true,
   environmentId,
   projectId,
   memory,
@@ -487,6 +673,7 @@ function MemoryEditor({
 }: {
   environmentId: EnvironmentId;
   projectId: ProjectId | null;
+  available?: boolean;
   memory: ForkMemory | null;
   onSaved: (saved: ForkMemory | null) => void;
   onClose: () => void;
@@ -496,7 +683,8 @@ function MemoryEditor({
   const [title, setTitle] = useState(memory?.title ?? "");
   const [body, setBody] = useState(memory?.body ?? "");
   const [reason, setReason] = useState("");
-  const [kind, setKind] = useState<ForkMemory["kind"]>(memory?.kind ?? "decision");
+  const [chosenKind, setKind] = useState<ForkMemory["kind"] | undefined>(memory?.kind);
+  const kind = chosenKind ?? (projectId === null ? "preference" : "decision");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmForget, setConfirmForget] = useState(false);
@@ -509,7 +697,7 @@ function MemoryEditor({
     memory ? forkMemory.history({ environmentId, input: { projectId, id } }) : null,
   );
   const submit = async () => {
-    if (busy || !canSave) return;
+    if (busy || !canSave || !available) return;
     setBusy(true);
     setError(null);
     const result = await save({
@@ -560,7 +748,7 @@ function MemoryEditor({
           void submit();
         }}
       >
-        <h3 className="font-medium">{memory ? "Edit memory" : "New memory"}</h3>
+        <h3 className="font-medium">{memory ? gt`Edit memory` : gt`New note`}</h3>
         {memory?.flagged ? (
           <p role="status" className="text-sm">
             {gt`The code this note cites has changed. Agents don't see it until you update or archive it.`}
@@ -574,7 +762,7 @@ function MemoryEditor({
           />
         ) : null}
         <label className="block space-y-2 text-sm">
-          <span>Title</span>
+          <span>{gt`Title`}</span>
           <Input
             value={title}
             onChange={(event) => setTitle(event.target.value)}
@@ -583,7 +771,7 @@ function MemoryEditor({
           />
         </label>
         <div className="space-y-2 text-sm">
-          <label htmlFor="memory-kind">Kind</label>
+          <label htmlFor="memory-kind">{gt`Kind`}</label>
           <Select
             value={kind}
             onValueChange={(value) => {
@@ -603,7 +791,7 @@ function MemoryEditor({
           </Select>
         </div>
         <label className="block space-y-2 text-sm">
-          <span>What to remember</span>
+          <span>{gt`What to remember`}</span>
           <Textarea
             value={body}
             onChange={(event) => setBody(event.target.value)}
@@ -613,12 +801,12 @@ function MemoryEditor({
           />
         </label>
         <label className="block space-y-2 text-sm">
-          <span>Reason for this change</span>
+          <span>{gt`Reason for this change`}</span>
           <Input
             value={reason}
             onChange={(event) => setReason(event.target.value)}
             maxLength={1000}
-            placeholder="What changed or why this matters"
+            placeholder={gt`What changed or why this matters`}
           />
         </label>
         {error ? (
@@ -627,7 +815,7 @@ function MemoryEditor({
           </p>
         ) : null}
         <div className="flex gap-2">
-          <Button type="submit" disabled={busy || !canSave}>
+          <Button type="submit" disabled={busy || !canSave || !available}>
             {memory?.archived ? gt`Restore memory` : gt`Save memory`}
           </Button>
           <Button variant="ghost" onClick={onClose}>

@@ -266,6 +266,7 @@ describe("runMigrations", () => {
         { migration_id: 10, name: "ProjectHandoffCheckout" },
         { migration_id: 11, name: "DreamRecovery" },
         { migration_id: 12, name: "BackfillDreamRecovery" },
+        { migration_id: 13, name: "DreamReplies" },
       ]);
 
       // query_only rejects BEGIN IMMEDIATE, which CLI startup would otherwise take on the live database.

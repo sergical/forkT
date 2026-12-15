@@ -148,10 +148,7 @@ export const layerFromProjectStore: Layer.Layer<
       resolve: Effect.fn("RuntimePolicyV2.resolve")(function* (input) {
         yield* refuseAboveCeiling(managedPolicy, input.thread);
         const instance = yield* providerInstances.getInstance(input.modelSelection.instanceId);
-        const supportedRuntimeModes =
-          instance === undefined
-            ? undefined
-            : (yield* instance.snapshot.getSnapshot).supportedRuntimeModes;
+        const provider = instance === undefined ? undefined : yield* instance.snapshot.getSnapshot;
         const cwd =
           input.thread.worktreePath ??
           (yield* projects.get(input.thread.projectId).pipe(
@@ -193,7 +190,8 @@ export const layerFromProjectStore: Layer.Layer<
         if (input.thread.id.startsWith("fork:dream:")) {
           return ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
             runtimeMode: "approval-required",
-            interactionMode: "plan",
+            // Some adapters reject Plan mode outright. Keep Dream's read-only policy in either mode.
+            interactionMode: provider?.showInteractionModeToggle === false ? "default" : "plan",
             cwd,
             ...(maxRuntimeMode === undefined ? {} : { maxRuntimeMode }),
             approvalPolicy: "never",
@@ -201,7 +199,10 @@ export const layerFromProjectStore: Layer.Layer<
           });
         }
         return ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
-          runtimeMode: providerRuntimeMode(input.thread.runtimeMode, supportedRuntimeModes),
+          runtimeMode: providerRuntimeMode(
+            input.thread.runtimeMode,
+            provider?.supportedRuntimeModes,
+          ),
           interactionMode: input.thread.interactionMode,
           cwd,
           ...(maxRuntimeMode === undefined ? {} : { maxRuntimeMode }),

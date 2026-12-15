@@ -84,7 +84,7 @@ async function respond(
       );
       if (!source) throw new Error("The Dream snapshot is missing the actual source message");
       const citations = [{ threadId: source.threadId, messageId: source.messageId }];
-      const decided = userTask.includes('"id":"project-handoffs","revision":2');
+      const decided = userTask.includes('"id":"project-handoffs","revision":4');
       const suggestions = decided
         ? []
         : [

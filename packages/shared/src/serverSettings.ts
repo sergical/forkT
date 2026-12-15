@@ -681,6 +681,13 @@ export function applyServerSettingsPatch(
     ...(patch.fallbackModelSelection !== undefined
       ? { fallbackModelSelection: patch.fallbackModelSelection }
       : {}),
+    ...(patch.forkDreamModel !== undefined ? { forkDreamModel: patch.forkDreamModel } : {}),
+    ...(patch.forkDreamFallback !== undefined
+      ? { forkDreamFallback: patch.forkDreamFallback }
+      : {}),
+    ...(patch.forkDreamReplyProviders !== undefined
+      ? { forkDreamReplyProviders: patch.forkDreamReplyProviders }
+      : {}),
     ...(patch.forkCoordinatorModelSelection !== undefined
       ? { forkCoordinatorModelSelection: patch.forkCoordinatorModelSelection }
       : {}),

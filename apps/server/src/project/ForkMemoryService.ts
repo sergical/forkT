@@ -56,6 +56,7 @@ export class ForkMemoryService extends Context.Service<
       input: ForkMemorySaveInput,
       options?: SaveOptions,
     ) => Effect.Effect<ForkMemory, ForkMemoryError>;
+    readonly undoReviewed: (commandId: string) => Effect.Effect<number | null, ForkMemoryError>;
     readonly saveReviewed: (
       input: ForkMemorySaveInput,
       sources: ReadonlyArray<typeof ForkMemorySource.Type>,
@@ -814,6 +815,59 @@ const make = Effect.gen(function* () {
     return yield* decodeChanges(rows.map((row) => ({ ...row, undone: Boolean(row.undone) })));
   }, Effect.mapError(storageError));
 
+  const restoreRevision = Effect.fn("fork.memory.restoreRevision")(function* (
+    row: {
+      change_id: string;
+      scope: string;
+      memory_id: string;
+      origin?: string;
+      from_revision: number;
+      to_revision: number;
+    },
+    now: string,
+  ) {
+    const projectId = projectOfScope(row.scope);
+    yield* checkProject(projectId);
+    const current = yield* read({ projectId, id: row.memory_id });
+    if (!current?.payload || current.revision !== row.to_revision) {
+      return null;
+    }
+    const [before] =
+      row.from_revision === 0
+        ? []
+        : yield* sql`SELECT payload_json AS payload, revision FROM fork_memory_revisions
+                  WHERE scope = ${row.scope} AND memory_id = ${row.memory_id} AND revision = ${row.from_revision}`.pipe(
+            Effect.flatMap(decodeRows),
+          );
+    const base = before?.payload ?? { ...current.payload, archived: true as const };
+    const { origin: _origin, archived: _archived, ...rest } = base;
+    yield* writeRevision(
+      {
+        ...rest,
+        ...(base.archived && { archived: true }),
+        revision: current.revision + 1,
+        reason: row.origin ? `Undid an automatic ${row.origin} change.` : "Undid a Dream decision.",
+        updatedAt: now,
+      },
+      `undo:${row.change_id}`,
+    );
+
+    return current.revision + 1;
+  });
+  const undoReviewed = Effect.fn("fork.memory.undoReviewed")(function* (commandId: string) {
+    const [row] = yield* sql<{
+      change_id: string;
+      scope: string;
+      memory_id: string;
+      from_revision: number;
+      to_revision: number;
+    }>`
+      SELECT command_id AS change_id, scope, memory_id, revision-1 AS from_revision, revision AS to_revision
+      FROM fork_memory_revisions WHERE command_id=${commandId}`;
+    if (!row) return null;
+    return yield* restoreRevision(row, DateTime.formatIso(yield* DateTime.now));
+  }, Effect.mapError(storageError));
+
   const undo = Effect.fn("fork.memory.undo")(function* (input: ForkMemoryUndoInput) {
     const change = input.changeId ?? null;
     const result = yield* sql.withTransaction(
@@ -837,32 +891,10 @@ const make = Effect.gen(function* () {
         let undone = 0;
         let skipped = 0;
         for (const row of rows) {
-          const projectId = projectOfScope(row.scope);
-          yield* checkProject(projectId);
-          const current = yield* read({ projectId, id: row.memory_id });
-          if (!current?.payload || current.revision !== row.to_revision) {
+          if ((yield* restoreRevision(row, now)) === null) {
             skipped += 1;
             continue;
           }
-          const [before] =
-            row.from_revision === 0
-              ? []
-              : yield* sql`SELECT payload_json AS payload, revision FROM fork_memory_revisions
-                  WHERE scope = ${row.scope} AND memory_id = ${row.memory_id} AND revision = ${row.from_revision}`.pipe(
-                  Effect.flatMap(decodeRows),
-                );
-          const base = before?.payload ?? { ...current.payload, archived: true as const };
-          const { origin: _origin, archived: _archived, ...rest } = base;
-          yield* writeRevision(
-            {
-              ...rest,
-              ...(base.archived && { archived: true }),
-              revision: current.revision + 1,
-              reason: `Undid an automatic ${row.origin} change.`,
-              updatedAt: now,
-            },
-            `undo:${row.change_id}`,
-          );
           yield* sql`UPDATE fork_memory_changes SET undone_at = ${now} WHERE change_id = ${row.change_id}`;
           undone += 1;
         }
@@ -966,6 +998,7 @@ const make = Effect.gen(function* () {
     index,
     history,
     save,
+    undoReviewed,
     saveReviewed: Effect.fn("ForkMemoryService.saveReviewed")((input, snapshotSources) =>
       save(input, { snapshotSources }),
     ),

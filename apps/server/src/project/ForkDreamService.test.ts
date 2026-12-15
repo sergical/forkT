@@ -5,6 +5,8 @@ import {
   RunId,
   ProjectId,
   ProviderInstanceId,
+  ProviderDriverKind,
+  type ServerProvider,
   ThreadId,
   MessageId,
   MAIN_COORDINATOR_MEMORY_SCOPE,
@@ -37,6 +39,8 @@ import * as Launch from "../orchestration-v2/ThreadLaunchService.ts";
 import * as Coordinator from "./ForkCoordinatorService.ts";
 import * as Store from "./ForkCoordinatorStore.ts";
 import * as Memory from "./ForkMemoryService.ts";
+import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as Dream from "./ForkDreamService.ts";
 
 const projectId = ProjectId.make("dream-project");
@@ -188,6 +192,109 @@ it.effect(
           (yield* dreams.start({ ...input, commandId: CommandId.make("retry-incomplete") })).reused,
         );
       }).pipe(Effect.provide(services));
+    }).pipe(Effect.provide(database(":memory:"))),
+);
+
+it.effect(
+  "uses the chosen backup when out of allowance and checks reply permission again before saving",
+  () =>
+    Effect.gen(function* () {
+      yield* seed;
+      const { services, requests } = yield* testServices;
+      const primary = { instanceId: ProviderInstanceId.make("work"), model: "fast" };
+      const backup = { instanceId: ProviderInstanceId.make("local"), model: "small" };
+      const providers = [primary, backup].map(({ instanceId, model }): ServerProvider => ({
+        instanceId,
+        driver: ProviderDriverKind.make("custom"),
+        enabled: true,
+        installed: true,
+        version: null,
+        status: "ready",
+        auth: { status: "authenticated" },
+        checkedAt: "1970-01-01T00:00:00.000Z",
+        slashCommands: [],
+        skills: [],
+        models: [{ slug: model, name: model, isCustom: false, capabilities: null }],
+        usageLimits: {
+          checkedAt: "1970-01-01T00:00:00.000Z",
+          windows: [
+            {
+              id: "weekly",
+              label: "Weekly",
+              kind: "weekly",
+              usedPercent: instanceId === primary.instanceId ? 100 : 10,
+            },
+          ],
+        },
+      }));
+      yield* Effect.gen(function* () {
+        const dreams = yield* Dream.ForkDreamService;
+        const settings = yield* ServerSettings.ServerSettingsService;
+        const sql = yield* SqlClient.SqlClient;
+        const reply = {
+          text:
+            "Here is the review:\n" +
+            JSON.stringify({
+              suggestions: [
+                {
+                  memoryId: "retry",
+                  expectedRevision: 0,
+                  kind: "lesson",
+                  title: "Retries",
+                  body: "Reuse the retry key.",
+                  reason: "Reconnects must preserve the key.",
+                  sources: [{ threadId: "worker-source", messageId: "source-message" }],
+                },
+              ],
+            }),
+        };
+        const complete = Effect.fnUntraced(function* (commandId: CommandId) {
+          const { threadId } = yield* dreams.start({ projectId, commandId });
+          assert.deepEqual(requests.at(-1)?.modelSelection, backup);
+          yield* sql`UPDATE orchestration_v2_projection_runs SET status='completed',provider_instance_id=${backup.instanceId} WHERE thread_id=${threadId}`;
+          yield* sql`INSERT INTO orchestration_v2_projection_messages (message_id,thread_id,run_id,role,streaming,created_at,updated_at,payload_json) VALUES (${threadId},${threadId},${commandId},'assistant',0,'1970-01-01','1970-01-01',${JSON.stringify(reply)})`;
+          return threadId;
+        });
+        const revoked = yield* complete(CommandId.make("cancel"));
+        yield* settings.updateSettings({ forkDreamReplyProviders: [] });
+        yield* dreams.collectReplies;
+        assert.strictEqual((yield* dreams.review(revoked))?.failure, "permission");
+        yield* settings.updateSettings({ forkDreamReplyProviders: [backup.instanceId] });
+        const threadId = yield* complete(CommandId.make("retry"));
+        yield* dreams.collectReplies;
+        assert.strictEqual(
+          (yield* dreams.review(threadId))?.suggestions[0]?.proposed.body,
+          "Reuse the retry key.",
+        );
+        assert.strictEqual(
+          (yield* dreams.results()).find((r) => r.threadId === threadId)?.pendingCount,
+          1,
+        );
+      }).pipe(
+        Effect.provide(
+          services.pipe(
+            Layer.provideMerge(
+              ServerSettings.layerTest({
+                providerInstances: {
+                  [backup.instanceId]: {
+                    driver: ProviderDriverKind.make("custom"),
+                    enabled: true,
+                    config: {},
+                  },
+                },
+                forkDreamModel: primary,
+                forkDreamFallback: backup,
+                forkDreamReplyProviders: [backup.instanceId],
+              }),
+            ),
+            Layer.provideMerge(
+              Layer.mock(ProviderRegistry.ProviderRegistry)({
+                getProviders: Effect.succeed(providers),
+              }),
+            ),
+          ),
+        ),
+      );
     }).pipe(Effect.provide(database(":memory:"))),
 );
 
@@ -415,6 +522,10 @@ it.effect(
               threadId,
               projectId,
               state: "ready" as const,
+              instanceId: ProviderInstanceId.make("devReplay"),
+              model: "question",
+              reviewedCount: 0,
+              pendingCount: 4,
               suggestionCount: 4,
               changeCount: 0,
               completedAt: "2026-11-17T01:30:00Z",
@@ -608,7 +719,9 @@ it.effect(
         yield* TestClock.adjust("15 minutes");
         // Migration 011 leaves existing Dream rows with a null launch counter.
         yield* sql`UPDATE fork_dream_reviews SET launch_attempts = NULL WHERE thread_id = ${initial.threadId!}`;
-        yield* sql`DELETE FROM fork_sql_migrations WHERE name = 'BackfillDreamRecovery'`;
+        yield* sql`DROP INDEX fork_dream_replies_due`;
+        yield* sql`ALTER TABLE fork_dream_reviews DROP COLUMN reply_status`;
+        yield* sql`DELETE FROM fork_sql_migrations WHERE migration_id > 11`;
         yield* runForkMigrations();
         // Recreate the service using the same persisted state, as on server startup.
         yield* Effect.flatMap(Dream.ForkDreamService, (restarted) => restarted.runDue).pipe(

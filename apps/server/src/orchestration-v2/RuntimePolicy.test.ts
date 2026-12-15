@@ -78,6 +78,7 @@ const providerInstanceFor = (instanceId: ProviderInstanceId) =>
     snapshot: {
       getSnapshot: Effect.succeed({
         supportedRuntimeModes: supportedRuntimeModesByInstance.get(instanceId),
+        showInteractionModeToggle: instanceId !== antigravityInstanceId,
       } as ServerProvider),
     },
   }) as ProviderInstance;
@@ -167,6 +168,24 @@ const layerTaskFolderPolicy = layerWithPolicy(
 ).pipe(Layer.provideMerge(layerTaskFolderStore));
 
 it.layer(layerTest)("RuntimePolicyV2", (it) => {
+  it.effect("keeps Dream read-only when a reviewer cannot start in Plan mode", () =>
+    Effect.gen(function* () {
+      const policy = yield* RuntimePolicy.RuntimePolicyV2;
+      const result = yield* policy.resolve({
+        thread: {
+          ...makeThread({ now: yield* DateTime.now, worktreePath: null }),
+          id: ThreadId.make("fork:dream:review"),
+          interactionMode: "plan",
+        },
+        modelSelection: { instanceId: antigravityInstanceId, model: "test-model" },
+      });
+      assert.equal(result.interactionMode, "default");
+      assert.equal(result.runtimeMode, "approval-required");
+      assert.deepEqual(result.sandboxPolicy, { type: "readOnly" });
+      assert.equal(result.approvalPolicy, "never");
+    }),
+  );
+
   it.effect("runs a mode the provider does not offer in Supervised", () =>
     Effect.gen(function* () {
       const policy = yield* RuntimePolicy.RuntimePolicyV2;

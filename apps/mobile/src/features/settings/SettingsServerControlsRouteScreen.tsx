@@ -1,5 +1,6 @@
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react-native";
 import { useNavigation } from "@react-navigation/native";
+import { DreamSettings } from "./DreamSettings";
 import { SettingsRow } from "./components/SettingsRow";
 import { AuthSettingsWriteScope } from "@t3tools/contracts";
 import { readEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
@@ -415,7 +416,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     <SettingsSwitchRow
                       icon="moon"
                       label={gt`Automatic Dream reviews`}
-                      subtitle={gt`After 30 quiet minutes and at least three finished runs, the coordinator’s model reviews memory, at most once a day per project.`}
+                      subtitle={gt`After three finished runs and 30 quiet minutes, Dream reviews Main and each project separately, at most once a day each.`}
                       value={uniform("forkAutomaticDreams")}
                       disabled={disabledFor("forkAutomaticDreams")}
                       onValueChange={(value) => write({ forkAutomaticDreams: value })}
@@ -431,6 +432,16 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     <MemoryChangesRows environments={selectedTargets} />
                   </SettingsSection>
                 )}
+                {!projectSelected &&
+                  selectedTargets.length === 1 &&
+                  reference?.environment.serverConfig.environment.capabilities.forkDreamInbox && (
+                    <DreamSettings
+                      key={reference.environment.environmentId}
+                      target={reference}
+                      disabledFor={disabledFor}
+                      write={write}
+                    />
+                  )}
                 <AutoSettleSettingsRows write={write} pending={pendingWrites > 0} />
               </>
             ) : null}

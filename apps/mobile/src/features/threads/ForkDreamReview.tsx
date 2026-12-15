@@ -17,12 +17,12 @@ import type {
   ScopedThreadRef,
 } from "@t3tools/contracts";
 import { useGT, useLocale, useMessages } from "gt-react-native";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { AppText } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import { useProject } from "../../state/entities";
+import { useEnvironmentServerConfig, useProject, useProjects } from "../../state/entities";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { forkMemory } from "../../state/forkMemory";
 import { useEnvironmentQuery } from "../../state/query";
@@ -46,13 +46,23 @@ function DreamDetails({ label, children }: { label: string; children: ReactNode 
   );
 }
 
+function useDreamRefresh(running: boolean, refresh: () => void) {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The server validates replies after the last run event.
+  useEffect(() => {
+    if (!running) return;
+    const timer = setInterval(refresh, 5000);
+    return () => clearInterval(timer);
+  }, [running, refresh]);
+}
+
 export function ForkDreamResults({ thread }: { thread: ScopedThreadRef }) {
   const gt = useGT();
   const m = useMessages();
   const locale = useLocale();
   const navigation = useNavigation();
   const canRead = useAtomValue(forkMemory.dreamResults.permissionAtom(thread.environmentId));
-  const { data } = useEnvironmentQuery(
+  const projects = useProjects();
+  const { data, refresh } = useEnvironmentQuery(
     canRead
       ? forkMemory.dreamResults.query({
           environmentId: thread.environmentId,
@@ -60,13 +70,25 @@ export function ForkDreamResults({ thread }: { thread: ScopedThreadRef }) {
         })
       : null,
   );
+  useDreamRefresh(data?.some((item) => item.state === "running") ?? false, refresh);
   if (!canRead || !data?.length) return null;
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
   const results = data.map((result) => (
     <Button
       key={result.threadId}
       tone="text"
-      label={`${dreamResultLabel(result, m)} · ${date.format(new Date(result.completedAt))}`}
+      label={[
+        result.main
+          ? gt`Main`
+          : projects.find(
+              (p) => p.environmentId === thread.environmentId && p.id === result.projectId,
+            )?.title,
+        result.instanceId,
+        dreamResultLabel(result, m),
+        date.format(new Date(result.completedAt)),
+      ]
+        .filter(Boolean)
+        .join(" · ")}
       onPress={() =>
         navigation.dispatch(
           StackActions.push("Thread", {
@@ -99,6 +121,7 @@ export function ForkDreamReview({
       : null,
   );
   const review = query.data;
+  useDreamRefresh(review?.state === "running", query.refresh);
   const project = useProject(
     review && !review.main ? scopeProjectRef(thread.environmentId, review.projectId) : null,
   );
@@ -308,15 +331,13 @@ function DreamSuggestion({
     suggestion.status === "saved" || suggestion.status === "kept"
       ? suggestion.status
       : (confirmed ?? suggestion.status);
-  const choose = (decision: "save" | "keep") =>
+  const canUndo = useEnvironmentServerConfig(thread.environmentId)?.environment.capabilities
+    .forkDreamInbox;
+  const choose = (decision: "save" | "keep" | "undo") =>
     decide({
       environmentId: thread.environmentId,
       input: { threadId: thread.threadId, suggestionId: suggestion.suggestionId, decision },
     });
-  const wording =
-    suggestion.action === "retire"
-      ? (suggestion.original ?? suggestion.proposed)
-      : suggestion.proposed;
   const statusLabel =
     suggestion.action === "retire" && status === "saved" ? gt`Archived` : m(dreamDecisions[status]);
   return (
@@ -324,10 +345,19 @@ function DreamSuggestion({
       <AppText accessibilityLiveRegion="polite" className="text-xs text-foreground-muted">
         {statusLabel}
       </AppText>
-      <AppText accessibilityRole="header" className="font-t3-bold">
-        {wording.title}
-      </AppText>
-      <AppText numberOfLines={2}>{wording.body}</AppText>
+      {suggestion.original && (
+        <MemoryWording label={gt`Current wording`} wording={suggestion.original} />
+      )}
+      {suggestion.action !== "retire" && (
+        <MemoryWording label={gt`Suggested wording`} wording={suggestion.proposed} />
+      )}
+      {canUndo && (status === "saved" || status === "kept") && (
+        <Button
+          label={gt`Undo`}
+          disabled={!canDecide || busy}
+          onPress={() => void choose("undo")}
+        />
+      )}
       {status === "stale" && <AppText>{gt`This note changed since Dream reviewed it.`}</AppText>}
       {error && <AppText accessibilityRole="alert">{error}</AppText>}
       {(status === "pending" || status === "stale") && (
@@ -348,12 +378,6 @@ function DreamSuggestion({
         </View>
       )}
       <DreamDetails label={gt`Wording, reason and sources`}>
-        {suggestion.original && (
-          <MemoryWording label={gt`Current wording`} wording={suggestion.original} />
-        )}
-        {suggestion.action !== "retire" && (
-          <MemoryWording label={gt`Suggested wording`} wording={suggestion.proposed} />
-        )}
         <AppText className="font-medium">{gt`Reason`}</AppText>
         <AppText selectable className="text-foreground-muted">
           {suggestion.reason}

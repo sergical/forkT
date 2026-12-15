@@ -1,5 +1,8 @@
 import {
   WS_METHODS,
+  isProviderAvailable,
+  type ProviderInstanceId,
+  type ServerProvider,
   type EnvironmentId,
   type ForkDreamDecideInput,
   type ForkDreamSuggestion,
@@ -18,6 +21,21 @@ import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
 } from "./runtime.ts";
+
+import { resolveProviderInstanceDisplayName } from "./providerInstanceDisplay.ts";
+
+export function dreamReplyAccounts(
+  providers: readonly ServerProvider[],
+  grants: readonly ProviderInstanceId[],
+) {
+  const accounts = new Map<ProviderInstanceId, string>();
+  for (const p of providers) {
+    if ((p.enabled && p.installed && isProviderAvailable(p)) || grants.includes(p.instanceId))
+      accounts.set(p.instanceId, resolveProviderInstanceDisplayName(p));
+  }
+  for (const id of grants) if (!accounts.has(id)) accounts.set(id, id);
+  return Array.from(accounts, ([instanceId, displayName]) => ({ instanceId, displayName }));
+}
 
 export function createForkMemoryAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
@@ -39,13 +57,14 @@ export function createForkMemoryAtoms<R, E>(
     input,
   }: {
     environmentId: EnvironmentId;
-    input: { threadId: ThreadId };
+    input: { threadId?: ThreadId };
   }) =>
     Atom.make((get) => {
       // Reusing a finished Dream creates a new receipt without another Dream run.
-      const completedAt = get(threadShell({ environmentId, threadId: input.threadId }))?.latestRun
-        ?.completedAt;
-      return `${get(dreamChanges(environmentId))}/${completedAt ?? ""}`;
+      const completedAt = input.threadId
+        ? get(threadShell({ environmentId, threadId: input.threadId }))?.latestRun?.completedAt
+        : undefined;
+      return `${get(dreamChanges(environmentId))}/${completedAt ?? ""}/${get(changes(environmentId))}`;
     });
   const decisionKey = ({
     environmentId,
@@ -99,8 +118,7 @@ export function createForkMemoryAtoms<R, E>(
               exit.value.suggestions.find((item) => item.suggestionId === input.suggestionId)
                 ?.status ?? null;
             registry.set(state, { busy: false, confirmed, error: null });
-            if (input.decision === "save" && confirmed === "saved")
-              registry.update(changes(environmentId), (value) => value + 1);
+            registry.update(changes(environmentId), (value) => value + 1);
           } else {
             registry.update(state, (previous) => ({
               ...previous,
@@ -116,6 +134,8 @@ export function createForkMemoryAtoms<R, E>(
     startDream: createEnvironmentRpcCommand(runtime, {
       label: "fork:start-dream",
       tag: WS_METHODS.forkDreamStart,
+      onSettled: (target, registry) =>
+        Effect.sync(() => registry.update(changes(target.environmentId), (value) => value + 1)),
     }),
     suggestProjects: createEnvironmentRpcCommand(runtime, {
       label: "fork:suggest-projects",

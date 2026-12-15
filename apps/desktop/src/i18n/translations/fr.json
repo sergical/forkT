@@ -232,7 +232,6 @@
   "8f5a21098c31e4e7": "macOS a empêché forkT d’utiliser votre caméra",
   "098724e78b3e613b": "forkT n’a pas pu enregistrer cette approbation, la page reste donc bloquée. Vérifiez que le disque n’est pas plein et que son dossier de données est accessible en écriture, puis réessayez.",
   "4511e84a8ecf26ae": "Autorisez forkT dans Réglages Système › Confidentialité et sécurité, puis redémarrez forkT.",
-  "09c428c39998a5e3": "Impossible de redémarrer forkT",
   "183dcbc2f9a0f83c": ["forkT ", ["version"], " est actuellement la version la plus récente."],
   "c4da72645e124c3d": "Une nouvelle version de forkT est disponible.",
   "e5e278a1a3754a3f": ["forkT ", ["version"], " est disponible."],

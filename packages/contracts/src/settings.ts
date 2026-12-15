@@ -1485,6 +1485,15 @@ export const ForkJevSettings = Schema.Struct({
 
 export const ServerSettings = Schema.Struct({
   forkJev: ForkJevSettings.pipe(Schema.withDecodingDefault(Effect.succeed({ apiKey: "" }))),
+  forkDreamModel: Schema.NullOr(ModelSelection).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
+  forkDreamFallback: Schema.NullOr(ModelSelection).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
+  forkDreamReplyProviders: Schema.Array(ProviderInstanceId).pipe(
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
   forkAutomaticDreams: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   forkCodexDreamSubmission: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   forkAutomaticMemoryCapture: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
@@ -2225,6 +2234,9 @@ const ModelSelectionPatch = Schema.Struct({
 
 export const ServerSettingsPatch = Schema.Struct({
   forkJev: Schema.optionalKey(ForkJevSettings),
+  forkDreamModel: Schema.optionalKey(Schema.NullOr(ModelSelection)),
+  forkDreamFallback: Schema.optionalKey(Schema.NullOr(ModelSelection)),
+  forkDreamReplyProviders: Schema.optionalKey(Schema.Array(ProviderInstanceId)),
   forkAutomaticDreams: Schema.optionalKey(Schema.Boolean),
   forkCodexDreamSubmission: Schema.optionalKey(Schema.Boolean),
   forkAutomaticMemoryCapture: Schema.optionalKey(Schema.Boolean),
