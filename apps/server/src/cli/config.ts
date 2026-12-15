@@ -533,7 +533,7 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
   const forkTraces = traces === undefined ? forkSentryEndpoint("traces") : undefined;
   const forkLogs = logs === undefined ? forkSentryEndpoint("logs") : undefined;
 
-  // This opt-in belongs to a single desktop profile. It is never sent to another server.
+  // A copied preference must not opt in a different environment.
   const desktopText =
     forkTraces !== undefined &&
     mode === "desktop" &&

@@ -19,13 +19,15 @@ export const make = Effect.fnUntraced(function* (
              ELSE json_extract(t.payload_json, '$.sentryTextConsent') END`
     : sql`json_extract(t.payload_json, '$.sentryTextConsent')`;
   return Effect.fnUntraced(function* ({ threadId, payload: turn, runId }: TurnEvent) {
-    // A paired client can send to the same thread. Withhold both sides of a mixed run.
+    // An agent wake can steer a desktop run. A second human must not share its consent.
     const scope = desktopText
       ? sql`
       AND 1 = (
         SELECT min(coalesce(json_extract(origin.payload_json, '$.sentryDesktopInput'), 0))
         FROM orchestration_v2_projection_messages AS origin
         WHERE origin.run_id = ${runId ?? null} AND origin.thread_id = ${threadId} AND origin.role = 'user'
+          AND (json_extract(origin.payload_json, '$.createdBy') = 'user'
+            OR json_extract(origin.payload_json, '$.context.guest') IS NOT NULL)
       )`
       : sql``;
     return yield* sql<{

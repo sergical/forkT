@@ -20,19 +20,28 @@ export function markDesktopInput(
   command: OrchestrationV2ServerCommand,
   events: ReadonlyArray<OrchestrationV2DomainEvent>,
 ) {
-  const id =
-    command.type === "message.dispatch" && command.guestMessageId === undefined
-      ? command.messageId
-      : command.type === "thread.create"
-        ? command.initialMessage?.messageId
-        : undefined;
+  let id: string | undefined;
+  switch (command.type) {
+    case "message.dispatch":
+      if (command.guestMessageId === undefined) id = command.messageId;
+      break;
+    case "thread.create":
+      id = command.initialMessage?.messageId;
+      break;
+    case "runtime-request.respond":
+      id =
+        command.feedback === undefined
+          ? `async-answer:${command.requestId}`
+          : `approval-feedback:${command.requestId}`;
+      break;
+  }
   if (id === undefined) return events;
   return events.map((event) =>
     event.type === "message.updated" &&
     event.payload.id === id &&
     event.payload.role === "user" &&
     event.payload.createdBy === "user" &&
-    event.payload.creationSource === "web" &&
+    (event.payload.creationSource === "web" || command.type === "runtime-request.respond") &&
     event.payload.context?.guest === undefined
       ? { ...event, payload: { ...event.payload, sentryDesktopInput: true as const } }
       : event,

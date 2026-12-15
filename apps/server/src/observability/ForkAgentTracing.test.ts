@@ -1,10 +1,13 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import {
+  CommandId,
+  RuntimeRequestId,
   MessageId,
   RunId,
   ThreadId,
   type OrchestrationV2AppThread,
+  type OrchestrationV2Command,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2StoredEvent,
 } from "@t3tools/contracts";
@@ -18,6 +21,7 @@ import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ForkTurnMessages from "./ForkTurnMessages.ts";
 import * as ForkAgentTracing from "./ForkAgentTracing.ts";
+import { markDesktopInput } from "./forkAgentMetadata.ts";
 
 const at = (ms: number) => DateTime.makeUnsafe(1_800_000_000_000 + ms);
 const stored = (event: object) =>
@@ -269,8 +273,14 @@ it.effect("exports visible messages once on their own provider turn with consent
     );
     const threadId = ThreadId.make("thread-1");
     const runId = RunId.make("run-1");
-    const commit = Effect.fnUntraced(function* (event: object) {
-      const record = stored({ threadId, runId, ...event });
+    const commit = Effect.fnUntraced(function* (
+      event: object,
+      desktopCommand?: OrchestrationV2Command,
+    ) {
+      const original = stored({ threadId, runId, ...event });
+      const record = desktopCommand
+        ? { ...original, event: markDesktopInput(desktopCommand, [original.event])[0]! }
+        : original;
       yield* projections.apply(record.event);
       yield* tracing.onEvent(record);
     });
@@ -326,33 +336,37 @@ it.effect("exports visible messages once on their own provider turn with consent
       role: "user" | "assistant",
       time: number,
       fields: Partial<OrchestrationV2ConversationMessage> = {},
+      desktopCommand?: OrchestrationV2Command,
     ) =>
-      commit({
-        type: "message.updated",
-        payload: {
-          id: MessageId.make(id),
-          threadId,
-          runId,
-          nodeId: null,
-          role,
-          text: id,
-          createdBy: role === "user" ? "user" : "agent",
-          creationSource: role === "user" ? "web" : "provider",
-          streaming: false,
-          createdAt: at(time),
-          updatedAt: at(time),
-          attachments: [
-            {
-              id: "attachment",
-              type: "file",
-              name: "private-attachment",
-              mimeType: "text/plain",
-              sizeBytes: 16,
-            },
-          ],
-          ...fields,
+      commit(
+        {
+          type: "message.updated",
+          payload: {
+            id: MessageId.make(id),
+            threadId,
+            runId,
+            nodeId: null,
+            role,
+            text: id,
+            createdBy: role === "user" ? "user" : "agent",
+            creationSource: role === "user" ? "web" : "provider",
+            streaming: false,
+            createdAt: at(time),
+            updatedAt: at(time),
+            attachments: [
+              {
+                id: "attachment",
+                type: "file",
+                name: "private-attachment",
+                mimeType: "text/plain",
+                sizeBytes: 16,
+              },
+            ],
+            ...fields,
+          },
         },
-      });
+        desktopCommand,
+      );
     const item = (
       id: string,
       ordinal: number,
@@ -398,6 +412,7 @@ it.effect("exports visible messages once on their own provider turn with consent
     yield* turn(1, "running");
     yield* message("comment", "assistant", 101);
     yield* item("comment", 2, 1, "commentary");
+    yield* message("automated", "user", 101, { createdBy: "agent", creationSource: "server" });
     const personal = yield* ForkTurnMessages.make(at(0), true);
     const firstTurn = stored({
       threadId,
@@ -406,6 +421,19 @@ it.effect("exports visible messages once on their own provider turn with consent
       payload: { id: "turn-1", nodeId: "root", runAttemptId: "attempt" },
     }).event;
     if (firstTurn.type !== "provider-turn.updated") throw new Error();
+    yield* message(
+      "async-answer:question",
+      "user",
+      101,
+      { creationSource: "server" },
+      {
+        type: "runtime-request.respond",
+        commandId: CommandId.make("reply"),
+        threadId,
+        requestId: RuntimeRequestId.make("question"),
+        answers: { choice: "yes" },
+      },
+    );
     const desktop = { threadId, since: DateTime.formatIso(at(10)) };
     yield* consent(undefined, desktop);
     assert.deepEqual(
@@ -426,7 +454,6 @@ it.effect("exports visible messages once on their own provider turn with consent
     yield* message("answer", "assistant", 103);
     yield* turn(2, "running");
     yield* turn(1, "completed");
-    yield* message("automated", "user", 202, { createdBy: "agent", creationSource: "mcp" });
     yield* item("automated", 5, 2);
     // Promotion rewrites the queued message with the steer's creation time.
     yield* message("before-consent", "user", 204);
