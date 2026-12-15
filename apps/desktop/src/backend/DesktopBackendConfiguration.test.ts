@@ -125,6 +125,7 @@ const withHarness = <A, E, R>(
     });
 
     return yield* effect.pipe(
+      Effect.provideService(HostProcess.Environment, {}),
       Effect.provide(
         layerBackendConfiguration(prepared, policy).pipe(
           Layer.provideMerge(layerServerExposure),
