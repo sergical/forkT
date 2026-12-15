@@ -106,7 +106,8 @@ it.effect("turns one run's events into gen_ai spans under the request that sent 
       providerTurnId: "turn-1",
       type: "command_execution",
       runId: "run-1",
-      input: "echo hi",
+      input: "cat missing",
+      output: "失敗\n",
       startedAt: at(600),
       completedAt: at(900),
     };
@@ -171,7 +172,9 @@ it.effect("turns one run's events into gen_ai spans under the request that sent 
     assert.strictEqual(Option.getOrUndefined(tool.parent)?.spanId, agent.spanId);
     assert.strictEqual(tool.attributes.get("gen_ai.agent.name"), "claudeAgent");
     assert.strictEqual(tool.attributes.get("error.type"), "tool_error");
+    assert.strictEqual(tool.attributes.get("gen_ai.tool.call.result.size"), 7);
     assert.isFalse(tool.attributes.has("gen_ai.tool.call.arguments"));
+    assert.isFalse(tool.attributes.has("gen_ai.tool.call.result"));
     assert.strictEqual(
       byName.get("fork.decision")!.attributes.get("fork.decision.decision"),
       "accept",
@@ -201,9 +204,11 @@ it.effect("keeps late tools on their finished run and ignores re-saved old recor
     const background = {
       id: "item-late",
       providerTurnId: "turn-1",
-      type: "command_execution",
+      type: "dynamic_tool",
+      toolName: "t3_thread_read",
       runId: "run-1",
-      input: "sleep 5",
+      input: { threadId: "another-thread" },
+      output: { content: "café" },
       status: "completed",
       startedAt: at(900),
       completedAt: at(6_000),
@@ -226,11 +231,13 @@ it.effect("keeps late tools on their finished run and ignores re-saved old recor
 
     assert.deepStrictEqual(
       ended.map((span) => span.name),
-      ["fork.run", "execute_tool command"],
+      ["fork.run", "execute_tool t3_thread_read"],
     );
     const [agent, tool] = ended;
     assert.strictEqual(Option.getOrUndefined(tool!.parent)?.spanId, agent!.spanId);
     assert.strictEqual(tool!.attributes.get("t3.thread.id"), "thread-1");
+    assert.strictEqual(tool!.attributes.get("gen_ai.tool.call.result.size"), 19);
+    assert.notInclude(JSON.stringify([...tool!.attributes]), "café");
   }),
 );
 

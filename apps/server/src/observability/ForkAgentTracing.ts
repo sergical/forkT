@@ -126,6 +126,21 @@ const toolName = (item: OrchestrationV2TurnItem): string | undefined => {
   }
 };
 
+const toolResult = (item: OrchestrationV2TurnItem) => {
+  switch (item.type) {
+    case "command_execution":
+    case "dynamic_tool":
+      return item.output;
+    case "file_search":
+    case "web_search":
+      return item.results;
+    case "subagent":
+      return item.result;
+    default:
+      return undefined;
+  }
+};
+
 type TurnEvent = Extract<OrchestrationV2DomainEvent, { type: "provider-turn.updated" }>;
 
 interface OpenRun {
@@ -470,10 +485,13 @@ export const make = Effect.fnUntraced(function* (
       });
       return;
     }
+    const output = toolResult(item);
+    const result = typeof output === "string" ? output : JSON.stringify(output ?? undefined);
     complete(`execute_tool ${name}`, item.runId, item.startedAt, item.completedAt, failed, {
       "sentry.op": "gen_ai.execute_tool",
       "gen_ai.operation.name": "execute_tool",
       "gen_ai.tool.name": name,
+      "gen_ai.tool.call.result.size": result === undefined ? undefined : Buffer.byteLength(result),
       "t3.subagent.thread.id":
         item.type === "subagent" ? (item.childThreadId ?? undefined) : undefined,
     });
