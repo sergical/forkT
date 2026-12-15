@@ -133,24 +133,6 @@ it.effect("turns one run's events into gen_ai spans under the request that sent 
         },
       }),
     );
-    yield* tracing.onEvent(
-      stored({
-        type: "subagent.updated",
-        payload: {
-          id: "child",
-          threadId: "thread-1",
-          runId: "run-1",
-          origin: "provider_native",
-          driver: "claudeAgent",
-          model: "claude-sonnet",
-          status: "completed",
-          startedAt: at(640),
-          completedAt: at(970),
-          prompt: "private task",
-          result: "private reply",
-        },
-      }),
-    );
     yield* tracing.onEvent(stored(run("completed", 1_000)));
 
     const byName = new Map(ended.map((span) => [span.name, span]));
@@ -161,7 +143,6 @@ it.effect("turns one run's events into gen_ai spans under the request that sent 
         "chat claude-haiku-5-5",
         "execute_tool command",
         "fork.decision",
-        "invoke_agent claudeAgent subagent",
         "invoke_agent claudeAgent",
       ],
     );
@@ -186,10 +167,6 @@ it.effect("turns one run's events into gen_ai spans under the request that sent 
     assert.strictEqual(chat.attributes.get("t3.usage.other_output_tokens"), 15);
     assert.strictEqual(chat.attributes.get("gen_ai.context.utilization"), 0.25);
 
-    const child = byName.get("invoke_agent claudeAgent subagent")!;
-    assert.strictEqual(Option.getOrUndefined(child.parent)?.spanId, agent.spanId);
-    assert.strictEqual(child.attributes.get("gen_ai.request.model"), "claude-sonnet");
-    assert.notMatch(JSON.stringify([...child.attributes]), /private task|private reply/);
     const tool = byName.get("execute_tool command")!;
     assert.strictEqual(Option.getOrUndefined(tool.parent)?.spanId, agent.spanId);
     assert.strictEqual(tool.attributes.get("gen_ai.agent.name"), "claudeAgent");
@@ -296,7 +273,7 @@ it.effect(
     }),
 );
 
-it.effect("exports visible messages once on their own provider turn with consent at emission", () =>
+it.effect("shares only visible messages and counts each resumed subagent once", () =>
   Effect.gen(function* () {
     const spans: Tracer.NativeSpan[] = [];
     const tracer = Tracer.make({
@@ -450,6 +427,27 @@ it.effect("exports visible messages once on their own provider turn with consent
     yield* item("queued", 1, null);
     yield* tracing.onEvent(stored(run("running", null)));
     yield* turn(1, "running");
+    const subagent = (start: number) =>
+      tracing.onEvent(
+        stored({
+          type: "subagent.updated",
+          payload: {
+            id: "child",
+            threadId,
+            runId,
+            origin: "provider_native",
+            driver: "claudeAgent",
+            model: "claude-sonnet",
+            status: "completed",
+            startedAt: at(start),
+            completedAt: at(start + 20),
+            prompt: "private task",
+            result: "private reply",
+          },
+        }),
+      );
+    yield* subagent(110);
+    yield* subagent(110);
     yield* message("comment", "assistant", 101);
     yield* item("comment", 2, 1, "commentary");
     yield* message("automated", "user", 101, { createdBy: "agent", creationSource: "server" });
@@ -493,6 +491,7 @@ it.effect("exports visible messages once on their own provider turn with consent
     yield* turn(1, "completed");
     yield* message("answer", "assistant", 103);
     yield* turn(2, "running");
+    yield* subagent(210);
     yield* turn(1, "completed");
     yield* item("automated", 5, 2);
     // Promotion rewrites the queued message with the steer's creation time.
@@ -548,9 +547,21 @@ it.effect("exports visible messages once on their own provider turn with consent
         [[], []],
       ],
     );
+    const agent = spans[0]!;
+    assert.strictEqual(agent.attributes.get("sentry.op"), "gen_ai.invoke_agent");
+    const children = spans.filter((span) => span.name === "invoke_agent claudeAgent subagent");
     assert.deepEqual(
-      spans.map((span) => span.attributes.get("sentry.op")),
-      ["gen_ai.invoke_agent", "gen_ai.chat", "gen_ai.chat", "gen_ai.chat"],
+      children.map((child) => child.startTime),
+      [1_800_000_000_110_000_000n, 1_800_000_000_210_000_000n],
+    );
+    for (const child of children) {
+      assert.strictEqual(Option.getOrUndefined(child.parent)?.spanId, agent.spanId);
+      assert.strictEqual(child.attributes.get("gen_ai.request.model"), "claude-sonnet");
+      assert.strictEqual(child.attributes.get("sentry.op"), "gen_ai.invoke_agent");
+    }
+    assert.notMatch(
+      JSON.stringify(spans.map((span) => [...span.attributes])),
+      /private task|private reply/,
     );
     assert.strictEqual(chats()[2]!.attributes.get("t3.provider_turn.status"), "interrupted");
     assert.isFalse(chats()[2]!.attributes.has("gen_ai.input.messages"));
