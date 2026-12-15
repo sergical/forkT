@@ -375,12 +375,16 @@ it.effect("bounds memory context and keeps retry selection stable while honoring
     assert.isAtMost(Buffer.byteLength(bounded, "utf8"), MEMORY_BRIEF_MAX_BYTES);
     yield* memory.forget({ ...input, expectedRevision: 2 });
     assert.strictEqual(yield* memory.brief(request).pipe(Effect.withTracer(tracer)), "");
-    const briefs = spans.filter((span) => span.name === "fork.memory.brief");
+    const briefs = spans.filter(
+      (span) => span.attributes.get("gen_ai.operation.name") === "search_memory",
+    );
     assert.deepStrictEqual(
-      briefs.map((span) => span.attributes.get("fork.memory.selected_count")),
+      briefs.map((span) => span.attributes.get("gen_ai.memory.record.count")),
       [1, 0],
     );
-    const saved = spans.find((span) => span.name === "fork.memory.save")!;
+    const saved = spans.find(
+      (span) => span.attributes.get("gen_ai.operation.name") === "upsert_memory",
+    )!;
     const version = saved.attributes.get("fork.memory.version_ref");
     assert.isString(version);
     assert.deepStrictEqual(

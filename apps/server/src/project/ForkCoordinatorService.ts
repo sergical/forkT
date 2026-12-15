@@ -365,19 +365,32 @@ export const layer = Layer.effect(
             },
           ]),
         );
-        const response = yield* http.execute(
-          HttpClientRequest.post("https://api.typesafe.ai/v1/systemone").pipe(
-            HttpClientRequest.bearerToken(apiKey),
-            HttpClientRequest.bodyJsonUnsafe({
-              model: "jev-latest",
-              state: { message: text, projects: titles },
-              questions,
+        const model = "jev-latest";
+        const { answers } = yield* http
+          .execute(
+            HttpClientRequest.post("https://api.typesafe.ai/v1/systemone").pipe(
+              HttpClientRequest.bearerToken(apiKey),
+              HttpClientRequest.bodyJsonUnsafe({
+                model,
+                state: { message: text, projects: titles },
+                questions,
+              }),
+            ),
+          )
+          .pipe(
+            Effect.flatMap(HttpClientResponse.filterStatusOk),
+            Effect.flatMap(HttpClientResponse.schemaBodyJson(JevAnswers)),
+            Effect.tapError((error) => Effect.annotateCurrentSpan("error.type", error._tag)),
+            Effect.withSpan(`decide ${model}`, {
+              kind: "client",
+              attributes: {
+                "sentry.op": "gen_ai.decide",
+                "gen_ai.operation.name": "decide",
+                "gen_ai.provider.name": "typesafe",
+                "gen_ai.request.model": model,
+              },
             }),
-          ),
-        );
-        if (response.status === 401 || response.status === 403) return "invalid-key" as const;
-        if (response.status !== 200) return "unavailable" as const;
-        const { answers } = yield* HttpClientResponse.schemaBodyJson(JevAnswers)(response);
+          );
         return titles
           .map((_, index) => ({ index, probability: answers[`project_${index}`]?.noul ?? 0 }))
           .filter(({ probability }) => probability >= 0.9)
@@ -388,7 +401,14 @@ export const layer = Layer.effect(
       Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
       Effect.provideService(HttpClient.TracerPropagationEnabled, false),
       Effect.timeout("5 seconds"),
-      Effect.orElseSucceed(() => "unavailable" as const),
+      Effect.catch((error) =>
+        Effect.succeed(
+          error._tag === "HttpClientError" &&
+            (error.response?.status === 401 || error.response?.status === 403)
+            ? ("invalid-key" as const)
+            : ("unavailable" as const),
+        ),
+      ),
     );
     return ForkCoordinatorService.of({ open, register, suggestProjects });
   }),

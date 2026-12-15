@@ -128,7 +128,11 @@ class SampledSpan implements Tracer.Span {
 
   attribute(key: string, value: unknown) {
     this.inner.attribute(key, value);
-    if (key === "sentry.op" && typeof value === "string" && value.startsWith("fork.")) {
+    if (
+      key === "sentry.op" &&
+      typeof value === "string" &&
+      (value.startsWith("fork.") || value.startsWith("gen_ai."))
+    ) {
       this.always = true;
       this.trace.always = true;
     }

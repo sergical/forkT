@@ -228,6 +228,15 @@ const traceScope = (projectId: ForkMemoryKey["projectId"]) =>
     : projectId === MAIN_COORDINATOR_MEMORY_SCOPE
       ? "main"
       : "project";
+const memoryOperation = (
+  operation: "search_memory" | "upsert_memory" | "delete_memory",
+  projectId: ForkMemoryKey["projectId"],
+) => ({
+  "sentry.op": "gen_ai.memory.client",
+  "gen_ai.operation.name": operation,
+  "gen_ai.memory.store.id": hashTelemetryId(scopeOf(projectId)),
+  "fork.memory.scope": traceScope(projectId),
+});
 const DECISION_EXCERPT_CHARS = 160;
 function decisionSummary(excerpt: string) {
   const characters = [...excerpt];
@@ -377,12 +386,13 @@ const make = Effect.gen(function* () {
     return rows[0];
   });
 
-  const get = Effect.fn("fork.memory.read")(function* (input: ForkMemoryKey) {
-    yield* Effect.annotateCurrentSpan("fork.memory.scope", traceScope(input.projectId));
+  const get = Effect.fn("search_memory")(function* (input: ForkMemoryKey) {
+    yield* Effect.annotateCurrentSpan(memoryOperation("search_memory", input.projectId));
     yield* checkProject(input.projectId);
     const row = yield* read(input);
     const memory = row === undefined ? null : withFlag(row);
     yield* Effect.annotateCurrentSpan({
+      "gen_ai.memory.record.count": memory === null ? 0 : 1,
       "fork.memory.found": memory !== null,
       ...(memory && {
         "fork.memory.version_ref": versionRef(memory),
@@ -433,15 +443,18 @@ const make = Effect.gen(function* () {
     return rows.map((row) => ({ ...row, projectId, kind: "decision" as const }));
   });
 
-  const search = Effect.fn("fork.memory.search")(function* (input: ForkMemorySearchInput) {
-    yield* Effect.annotateCurrentSpan("fork.memory.scope", traceScope(input.projectId));
+  const search = Effect.fn("search_memory")(function* (input: ForkMemorySearchInput) {
+    yield* Effect.annotateCurrentSpan(memoryOperation("search_memory", input.projectId));
     if (input.afterDecisionId !== undefined) {
       if (input.query !== "") return yield* new ForkMemoryError({ reason: "invalid" });
       yield* checkProject(input.projectId);
       return yield* decisionPage(input.projectId, input.afterDecisionId, 100);
     }
     const entries = yield* searchEntries(input);
-    yield* Effect.annotateCurrentSpan("fork.memory.result_count", entries.length);
+    yield* Effect.annotateCurrentSpan({
+      "fork.memory.result_count": entries.length,
+      "gen_ai.memory.record.count": entries.length,
+    });
     return entries.map(({ projectId, id, kind, title, body, revision, updatedAt }) => ({
       projectId,
       id,
@@ -553,13 +566,13 @@ const make = Effect.gen(function* () {
     );
   });
 
-  const brief = Effect.fn("fork.memory.brief")(function* (input: BriefInput) {
-    yield* Effect.annotateCurrentSpan({
-      "fork.memory.scope": input.coordinatorScope === "global" ? "main" : "project",
-      "fork.run.ref": hashTelemetryId(input.runId),
-    });
+  const brief = Effect.fn("search_memory")(function* (input: BriefInput) {
     const scope =
       input.coordinatorScope === "global" ? MAIN_COORDINATOR_MEMORY_SCOPE : input.projectId;
+    yield* Effect.annotateCurrentSpan({
+      ...memoryOperation("search_memory", scope),
+      "fork.run.ref": hashTelemetryId(input.runId),
+    });
     yield* checkProject(input.projectId);
     // File reads stay outside the write transaction.
     const flagged = yield* verifyCitations(
@@ -653,6 +666,7 @@ const make = Effect.gen(function* () {
       "fork.memory.receipt_reused": reused,
       "fork.memory.selected_version_refs": selection.references.map(versionRef),
       "fork.memory.selected_count": selection.references.length,
+      "gen_ai.memory.record.count": selection.references.length,
       "fork.memory.personal_selected_count": selection.references.filter(
         (ref) => ref.projectId === null,
       ).length,
@@ -692,14 +706,14 @@ const make = Effect.gen(function* () {
         ${scopeOf(memory.projectId)}, ${memory.id}, ${action}, ${memory.revision - 1}, ${memory.revision}, ${memory.updatedAt})`;
   });
 
-  const save = Effect.fn("fork.memory.save")(function* (
+  const save = Effect.fn("upsert_memory")(function* (
     raw: ForkMemoryClientSaveInput,
     options: SaveOptions = {},
   ) {
     const input = yield* decodeSave(raw).pipe(
       Effect.mapError((cause) => new ForkMemoryError({ reason: "invalid", cause })),
     );
-    yield* Effect.annotateCurrentSpan("fork.memory.scope", traceScope(input.projectId));
+    yield* Effect.annotateCurrentSpan(memoryOperation("upsert_memory", input.projectId));
     for (const ref of input.citations ?? []) {
       if (ref.endLine < ref.startLine || ref.endLine - ref.startLine >= MAX_CITED_LINES)
         return yield* new ForkMemoryError({ reason: "invalid" });
@@ -849,8 +863,8 @@ const make = Effect.gen(function* () {
     return memory;
   }, Effect.mapError(storageError));
 
-  const forget = Effect.fn("fork.memory.forget")(function* (input: ForkMemoryForgetInput) {
-    yield* Effect.annotateCurrentSpan("fork.memory.scope", traceScope(input.projectId));
+  const forget = Effect.fn("delete_memory")(function* (input: ForkMemoryForgetInput) {
+    yield* Effect.annotateCurrentSpan(memoryOperation("delete_memory", input.projectId));
     yield* sql.withTransaction(
       Effect.gen(function* () {
         yield* checkProject(input.projectId);

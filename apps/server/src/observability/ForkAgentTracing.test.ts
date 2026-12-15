@@ -85,10 +85,18 @@ it.effect("turns one run's events into gen_ai spans under the request that sent 
         payload: {
           id: "turn-1",
           status: "completed",
-          model: "claude-haiku-5-5",
+          model: "claude-haiku-5-5-20261001",
           startedAt: at(10),
           completedAt: at(600),
-          turnTokenUsage: { inputTokens: 1191, cachedInputTokens: 900, outputTokens: 20 },
+          turnTokenUsage: {
+            inputTokens: 1191,
+            cachedInputTokens: 900,
+            cacheCreationTokens: 200,
+            hasSubagents: true,
+            otherUsage: { inputTokens: 300, outputTokens: 15 },
+            outputTokens: 20,
+            reasoningTokens: 5,
+          },
           tokenUsage: { usedTokens: 50_000, maxTokens: 200_000 },
         },
       }),
@@ -106,10 +114,10 @@ it.effect("turns one run's events into gen_ai spans under the request that sent 
       stored({ type: "turn-item.updated", payload: { ...command, status: "running" } }),
     );
     yield* tracing.onEvent(
-      stored({ type: "turn-item.updated", payload: { ...command, status: "completed" } }),
+      stored({ type: "turn-item.updated", payload: { ...command, status: "failed" } }),
     );
     yield* tracing.onEvent(
-      stored({ type: "turn-item.updated", payload: { ...command, status: "completed" } }),
+      stored({ type: "turn-item.updated", payload: { ...command, status: "failed" } }),
     );
     yield* tracing.onEvent(
       stored({
@@ -125,6 +133,24 @@ it.effect("turns one run's events into gen_ai spans under the request that sent 
         },
       }),
     );
+    yield* tracing.onEvent(
+      stored({
+        type: "subagent.updated",
+        payload: {
+          id: "child",
+          threadId: "thread-1",
+          runId: "run-1",
+          origin: "provider_native",
+          driver: "claudeAgent",
+          model: "claude-sonnet",
+          status: "completed",
+          startedAt: at(640),
+          completedAt: at(970),
+          prompt: "private task",
+          result: "private reply",
+        },
+      }),
+    );
     yield* tracing.onEvent(stored(run("completed", 1_000)));
 
     const byName = new Map(ended.map((span) => [span.name, span]));
@@ -135,10 +161,11 @@ it.effect("turns one run's events into gen_ai spans under the request that sent 
         "chat claude-haiku-5-5",
         "execute_tool command",
         "fork.decision",
-        "fork.run",
+        "invoke_agent claudeAgent subagent",
+        "invoke_agent claudeAgent",
       ],
     );
-    const agent = byName.get("fork.run")!;
+    const agent = byName.get("invoke_agent claudeAgent")!;
     assert.strictEqual(Option.getOrUndefined(agent.parent)?.spanId, request.spanId);
     assert.strictEqual(agent.attributes.get("sentry.op"), "gen_ai.invoke_agent");
     assert.strictEqual(agent.attributes.get("gen_ai.request.model"), "claude-haiku-5-5");
@@ -150,11 +177,24 @@ it.effect("turns one run's events into gen_ai spans under the request that sent 
     const chat = byName.get("chat claude-haiku-5-5")!;
     assert.strictEqual(Option.getOrUndefined(chat.parent)?.spanId, agent.spanId);
     assert.strictEqual(chat.attributes.get("gen_ai.usage.input_tokens"), 1191);
-    assert.strictEqual(chat.attributes.get("gen_ai.usage.input_tokens.cached"), 900);
+    assert.strictEqual(chat.attributes.get("gen_ai.response.model"), "claude-haiku-5-5-20261001");
+    assert.strictEqual(chat.attributes.get("gen_ai.usage.cache_read.input_tokens"), 900);
+    assert.strictEqual(chat.attributes.get("gen_ai.usage.cache_creation.input_tokens"), 200);
+    assert.strictEqual(chat.attributes.get("gen_ai.usage.reasoning.output_tokens"), 5);
+    assert.strictEqual(chat.attributes.get("gen_ai.usage.total_tokens"), 1211);
+    assert.strictEqual(chat.attributes.get("t3.usage.other_input_tokens"), 300);
+    assert.strictEqual(chat.attributes.get("t3.usage.other_output_tokens"), 15);
     assert.strictEqual(chat.attributes.get("gen_ai.context.utilization"), 0.25);
 
+    const child = byName.get("invoke_agent claudeAgent subagent")!;
+    assert.strictEqual(Option.getOrUndefined(child.parent)?.spanId, agent.spanId);
+    assert.strictEqual(child.attributes.get("gen_ai.request.model"), "claude-sonnet");
+    assert.notMatch(JSON.stringify([...child.attributes]), /private task|private reply/);
     const tool = byName.get("execute_tool command")!;
-    assert.isFalse(tool.attributes.has("gen_ai.tool.input"));
+    assert.strictEqual(Option.getOrUndefined(tool.parent)?.spanId, agent.spanId);
+    assert.strictEqual(tool.attributes.get("gen_ai.agent.name"), "claudeAgent");
+    assert.strictEqual(tool.attributes.get("error.type"), "tool_error");
+    assert.isFalse(tool.attributes.has("gen_ai.tool.call.arguments"));
     assert.strictEqual(
       byName.get("fork.decision")!.attributes.get("fork.decision.decision"),
       "accept",
@@ -476,15 +516,35 @@ it.effect("exports visible messages once on their own provider turn with consent
       [
         [
           [
-            { role: "user", content: "queued", ordinal: 1 },
-            { role: "user", content: "steer", ordinal: 3 },
+            { role: "user", parts: [{ type: "text", content: "queued" }], ordinal: 1 },
+            { role: "user", parts: [{ type: "text", content: "steer" }], ordinal: 3 },
           ],
           [
-            { role: "assistant", content: "comment", ordinal: 2, phase: "commentary" },
-            { role: "assistant", content: "answer", ordinal: 4, phase: "final_answer" },
+            {
+              role: "assistant",
+              parts: [{ type: "text", content: "comment" }],
+              ordinal: 2,
+              phase: "commentary",
+            },
+            {
+              role: "assistant",
+              parts: [{ type: "text", content: "answer" }],
+              ordinal: 4,
+              phase: "final_answer",
+            },
           ],
         ],
-        [[], [{ role: "assistant", content: "second reply", ordinal: 7, phase: "commentary" }]],
+        [
+          [],
+          [
+            {
+              role: "assistant",
+              parts: [{ type: "text", content: "second reply" }],
+              ordinal: 7,
+              phase: "commentary",
+            },
+          ],
+        ],
         [[], []],
       ],
     );

@@ -106,7 +106,6 @@ const encodeMessages = Schema.encodeEffect(Schema.fromJsonString(Schema.Json));
 
 const TERMINAL_RUN = new Set(["completed", "interrupted", "failed", "cancelled", "rolled_back"]);
 const TERMINAL_ITEM = new Set(["completed", "failed", "cancelled", "interrupted"]);
-const FAILED = new Set(["failed"]);
 
 const toolName = (item: OrchestrationV2TurnItem): string | undefined => {
   switch (item.type) {
@@ -121,7 +120,7 @@ const toolName = (item: OrchestrationV2TurnItem): string | undefined => {
     case "file_search":
       return "file_search";
     case "subagent":
-      return "subagent";
+      return item.origin === "provider_native" ? undefined : "subagent";
     default:
       return undefined;
   }
@@ -132,7 +131,11 @@ type TurnEvent = Extract<OrchestrationV2DomainEvent, { type: "provider-turn.upda
 interface OpenRun {
   readonly instanceId: string;
   pendingTurn?: TurnEvent;
-  readonly span: Tracer.Span;
+  span?: Tracer.Span;
+  setup?: Tracer.Span;
+  readonly origin: Tracer.AnySpan | undefined;
+  readonly startedAt: bigint;
+  readonly parentId: string | undefined;
   readonly model: string;
   readonly attributes: Record<string, unknown>;
 }
@@ -184,7 +187,7 @@ export const make = Effect.fnUntraced(function* (
       annotations: Context.empty(),
       links: [],
       startTime,
-      kind: "internal",
+      kind: attributes["sentry.op"] === "gen_ai.chat" ? "client" : "internal",
       root: parent === undefined,
       sampled: true,
     });
@@ -194,6 +197,31 @@ export const make = Effect.fnUntraced(function* (
     return span;
   };
 
+  // A launch can fail before reaching a provider. Wait for that distinction before naming the span.
+  const startRun = (run: OpenRun, agent: boolean) => {
+    const span = start(
+      agent ? `invoke_agent ${run.instanceId}` : "fork.run",
+      run.setup ?? run.origin,
+      run.startedAt,
+      {
+        ...run.attributes,
+        "sentry.op": agent ? "gen_ai.invoke_agent" : "fork.run",
+        ...(agent && { "gen_ai.operation.name": "invoke_agent" }),
+      },
+    );
+    if (privateMetadata && run.parentId && !run.setup) {
+      const parent = runs.get(run.parentId) ?? finished.get(run.parentId);
+      if (parent?.span)
+        span.addLinks([{ span: parent.span, attributes: { "fork.link": "subagent_spawn" } }]);
+    }
+    return span;
+  };
+
+  const failureTypes = new Map([
+    ["gen_ai.chat", "provider_error"],
+    ["gen_ai.execute_tool", "tool_error"],
+    ["gen_ai.invoke_agent", "run_failed"],
+  ]);
   const complete = (
     name: string,
     runId: string | null | undefined,
@@ -203,10 +231,16 @@ export const make = Effect.fnUntraced(function* (
     attributes: Record<string, unknown>,
   ) => {
     const run = runId == null ? undefined : (runs.get(runId) ?? finished.get(runId));
-    const span = start(name, run?.span, nanos(startedAt), {
+    const parent = run && (run.span ?? (run.setup ??= startRun(run, false)));
+    const span = start(name, parent, nanos(startedAt), {
       ...run?.attributes,
       ...attributes,
     });
+    if (failed)
+      span.attribute(
+        "error.type",
+        failureTypes.get(String(attributes["sentry.op"])) ?? "operation_failed",
+      );
     span.end(nanos(completedAt), failed ? Exit.fail(name) : Exit.void);
   };
 
@@ -219,8 +253,12 @@ export const make = Effect.fnUntraced(function* (
     if (open.pendingTurn) yield* flushTurn(open);
     runs.delete(id);
     remember(finished, id, open);
-    open.span.attribute("t3.run.status", status);
-    open.span.end(endTime, FAILED.has(status) ? Exit.fail(status) : Exit.void);
+    const span = open.span ?? open.setup ?? startRun(open, false);
+    open.span = span;
+    span.attribute("t3.run.status", status);
+    if (status === "failed") span.attribute("error.type", "run_failed");
+    span.end(endTime, status === "failed" ? Exit.fail(status) : Exit.void);
+    if (open.setup && open.setup !== span) open.setup.end(endTime, Exit.void);
   });
 
   const onRun = Effect.fnUntraced(function* (run: OrchestrationV2Run, occurredAt: DateTime.Utc) {
@@ -251,18 +289,15 @@ export const make = Effect.fnUntraced(function* (
         ...conversationAttributes(run.threadId),
         "t3.run.id": run.id,
       };
-      const span = start("fork.run", origins.get(run.userMessageId), nanos(startedAt), {
-        ...shared,
-        "sentry.op": "fork.run",
-        "t3.delegated_task.id": run.delegatedTaskId ?? undefined,
+      runs.set(run.id, {
+        startedAt: nanos(startedAt),
+        origin: origins.get(run.userMessageId),
+        parentId,
+        model,
+        instanceId: run.providerInstanceId,
+        attributes: { ...shared, "t3.delegated_task.id": run.delegatedTaskId ?? undefined },
       });
-      if (privateMetadata && parentId) {
-        const parent = runs.get(parentId) ?? finished.get(parentId);
-        if (parent)
-          span.addLinks([{ span: parent.span, attributes: { "fork.link": "subagent_spawn" } }]);
-      }
       origins.delete(run.userMessageId);
-      runs.set(run.id, { span, model, instanceId: run.providerInstanceId, attributes: shared });
       if (runs.size > MAX_OPEN_RUNS) {
         const [oldestId, oldest] = runs.entries().next().value!;
         yield* endRun(oldestId, oldest, "untracked", nanos(occurredAt));
@@ -279,8 +314,17 @@ export const make = Effect.fnUntraced(function* (
     if (turn.startedAt === null || turn.completedAt === null) return;
     const usage = turn.turnTokenUsage;
     const context = turn.tokenUsage;
+    if (usage?.localCommand) return;
+    const run = runId == null ? undefined : (runs.get(runId) ?? finished.get(runId));
+    const responseModel = turn.model ?? (usage?.models?.length === 1 ? usage.models[0] : undefined);
+    const requestedModel = run?.model ?? responseModel;
     const rows = readTurnMessages ? yield* readTurnMessages(event) : [];
-    type Message = { role: string; content: string; ordinal: number; phase?: string };
+    type Message = {
+      role: string;
+      parts: Array<{ type: "text"; content: string }>;
+      ordinal: number;
+      phase?: string;
+    };
     const input: Message[] = [];
     const output: Message[] = [];
     for (const { id, role, content, ordinal, phase, since } of rows) {
@@ -289,10 +333,15 @@ export const make = Effect.fnUntraced(function* (
       if (role === "user" && (inputCreatedAt.get(id) ?? "") <= since) continue;
       inputCreatedAt.delete(id);
       markTraced(key);
-      (role === "user" ? input : output).push({ role, content, ordinal, ...(phase && { phase }) });
+      (role === "user" ? input : output).push({
+        role,
+        parts: [{ type: "text", content }],
+        ordinal,
+        ...(phase && { phase }),
+      });
     }
     complete(
-      `chat ${turn.model ?? (runId == null ? undefined : (runs.get(runId) ?? finished.get(runId))?.model) ?? "model"}`,
+      `chat ${requestedModel ?? "model"}`,
       runId,
       turn.startedAt,
       turn.completedAt,
@@ -300,6 +349,10 @@ export const make = Effect.fnUntraced(function* (
       {
         "sentry.op": "gen_ai.chat",
         "gen_ai.operation.name": "chat",
+        "gen_ai.request.model": requestedModel,
+        ...(turn.nativeTurnRef?.driver && {
+          "gen_ai.provider.name": providerName(turn.nativeTurnRef.driver),
+        }),
         ...conversationAttributes(event.threadId),
         "gen_ai.input.messages": input.length
           ? yield* encodeMessages(input).pipe(Effect.orDie)
@@ -307,14 +360,25 @@ export const make = Effect.fnUntraced(function* (
         "gen_ai.output.messages": output.length
           ? yield* encodeMessages(output).pipe(Effect.orDie)
           : undefined,
+        // Provider CLIs can report a whole turn, including tools, as a single usage interval.
+        "t3.usage.scope": "provider_turn",
+        "t3.usage.status": usage?.usageStatus,
+        "t3.usage.has_subagents": usage?.hasSubagents,
+        // A provider ledger can mix subagents and compaction across models. Never price those at the root model's rate.
+        "t3.usage.other_input_tokens": usage?.otherUsage?.inputTokens,
+        "t3.usage.other_output_tokens": usage?.otherUsage?.outputTokens,
         "t3.provider_turn.ordinal": turn.ordinal,
         "t3.provider_turn.status": turn.status,
-        "gen_ai.response.model": turn.model ?? undefined,
+        "gen_ai.response.model": responseModel,
+        "gen_ai.usage.total_tokens":
+          usage?.inputTokens !== undefined && usage.outputTokens !== undefined
+            ? usage.inputTokens + usage.outputTokens
+            : undefined,
         "gen_ai.usage.input_tokens": usage?.inputTokens,
-        "gen_ai.usage.input_tokens.cached": usage?.cachedInputTokens,
+        "gen_ai.usage.cache_read.input_tokens": usage?.cachedInputTokens,
         "gen_ai.usage.output_tokens": usage?.outputTokens,
-        "gen_ai.usage.output_tokens.reasoning": usage?.reasoningTokens,
-        "gen_ai.usage.input_tokens.cache_write": usage?.cacheCreationTokens,
+        "gen_ai.usage.reasoning.output_tokens": usage?.reasoningTokens,
+        "gen_ai.usage.cache_creation.input_tokens": usage?.cacheCreationTokens,
         "gen_ai.context.window_size": context?.maxTokens ?? undefined,
         "gen_ai.context.utilization": context?.maxTokens
           ? context.usedTokens / context.maxTokens
@@ -334,10 +398,11 @@ export const make = Effect.fnUntraced(function* (
     const turn = event.payload;
     if (turn.startedAt === null) return;
     const run = event.runId == null ? undefined : runs.get(event.runId);
-    if (run && run.span.attributes.get("sentry.op") === "fork.run") {
-      run.span.attribute("sentry.op", "gen_ai.invoke_agent");
-      run.span.attribute("gen_ai.operation.name", "invoke_agent");
-      run.span.attribute("gen_ai.agent.name", run.instanceId);
+    if (run && !run.span && !turn.turnTokenUsage?.localCommand) {
+      const driver = turn.nativeTurnRef?.driver ?? drivers.get(run.instanceId);
+      if (driver) run.attributes["gen_ai.provider.name"] = providerName(driver);
+      run.attributes["gen_ai.agent.name"] = run.instanceId;
+      run.span = startRun(run, true);
     }
     const key = `turn:${turn.id}`;
     if (traced.has(key)) return;
@@ -365,7 +430,7 @@ export const make = Effect.fnUntraced(function* (
       const run = item.runId === null ? undefined : runs.get(item.runId);
       if (
         privateMetadata &&
-        run &&
+        run?.span &&
         item.status === "completed" &&
         !item.streaming &&
         item.delivery !== "async" &&
@@ -396,7 +461,7 @@ export const make = Effect.fnUntraced(function* (
     const name = toolName(item);
     if (name === undefined) return;
     markTraced(`item:${item.id}`);
-    if (item.providerTurnId == null) {
+    if (item.providerTurnId == null || item.toolNonExecutionKind !== undefined) {
       const op = `fork.${item.type}`;
       complete(op, item.runId, item.startedAt, item.completedAt, failed, {
         "sentry.op": op,
@@ -463,6 +528,40 @@ export const make = Effect.fnUntraced(function* (
           transfer.sourcePoint.runId
         )
           remember(spawnParents, transfer.targetRunId, transfer.sourcePoint.runId);
+        return;
+      }
+      case "subagent.updated": {
+        const child = event.payload;
+        if (
+          child.origin !== "provider_native" ||
+          !TERMINAL_ITEM.has(child.status) ||
+          child.startedAt === null ||
+          child.completedAt === null ||
+          isStale(child.completedAt, event.occurredAt)
+        )
+          return;
+        // Claude reuses the same agent ID when a later turn resumes it.
+        const key = `subagent:${child.id}:${child.runId}:${DateTime.toEpochMillis(child.startedAt)}`;
+        if (traced.has(key)) return;
+        markTraced(key);
+        const name = `${child.driver} subagent`;
+        complete(
+          `invoke_agent ${name}`,
+          child.runId,
+          child.startedAt,
+          child.completedAt,
+          child.status === "failed",
+          {
+            ...conversationAttributes(child.threadId),
+            "sentry.op": "gen_ai.invoke_agent",
+            "gen_ai.operation.name": "invoke_agent",
+            "gen_ai.agent.name": name,
+            "gen_ai.provider.name": providerName(child.driver),
+            "gen_ai.request.model": child.modelSelection?.model ?? child.model ?? undefined,
+            "gen_ai.response.model": child.executedModel,
+            "t3.subagent.status": child.status,
+          },
+        );
         return;
       }
       case "provider-thread.updated":
