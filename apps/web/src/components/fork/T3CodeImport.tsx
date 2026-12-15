@@ -63,11 +63,9 @@ export function T3ProviderImport({ environmentId }: { environmentId: Environment
   if (!providers.available) return null;
   const submit = async () => {
     setBusy(true);
-    try {
-      if (await providers.run()) setImported(true);
-    } finally {
-      setBusy(false);
-    }
+    const result = await providers.run();
+    setBusy(false);
+    if (result) setImported(true);
   };
   return (
     <Dialog
