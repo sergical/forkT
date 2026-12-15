@@ -1,3 +1,4 @@
+import type { OtlpSerialization } from "effect/observability";
 import type { OrchestrationV2TurnItem } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -102,7 +103,11 @@ export function toolPreview(item: OrchestrationV2TurnItem) {
 }
 
 type ForkSentry = NonNullable<ServerConfig["Service"]["forkSentry"]>;
-type ToolCall = { input: string | undefined; output: string | undefined };
+export type ToolCall = {
+  input: string | undefined;
+  output: string | undefined;
+  nativeResultBytes?: number;
+};
 const encode = (input: unknown, output: unknown): ToolCall => ({
   input: JSON.stringify(input),
   output: typeof output === "string" ? output : JSON.stringify(output),
@@ -166,6 +171,7 @@ export function recordNativeToolCall(
     bytes -= toolCallBytes(oldest);
     calls.delete(id);
   }
+  if (call.output !== undefined) call.nativeResultBytes = Buffer.byteLength(call.output);
   calls.set(key, call);
 }
 
@@ -178,4 +184,44 @@ export function takeToolCall(config: ForkSentry, item: OrchestrationV2TurnItem) 
 }
 
 export const toolCallBytes = (call: ToolCall) =>
-  Buffer.byteLength(call.input ?? "") + Buffer.byteLength(call.output ?? "");
+  Buffer.byteLength(call.input ?? "") +
+  (call.nativeResultBytes ?? Buffer.byteLength(call.output ?? ""));
+
+type EncodeTraces = OtlpSerialization.OtlpSerialization["Service"]["traces"];
+
+// Relay limits a span to 10 MiB and the OTLP request to 12 MiB. Drop only as many
+// tool bodies as needed to keep an oversized batch from losing unrelated spans.
+export const fitToolCalls =
+  (encodeTraces: EncodeTraces): EncodeTraces =>
+  (data) => {
+    const body = encodeTraces(data);
+    if (body._tag !== "Uint8Array") return body;
+    let excess = body.contentLength - 10 * 1024 * 1024;
+    if (excess <= 0) return body;
+    const calls = [];
+    for (const resource of data.resourceSpans) {
+      for (const scope of resource.scopeSpans) {
+        for (const span of scope.spans) {
+          const fields = span.attributes.filter(
+            (a) => a.key === "gen_ai.tool.call.arguments" || a.key === "gen_ai.tool.call.result",
+          );
+          if (!fields.length) continue;
+          const bytes = fields.reduce(
+            (sum, a) => sum + Buffer.byteLength(a.value.stringValue ?? ""),
+            0,
+          );
+          calls.push({ fields, bytes, span });
+        }
+      }
+    }
+    for (const { fields, bytes, span } of calls.sort((a, b) => b.bytes - a.bytes)) {
+      for (const field of fields) span.attributes.splice(span.attributes.indexOf(field), 1);
+      span.attributes.push({
+        key: "t3.tool.content_omitted",
+        value: { stringValue: "batch_size_limit" },
+      });
+      excess -= bytes - 128;
+      if (excess <= 0) break;
+    }
+    return encodeTraces(data);
+  };

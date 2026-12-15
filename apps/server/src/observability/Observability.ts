@@ -7,6 +7,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as References from "effect/References";
 import * as Tracer from "effect/Tracer";
+import * as OtlpSerialization from "effect/observability/OtlpSerialization";
 import * as OtlpExporter from "effect/observability/OtlpExporter";
 import * as OtlpMetrics from "effect/observability/OtlpMetrics";
 import * as OtlpTracer from "effect/observability/OtlpTracer";
@@ -17,6 +18,7 @@ import * as ResourceAttribution from "../resourceTelemetry/ResourceAttribution.t
 import * as ServerLogger from "../serverLogger.ts";
 import * as BrowserTraceCollector from "./BrowserTraceCollector.ts";
 import * as HeapAttribution from "./HeapAttribution.ts";
+import { fitToolCalls } from "./forkToolPreview.ts";
 import * as ForkTraceSampler from "./ForkTraceSampler.ts";
 import * as OtlpExportFailures from "./OtlpExportFailures.ts";
 
@@ -64,6 +66,11 @@ export const layer = Layer.unwrap(
                 headers: traces.headers,
                 resource,
               }).pipe(
+                Effect.updateService(OtlpSerialization.OtlpSerialization, (serialization) =>
+                  config.forkSentry?.desktopTools === "full"
+                    ? { ...serialization, traces: fitToolCalls(serialization.traces) }
+                    : serialization,
+                ),
                 Effect.provide(OtlpExportFailures.layer("traces")),
                 Effect.map((otlp) =>
                   config.forkSentry?.sampleTraces

@@ -17,7 +17,13 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Tracer from "effect/Tracer";
 
-import { TOOL_BUFFER_BYTES, takeToolCall, toolCallBytes, toolPreview } from "./forkToolPreview.ts";
+import {
+  type ToolCall,
+  TOOL_BUFFER_BYTES,
+  takeToolCall,
+  toolCallBytes,
+  toolPreview,
+} from "./forkToolPreview.ts";
 import * as ForkTurnMessages from "./ForkTurnMessages.ts";
 import { privateForkTraces } from "./forkAgentMetadata.ts";
 import * as ServerConfig from "../config.ts";
@@ -147,7 +153,7 @@ interface OpenRun {
     completedAt: DateTime.Utc;
     failed: boolean;
     attributes: Record<string, unknown>;
-    call: NonNullable<ReturnType<typeof toolPreview>>;
+    call: ToolCall;
     bytes: number;
   }>;
   pendingTurn?: TurnEvent;
@@ -280,8 +286,8 @@ export const make = Effect.fnUntraced(function* (
       if (allowed) {
         attributes["gen_ai.tool.call.arguments"] = call.input;
         attributes["gen_ai.tool.call.result"] = call.output;
-        if (toolConfig?.desktopTools === "full" && call.output !== undefined) {
-          attributes["gen_ai.tool.call.result.size"] = Buffer.byteLength(call.output);
+        if (call.nativeResultBytes !== undefined) {
+          attributes["gen_ai.tool.call.result.size"] = call.nativeResultBytes;
         }
       }
       complete(name, id, startedAt, completedAt, failed, attributes);
