@@ -84,11 +84,11 @@ export function groupWelcomeAgents(
   const allowed = (providers ?? []).filter(isAllowed);
   const firstClass = firstClassAgents(allowed);
   let checking = providers == null;
-  let readyCount = 0;
+  const ready: ServerProvider[] = [];
   for (const provider of allowed) {
     const state = welcomeAgentState(provider, settings);
     const devReplay = provider.instanceId === DEV_REPLAY_INSTANCE_ID;
-    if (state === "ready" && !devReplay) readyCount += 1;
+    if (state === "ready" && !devReplay) ready.push(provider);
     if (state === "checking") checking = true;
     if (firstClass.includes(provider)) continue;
     if (isFoundState(state) && !devReplay) found.push({ provider, state });
@@ -101,7 +101,8 @@ export function groupWelcomeAgents(
   available.sort(byName);
   return {
     checking,
-    readyCount,
+    ready,
+    readyCount: ready.length,
     firstClass,
     found: found.map((entry) => entry.provider),
     available,

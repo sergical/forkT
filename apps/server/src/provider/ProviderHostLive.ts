@@ -6,6 +6,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
+import { recordNativeToolCall } from "../observability/forkToolPreview.ts";
 import { resolveAttachmentPath } from "../attachmentStore.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
@@ -39,6 +40,12 @@ export const layer = Layer.effect(
       onSome: (service) => service.current,
     });
     return ProviderHost.ProviderHost.of({
+      ...(config.forkSentry?.desktopTools === "full"
+        ? {
+            observeToolCall: (item, input, output) =>
+              recordNativeToolCall(config.forkSentry, item, input, output),
+          }
+        : {}),
       compatibility: Effect.fn("ProviderHost.compatibility")(function* (driver, version) {
         return ModelManifest.providerCompatibility(yield* currentManifest, driver, version);
       }),

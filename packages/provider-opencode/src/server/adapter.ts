@@ -2137,6 +2137,15 @@ export const makeOpenCodeAdapterV2 = Effect.fn("makeOpenCodeAdapterV2")(function
           >;
           const input = toolInput(part);
           const output = toolOutput(part);
+          if (completedAt) {
+            host.observeToolCall?.(
+              base,
+              input,
+              part.state.status === "completed" && part.state.attachments?.length
+                ? { output, attachments: part.state.attachments }
+                : output,
+            );
+          }
           const isNativeTool = part.tool === "code_search" || part.tool === "apply_patch";
           if (!isNativeTool && part.tool.includes("_") && turn.mcpServerNames === undefined) {
             const serverNames = yield* OpenCodeRuntime.runOpenCodeSdk("mcp.status", (signal) =>

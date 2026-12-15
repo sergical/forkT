@@ -9,6 +9,9 @@ import {
   keepUnknownOverrideKeys,
   ProjectSettingsOverrides,
   type ProviderInstanceConfig,
+  ProviderInstanceConfigMap,
+  ModelFavorites,
+  ProviderModelPreferences,
   type ProviderInstanceMutation,
   defaultInstanceIdForDriver,
   isProviderDriverKind,
@@ -25,6 +28,7 @@ import {
   type SecretReference,
   withIdleCompaction,
 } from "@t3tools/contracts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
@@ -80,6 +84,7 @@ import {
 import {
   mapSettingsSecrets,
   mapSettingsSecretValues,
+  withoutProviderSecrets,
   withoutRemovedSecretProviderReferences,
   withoutRedirectedSecrets,
   SECRET_REDACTED,
@@ -353,6 +358,7 @@ export class ServerSettingsService extends Context.Service<
       patch: ServerSettingsPatch,
     ) => Effect.Effect<ServerSettings, ServerSettingsError>;
 
+    readonly importT3CodeProviders: () => Effect.Effect<ServerSettings, ServerSettingsError>;
     readonly updateProviderInstance: (
       mutation: ProviderInstanceMutation,
       patch?: ServerSettingsPatch,
@@ -418,6 +424,7 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
     start: Effect.void,
     ready: Effect.void,
     getSettings,
+    importT3CodeProviders: () => getSettings,
     updateSettings: (patch) =>
       updateTestSettings((currentSettings) =>
         Effect.succeed(applyServerSettingsPatch(currentSettings, patch)),
@@ -475,6 +482,39 @@ const PersistedServerSettings = Schema.Struct({
     ),
   ).pipe(Schema.withDecodingDefault(Effect.succeed({}))),
 });
+const decodeT3Providers = Schema.decodeUnknownEffect(
+  fromLenientJson(
+    Schema.Struct({
+      providerInstances: Schema.optional(ProviderInstanceConfigMap),
+      providerModelPreferences: Schema.optional(Schema.NullOr(ProviderModelPreferences)),
+      favorites: Schema.optional(Schema.NullOr(ModelFavorites)),
+      defaultModelSelection: Schema.optional(Schema.NullOr(ModelSelection)),
+    }),
+  ),
+);
+
+export const readT3CodeProviders = Effect.fn("ServerSettings.readT3CodeProviders")(function* (
+  settingsPath: string,
+) {
+  const path = yield* Path.Path;
+  const fs = yield* FileSystem.FileSystem;
+  const source = path.join(yield* HostProcess.HomeDirectory, ".t3", "userdata", "settings.json");
+  const unavailable = () =>
+    new ServerSettingsError({ settingsPath: source, operation: "read-file" });
+  if (source === settingsPath) return yield* unavailable();
+  const incoming = yield* fs
+    .readFileString(source)
+    .pipe(Effect.flatMap(decodeT3Providers), Effect.mapError(unavailable));
+  if (
+    !incoming.defaultModelSelection &&
+    !incoming.favorites?.length &&
+    !Object.keys(incoming.providerInstances ?? {}).length &&
+    !Object.keys(incoming.providerModelPreferences ?? {}).length
+  )
+    return yield* unavailable();
+  return incoming;
+});
+
 // Parse first and decode second, so a managed policy can fill its defaults in between.
 const decodeSettingsFileJsonExit = Schema.decodeUnknownExit(fromLenientJson(Schema.Unknown));
 const decodePersistedServerSettingsExit = Schema.decodeUnknownExit(PersistedServerSettings);
@@ -1731,6 +1771,47 @@ const make = Effect.gen(function* () {
     start,
     ready: Deferred.await(startedDeferred),
     getSettings: getMaterializedSettings,
+    importT3CodeProviders: Effect.fn("ServerSettings.importT3CodeProviders")(function* () {
+      const incoming = yield* readT3CodeProviders(settingsPath).pipe(
+        Effect.provideService(FileSystem.FileSystem, fs),
+        Effect.provideService(Path.Path, pathService),
+      );
+      return yield* updateAndPersistSettings({}, (current) =>
+        Effect.sync(() => {
+          const instances = new Map(Object.entries(current.providerInstances));
+          const conflicts = new Set<string>();
+          for (const [key, original] of Object.entries(incoming.providerInstances ?? {})) {
+            const existing = instances.get(key);
+            if (existing && existing.driver !== original.driver) {
+              conflicts.add(key);
+              continue;
+            }
+            instances.set(key, { ...withoutProviderSecrets(original), ...existing });
+          }
+          // Default provider instances need no row in either settings file.
+          const available = (id: string) =>
+            !conflicts.has(id) && (instances.has(id) || Object.hasOwn(PROVIDER_DISPLAY_NAMES, id));
+          const preferences = Object.fromEntries(
+            Object.entries(incoming.providerModelPreferences ?? {}).filter(([key]) =>
+              available(key),
+            ),
+          );
+          const selection = incoming.defaultModelSelection;
+          return {
+            ...current,
+            providerInstances: Object.fromEntries(instances),
+            favorites:
+              current.favorites ??
+              incoming.favorites?.filter(({ provider }) => available(provider)) ??
+              null,
+            providerModelPreferences: { ...preferences, ...current.providerModelPreferences },
+            defaultModelSelection:
+              current.defaultModelSelection ??
+              (selection && available(selection.instanceId) ? selection : null),
+          };
+        }),
+      );
+    }),
     updateSettings: (patch) =>
       updateAndPersistSettings(patch, (current) =>
         ensureSecretProviderWritesAllowed(patch, settingsPath).pipe(

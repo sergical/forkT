@@ -1564,6 +1564,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       status: "running" | "completed" | "failed" | "interrupted",
       result?: {
         readonly output: string | undefined;
+        readonly nativeResult?: unknown;
         readonly nativeTaskId?: string;
         readonly metadata: unknown;
         readonly files?: ReadonlyArray<{ readonly uri: string; readonly mime: string }>;
@@ -1679,6 +1680,8 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
               : undefined,
         },
       );
+      if (result)
+        host.observeToolCall?.(turnItem, tool.input, result.nativeResult ?? result.output);
       yield* emit({ type: "turn_item.updated", driver, turnItem });
       if (status === "running" || mcpServerName === undefined) return;
       // A script that returns the reference already renders through its own item.
@@ -3219,6 +3222,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           if (shellId !== undefined) shellInfo.delete(shellId);
           const output = textOf(event.data.content);
           yield* emitTool(state, turn, event.data.id, "completed", {
+            nativeResult: event.data.content,
             output,
             files: event.data.content.flatMap((part) => (part.type === "file" ? [part] : [])),
             metadata: event.data.metadata,
@@ -3242,6 +3246,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
             );
           }
           yield* emitTool(state, turn, event.data.id, aborted ? "interrupted" : "failed", {
+            nativeResult: event.data.error,
             output: event.data.error.message,
             metadata: event.data.metadata,
           });
@@ -3989,6 +3994,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
               }
               if (part.state.status === "completed") {
                 yield* emitTool(state, turn, part.id, "completed", {
+                  nativeResult: part.state.content,
                   output: textOf(part.state.content),
                   files: part.state.content.flatMap((content) =>
                     content.type === "file" ? [content] : [],
@@ -4003,6 +4009,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
                   turn.tools.delete(part.id);
               } else if (part.state.status === "error") {
                 yield* emitTool(state, turn, part.id, "failed", {
+                  nativeResult: part.state.error,
                   output: part.state.error.message,
                   metadata: part.state.metadata,
                 });

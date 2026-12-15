@@ -2,6 +2,9 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { normalizeProjectPathForComparison } from "@t3tools/client-runtime/state/projects";
 import {
   AuthOrchestrationOperateScope,
+  AuthFilesystemReadScope,
+  AuthSettingsWriteScope,
+  AuthProvidersManageScope,
   CommandId,
   type EnvironmentId,
   type T3CodeFolder,
@@ -15,6 +18,7 @@ import { agentSessionScan } from "../../state/agentSessions";
 import { useProjects } from "../../state/entities";
 import { projectEnvironment } from "../../state/projects";
 import { formatEnvironmentQueryError } from "../../state/query";
+import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
@@ -30,6 +34,84 @@ import {
   DialogTrigger,
 } from "../ui/dialog";
 import { Input } from "../ui/input";
+
+export function useProviderImport(environmentId: EnvironmentId) {
+  const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  const read = useEnvironmentScope(environmentId, AuthFilesystemReadScope);
+  const write = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
+  const manage = useEnvironmentScope(environmentId, AuthProvidersManageScope);
+  const update = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: true });
+  const refresh = useAtomCommand(serverEnvironment.refreshProviders, { reportFailure: true });
+  const available = config?.environment.capabilities.forkProviderImport && read && write && manage;
+  const run = async () => {
+    const result = await update({
+      environmentId,
+      input: { patch: {}, importT3CodeProviders: true },
+    });
+    if (result._tag !== "Success") return null;
+    await refresh({ environmentId, input: { fresh: true } });
+    return result.value.providerInstances;
+  };
+  return { available, run };
+}
+
+export function T3ProviderImport({ environmentId }: { environmentId: EnvironmentId }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [imported, setImported] = useState(false);
+  const providers = useProviderImport(environmentId);
+  if (!providers.available) return null;
+  const submit = async () => {
+    setBusy(true);
+    try {
+      if (await providers.run()) setImported(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!busy) {
+          setOpen(next);
+          if (next) setImported(false);
+        }
+      }}
+    >
+      <DialogTrigger render={<Button size="sm-touch" variant="outline" />}>
+        <T>Import providers</T>
+      </DialogTrigger>
+      <DialogPopup>
+        <DialogHeader>
+          <DialogTitle>
+            <T>Import providers from T3 Code</T>
+          </DialogTitle>
+          <DialogDescription>
+            {imported ? (
+              <T>Provider settings imported. Check for accounts that need sign-in.</T>
+            ) : (
+              <T>
+                Bring in providers and model preferences from this computer. Your forkT choices stay
+                in place. Sign-ins and environment variables stay in T3 Code.
+              </T>
+            )}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter variant="bare">
+          <Button variant="outline" disabled={busy} onClick={() => setOpen(false)}>
+            {imported ? <T>Done</T> : <T>Cancel</T>}
+          </Button>
+          {!imported && (
+            <Button disabled={busy} aria-busy={busy} onClick={() => void submit()}>
+              {busy ? <T>Importing…</T> : <T>Import providers</T>}
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogPopup>
+    </Dialog>
+  );
+}
 
 export function T3CodeImport({ environmentId }: { environmentId: EnvironmentId }) {
   const [open, setOpen] = useState(false);

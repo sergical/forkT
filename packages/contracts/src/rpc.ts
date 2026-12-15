@@ -1214,6 +1214,7 @@ const WsServerUpdateSettingsRpc = Rpc.make(WS_METHODS.serverUpdateSettings, {
   payload: Schema.Struct({
     patch: ClientServerSettingsPatch,
     providerInstanceMutation: Schema.optionalKey(ProviderInstanceMutation),
+    importT3CodeProviders: Schema.optionalKey(Schema.Boolean),
     /** Opt-in: encode the reply as default-stripped sparse settings when `settingsDefaultsDigest` matches. */
     sparseResult: Schema.optionalKey(Schema.Boolean),
     /** Compiled digest of client default `ServerSettings`; mismatches fall back to full settings. */

@@ -1,4 +1,5 @@
 import { SettingsGroup } from "./SettingsGroup";
+import { T3ProviderImport } from "../fork/T3CodeImport";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import {
   AuthSettingsWriteScope,
@@ -1067,6 +1068,9 @@ export function EnvironmentProviderSettings({
         headerAction={
           // The ghost button's padding would inset its label, so pull the text to the card edge.
           <div className="-me-2 flex min-w-0 items-center gap-2">
+            {canAddProvider && (
+              <T3ProviderImport key={environmentId} environmentId={environmentId} />
+            )}
             <ProviderUpdatesAction />
             <SharedTooltipTrigger
               render={

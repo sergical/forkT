@@ -2,6 +2,8 @@
 
 forkT is an independent fork of [T3 Code](https://github.com/pingdotgg/t3code). Download [forkT for Apple silicon Macs](https://getforkt.com/download). Visit [forkT on GitHub](https://github.com/sergical/forkT) for the project.
 
+To reuse accounts on this computer, choose **Settings → Providers → Import providers**. You can also import during setup. forkT brings over provider settings, model order, hidden models, favorites and the default model, preserving your existing choices. It leaves sign-ins and environment variables in T3 Code. Check each account’s status and sign in again if needed. Changes in either app stay separate.
+
 The home screen opens your main coordinator for work across projects. For work in one project, open its folder in the sidebar and select **Coordinator**. Send a message there to start a turn or queue it behind work already in progress. Open **Settings → Memories** from Settings, the sidebar shortcut, or with **⌘K** to browse saved memory. Open **Inbox** below **Main coordinator**, or press **⌘2** on macOS. **⌘1** opens Main and ordinary sidebar destinations start at **⌘3**. Project Inbox, coordinator launch, and Dream are also under **Settings → Threads**. Return to that conversation for new work; the coordinator can delegate tasks into normal threads. You can change a coordinator's model and permission mode in its composer.
 
 In the desktop and web composer, type a project name to see its icon and color. forkT matches active projects on the current environment locally. The name stays editable, and typing it never starts work.

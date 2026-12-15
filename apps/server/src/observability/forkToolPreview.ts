@@ -1,3 +1,4 @@
+import type { ProviderToolCallIdentity } from "@t3tools/provider-core/server/ProviderHost";
 import type { OtlpSerialization } from "effect/observability";
 import type { OrchestrationV2TurnItem } from "@t3tools/contracts";
 import * as Option from "effect/Option";
@@ -138,12 +139,12 @@ function fullToolCall(item: OrchestrationV2TurnItem) {
 // Keep those calls in memory only, scoped to this server, until tracing sees the committed item.
 export const TOOL_BUFFER_BYTES = 32 * 1024 * 1024;
 const nativeCalls = new WeakMap<ForkSentry, Map<string, ToolCall>>();
-const callKey = (item: OrchestrationV2TurnItem) =>
+const callKey = (item: ProviderToolCallIdentity) =>
   JSON.stringify([item.threadId, item.runId, item.providerTurnId, item.id]);
 
 export function recordNativeToolCall(
   config: ForkSentry | undefined,
-  item: OrchestrationV2TurnItem,
+  item: ProviderToolCallIdentity,
   input: unknown,
   output: unknown,
 ) {
@@ -162,7 +163,13 @@ export function recordNativeToolCall(
   }
   const key = callKey(item);
   calls.delete(key);
-  const call = encode(input, output);
+  let call: ToolCall;
+  try {
+    call = encode(input, output);
+  } catch {
+    // A native SDK value may not be JSON. Use the projected item and let the turn finish.
+    return;
+  }
   let bytes = toolCallBytes(call);
   if (bytes > TOOL_BUFFER_BYTES) return;
   for (const entry of calls.values()) bytes += toolCallBytes(entry);

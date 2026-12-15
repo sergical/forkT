@@ -870,6 +870,9 @@ export const makeMuseAdapterV2 = Effect.fn("makeMuseAdapterV2")(function* (
           };
         } else {
           turnItem = { ...base, ...museToolPresentation(item, status) };
+          if (turnItem.completedAt && item.kind === "toolCall" && item.result !== undefined) {
+            providerHost.observeToolCall?.(turnItem, item.args, item.result);
+          }
         }
         yield* emit({
           type: "node.updated",

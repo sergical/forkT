@@ -3787,6 +3787,7 @@ export const layerWsRpc = (
           Effect.fnUntraced(function* ({
             patch,
             providerInstanceMutation,
+            importT3CodeProviders,
             sparseResult,
             settingsDefaultsDigest,
           }) {
@@ -3796,9 +3797,11 @@ export const layerWsRpc = (
                 )
               : undefined;
             const nextPatch = { ...patch, ...(deviceHosts ? { deviceHosts } : {}) };
-            const settings = yield* providerInstanceMutation === undefined
-              ? serverSettings.updateSettings(nextPatch)
-              : serverSettings.updateProviderInstance(providerInstanceMutation, nextPatch);
+            const settings = yield* importT3CodeProviders
+              ? serverSettings.importT3CodeProviders()
+              : providerInstanceMutation === undefined
+                ? serverSettings.updateSettings(nextPatch)
+                : serverSettings.updateProviderInstance(providerInstanceMutation, nextPatch);
             const redacted = ServerSettings.redactServerSettingsForClient(settings, settingsClient);
             return sparseResult === true &&
               settingsDefaultsDigest === SERVER_SETTINGS_DEFAULTS_DIGEST

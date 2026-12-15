@@ -25529,5 +25529,13 @@
   "b725d5af5e6ac805": "Agent",
   "2b90a6fd5fba3a74": "Uzasadnienie i źródła",
   "333f2fb7a5ccef62": "Zaktualizuj notatkę",
-  "fb3c0e3c4ae0e73d": ["Sugestie dla ", ["scope"]]
+  "fb3c0e3c4ae0e73d": ["Sugestie dla ", ["scope"]],
+  "4912d0b781641be0": "Zaimportuj dostawców i preferencje modeli z tego komputera. Twoje ustawienia forkT zostaną zachowane. Dane logowania i zmienne środowiskowe pozostaną w T3 Code.",
+  "e8c177c163180a42": "Importuj dostawców z T3 Code",
+  "9145a516edab8a43": "Nie teraz",
+  "ef50c6817c67f49e": "Zaimportowano ustawienia dostawców. Sprawdź, które konta wymagają zalogowania.",
+  "8dc654dbd5b03b55": "Importuj dostawców",
+  "504a1fff89fc05fd": "Importuj dostawców z T3 Code",
+  "6edf1fe1c4297b71": "Zaimportowano ustawienia dostawców. Sprawdź, które konta wymagają zalogowania.",
+  "e41b5816364aafdb": "Zaimportuj dostawców i preferencje modeli z tego komputera. Twoje ustawienia forkT zostaną zachowane. Dane logowania i zmienne środowiskowe pozostaną w T3 Code."
 }

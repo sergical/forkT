@@ -41,6 +41,19 @@ const providerSecretFields = new Map([
       [definition.driverKind, secretSettingsFields(definition.settingsSchema)] as const,
   ),
 ]);
+
+export function withoutProviderSecrets(instance: ProviderInstanceConfig): ProviderInstanceConfig {
+  const { environment: _environment, config, ...settings } = instance;
+  if (!config || typeof config !== "object" || Array.isArray(config)) return settings;
+  const secrets = providerSecretFields.get(instance.driver) ?? [];
+  return {
+    ...settings,
+    config: Object.fromEntries(
+      Object.entries(config).filter(([field]) => !secrets.includes(field)),
+    ),
+  };
+}
+
 const usageLimitSecretFields = secretSettingsFields(UsageLimitSourceConfig);
 const textGeneratorSecretFields = secretSettingsFields(TextGeneratorConfig);
 const jevSecretFields = secretSettingsFields(ForkJevSettings);

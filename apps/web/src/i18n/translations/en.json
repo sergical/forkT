@@ -23518,5 +23518,13 @@
   "b725d5af5e6ac805": "Worker",
   "2b90a6fd5fba3a74": "Reason and sources",
   "333f2fb7a5ccef62": "Update note",
-  "fb3c0e3c4ae0e73d": ["Suggestions for ", ["scope"]]
+  "fb3c0e3c4ae0e73d": ["Suggestions for ", ["scope"]],
+  "4912d0b781641be0": "Bring in providers and model preferences from this computer. Your forkT choices stay in place. Sign-ins and environment variables stay in T3 Code.",
+  "e8c177c163180a42": "Import providers from T3 Code",
+  "9145a516edab8a43": "Not now",
+  "ef50c6817c67f49e": "Provider settings imported. Check for accounts that need sign-in.",
+  "8dc654dbd5b03b55": "Import providers",
+  "504a1fff89fc05fd": "Import providers from T3 Code",
+  "6edf1fe1c4297b71": "Provider settings imported. Check for accounts that need sign-in.",
+  "e41b5816364aafdb": "Bring in providers and model preferences from this computer. Your forkT choices stay in place. Sign-ins and environment variables stay in T3 Code."
 }

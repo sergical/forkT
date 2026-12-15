@@ -7042,6 +7042,8 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               input,
               ...(output === undefined ? {} : { output }),
             };
+            if (completedAt)
+              host.observeToolCall?.(turnItem, rawInput ?? input, rawOutput ?? output);
             yield* emitProviderEvent({ type: "turn_item.updated", driver, turnItem });
             yield* rearmDeferredFinalize(context);
             return;
@@ -7066,6 +7068,9 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               projectAsCommandExecution,
               inputVariant,
             });
+            if (completedAt && rawInput !== undefined && rawOutput !== undefined) {
+              host.observeToolCall?.(turnItem, rawInput, rawOutput);
+            }
           }
           yield* emitProviderEvent({ type: "turn_item.updated", driver, turnItem });
           if (

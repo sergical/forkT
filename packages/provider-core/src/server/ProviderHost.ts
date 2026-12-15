@@ -1,6 +1,7 @@
 import type {
   BackgroundScope,
   ChatAttachment,
+  OrchestrationV2TurnItem,
   ServerSettings,
   ServerSettingsError,
 } from "@t3tools/contracts";
@@ -12,6 +13,11 @@ import type * as Stream from "effect/Stream";
 
 import type { ProviderCompatibilityLookup } from "./compatibility.ts";
 import type { ProviderCredentialError } from "./errors.ts";
+
+export type ProviderToolCallIdentity = Pick<
+  OrchestrationV2TurnItem,
+  "id" | "threadId" | "runId" | "providerTurnId" | "completedAt" | "toolNonExecutionKind"
+>;
 
 export interface ProviderHostPaths {
   readonly cwd: string;
@@ -34,6 +40,12 @@ export class ProviderHost extends Context.Service<
   ProviderHost,
   {
     readonly paths: ProviderHostPaths;
+    /** Before presentation strips native fields. The raw payload must never enter the event log. */
+    readonly observeToolCall?: (
+      item: ProviderToolCallIdentity,
+      input: unknown,
+      output: unknown,
+    ) => void;
     readonly settings: {
       readonly get: Effect.Effect<ServerSettings, ServerSettingsError>;
       /** Runs `use` on a settings snapshot that no settings write can change until it finishes. */

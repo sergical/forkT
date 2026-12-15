@@ -23938,5 +23938,13 @@
   "b725d5af5e6ac805": "Agent",
   "2b90a6fd5fba3a74": "Motif et sources",
   "333f2fb7a5ccef62": "Mettre à jour la note",
-  "fb3c0e3c4ae0e73d": ["Suggestions pour ", ["scope"]]
+  "fb3c0e3c4ae0e73d": ["Suggestions pour ", ["scope"]],
+  "4912d0b781641be0": "Importez les fournisseurs et les préférences de modèles de cet ordinateur. Vos réglages forkT sont conservés. Les identifiants et les variables d’environnement restent dans T3 Code.",
+  "e8c177c163180a42": "Importer les fournisseurs de T3 Code",
+  "9145a516edab8a43": "Pas maintenant",
+  "ef50c6817c67f49e": "Réglages des fournisseurs importés. Vérifiez si certains comptes nécessitent une connexion.",
+  "8dc654dbd5b03b55": "Importer les fournisseurs",
+  "504a1fff89fc05fd": "Importer les fournisseurs de T3 Code",
+  "6edf1fe1c4297b71": "Réglages des fournisseurs importés. Vérifiez si certains comptes nécessitent une connexion.",
+  "e41b5816364aafdb": "Importez les fournisseurs et les préférences de modèles de cet ordinateur. Vos réglages forkT sont conservés. Les identifiants et les variables d’environnement restent dans T3 Code."
 }

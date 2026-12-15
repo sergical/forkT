@@ -23834,5 +23834,13 @@
   "b725d5af5e6ac805": "Agente",
   "2b90a6fd5fba3a74": "Motivo y fuentes",
   "333f2fb7a5ccef62": "Actualizar nota",
-  "fb3c0e3c4ae0e73d": ["Sugerencias para ", ["scope"]]
+  "fb3c0e3c4ae0e73d": ["Sugerencias para ", ["scope"]],
+  "4912d0b781641be0": "Importa los proveedores y las preferencias de modelos de este equipo. Se conservan tus opciones de forkT. Las credenciales y las variables de entorno se quedan en T3 Code.",
+  "e8c177c163180a42": "Importar proveedores de T3 Code",
+  "9145a516edab8a43": "Ahora no",
+  "ef50c6817c67f49e": "Se importaron los ajustes de proveedores. Comprueba si debes iniciar sesión en alguna cuenta.",
+  "8dc654dbd5b03b55": "Importar proveedores",
+  "504a1fff89fc05fd": "Importar proveedores de T3 Code",
+  "6edf1fe1c4297b71": "Se importaron los ajustes de proveedores. Comprueba si debes iniciar sesión en alguna cuenta.",
+  "e41b5816364aafdb": "Importa los proveedores y las preferencias de modelos de este equipo. Se conservan tus opciones de forkT. Las credenciales y las variables de entorno se quedan en T3 Code."
 }

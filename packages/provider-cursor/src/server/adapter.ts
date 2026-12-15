@@ -1797,6 +1797,8 @@ export const makeCursorAdapterV2 = Effect.fn("makeCursorAdapterV2")(function* (
             driver: CursorAgentSdk.CURSOR_PROVIDER,
             node,
           });
+          if (input.completed)
+            host.observeToolCall?.(turnItem, toolCall.args, toolCall.result ?? outputText);
           yield* emitProviderEvent({
             type: "turn_item.updated",
             driver: CursorAgentSdk.CURSOR_PROVIDER,

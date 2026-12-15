@@ -1,10 +1,16 @@
 import * as Sentry from "@sentry/react";
-import { CommandId, type EnvironmentId, type ThreadId } from "@t3tools/contracts";
+import {
+  CommandId,
+  type EnvironmentId,
+  type ThreadId,
+  resolveProviderInstanceEnabled,
+} from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { msg, useGT, useMessages, plural, part } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
-import { T3CodeImport } from "./T3CodeImport";
+import { sortModelsForProviderInstance } from "../../modelOrdering";
+import { T3CodeImport, useProviderImport } from "./T3CodeImport";
 import { cn, randomUUID } from "../../lib/utils";
 import {
   DEFAULT_SELECTION_MIN_THREADS,
@@ -105,6 +111,7 @@ export function ForkOnboarding({
   const answer = useRef<((value: string) => void) | null>(null);
 
   const agents = useWelcomeAgents(environmentId);
+  const providers = useProviderImport(environmentId);
   const scans = useProjectScans([environmentId]);
   const [importSelection, setImportSelection] = useState<WelcomeImportSelection | null>(null);
   const [isImporting, setIsImporting] = useState(false);
@@ -138,6 +145,7 @@ export function ForkOnboarding({
   );
   const read = useEffectEvent(() => ({
     agents,
+    providers,
     projectImport,
     scans,
     picked,
@@ -181,8 +189,72 @@ export function ForkOnboarding({
       );
       await waitFor(() => !read().agents.checking, 8_000);
 
-      const found = read().agents.found;
-      if (found.length === 0) {
+      if (read().providers.available) {
+        await say(
+          gt`Bring in providers and model preferences from this computer. Your forkT choices stay in place. Sign-ins and environment variables stay in T3 Code.`,
+        );
+        const choice = await ask([
+          { label: gt`Import providers from T3 Code`, value: "importProviders", primary: true },
+          { label: gt`Not now`, value: "later" },
+          SKIP,
+        ]);
+        traceAnswer("providers", choice);
+        if (choice === "skip") return finish();
+        if (choice === "importProviders") {
+          setIsImporting(true);
+          const imported = await read().providers.run();
+          if (imported) {
+            const enabled = Object.entries(imported).filter(([, instance]) =>
+              resolveProviderInstanceEnabled(instance),
+            );
+            await waitFor(() => {
+              const { providers, checking } = read().agents;
+              return (
+                !checking &&
+                enabled.every(([id]) => providers?.some((p) => p.instanceId === id && p.enabled))
+              );
+            }, 8_000);
+            await say(gt`Provider settings imported. Check for accounts that need sign-in.`);
+          }
+          setIsImporting(false);
+        }
+      }
+      const { ready, serverConfig } = read().agents;
+      const settings = serverConfig?.settings;
+      const preferred = settings?.defaultModelSelection;
+      const models = ready
+        .flatMap((provider) => {
+          const instanceId = provider.instanceId;
+          const preferences = settings?.providerModelPreferences?.[instanceId];
+          const hidden = new Set(preferences?.hiddenModels);
+          const visible = provider.models.filter((model) => !hidden.has(model.slug));
+          const current = preferred?.instanceId === instanceId ? preferred : undefined;
+          const model =
+            visible.find((model) => model.slug === current?.model) ??
+            sortModelsForProviderInstance(visible, {
+              modelOrder: preferences?.modelOrder ?? [],
+              favoriteModels:
+                settings?.favorites?.filter((f) => f.provider === instanceId).map((f) => f.model) ??
+                [],
+              groupFavorites: true,
+            })[0];
+          return model
+            ? [
+                {
+                  label: `${provider.displayName ?? provider.driver} · ${model.name}`,
+                  value: `model:${instanceId}`,
+                  selection:
+                    current?.model === model.slug ? current : { instanceId, model: model.slug },
+                },
+              ]
+            : [];
+        })
+        .toSorted(
+          (a, b) =>
+            Number(b.selection.instanceId === preferred?.instanceId) -
+            Number(a.selection.instanceId === preferred?.instanceId),
+        );
+      if (models.length === 0) {
         await say("I don't see a coding agent set up yet. I need one to do any work.");
         const choice = await ask([{ label: "Set one up", value: "setup", primary: true }, SKIP]);
         traceAnswer("agents", choice);
@@ -190,17 +262,6 @@ export function ForkOnboarding({
         void navigate({ to: "/welcome" });
         return;
       }
-      const names = found.map((provider) => provider.displayName ?? provider.driver);
-      await say(`You're signed in to ${names.join(" and ")}. Nice.`);
-      const models = found
-        .flatMap((provider) =>
-          provider.models.slice(0, 1).map((model) => ({
-            label: model.name,
-            value: `${provider.instanceId}/${model.slug}`,
-            selection: { instanceId: provider.instanceId, model: model.slug },
-          })),
-        )
-        .slice(0, 3);
       // One model is no choice: use it and say so instead of asking.
       if (models.length > 1) await say("Who should I think with?");
       const model =
@@ -459,7 +520,7 @@ export function ForkOnboarding({
             {choices.map((choice) => (
               <Button
                 key={choice.value}
-                size="sm"
+                size="sm-touch"
                 variant={
                   choice.primary ? "default" : choice.value === "skip" ? "ghost-muted" : "outline"
                 }
@@ -471,11 +532,13 @@ export function ForkOnboarding({
             ))}
           </div>
         ) : null}
-        {!isImporting && (
-          <div className="mt-3 self-start">
-            <T3CodeImport key={environmentId} environmentId={environmentId} />
-          </div>
-        )}
+        {!isImporting &&
+          choices &&
+          !choices.some((choice) => choice.value === "importProviders") && (
+            <div className="mt-3 self-start">
+              <T3CodeImport key={environmentId} environmentId={environmentId} />
+            </div>
+          )}
         {/* Remounts as the conversation grows, keeping the newest message in view. */}
         <div
           key={`${lines.length}:${typing}:${choices !== null}`}

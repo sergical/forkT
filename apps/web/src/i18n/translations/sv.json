@@ -23667,5 +23667,13 @@
   "b725d5af5e6ac805": "Agent",
   "2b90a6fd5fba3a74": "Motivering och källor",
   "333f2fb7a5ccef62": "Uppdatera anteckning",
-  "fb3c0e3c4ae0e73d": ["Förslag för ", ["scope"]]
+  "fb3c0e3c4ae0e73d": ["Förslag för ", ["scope"]],
+  "4912d0b781641be0": "Importera leverantörer och modellinställningar från den här datorn. Dina val i forkT bevaras. Inloggningsuppgifter och miljövariabler stannar i T3 Code.",
+  "e8c177c163180a42": "Importera leverantörer från T3 Code",
+  "9145a516edab8a43": "Inte nu",
+  "ef50c6817c67f49e": "Leverantörsinställningarna har importerats. Kontrollera vilka konton du behöver logga in på.",
+  "8dc654dbd5b03b55": "Importera leverantörer",
+  "504a1fff89fc05fd": "Importera leverantörer från T3 Code",
+  "6edf1fe1c4297b71": "Leverantörsinställningarna har importerats. Kontrollera vilka konton du behöver logga in på.",
+  "e41b5816364aafdb": "Importera leverantörer och modellinställningar från den här datorn. Dina val i forkT bevaras. Inloggningsuppgifter och miljövariabler stannar i T3 Code."
 }

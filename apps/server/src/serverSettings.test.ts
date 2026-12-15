@@ -16,6 +16,7 @@ import {
   type SettingsSecretValue,
   type SimlockDeviceHostConfig,
 } from "@t3tools/contracts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import { createModelSelection } from "@t3tools/shared/model";
 import { assert, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
@@ -112,6 +113,67 @@ function strictSecretReferencePaths(
 }
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings", (it) => {
+  it.effect("imports T3 Code providers without replacing forkT accounts or importing secrets", () =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped();
+      const data = path.join(home, ".t3", "userdata");
+      yield* fs.makeDirectory(data, { recursive: true });
+      const pi = ProviderInstanceId.make("pi");
+      const work = ProviderInstanceId.make("work");
+      const saved = {
+        driver: ProviderDriverKind.make("pi"),
+        enabled: false,
+        displayName: "Personal",
+      };
+      yield* service.updateProviderInstance({
+        operation: "upsert",
+        instanceId: pi,
+        instance: saved,
+      });
+      const selection = { instanceId: ProviderInstanceId.make("codex"), model: "model" };
+      const load = service
+        .importT3CodeProviders()
+        .pipe(Effect.provideService(HostProcess.HomeDirectory, home));
+      yield* fs.writeFileString(
+        path.join(data, "settings.json"),
+        JSON.stringify({ defaultModelSelection: selection }),
+      );
+      assert.deepEqual((yield* load).defaultModelSelection, selection);
+      yield* fs.writeFileString(
+        path.join(data, "settings.json"),
+        JSON.stringify({
+          providerInstances: {
+            pi: { driver: "pi", enabled: true, displayName: "Old" },
+            work: {
+              driver: "opencode",
+              enabled: true,
+              config: { binaryPath: "opencode", serverPassword: "do-not-copy" },
+              environment: [{ name: "API_KEY", sensitive: true, value: "do-not-copy" }],
+            },
+          },
+          favorites: [{ provider: work, model: "model" }],
+          defaultModelSelection: { instanceId: work, model: "different" },
+          providerModelPreferences: { work: { hiddenModels: ["hidden"], modelOrder: ["model"] } },
+          defaultRuntimeMode: "full-access",
+        }),
+      );
+      yield* load;
+      const imported = yield* load;
+      assert.deepEqual(imported.providerInstances[pi], saved);
+      assert.deepEqual(imported.providerInstances[work], {
+        driver: ProviderDriverKind.make("opencode"),
+        enabled: true,
+        config: { binaryPath: "opencode" },
+      });
+      assert.deepEqual(imported.defaultModelSelection, selection);
+      assert.deepEqual(imported.favorites, [{ provider: work, model: "model" }]);
+      assert.deepEqual(imported.providerModelPreferences?.[work]?.hiddenModels, ["hidden"]);
+      assert.equal(imported.defaultRuntimeMode, DEFAULT_SERVER_SETTINGS.defaultRuntimeMode);
+    }).pipe(Effect.scoped, Effect.provide(layerServerSettings())),
+  );
   it.effect("persists and broadcasts model preferences to other connected clients", () =>
     Effect.scoped(
       Effect.gen(function* () {

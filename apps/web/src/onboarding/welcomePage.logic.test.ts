@@ -74,6 +74,6 @@ describe("groupWelcomeAgents", () => {
 
     expect(names(groups.firstClass)).toEqual(["Claude", "Codex", "Antigravity"]);
     expect(names(groups.found)).toEqual(["Codex_Work", "Pi"]);
-    expect(groups.readyCount).toBe(3);
+    expect(names(groups.ready)).toEqual(["Codex_Work", "Claude", "Pi"]);
   });
 });

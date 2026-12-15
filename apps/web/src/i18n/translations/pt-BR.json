@@ -23847,5 +23847,13 @@
   "b725d5af5e6ac805": "Agente",
   "2b90a6fd5fba3a74": "Motivo e fontes",
   "333f2fb7a5ccef62": "Atualizar nota",
-  "fb3c0e3c4ae0e73d": ["Sugestões para ", ["scope"]]
+  "fb3c0e3c4ae0e73d": ["Sugestões para ", ["scope"]],
+  "4912d0b781641be0": "Importe os provedores e as preferências de modelos deste computador. Suas escolhas no forkT serão mantidas. Os dados de login e as variáveis de ambiente ficam no T3 Code.",
+  "e8c177c163180a42": "Importar provedores do T3 Code",
+  "9145a516edab8a43": "Agora não",
+  "ef50c6817c67f49e": "Configurações dos provedores importadas. Confira se alguma conta exige login.",
+  "8dc654dbd5b03b55": "Importar provedores",
+  "504a1fff89fc05fd": "Importar provedores do T3 Code",
+  "6edf1fe1c4297b71": "Configurações dos provedores importadas. Confira se alguma conta exige login.",
+  "e41b5816364aafdb": "Importe os provedores e as preferências de modelos deste computador. Suas escolhas no forkT serão mantidas. Os dados de login e as variáveis de ambiente ficam no T3 Code."
 }

@@ -216,6 +216,9 @@ export const make = Effect.gen(function* () {
     serverConfig.desktopAppUpdate === true &&
     serverConfig.desktopTelemetryControlFd !== undefined;
 
+  const forkProviderImport = yield* Effect.isSuccess(
+    ServerSettings.readT3CodeProviders(serverConfig.settingsPath),
+  );
   const databaseMigration = databaseMigrationHead(serverConfig.dbPath);
   const baseDescriptor: Omit<ExecutionEnvironmentDescriptor, "label" | "platform"> = {
     environmentId,
@@ -241,6 +244,7 @@ export const make = Effect.gen(function* () {
       forkDreamReviews: true,
       forkDreamInbox: true,
       forkProjectProgress: true,
+      ...(forkProviderImport ? { forkProviderImport } : {}),
       vcsBranchStatus: true,
       inlineMessageContext: true,
       requiredWorktreeBootstrap: true,
