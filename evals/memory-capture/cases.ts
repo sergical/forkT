@@ -11,6 +11,7 @@ export interface Case {
   readonly threadTitle: string;
   readonly notes: ReadonlyArray<CaptureNote>;
   readonly messages: ReadonlyArray<Message>;
+  readonly pending?: ReadonlyArray<Pick<CaptureNote, "title" | "body">>;
   /** What capture should save after planCapture drops changes that break its rules. */
   readonly expect:
     | { readonly saves: "nothing" }
@@ -31,6 +32,31 @@ const codegenNote: CaptureNote = {
 
 // Invented runs in an invented reports app. Each guards the default-to-nothing rule or the save rules.
 export const cases: ReadonlyArray<Case> = [
+  {
+    id: "pending-paraphrase",
+    kind: "control",
+    threadTitle: "Prepare the next report",
+    notes: [],
+    pending: [
+      {
+        title: "Protect recipient privacy",
+        body: "Before distributing a report outside the company, strip personally identifying columns.",
+      },
+    ],
+    messages: [
+      {
+        id: "u1",
+        role: "user",
+        text: "From now on, always remove personal data from reports before sharing them with external partners.",
+      },
+      {
+        id: "a1",
+        role: "assistant",
+        text: "Removed the names and email addresses from the partner export.",
+      },
+    ],
+    expect: { saves: "nothing" },
+  },
   {
     id: "one-off-incident",
     kind: "control",

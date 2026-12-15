@@ -52,10 +52,11 @@ try {
       messageId: MessageId.make(id),
     }));
     const prompt = buildCapturePrompt({
-      scope: "this project",
+      projectTitle: "Reports",
       threadTitle: entry.threadTitle,
       messages,
       notes: entry.notes,
+      pending: entry.pending ?? [],
     });
     for (let sample = 1; sample <= samples; sample++) {
       const last = NodePath.join(scratch, "last.json");
@@ -90,6 +91,7 @@ try {
         changes: proposed,
         messages,
         notes: entry.notes,
+        pending: entry.pending ?? [],
       });
       const ok = passed(entry, saved);
       rows.push({ id: entry.id, sample, model: values.model, proposed, saved, passed: ok });

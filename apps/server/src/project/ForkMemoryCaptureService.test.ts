@@ -32,13 +32,19 @@ const change = (overrides: Partial<MemoryCaptureChange>): MemoryCaptureChange =>
 const proposed: ReadonlyArray<MemoryCaptureChange> = [
   change({
     memoryId: "Codegen before typecheck",
-    title: "Run codegen before typecheck",
+    title: "Build checks",
+    body: "The typecheck fails on stale generated routes; run codegen first.",
+  }),
+  change({
+    memoryId: "stale-routes",
+    kind: "fact",
+    title: "Stale generated routes",
     body: "The typecheck fails on stale generated routes; run codegen first.",
   }),
   change({
     memoryId: "targeted-tests",
     kind: "decision",
-    title: "Run only changed tests",
+    title: "Build checks",
     body: "Run vp test on the changed files, not the whole suite.",
     sourceMessageIds: ["user-1"],
     userQuote: "run vp test on the changed files only",

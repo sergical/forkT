@@ -387,13 +387,28 @@ it.effect("repeated Dreams leave one decision per proposal, including after an u
         ["watchdog"],
       );
 
+      const legacy = {
+        ...(yield* dreams.review(first.threadId))!.suggestions[0]!,
+        memoryId: "inferred-rule",
+        suggestionId: "inferred-rule",
+        proposed: {
+          kind: "preference",
+          title: "Require approval",
+          body: "Ask before reconnecting.",
+        },
+      };
       yield* sql`UPDATE fork_dream_reviews SET suggestions_json=json_insert(suggestions_json,
+          '$[#]',json(${JSON.stringify(legacy)}),
           '$[#]',json_object('memoryId','older-format','expectedRevision',0,'status','pending'),
           '$[#]',
           json((SELECT suggestions_json -> 0 FROM fork_dream_reviews WHERE thread_id=${first.threadId})))
           WHERE thread_id=${second.threadId}`;
-      yield* sql`DELETE FROM fork_sql_migrations WHERE migration_id=14`;
+      yield* sql`DELETE FROM fork_sql_migrations WHERE migration_id>=14`;
       yield* runMigrations();
+      const [upgraded] = yield* sql<{ status: string }>`
+        SELECT s.value ->> 'status' AS status FROM fork_dream_reviews d, json_each(d.suggestions_json) s
+        WHERE d.thread_id=${second.threadId} AND s.value ->> 'suggestionId'='inferred-rule'`;
+      assert.strictEqual(upgraded?.status, "kept");
       assert.strictEqual(yield* pending(), 3);
       yield* dreams.decide({
         threadId: first.threadId,
@@ -923,12 +938,22 @@ it.effect(
               sources: [{ threadId: main.threadId, messageId: MessageId.make("report") }],
             },
             {
+              memoryId: "generic",
+              expectedRevision: 0,
+              kind: "lesson",
+              title: "Check the release",
+              body: "Always verify which version is installed.",
+              reason: "Before reporting a release.",
+              sources: [{ threadId: main.threadId, messageId: MessageId.make("main-message") }],
+            },
+            {
               memoryId: "digest",
               expectedRevision: 0,
               kind: "decision",
               title: "Release digest",
               body,
               reason: "Requested in Main.",
+              standingInstruction: "For cross-project releases, write a digest.",
               sources: [{ threadId: main.threadId, messageId: MessageId.make("main-message") }],
             },
           ],

@@ -80,6 +80,7 @@ export const ForkDreamSubmitInput = Schema.Struct({
     Schema.Struct({
       ...proposalFields,
       retire: Schema.optionalKey(Schema.Boolean),
+      standingInstruction: Schema.optionalKey(Schema.String),
       kind: Schema.optionalKey(ForkDreamWording.fields.kind),
       title: Schema.optionalKey(ForkDreamWording.fields.title),
       body: Schema.optionalKey(ForkDreamWording.fields.body),
