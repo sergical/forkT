@@ -27,6 +27,8 @@
     "을(를) 사용할 수 있습니다. 문제가 수정되었을 수 있습니다."
   ],
   "72dea87608e4858d": [["version"], "(으)로 업데이트"],
+  "6c20f0e321c37953": [["version"], "을(를) 다운로드하는 중입니다."],
+  "c94fd55a1205c79a": [["version"], "을(를) 다운로드하는 중입니다(", ["percent"], "%)."],
   "542df728e6d87def": "릴리스 페이지에서 업데이트를 확인하세요.",
   "c53bda742e62e95f": "릴리스 열기",
   "1b72f23fba113a64": "이 버전의 T3 Code는 데이터베이스의 마이그레이션 기록을 지원하지 않습니다. 데이터베이스에 마지막으로 데이터를 쓴 빌드를 사용하거나 호환되는 업데이트를 설치하세요.",
@@ -84,6 +86,9 @@
   "e821adbeb7085e2f": "나중에",
   "6b1b0f96f8c91702": "업데이트 다운로드 중",
   "e53efea34895f488": "업데이트 준비됨",
+  "5565c71b971fc3dd": "A new version of T3 Code is ready to install.",
+  "302750b9666e25e9": ["T3 Code ", ["version"], " is ready to install."],
+  "20e91b9d22c2f46f": "T3 Code will restart to install it. Any running tasks will be interrupted.",
   "2a756fa33474e953": "다시 시작",
   "ff98238d55935e08": "업데이트 확인 실패",
   "fd5639b545281ae6": "업데이트를 확인할 수 없습니다.",
@@ -167,16 +172,6 @@
   "50423d47fe8e463f": "이 복사본은 업데이트를 설치할 수 없습니다. AppImage를 직접 실행하거나 Ubuntu 또는 Debian에서 .deb 패키지를 설치하세요.",
   "9836bb67559ddebc": "다운로드 페이지 열기",
   "46686273e5a64d70": "forkT를 시작하지 못했습니다",
-  "c5aeccd198143d70": [
-    ["version"],
-    "을(를) 다운로드하는 중입니다. 다운로드가 끝나면 forkT가 다시 시작됩니다."
-  ],
-  "b63e4260c0ab9b7e": [
-    ["version"],
-    "을(를) 다운로드하는 중입니다(",
-    ["percent"],
-    "%). 다운로드가 끝나면 forkT가 다시 시작됩니다."
-  ],
   "de963a2e0a14e8fb": "조직의 관리 정책 때문에 forkT를 시작하지 못했습니다. 아래 세부 정보를 IT 관리자에게 보내세요.",
   "2730dfa5649e98a6": "forkT를 시작할 수 없습니다",
   "820883ef01249682": [
@@ -188,21 +183,30 @@
   "29f7ca7d9452e0df": "이번 실행에서는 forkT가 Windows 백엔드를 사용하고, 다음에 앱을 시작할 때 WSL을 다시 시도합니다.",
   "567e20570ecbf1f4": "forkT를 열 수 있도록 Windows 백엔드로 전환합니다. WSL 배포판을 고친 후 설정 > 공유 및 액세스에서 WSL 백엔드를 다시 켜세요.",
   "7a480f5e1cb45151": "백그라운드 서비스 같은 다른 T3 Code 서버가 이 데이터 디렉터리를 사용 중이거나, 이 디렉터리에 이전 백그라운드 서비스가 설정되어 있습니다. 해당 서버를 중지하거나 `t3 update`를 실행해 보세요. 이전 실행기를 업데이트할 수 없으면 `t3 service uninstall`을 실행하고, 필요하면 최신 CLI에서 `t3 service install`로 다시 설치하세요. `t3`이 없거나 오래되었으면 `npx t3@latest`를 사용하고, 각 명령에 서비스의 T3 홈과 함께 `--base-dir`을 전달하세요. 그런 다음 forkT를 다시 여세요. 별도의 T3CODE_HOME을 설정하고 실행 중인 서버와 페어링할 수도 있습니다.",
-  "3b1da67e120ddf1b": [
-    "T3 Code 백그라운드 서비스가 이 T3 홈을 사용 중입니다(PID ",
-    ["pid"],
-    ", 포트 ",
-    ["port"],
-    ", 버전 ",
-    ["version"],
-    "). 이 T3 홈과 함께 `--base-dir`을 전달해 `t3 service uninstall`로 중지한 후 forkT를 다시 여세요. 별도의 T3CODE_HOME을 설정하고 실행 중인 서버와 페어링할 수도 있습니다."
+  "4469eb9aff2b8bc1": [
+    "Another T3 Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `",
+    ["flag"],
+    "` to each command. Then reopen forkT. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
-  "fca3901f6963c59b": [
-    "T3 Code 백그라운드 서비스가 이 T3 홈을 사용 중입니다(PID ",
+  "e122d693384c7924": [
+    "The T3 Code background service is using this T3 home (PID ",
     ["pid"],
-    ", 포트 ",
+    ", port ",
     ["port"],
-    "). 이 T3 홈과 함께 `--base-dir`을 전달해 `t3 service uninstall`로 중지한 후 forkT를 다시 여세요. 별도의 T3CODE_HOME을 설정하고 실행 중인 서버와 페어링할 수도 있습니다."
+    ", version ",
+    ["version"],
+    "). Stop it with `",
+    ["command"],
+    "` and reopen forkT. You can also set a separate T3CODE_HOME and pair with the running server."
+  ],
+  "89cf8247a04aee67": [
+    "The T3 Code background service is using this T3 home (PID ",
+    ["pid"],
+    ", port ",
+    ["port"],
+    "). Stop it with `",
+    ["command"],
+    "` and reopen forkT. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
   "5de355bdd064e196": [
     "다른 T3 Code 서버(예: `t3 serve` 또는 SSH로 시작한 서버)가 이 T3 홈을 사용 중입니다(PID ",
@@ -232,8 +236,5 @@
   "e5e278a1a3754a3f": ["forkT ", ["version"], "을(를) 사용할 수 있습니다."],
   "d8b9220fcd539931": ["forkT ", ["version"], "을(를) 실행 중입니다."],
   "4ab9563a547caca1": "새 버전의 forkT를 이미 다운로드하고 있습니다.",
-  "d3edba385b252ff6": ["forkT ", ["version"], "을(를) 이미 다운로드하고 있습니다."],
-  "0da18468e4d1c12e": "새 버전의 forkT를 설치할 준비가 되었습니다.",
-  "46a69ca7714585f1": ["forkT ", ["version"], "을(를) 설치할 준비가 되었습니다."],
-  "bbb93106095bb35e": "설치하려면 forkT가 다시 시작됩니다. 실행 중인 작업은 중단됩니다."
+  "d3edba385b252ff6": ["forkT ", ["version"], "을(를) 이미 다운로드하고 있습니다."]
 }

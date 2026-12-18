@@ -23,6 +23,8 @@
   "0d4569fb5cff90e0": "正在检查新版本…",
   "be924a534cb8ecc5": ["版本 ", ["version"], " 可用。它可能包含修复。"],
   "72dea87608e4858d": ["更新到 ", ["version"]],
+  "6c20f0e321c37953": ["正在下载 ", ["version"], "。"],
+  "c94fd55a1205c79a": ["正在下载 ", ["version"], "（", ["percent"], "%）。"],
   "542df728e6d87def": "请前往发布页面查看更新。",
   "c53bda742e62e95f": "打开发布页面",
   "1b72f23fba113a64": "此版本的 T3 Code 不支持该数据库的迁移历史记录。请使用上次向此数据库写入数据的版本，或安装兼容的更新。",
@@ -80,6 +82,9 @@
   "e821adbeb7085e2f": "稍后",
   "6b1b0f96f8c91702": "正在下载更新",
   "e53efea34895f488": "更新已就绪",
+  "5565c71b971fc3dd": "A new version of T3 Code is ready to install.",
+  "302750b9666e25e9": ["T3 Code ", ["version"], " is ready to install."],
+  "20e91b9d22c2f46f": "T3 Code will restart to install it. Any running tasks will be interrupted.",
   "2a756fa33474e953": "重启",
   "ff98238d55935e08": "检查更新失败",
   "fd5639b545281ae6": "无法检查更新。",
@@ -163,35 +168,36 @@
   "50423d47fe8e463f": "此副本无法安装更新。请直接运行 AppImage，或在 Ubuntu 或 Debian 上安装 .deb 软件包。",
   "9836bb67559ddebc": "打开下载页面",
   "46686273e5a64d70": "forkT 启动失败",
-  "c5aeccd198143d70": ["正在下载 ", ["version"], "。下载完成后 forkT 将重启。"],
-  "b63e4260c0ab9b7e": [
-    "正在下载 ",
-    ["version"],
-    "（",
-    ["percent"],
-    "%）。下载完成后 forkT 将重启。"
-  ],
   "de963a2e0a14e8fb": "你的组织托管策略阻止了 forkT 启动。请将以下详细信息发送给你的 IT 管理员。",
   "2730dfa5649e98a6": "forkT 无法启动",
   "820883ef01249682": ["版本 ", ["version"], "。forkT 会在后台重试。日志：", ["logDir"]],
   "29f7ca7d9452e0df": "本次启动 forkT 将使用 Windows 后端，并在下次启动应用时重试 WSL。",
   "567e20570ecbf1f4": "正在回退到 Windows 后端，以便打开 forkT。修复 WSL 发行版后，请在“设置 > 共享与访问”中重新启用 WSL 后端。",
   "7a480f5e1cb45151": "另一个 T3 Code 服务器（例如后台服务）正在使用此数据目录，或此目录已配置旧版后台服务。请停止该服务器，或尝试 `t3 update`。如果旧版启动器无法更新，请运行 `t3 service uninstall`，并可使用当前 CLI 运行 `t3 service install` 重新安装。如果 `t3` 缺失或过旧，请使用 `npx t3@latest`，并在每条命令中通过 `--base-dir` 指定该服务的 T3 主目录。然后重新打开 forkT。你也可以设置单独的 T3CODE_HOME，并与正在运行的服务器配对。",
-  "3b1da67e120ddf1b": [
-    "T3 Code 后台服务正在使用此 T3 主目录（PID ",
-    ["pid"],
-    "，端口 ",
-    ["port"],
-    "，版本 ",
-    ["version"],
-    "）。请使用 `t3 service uninstall` 停止它，并通过 `--base-dir` 传入此 T3 主目录，然后重新打开 forkT。你也可以设置单独的 T3CODE_HOME 并与正在运行的服务器配对。"
+  "4469eb9aff2b8bc1": [
+    "Another T3 Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `",
+    ["flag"],
+    "` to each command. Then reopen forkT. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
-  "fca3901f6963c59b": [
-    "T3 Code 后台服务正在使用此 T3 主目录（PID ",
+  "e122d693384c7924": [
+    "The T3 Code background service is using this T3 home (PID ",
     ["pid"],
-    "，端口 ",
+    ", port ",
     ["port"],
-    "）。请使用 `t3 service uninstall` 停止它，并通过 `--base-dir` 传入此 T3 主目录，然后重新打开 forkT。你也可以设置单独的 T3CODE_HOME 并与正在运行的服务器配对。"
+    ", version ",
+    ["version"],
+    "). Stop it with `",
+    ["command"],
+    "` and reopen forkT. You can also set a separate T3CODE_HOME and pair with the running server."
+  ],
+  "89cf8247a04aee67": [
+    "The T3 Code background service is using this T3 home (PID ",
+    ["pid"],
+    ", port ",
+    ["port"],
+    "). Stop it with `",
+    ["command"],
+    "` and reopen forkT. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
   "5de355bdd064e196": [
     "另一个 T3 Code 服务器（例如 `t3 serve`，或通过 SSH 启动的服务器）正在使用此 T3 主目录（PID ",
@@ -221,8 +227,5 @@
   "e5e278a1a3754a3f": ["forkT ", ["version"], " 可用。"],
   "d8b9220fcd539931": ["你当前运行的是 forkT ", ["version"], "。"],
   "4ab9563a547caca1": "forkT 的新版本已在下载中。",
-  "d3edba385b252ff6": ["forkT ", ["version"], " 已在下载中。"],
-  "0da18468e4d1c12e": "forkT 的新版本已准备好安装。",
-  "46a69ca7714585f1": ["forkT ", ["version"], " 已准备好安装。"],
-  "bbb93106095bb35e": "forkT 将重启以安装更新，正在运行的任务会被中断。"
+  "d3edba385b252ff6": ["forkT ", ["version"], " 已在下载中。"]
 }

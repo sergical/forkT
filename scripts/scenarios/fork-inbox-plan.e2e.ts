@@ -17,7 +17,7 @@ test(
     const fixture = NodeURL.fileURLToPath(new URL("./inbox-codex-recording.mjs", import.meta.url));
     const recording = NodePath.join(
       APP_DIR,
-      "apps/server/src/orchestration-v2/testkit/fixtures/proposed_plan/codex_transcript.ndjson",
+      "apps/server/testkit/fixtures/proposed_plan/codex_transcript.ndjson",
     );
     await NodeFSP.writeFile(
       binary,

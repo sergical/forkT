@@ -7,7 +7,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import type { M } from "gt-react";
 import { toastManager } from "../ui/toast";
 
 const undoWindowMs = 12_000;
@@ -39,6 +39,7 @@ export function beginApprovalDelivery(key: string) {
 export function inboxDeliveryError(
   result: AtomCommandResult<unknown, unknown>,
   failureMessage: string,
+  m: M,
 ) {
   if (isAtomCommandOutcomeUnknown(result))
     return m(msg("Delivery could not be confirmed. Check the conversation before retrying."));

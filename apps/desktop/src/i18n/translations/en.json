@@ -22,6 +22,8 @@
   "0d4569fb5cff90e0": "Checking for a newer version…",
   "be924a534cb8ecc5": ["Version ", ["version"], " is available. It can contain a fix."],
   "72dea87608e4858d": ["Update to ", ["version"]],
+  "6c20f0e321c37953": ["Downloading ", ["version"], "."],
+  "c94fd55a1205c79a": ["Downloading ", ["version"], " (", ["percent"], "%)."],
   "542df728e6d87def": "Check the releases page for updates.",
   "c53bda742e62e95f": "Open releases",
   "1b72f23fba113a64": "This version of T3 Code does not support the database’s migration history. Use the build that last wrote to the database or install a compatible update.",
@@ -79,6 +81,9 @@
   "e821adbeb7085e2f": "Later",
   "6b1b0f96f8c91702": "Update downloading",
   "e53efea34895f488": "Update ready",
+  "5565c71b971fc3dd": "A new version of T3 Code is ready to install.",
+  "302750b9666e25e9": ["T3 Code ", ["version"], " is ready to install."],
+  "20e91b9d22c2f46f": "T3 Code will restart to install it. Any running tasks will be interrupted.",
   "2a756fa33474e953": "Restart",
   "ff98238d55935e08": "Update check failed",
   "fd5639b545281ae6": "Could not check for updates.",
@@ -162,14 +167,6 @@
   "50423d47fe8e463f": "This copy can’t install updates. Run the AppImage directly or install the .deb on Ubuntu or Debian.",
   "9836bb67559ddebc": "Open downloads",
   "46686273e5a64d70": "forkT failed to start",
-  "c5aeccd198143d70": ["Downloading ", ["version"], ". forkT restarts when the download is done."],
-  "b63e4260c0ab9b7e": [
-    "Downloading ",
-    ["version"],
-    " (",
-    ["percent"],
-    "%). forkT restarts when the download is done."
-  ],
   "de963a2e0a14e8fb": "Your organization's managed policy stopped forkT from starting. Send the details below to your IT administrator.",
   "2730dfa5649e98a6": "forkT could not start",
   "820883ef01249682": [
@@ -181,21 +178,30 @@
   "29f7ca7d9452e0df": "forkT will use the Windows backend for this launch and retry WSL the next time the app starts.",
   "567e20570ecbf1f4": "Falling back to the Windows backend so forkT can open. Re-enable the WSL backend from Settings > Sharing & access once the WSL distro is fixed.",
   "7a480f5e1cb45151": "Another T3 Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's T3 home to each command. Then reopen forkT. You can also set a separate T3CODE_HOME and pair with the running server.",
-  "3b1da67e120ddf1b": [
+  "4469eb9aff2b8bc1": [
+    "Another T3 Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `",
+    ["flag"],
+    "` to each command. Then reopen forkT. You can also set a separate T3CODE_HOME and pair with the running server."
+  ],
+  "e122d693384c7924": [
     "The T3 Code background service is using this T3 home (PID ",
     ["pid"],
     ", port ",
     ["port"],
     ", version ",
     ["version"],
-    "). Stop it with `t3 service uninstall`, passing `--base-dir` with this T3 home, and reopen forkT. You can also set a separate T3CODE_HOME and pair with the running server."
+    "). Stop it with `",
+    ["command"],
+    "` and reopen forkT. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
-  "fca3901f6963c59b": [
+  "89cf8247a04aee67": [
     "The T3 Code background service is using this T3 home (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). Stop it with `t3 service uninstall`, passing `--base-dir` with this T3 home, and reopen forkT. You can also set a separate T3CODE_HOME and pair with the running server."
+    "). Stop it with `",
+    ["command"],
+    "` and reopen forkT. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
   "5de355bdd064e196": [
     "Another T3 Code server (for example `t3 serve`, or one started over SSH) is using this T3 home (PID ",
@@ -225,8 +231,5 @@
   "e5e278a1a3754a3f": ["forkT ", ["version"], " is available."],
   "d8b9220fcd539931": ["You're running forkT ", ["version"], "."],
   "4ab9563a547caca1": "A new version of forkT is already downloading.",
-  "d3edba385b252ff6": ["forkT ", ["version"], " is already downloading."],
-  "0da18468e4d1c12e": "A new version of forkT is ready to install.",
-  "46a69ca7714585f1": ["forkT ", ["version"], " is ready to install."],
-  "bbb93106095bb35e": "forkT will restart to install it. Any running tasks will be interrupted."
+  "d3edba385b252ff6": ["forkT ", ["version"], " is already downloading."]
 }

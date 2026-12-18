@@ -27,7 +27,7 @@ async function prepare() {
   const quote = (value) => "'" + value.replaceAll("'", "'\\''") + "'";
   const transcript = NodePath.join(
     checkout,
-    "apps/server/src/orchestration-v2/testkit/fixtures/proposed_plan/codex_transcript.ndjson",
+    "apps/server/testkit/fixtures/proposed_plan/codex_transcript.ndjson",
   );
   await NodeFSP.writeFile(
     provider,

@@ -15,7 +15,7 @@ import { T, useGT } from "gt-react";
 import { PlusIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
 
-import { createProjectMatcher } from "~/composer-editor-mentions";
+import { createProjectMatcher } from "@t3tools/client-runtime/composer-editor/mentions";
 import { serverEnvironment } from "~/state/server";
 import { forkMemory } from "~/state/forkMemory";
 import { useAtomCommand } from "~/state/use-atom-command";

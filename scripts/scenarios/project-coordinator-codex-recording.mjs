@@ -13,7 +13,7 @@ if (process.argv.includes("--version")) {
 const home = process.env.CODEX_HOME;
 const transcript = NodeFS.readFileSync(
   new URL(
-    "../../apps/server/src/orchestration-v2/testkit/fixtures/proposed_plan/codex_transcript.ndjson",
+    "../../apps/server/testkit/fixtures/proposed_plan/codex_transcript.ndjson",
     import.meta.url,
   ),
   "utf8",

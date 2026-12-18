@@ -27,6 +27,8 @@
     " är tillgänglig. Den kan innehålla en korrigering."
   ],
   "72dea87608e4858d": ["Uppdatera till ", ["version"]],
+  "6c20f0e321c37953": ["Laddar ner ", ["version"], "."],
+  "c94fd55a1205c79a": ["Laddar ner ", ["version"], " (", ["percent"], " %)."],
   "542df728e6d87def": "Sök efter uppdateringar på versionssidan.",
   "c53bda742e62e95f": "Öppna versioner",
   "1b72f23fba113a64": "Den här versionen av T3 Code stöder inte databasens migreringshistorik. Använd den version som senast skrev till databasen eller installera en kompatibel uppdatering.",
@@ -84,6 +86,9 @@
   "e821adbeb7085e2f": "Senare",
   "6b1b0f96f8c91702": "Uppdateringen laddas ner",
   "e53efea34895f488": "Uppdatering klar",
+  "5565c71b971fc3dd": "A new version of T3 Code is ready to install.",
+  "302750b9666e25e9": ["T3 Code ", ["version"], " is ready to install."],
+  "20e91b9d22c2f46f": "T3 Code will restart to install it. Any running tasks will be interrupted.",
   "2a756fa33474e953": "Starta om",
   "ff98238d55935e08": "Sökningen efter uppdateringar misslyckades",
   "fd5639b545281ae6": "Kunde inte söka efter uppdateringar.",
@@ -167,14 +172,6 @@
   "50423d47fe8e463f": "Den här kopian kan inte installera uppdateringar. Kör AppImage-filen direkt eller installera .deb-paketet på Ubuntu eller Debian.",
   "9836bb67559ddebc": "Öppna nedladdningssidan",
   "46686273e5a64d70": "forkT kunde inte starta",
-  "c5aeccd198143d70": ["Laddar ner ", ["version"], ". forkT startar om när nedladdningen är klar."],
-  "b63e4260c0ab9b7e": [
-    "Laddar ner ",
-    ["version"],
-    " (",
-    ["percent"],
-    " %). forkT startar om när nedladdningen är klar."
-  ],
   "de963a2e0a14e8fb": "Din organisations hanterade policy hindrade forkT från att starta. Skicka informationen nedan till din IT-administratör.",
   "2730dfa5649e98a6": "forkT kunde inte starta",
   "820883ef01249682": [
@@ -186,21 +183,30 @@
   "29f7ca7d9452e0df": "forkT använder Windows-backend för den här starten och försöker med WSL igen nästa gång appen startar.",
   "567e20570ecbf1f4": "Faller tillbaka på Windows-backend så att forkT kan öppnas. Aktivera WSL-backend igen i Inställningar > Delning och åtkomst när WSL-distributionen är åtgärdad.",
   "7a480f5e1cb45151": "En annan T3 Code-server, till exempel bakgrundstjänsten, använder den här datakatalogen, eller så är en äldre bakgrundstjänst konfigurerad för den. Stoppa den servern eller prova `t3 update`. Om den äldre startaren inte kan uppdatera kör du `t3 service uninstall` och installerar eventuellt om med `t3 service install` från ett aktuellt CLI. Använd `npx t3@latest` om `t3` saknas eller är inaktuellt, och skicka med `--base-dir` med tjänstens T3-hemkatalog till varje kommando. Öppna sedan forkT igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs.",
-  "3b1da67e120ddf1b": [
-    "T3 Codes bakgrundstjänst använder den här T3-hemkatalogen (PID ",
+  "4469eb9aff2b8bc1": [
+    "Another T3 Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `",
+    ["flag"],
+    "` to each command. Then reopen forkT. You can also set a separate T3CODE_HOME and pair with the running server."
+  ],
+  "e122d693384c7924": [
+    "The T3 Code background service is using this T3 home (PID ",
     ["pid"],
     ", port ",
     ["port"],
     ", version ",
     ["version"],
-    "). Stoppa den med `t3 service uninstall`, med `--base-dir` satt till den här T3-hemkatalogen, och öppna forkT igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
+    "). Stop it with `",
+    ["command"],
+    "` and reopen forkT. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
-  "fca3901f6963c59b": [
-    "T3 Codes bakgrundstjänst använder den här T3-hemkatalogen (PID ",
+  "89cf8247a04aee67": [
+    "The T3 Code background service is using this T3 home (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). Stoppa den med `t3 service uninstall`, med `--base-dir` satt till den här T3-hemkatalogen, och öppna forkT igen. Du kan också ange en separat T3CODE_HOME och parkoppla med servern som körs."
+    "). Stop it with `",
+    ["command"],
+    "` and reopen forkT. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
   "5de355bdd064e196": [
     "En annan T3 Code-server (till exempel `t3 serve` eller en som startats över SSH) använder den här T3-hemkatalogen (PID ",
@@ -230,8 +236,5 @@
   "e5e278a1a3754a3f": ["forkT ", ["version"], " är tillgänglig."],
   "d8b9220fcd539931": ["Du kör forkT ", ["version"], "."],
   "4ab9563a547caca1": "En ny version av forkT laddas redan ner.",
-  "d3edba385b252ff6": ["forkT ", ["version"], " laddas redan ner."],
-  "0da18468e4d1c12e": "En ny version av forkT är redo att installeras.",
-  "46a69ca7714585f1": ["forkT ", ["version"], " är redo att installeras."],
-  "bbb93106095bb35e": "forkT startar om för att installera den. Uppgifter som körs avbryts."
+  "d3edba385b252ff6": ["forkT ", ["version"], " laddas redan ner."]
 }

@@ -9,7 +9,7 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { type ReactPortal, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { createProjectMatcher } from "~/composer-editor-mentions";
+import { createProjectMatcher } from "@t3tools/client-runtime/composer-editor/mentions";
 import { projectColor } from "~/projectIdentity";
 import { environmentProjects } from "~/state/projects";
 import { textDirection } from "~/textDirection";

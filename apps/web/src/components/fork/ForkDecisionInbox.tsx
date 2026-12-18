@@ -459,6 +459,7 @@ function useInboxDecision(
   detail?: string,
 ) {
   const key = inboxDecisionKey(threadRef, requestKey);
+  const m = useMessages();
   const decision = useInboxDecisions().get(key);
   const slot = useRef<HTMLDivElement>(null);
 
@@ -500,7 +501,7 @@ function useInboxDecision(
           });
         }
       },
-      commit: async () => inboxDeliveryError(await respond(), failureMessage),
+      commit: async () => inboxDeliveryError(await respond(), failureMessage, m),
     });
   }
 
@@ -680,6 +681,7 @@ function InboxApproval({
           <h3 className="min-w-0 self-center text-sm font-semibold">{label}</h3>
           <div className="flex max-w-[75%] shrink-0 flex-wrap justify-end gap-2 pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_button]:min-w-11">
             <ComposerPendingApprovalActions
+              environmentId={threadRef.environmentId}
               requestId={approval.requestId}
               isResponding={false}
               canRespond={live}

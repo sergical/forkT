@@ -37,7 +37,8 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type * as ProviderRegistry from "../provider/ProviderRegistry.ts";
-import { claudeUsageWindowModelScope, windowLimitsModel } from "../provider/claudeUsageLimits.ts";
+import { windowLimitsModel } from "@t3tools/shared/usageLimits";
+import { claudeUsageWindowModelScope } from "../provider/claudeUsageLimits.ts";
 
 type RoutingUsage = NonNullable<OrchestratorMcpProviderCapability["routingUsage"]>;
 type Headroom = NonNullable<RoutingUsage["headroom"]>;

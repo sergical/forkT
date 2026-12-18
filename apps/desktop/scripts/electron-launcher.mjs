@@ -19,7 +19,7 @@ const APP_BUNDLE_ID = isDevelopment
   ? `com.t3tools.t3code.dev.${devBundleIdSuffix || "local"}`
   : `com.sergical.t3fork.local.${devBundleIdSuffix || "local"}`;
 const APP_PROTOCOL_SCHEMES = isDevelopment ? ["t3fork-dev"] : ["t3fork"];
-const LAUNCHER_VERSION = 20;
+const LAUNCHER_VERSION = 22;
 const developmentMacIconPngPath = NodePath.join(
   repoRoot,
   "assets",

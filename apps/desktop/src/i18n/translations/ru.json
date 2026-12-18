@@ -23,6 +23,8 @@
   "0d4569fb5cff90e0": "Поиск новой версии…",
   "be924a534cb8ecc5": ["Доступна версия ", ["version"], ". В ней может быть исправление."],
   "72dea87608e4858d": ["Обновить до ", ["version"]],
+  "6c20f0e321c37953": ["Загрузка ", ["version"], "."],
+  "c94fd55a1205c79a": ["Загрузка ", ["version"], " (", ["percent"], "%)."],
   "542df728e6d87def": "Проверьте наличие обновлений на странице релизов.",
   "c53bda742e62e95f": "Открыть релизы",
   "1b72f23fba113a64": "Эта версия T3 Code не поддерживает историю миграций базы данных. Используйте сборку, которая последней записывала данные в базу, или установите совместимое обновление.",
@@ -83,6 +85,9 @@
   "e821adbeb7085e2f": "Позже",
   "6b1b0f96f8c91702": "Загрузка обновления",
   "e53efea34895f488": "Обновление готово",
+  "5565c71b971fc3dd": "A new version of T3 Code is ready to install.",
+  "302750b9666e25e9": ["T3 Code ", ["version"], " is ready to install."],
+  "20e91b9d22c2f46f": "T3 Code will restart to install it. Any running tasks will be interrupted.",
   "2a756fa33474e953": "Перезапустить",
   "ff98238d55935e08": "Ошибка проверки обновлений",
   "fd5639b545281ae6": "Не удалось проверить обновления.",
@@ -166,18 +171,6 @@
   "50423d47fe8e463f": "Эта копия не может устанавливать обновления. Запускайте AppImage напрямую или установите пакет .deb в Ubuntu или Debian.",
   "9836bb67559ddebc": "Открыть страницу загрузки",
   "46686273e5a64d70": "Не удалось запустить forkT",
-  "c5aeccd198143d70": [
-    "Загрузка ",
-    ["version"],
-    ". forkT перезапустится после завершения загрузки."
-  ],
-  "b63e4260c0ab9b7e": [
-    "Загрузка ",
-    ["version"],
-    " (",
-    ["percent"],
-    "%). forkT перезапустится после завершения загрузки."
-  ],
   "de963a2e0a14e8fb": "Управляемая политика вашей организации не дала запустить forkT. Отправьте сведения ниже вашему ИТ-администратору.",
   "2730dfa5649e98a6": "forkT не удалось запустить",
   "820883ef01249682": [
@@ -189,21 +182,30 @@
   "29f7ca7d9452e0df": "forkT использует бэкенд Windows при этом запуске и повторит попытку с WSL при следующем запуске приложения.",
   "567e20570ecbf1f4": "Переключение на бэкенд Windows, чтобы forkT мог открыться. Снова включите бэкенд WSL в Настройки > Общий доступ, когда дистрибутив WSL будет исправлен.",
   "7a480f5e1cb45151": "Этот каталог данных использует другой сервер T3 Code, например фоновая служба, или для него настроена старая фоновая служба. Остановите этот сервер или попробуйте `t3 update`. Если старый лаунчер не может обновиться, выполните `t3 service uninstall` и при необходимости переустановите командой `t3 service install` из актуального CLI. Используйте `npx t3@latest`, если `t3` отсутствует или устарел, и передавайте в каждую команду `--base-dir` с домашним каталогом T3 этой службы. Затем снова откройте forkT. Также можно задать отдельный T3CODE_HOME и выполнить сопряжение с запущенным сервером.",
-  "3b1da67e120ddf1b": [
-    "Этот домашний каталог T3 использует фоновая служба T3 Code (PID ",
-    ["pid"],
-    ", порт ",
-    ["port"],
-    ", версия ",
-    ["version"],
-    "). Остановите её командой `t3 service uninstall`, передав `--base-dir` с этим домашним каталогом T3, и снова откройте forkT. Также можно задать отдельный T3CODE_HOME и выполнить сопряжение с запущенным сервером."
+  "4469eb9aff2b8bc1": [
+    "Another T3 Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `",
+    ["flag"],
+    "` to each command. Then reopen forkT. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
-  "fca3901f6963c59b": [
-    "Этот домашний каталог T3 использует фоновая служба T3 Code (PID ",
+  "e122d693384c7924": [
+    "The T3 Code background service is using this T3 home (PID ",
     ["pid"],
-    ", порт ",
+    ", port ",
     ["port"],
-    "). Остановите её командой `t3 service uninstall`, передав `--base-dir` с этим домашним каталогом T3, и снова откройте forkT. Также можно задать отдельный T3CODE_HOME и выполнить сопряжение с запущенным сервером."
+    ", version ",
+    ["version"],
+    "). Stop it with `",
+    ["command"],
+    "` and reopen forkT. You can also set a separate T3CODE_HOME and pair with the running server."
+  ],
+  "89cf8247a04aee67": [
+    "The T3 Code background service is using this T3 home (PID ",
+    ["pid"],
+    ", port ",
+    ["port"],
+    "). Stop it with `",
+    ["command"],
+    "` and reopen forkT. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
   "5de355bdd064e196": [
     "Этот домашний каталог T3 использует другой сервер T3 Code (например, `t3 serve` или запущенный через SSH) (PID ",
@@ -233,8 +235,5 @@
   "e5e278a1a3754a3f": ["Доступна версия forkT ", ["version"], "."],
   "d8b9220fcd539931": ["У вас forkT ", ["version"], "."],
   "4ab9563a547caca1": "Новая версия forkT уже загружается.",
-  "d3edba385b252ff6": ["forkT ", ["version"], " уже загружается."],
-  "0da18468e4d1c12e": "Новая версия forkT готова к установке.",
-  "46a69ca7714585f1": ["forkT ", ["version"], " готов к установке."],
-  "bbb93106095bb35e": "forkT перезапустится для установки. Все выполняющиеся задачи будут прерваны."
+  "d3edba385b252ff6": ["forkT ", ["version"], " уже загружается."]
 }

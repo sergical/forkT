@@ -23,6 +23,8 @@
   "0d4569fb5cff90e0": "Verificando se há uma versão mais recente…",
   "be924a534cb8ecc5": ["A versão ", ["version"], " está disponível. Ela pode conter uma correção."],
   "72dea87608e4858d": ["Atualizar para ", ["version"]],
+  "6c20f0e321c37953": ["Baixando ", ["version"], "."],
+  "c94fd55a1205c79a": ["Baixando ", ["version"], " (", ["percent"], "%)."],
   "542df728e6d87def": "Confira se há atualizações na página de versões.",
   "c53bda742e62e95f": "Abrir versões",
   "1b72f23fba113a64": "Esta versão do T3 Code não é compatível com o histórico de migrações do banco de dados. Use a versão que gravou dados nele pela última vez ou instale uma atualização compatível.",
@@ -83,6 +85,9 @@
   "e821adbeb7085e2f": "Depois",
   "6b1b0f96f8c91702": "Baixando atualização",
   "e53efea34895f488": "Atualização pronta",
+  "5565c71b971fc3dd": "A new version of T3 Code is ready to install.",
+  "302750b9666e25e9": ["T3 Code ", ["version"], " is ready to install."],
+  "20e91b9d22c2f46f": "T3 Code will restart to install it. Any running tasks will be interrupted.",
   "2a756fa33474e953": "Reiniciar",
   "ff98238d55935e08": "Falha ao verificar atualizações",
   "fd5639b545281ae6": "Não foi possível verificar atualizações.",
@@ -166,14 +171,6 @@
   "50423d47fe8e463f": "Esta cópia não pode instalar atualizações. Execute o AppImage diretamente ou instale o pacote .deb no Ubuntu ou Debian.",
   "9836bb67559ddebc": "Abrir página de downloads",
   "46686273e5a64d70": "O forkT não conseguiu iniciar",
-  "c5aeccd198143d70": ["Baixando ", ["version"], ". O forkT reinicia quando o download terminar."],
-  "b63e4260c0ab9b7e": [
-    "Baixando ",
-    ["version"],
-    " (",
-    ["percent"],
-    "%). O forkT reinicia quando o download terminar."
-  ],
   "de963a2e0a14e8fb": "A política gerenciada da sua organização impediu o forkT de iniciar. Envie os detalhes abaixo para o administrador de TI.",
   "2730dfa5649e98a6": "O forkT não pôde iniciar",
   "820883ef01249682": [
@@ -185,21 +182,30 @@
   "29f7ca7d9452e0df": "O forkT vai usar o backend do Windows nesta execução e tentar o WSL de novo na próxima vez que o app iniciar.",
   "567e20570ecbf1f4": "Usando o backend do Windows para que o forkT possa abrir. Reative o backend do WSL em Configurações > Compartilhamento e acesso quando a distro do WSL for corrigida.",
   "7a480f5e1cb45151": "Outro servidor do T3 Code, como o serviço em segundo plano, está usando este diretório de dados, ou um serviço em segundo plano mais antigo está configurado para ele. Pare esse servidor ou tente `t3 update`. Se o inicializador mais antigo não conseguir atualizar, execute `t3 service uninstall` e, se quiser, reinstale com `t3 service install` a partir de uma CLI atual. Use `npx t3@latest` se o `t3` estiver ausente ou desatualizado e passe `--base-dir` com o T3 home do serviço em cada comando. Depois, reabra o forkT. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução.",
-  "3b1da67e120ddf1b": [
-    "O serviço em segundo plano do T3 Code está usando este T3 home (PID ",
-    ["pid"],
-    ", porta ",
-    ["port"],
-    ", versão ",
-    ["version"],
-    "). Pare-o com `t3 service uninstall`, passando `--base-dir` com este T3 home, e reabra o forkT. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
+  "4469eb9aff2b8bc1": [
+    "Another T3 Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `",
+    ["flag"],
+    "` to each command. Then reopen forkT. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
-  "fca3901f6963c59b": [
-    "O serviço em segundo plano do T3 Code está usando este T3 home (PID ",
+  "e122d693384c7924": [
+    "The T3 Code background service is using this T3 home (PID ",
     ["pid"],
-    ", porta ",
+    ", port ",
     ["port"],
-    "). Pare-o com `t3 service uninstall`, passando `--base-dir` com este T3 home, e reabra o forkT. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
+    ", version ",
+    ["version"],
+    "). Stop it with `",
+    ["command"],
+    "` and reopen forkT. You can also set a separate T3CODE_HOME and pair with the running server."
+  ],
+  "89cf8247a04aee67": [
+    "The T3 Code background service is using this T3 home (PID ",
+    ["pid"],
+    ", port ",
+    ["port"],
+    "). Stop it with `",
+    ["command"],
+    "` and reopen forkT. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
   "5de355bdd064e196": [
     "Outro servidor do T3 Code (por exemplo, `t3 serve` ou um iniciado por SSH) está usando este T3 home (PID ",
@@ -229,8 +235,5 @@
   "e5e278a1a3754a3f": ["O forkT ", ["version"], " está disponível."],
   "d8b9220fcd539931": ["Você está usando o forkT ", ["version"], "."],
   "4ab9563a547caca1": "Uma nova versão do forkT já está sendo baixada.",
-  "d3edba385b252ff6": ["O forkT ", ["version"], " já está sendo baixado."],
-  "0da18468e4d1c12e": "Uma nova versão do forkT está pronta para instalar.",
-  "46a69ca7714585f1": ["O forkT ", ["version"], " está pronto para instalar."],
-  "bbb93106095bb35e": "O forkT será reiniciado para instalá-la. As tarefas em execução serão interrompidas."
+  "d3edba385b252ff6": ["O forkT ", ["version"], " já está sendo baixado."]
 }

@@ -11,7 +11,7 @@ if (process.argv.includes("--version")) {
 }
 
 const recording = new URL(
-  "../../apps/server/src/orchestration-v2/testkit/fixtures/plan_questions/codex_transcript.ndjson",
+  "../../apps/server/testkit/fixtures/plan_questions/codex_transcript.ndjson",
   import.meta.url,
 );
 const frames = NodeFS.readFileSync(recording, "utf8")

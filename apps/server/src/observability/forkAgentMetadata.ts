@@ -5,7 +5,7 @@ import {
   type OrchestrationV2ServerCommand,
   type OrchestrationV2DomainEvent,
 } from "@t3tools/contracts";
-import type { ProviderAdapterV2TurnMessage } from "@t3tools/provider-core/server/ProviderAdapter";
+import type { ProviderAdapterTurnMessage } from "@t3tools/provider-core/server/ProviderAdapter";
 import { hashTelemetryId } from "@t3tools/shared/telemetryId";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -78,11 +78,7 @@ export function traceThread(thread: OrchestrationV2AppThread) {
   };
 }
 
-export function traceMessage({
-  messageId,
-  creationSource,
-  createdBy,
-}: ProviderAdapterV2TurnMessage) {
+export function traceMessage({ messageId, creationSource, createdBy }: ProviderAdapterTurnMessage) {
   return {
     "fork.message.ref": hashTelemetryId(messageId),
     ...(creationSource === "server" &&
