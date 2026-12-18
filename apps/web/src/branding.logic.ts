@@ -1,5 +1,5 @@
 export const FORK_PRODUCT_NAME = "forkT";
-export { GITHUB_STAR_PROMPT_URL as FORK_REPOSITORY_URL } from "@t3tools/client-runtime/github-star-prompt";
+export const FORK_REPOSITORY_URL = "https://github.com/sergical/forkT";
 
 const NIGHTLY_SERVER_VERSION_PATTERN = /^[^-+]+-(?:nightly|preview)\.\d{8}\.\d+$/;
 

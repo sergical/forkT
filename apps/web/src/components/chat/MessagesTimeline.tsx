@@ -683,8 +683,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
     findActive && preferredToolCallVisibility === "zen" ? "hideAll" : preferredToolCallVisibility;
   const revealedMessageId = citationRequest?.citation.messageId ?? sourceMessageId;
   const revealKey = citationRequest?.key ?? sourceMessageId;
-  const hasLinkedTarget =
-    revealedMessageId !== null || inboxItemId !== null || inboxPlanId !== null;
   // Imported turns and post-steer work fold under synthetic keys, not the entries' run ids.
   const findFoldRunIds = findActive
     ? timelineTurnFoldRunIdsByEntryId(
@@ -826,6 +824,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
           return false;
         })
       : -1;
+  const hasLinkedTarget = revealedMessageId !== null || linkedRowIndex >= 0;
   const revealedLinkedRow = useRef<string | null>(null);
   // A long turn can page its user message out; that thread opens at the end like any other.
   const anchorLastUserMessage =
