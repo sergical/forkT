@@ -162,13 +162,13 @@ function makeSubcommandEntries(
     helpCommand,
     {
       name: "acp-mcp-bridge",
-      description: "Bridge T3 Code's MCP endpoint to stdio for ACP agents.",
+      description: "Bridge the server's MCP endpoint to stdio for ACP agents.",
       unlisted: true,
       load: () => import("./cli/acpMcpBridge.ts").then((m) => m.acpMcpBridgeCommand),
     },
     {
       name: "acp-mcp-call",
-      description: "Call one T3 Code MCP tool from an ACP agent terminal.",
+      description: "Call one MCP tool from an ACP agent terminal.",
       unlisted: true,
       load: () => import("./cli/acpMcpBridge.ts").then((m) => m.acpMcpCallCommand),
     },
@@ -180,19 +180,19 @@ function makeSubcommandEntries(
     },
     {
       name: "serve",
-      shortDescription: "Run T3 Code in this terminal, with no browser.",
+      shortDescription: "Run forkT in this terminal, with no browser.",
       description:
-        "Run T3 Code in this terminal without opening a browser, and print pairing details. The background service runs this too, without printing them: pair with `t3 pair`. To set up access from your other devices, run `t3 up`.",
+        "Run forkT in this terminal without opening a browser, and print pairing details. The background service runs this too, without printing them: pair with `t3 pair`. To set up access from your other devices, run `t3 up`.",
       load: () => import("./cli/serverCommand.ts").then((m) => m.serveCommand),
     },
     {
       name: "app",
-      description: "Open a project in the running T3 Code desktop app.",
+      description: "Open a project in the running forkT desktop app.",
       load: () => import("./cli/app.ts").then((m) => m.appCommand),
     },
     {
       name: "pair",
-      description: "Mint a pairing token for a running T3 Code server and print it as a QR code.",
+      description: "Mint a pairing token for a running server and print it as a QR code.",
       load: () => import("./cli/pair.ts").then((m) => m.pairCommand),
     },
     {
@@ -305,7 +305,7 @@ function makeSubcommandEntries(
     {
       name: "doctor",
       description:
-        "Inspect this T3 Code data directory and repair it. Pauses and restarts the background service as needed.",
+        "Inspect this server data directory and repair it. Pauses and restarts the background service as needed.",
       load: () => import("./cli/doctor.ts").then((m) => m.doctorCommand),
     },
     {

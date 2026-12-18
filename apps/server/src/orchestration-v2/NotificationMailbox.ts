@@ -1,4 +1,6 @@
 import {
+  isForkCoordinatorThreadId,
+  isForkProjectHandoffReturnMessageId,
   latestProviderTurnForAttempt,
   type MessageId,
   type OrchestrationV2ConversationMessage,
@@ -6,6 +8,7 @@ import {
   type OrchestrationV2TurnItem,
   withMessageSenderNote,
 } from "@t3tools/contracts";
+import { projectHandoffMessagePrefix } from "../project/projectHandoffReturn.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import type { ProviderAdapterSessionRuntime } from "@t3tools/provider-core/server/ProviderAdapter";
 
@@ -52,6 +55,16 @@ export function withMessageReferences<Message extends PromptMessage>(
   opensThread: boolean,
 ): Message {
   if (session.prefersMessageReferences !== true) return message;
+  // Coordinators need the handoff instructions, worker names and returned report in the turn itself.
+  if (isForkCoordinatorThreadId(message.threadId)) {
+    const id = "messageId" in message ? message.messageId : message.id;
+    if (
+      id.startsWith(projectHandoffMessagePrefix) ||
+      isForkProjectHandoffReturnMessageId(id) ||
+      ("delegatedCompletion" in message && message.delegatedCompletion !== undefined)
+    )
+      return message;
+  }
   if ("delegatedCompletion" in message && message.delegatedCompletion !== undefined) {
     return { ...message, text: delegatedCompletionText(message.delegatedCompletion.taskIds) };
   }

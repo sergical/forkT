@@ -683,6 +683,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
     findActive && preferredToolCallVisibility === "zen" ? "hideAll" : preferredToolCallVisibility;
   const revealedMessageId = citationRequest?.citation.messageId ?? sourceMessageId;
   const revealKey = citationRequest?.key ?? sourceMessageId;
+  const hasLinkedTarget =
+    revealedMessageId !== null || inboxItemId !== null || inboxPlanId !== null;
   // Imported turns and post-steer work fold under synthetic keys, not the entries' run ids.
   const findFoldRunIds = findActive
     ? timelineTurnFoldRunIdsByEntryId(
@@ -975,9 +977,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   // Another thread, a sent message or a citation jump owns the position from then on.
   if (
     heldOpeningTarget &&
-    (heldOpeningTarget.identity !== listIdentityKey ||
-      anchorMessageId !== null ||
-      citationRequest !== null)
+    (heldOpeningTarget.identity !== listIdentityKey || anchorMessageId !== null || hasLinkedTarget)
   ) {
     setHeldOpeningTarget(null);
   }
@@ -998,7 +998,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
       listOpenedOn,
       rememberedPosition,
       anchorLastUserMessage,
-      citationPending: citationRequest !== null,
+      citationPending: hasLinkedTarget,
       releaseForFind: findOpenAtOpening,
       onLeftEnd: reportLeftEnd,
       onAnchored: (target) => setHeldOpeningTarget({ identity: listIdentityKey, target }),
@@ -1008,7 +1008,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   }, [
     anchorLastUserMessage,
     attachedViewport,
-    citationRequest,
+    hasLinkedTarget,
     findOpenAtOpening,
     listIdentityKey,
     listOpenedOn,
@@ -2007,7 +2007,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
               getItemType={getItemType}
               renderItem={renderItem}
               estimatedItemSize={90}
-              initialScrollAtEnd={!findActive && citationRequest === null && !opensAwayFromEnd}
+              initialScrollAtEnd={!findActive && !hasLinkedTarget && !opensAwayFromEnd}
               // Legend needs a data refresh to mount new pins without a scroll event.
               dataVersion={`${readyCitationRequest?.key ?? listIdentityKey}:${alwaysRenderKeys.join(",")}`}
               {...(alwaysRender ? { alwaysRender } : {})}

@@ -161,6 +161,7 @@ describe("sidebar header new thread", () => {
 });
 
 it("hides and restores an environment's threads and drafts from the project picker", async () => {
+  using _layout = useFlatSidebarForTest();
   using stack = new DisposableStack();
   const style = document.createElement("style");
   style.textContent = appCss;
@@ -848,6 +849,7 @@ describe("sidebar settled pagination", () => {
 
   // regression: #55393 one offline environment's failed page blocked revealing rows other environments already loaded
   it("reveals loaded rows while another environment's page has failed", async () => {
+    using _layout = useFlatSidebarForTest();
     const originalShelf = vi.mocked(shelfHooks.useOlderSettledShelf).getMockImplementation()!;
     using _shelf = vi.spyOn(shelfHooks, "useOlderSettledShelf").mockImplementation((input) => ({
       ...originalShelf(input),
@@ -906,6 +908,7 @@ describe("sidebar settled pagination", () => {
 describe("sidebar settled placement", () => {
   // regression: #57384 a settled thread showed in Active while its environment's config was missing
   it("keeps a settled thread in Settled while its environment's config has not loaded", async () => {
+    using _layout = useFlatSidebarForTest();
     const activeProject = project("active");
     vi.mocked(useProjects).mockReturnValue([activeProject]);
     vi.mocked(useQuietThreadShells).mockReturnValue([
@@ -1565,6 +1568,7 @@ describe("sidebar thread hover card", () => {
 describe("sidebar thread project name", () => {
   // regression: #57096 a thread in a repository's subfolder project showed the repository's name
   it("names a subfolder project, not its repository group, on the thread row", async () => {
+    using _layout = useFlatSidebarForTest();
     const repositoryIdentity = {
       canonicalKey: "github.com/example-org/demo-repo",
       locator: {

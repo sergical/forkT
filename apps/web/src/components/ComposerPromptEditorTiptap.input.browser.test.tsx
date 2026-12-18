@@ -14,6 +14,7 @@ import {
 
 import { RegistryProvider } from "@effect/atom-react";
 import * as Effect from "effect/Effect";
+import { Atom } from "effect/reactivity";
 import {
   EnvironmentId,
   ProjectId,
@@ -540,6 +541,7 @@ async function focusAt(editor: Editor, position: number | "end") {
 it("only asks Jev for a new typed draft and lets you undo adding the suggested project", async () => {
   const environmentId = EnvironmentId.make("main");
   const project = { environmentId, id: ProjectId.make("web"), title: "Web", workspaceRoot: "/web" };
+  using _config = vi.spyOn(serverEnvironment, "configValueAtom").mockReturnValue(Atom.make(null));
   using requests = vi.spyOn(forkMemory.suggestProjects, "run").mockReturnValue(Effect.succeed([0]));
   const editorRef = createRef<ComposerPromptEditorHandle>();
   function Main({ value }: { value: string }) {

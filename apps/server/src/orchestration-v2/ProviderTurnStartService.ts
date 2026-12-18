@@ -3328,7 +3328,8 @@ export const layer: Layer.Layer<
                 .brief({
                   projectId: projection.thread.projectId,
                   runId,
-                  query: userText,
+                  query:
+                    promptMessage.text === providerMessage.text ? userText : providerMessage.text,
                   firstTurn: run.ordinal === 1,
                   threadId: input.threadId,
                   ...(projection.thread.worktreePath !== null && {

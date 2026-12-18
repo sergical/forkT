@@ -75,6 +75,8 @@ import { ServerActivation } from "./serverActivation.ts";
 import * as ServerLifecycleEvents from "./serverLifecycleEvents.ts";
 import * as ServerRuntimeStartup from "./serverRuntimeStartup.ts";
 import * as ServerSettings from "./serverSettings.ts";
+import * as ForkCoordinatorStore from "./project/ForkCoordinatorStore.ts";
+import * as ProviderRegistry from "./provider/ProviderRegistry.ts";
 import * as SourceControlProviderRegistry from "./sourceControl/SourceControlProviderRegistry.ts";
 import * as AnalyticsService from "./telemetry/AnalyticsService.ts";
 import * as TextGeneration from "./textGeneration/TextGeneration.ts";
@@ -269,6 +271,8 @@ const layerStartupDependencies = (options: {
     Layer.provideMerge(
       Layer.mergeAll(
         ProjectionStore.layer,
+        ProviderRegistry.layerEmpty,
+        ForkCoordinatorStore.layer,
         ProviderAdapterRegistry.layerFromAdapters([]),
         ProviderContinuationRequests.layer,
         McpProviderSessions.layer,

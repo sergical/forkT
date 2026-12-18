@@ -366,6 +366,7 @@ const makeImporter = Effect.fn(function* (
     layerAdapterRegistry,
     { databaseLayer: layerDatabase, runEffectWorker: false },
   );
+  const emptyScan = Effect.succeed({ candidates: [], scannedAt: timestamp });
   const context = yield* Layer.build(
     AgentSessionImporter.layer.pipe(
       Layer.provide(
@@ -387,7 +388,8 @@ const makeImporter = Effect.fn(function* (
           Layer.succeed(
             AgentSessionScanner.AgentSessionScanner,
             AgentSessionScanner.AgentSessionScanner.of({
-              scan: Effect.die("unused in AgentSessionImporter tests"),
+              scan: emptyScan,
+              scanT3Code: emptyScan,
               recentThreads: () => Stream.fromIterable(candidates),
             }),
           ),

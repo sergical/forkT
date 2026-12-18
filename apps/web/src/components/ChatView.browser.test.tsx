@@ -1194,6 +1194,7 @@ it("clicking the open thread's sidebar row again keeps the composer ready to typ
   using _environment = installFakeEnvironment([alpha, beta]);
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
+    boringSidebarEnabled: false,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
   });
   const router = getRouter(
@@ -1232,6 +1233,7 @@ it("F2 right after clicking the open thread's sidebar row still starts its renam
   using _environment = installFakeEnvironment([alpha, beta]);
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
+    boringSidebarEnabled: false,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
   });
   const router = getRouter(

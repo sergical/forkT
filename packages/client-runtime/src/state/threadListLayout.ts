@@ -1377,7 +1377,7 @@ export function buildThreadListItems(input: {
       selectedThreadKey,
     });
     folders = built.folders;
-    push("active", built.visibleThreads, { variant: "folder", snoozed: false, pinned: false });
+    push("active", built.visibleThreads, { variant: "folder", snoozed: false, pinned: true });
   } else {
     push("active", orderedActive, { variant: "card", snoozed: false, pinned: false });
   }
