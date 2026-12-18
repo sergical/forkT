@@ -18,7 +18,12 @@ import {
 import { subagentHoldsCompletion } from "@t3tools/provider-core/server/subagentProjection";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as DateTime from "effect/DateTime";
-import { latestRootProviderFailure, runRanAfter } from "@t3tools/shared/orchestrationV2ThreadError";
+import {
+  isRetryableForkStartFailure,
+  latestRootProviderFailure,
+  latestRootProviderFailureItem,
+  runRanAfter,
+} from "@t3tools/shared/orchestrationV2ThreadError";
 
 type Work = OrchestrationV2RestartCancelledBackgroundWork;
 type Attempt = Pick<OrchestrationV2RunAttempt, "id" | "runId">;
@@ -577,8 +582,10 @@ export function delegatedDeliveryStartRetry(
   },
 ): DelegatedDeliveryStartRetryPlan | undefined {
   if (!delegatedDeliveryFailedBeforePrompt(deliveryRun, projection.providerTurns)) return;
-  // These fail the same way however often they start.
-  const failureClass = latestRootProviderFailure(deliveryRun, projection.turnItems)?.class;
+  const failure = latestRootProviderFailureItem(deliveryRun, projection.turnItems);
+  // A blocked subscription or disabled provider waits for a manual retry. A queued wake can duplicate its result.
+  if (isRetryableForkStartFailure(failure)) return;
+  const failureClass = failure?.failure.class;
   if (
     failureClass === "usage_limit" ||
     failureClass === "permission_error" ||
