@@ -481,7 +481,18 @@ describe("omitOlderSettledShells", () => {
         });
         const old = row("old", 30);
         const moved = row("thread:import:moved", 35);
-        const all = [...newest, old, moved, remoteParent, remoteChildParent, idleChild];
+        const handoffWorker = row("handoff-worker", 2.4, {
+          lineage: { ...idleChild.lineage, projectHandoffWorker: true },
+        });
+        const all = [
+          ...newest,
+          old,
+          moved,
+          remoteParent,
+          remoteChildParent,
+          idleChild,
+          handoffWorker,
+        ];
         const { snapshot } = yield* loadSubscriberShellSnapshot({
           sql,
           listShellIndex: Effect.succeed(
@@ -511,6 +522,7 @@ describe("omitOlderSettledShells", () => {
           "thread:import:moved",
           "remote-parent",
           "remote-child-parent",
+          "handoff-worker",
         ]);
         expect(snapshot.olderSettled?.counts).toEqual([{ projectId: "project-a", count: 3 }]);
         // Trimming full shells, as the HTTP snapshot does, keeps the same rows.

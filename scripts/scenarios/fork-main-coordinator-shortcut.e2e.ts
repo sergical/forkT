@@ -59,7 +59,7 @@ test(
     await expect(screen.getByRole("dialog", "Settings")).toBeVisible();
     await browser.keyboard.press("ControlOrMeta+2");
     await expect(browser).toHaveURL(/\/inbox$/);
-    await screen.getByRole("button", "Show threads").tap();
+    await screen.getByRole("button", "All threads", { exact: true }).tap();
     await browser.keyboard.press("ControlOrMeta+3");
     await expect(browser).toHaveURL(
       new RegExp(`/${environment}/${encodeURIComponent(worker.threadId)}$`),

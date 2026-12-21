@@ -33,7 +33,10 @@ import {
   type SidebarListMarker,
   type SidebarSection,
   resolveSidebarDropVerb,
+  resolveSidebarFolderEntries,
+  resolveFolderThreadStatus,
   resolveSidebarFolderThreads,
+  sidebarRequestRowId,
   groupSidebarThreadsByProject,
   threadGroupDestinations,
   withoutRemovedCheckout,
@@ -1119,6 +1122,9 @@ describe("resolveSidebarFolderThreads", () => {
       ],
     });
     expect(partition.activeThreads.map((thread) => thread.id)).toContain(coordinatorId);
+    const plan = partition.searchableThreads.find((thread) => thread.id === "plan")!;
+    expect(resolveFolderThreadStatus(plan)).toBe("action");
+    expect(resolveFolderThreadStatus({ ...plan, hasActionableProposedPlan: false })).toBe("ready");
     const groups = [projectId, cloneId].map((id) => ({
       id,
       memberProjectRefs: [{ environmentId: localEnvironmentId, projectId: id }],
@@ -1149,6 +1155,67 @@ describe("resolveSidebarFolderThreads", () => {
       },
       { coordinator: cloneCoordinatorId, workers: [], hiddenCount: 1 },
     ]);
+  });
+});
+
+describe("resolveSidebarFolderEntries", () => {
+  it("lists each request's workers under it once, beside the project's other threads", () => {
+    const coordinatorId = ThreadId.make("fork:main:1");
+    const worker = (id: string, handoff?: { id: RunId; title: string }) =>
+      makeThread({
+        id: ThreadId.make(id),
+        lineage: {
+          rootThreadId: coordinatorId,
+          parentThreadId: coordinatorId,
+          relationshipToParent: "subagent",
+          projectHandoffWorker: true,
+          ...(handoff ? { projectHandoff: handoff } : {}),
+        },
+      });
+    const packing = { id: RunId.make("handoff-1"), title: "Packing list" };
+    const threads = [
+      makeThread({ id: ThreadId.make("task") }),
+      worker("summary", packing),
+      makeThread({ id: ThreadId.make("notes") }),
+      worker("checkout", { id: RunId.make("handoff-2"), title: "Checkout" }),
+      worker("totals", packing),
+      // Written before workers carried their request: it lists as a plain row.
+      worker("older-worker"),
+    ];
+    const list = (collapsedRequests: string[], routeThreadId: string | null) => {
+      const resolved = resolveSidebarFolderEntries(threads, {
+        collapsedRequests: new Set(collapsedRequests),
+        routeThreadKey:
+          routeThreadId === null
+            ? null
+            : scopedThreadKey(scopeThreadRef(localEnvironmentId, ThreadId.make(routeThreadId))),
+      });
+      return {
+        entries: resolved.entries.map((entry) =>
+          entry.kind === "thread"
+            ? entry.thread.id
+            : { title: entry.title, members: entry.members.map((thread) => thread.id) },
+        ),
+        threads: resolved.threads.map((thread) => thread.id),
+      };
+    };
+    const packingRow = sidebarRequestRowId(localEnvironmentId, packing.id);
+
+    expect(list([], null)).toEqual({
+      entries: [
+        "task",
+        { title: "Packing list", members: ["summary", "totals"] },
+        "notes",
+        { title: "Checkout", members: ["checkout"] },
+        "older-worker",
+      ],
+      threads: ["task", "summary", "totals", "notes", "checkout", "older-worker"],
+    });
+    // A closed request keeps its count and the open thread's row.
+    expect(list([packingRow], "totals")).toMatchObject({
+      entries: ["task", { members: ["summary", "totals"] }, "notes", {}, "older-worker"],
+      threads: ["task", "totals", "notes", "checkout", "older-worker"],
+    });
   });
 });
 

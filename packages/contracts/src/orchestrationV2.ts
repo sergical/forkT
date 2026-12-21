@@ -249,6 +249,8 @@ export const OrchestrationV2AppThreadLineage = Schema.Struct({
   rootThreadId: ThreadId,
   sideChat: Schema.optional(Schema.Boolean),
   projectHandoffWorker: Schema.optional(Schema.Boolean),
+  /** The Main handoff a worker serves, written by the server when it creates the worker. */
+  projectHandoff: Schema.optional(Schema.Struct({ id: RunId, title: Schema.String })),
   /** An agent step of a workflow run, which the thread's `workflowRun` names. */
   workflowStep: Schema.optional(Schema.Boolean),
 });

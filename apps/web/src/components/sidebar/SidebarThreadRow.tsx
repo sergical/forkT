@@ -119,6 +119,7 @@ import {
   resolveSidebarRowAccessibility,
   type SidebarDropVerb,
   type SidebarSection,
+  resolveFolderThreadStatus,
   resolveThreadLastVisitedAt,
   resolveWorkingStartedAt,
   useRetainedValue,
@@ -814,15 +815,27 @@ export function resolveThreadStatusPresentation(
                       : null;
 }
 
+/**
+ * Decisions inside a project folder read quietly; the Inbox row carries their strong count.
+ * The icon and label stay, so a closed list still says what waits.
+ */
+export function quietFolderStatusClassName(icon: string): string | null {
+  return icon === "approval" || icon === "input" || icon === "action"
+    ? "font-normal text-sidebar-muted-foreground"
+    : null;
+}
+
 /** Resolves a thread row's status and top-right badge; null `topStatus` leaves the slot to time. */
 export function resolveSidebarThreadStatus(
   thread: SidebarThreadSummary,
   lastVisitedAt: string | undefined,
   wokeAt: string | null,
   gt: ReturnType<typeof useGT>,
+  inProjectFolder = false,
 ) {
-  const isUnread = hasUnseenCompletion({ ...thread, lastVisitedAt });
-  const status = resolveThreadListRowStatus({ ...thread, lastVisitedAt });
+  const row = { ...thread, lastVisitedAt };
+  const isUnread = hasUnseenCompletion(row);
+  const status = inProjectFolder ? resolveFolderThreadStatus(row) : resolveThreadListRowStatus(row);
   const wokeAtDate = wokeAt === null ? null : parseTimestampDate(wokeAt);
   const lastVisitedDate = lastVisitedAt === undefined ? null : parseTimestampDate(lastVisitedAt);
   const isWoke =
@@ -896,6 +909,9 @@ type SidebarThreadRowProps = {
   groupTint?: ProjectIconColor | undefined;
   layout: SidebarRowLayout;
   navigationParent?: string | undefined;
+  /** Folder rows under a request heading sit one step in. */
+  nested?: boolean | undefined;
+  inInboxEnvironment?: boolean | undefined;
   /** Read by the list motion, which fades a row that moves into or out of Working. */
   section?: SidebarSection | undefined;
   variantAction: SidebarSweepAction;
@@ -1140,6 +1156,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     lastVisitedAt,
     props.wokeAt,
     gt,
+    variant === "folder" || variant === "folder-multiline",
   );
   const shouldRecede = shouldRecedeThreadListRow({
     status,
@@ -1923,7 +1940,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           props.followsGroupDrag && "z-20 bg-sidebar",
           // A dragged row sits at the depth the drop gives it.
           (props.dragInGroup ?? outline) && "ps-5",
-          outline && "relative",
+          (outline || props.nested) && "relative",
           // A thread dragged on its own can land in another group, so it drops its tint.
           outline &&
             props.groupTint &&
@@ -1935,13 +1952,14 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             ),
         )}
       >
-        {outline && props.dragInGroup !== false ? (
+        {props.nested || (outline && props.dragInGroup !== false) ? (
           // One opacity group: the rail and the branch share pixels where they meet, and two
           // translucent lines add up there. It ends at the row surface.
           <span
             aria-hidden
             className={cn(
-              "pointer-events-none absolute start-3 -top-px bottom-0 w-2",
+              "pointer-events-none absolute -top-px bottom-0 w-2",
+              props.nested ? "start-9" : "start-3",
               "text-sidebar-foreground",
               props.activeGroup ? "opacity-40" : "opacity-20",
             )}
@@ -1980,7 +1998,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                   ? "flex flex-col justify-center px-2.5 py-1.5"
                   : "flex h-9 items-center gap-2.5 px-2.5",
                 // Lines titles up with the folder name, past its chevron and icon.
-                outline ? "ps-3" : inFolder && "ps-9",
+                outline ? "ps-3" : inFolder && (props.nested ? "ps-12" : "ps-9"),
+                !outline && inFolder && "pointer-coarse:min-h-11",
               )}
               onClick={handleClick}
               onPointerEnter={intentPrefetch.onPointerEnter}
@@ -2073,7 +2092,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                     <span
                       className={cn(
                         "inline-flex items-center gap-1 text-xs font-medium",
-                        topStatus.className,
+                        (!outline &&
+                          props.inInboxEnvironment &&
+                          quietFolderStatusClassName(topStatus.icon)) ||
+                          topStatus.className,
                       )}
                     >
                       <TopStatusIcon icon={topStatus.icon} />

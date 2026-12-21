@@ -65,6 +65,9 @@ test(
       workers.set(title, JSON.parse(started.stdout) as { threadId: string });
     }
     await t3.open();
+    await expect(
+      screen.getByRole("button", /^Implement worker, Needs you, Plan project$/),
+    ).toBeVisible();
     await screen.getByRole("link", /^Inbox/).tap();
     const queue = screen.getByRole("main", { exact: true });
     await expect(queue.getByText("Find the replay boundary.", { exact: false })).toHaveCount(2);

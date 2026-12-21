@@ -36,10 +36,10 @@ test(
     if (!hint) throw new Error("Keyboard focus did not expose the unread status.");
     await expect(screen.getByText(hint)).toBeVisible();
     await browser.keyboard.press("Enter");
-    await screen.getByRole("button", "Show threads").tap();
+    await screen.getByRole("button", "All threads", { exact: true }).tap();
     await screen.getByRole("button", /^Packing list, Done/).tap();
     await expect(browser).toHaveURL(new RegExp(encodeURIComponent(thread.threadId) + "$"));
-    await screen.getByRole("button", "Hide threads").tap();
+    await screen.getByRole("button", "All threads", { exact: true }).tap();
     await expect(screen.getByRole("button", "Shipments", { exact: true })).toBeVisible();
   },
 );

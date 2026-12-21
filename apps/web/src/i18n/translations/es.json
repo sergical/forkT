@@ -7842,6 +7842,8 @@
   "b80b9f86f2172c46": "Todos los proyectos",
   "7f1ecb85ce32596b": "No se pudo copiar la rama",
   "373e4ba119612e4e": "No se pudo copiar el ID del hilo",
+  "08ebab2999917626": "Mostrar en la barra lateral",
+  "1538da092812d9e6": "Ocultar de la barra lateral",
   "98fc8937fe327596": "El título del hilo no puede estar vacío",
   "44d341907571bd4f": "No se pudo cambiar el nombre del hilo",
   "19180f7cff28da58": "No se pudo resolver el hilo",
@@ -7906,6 +7908,7 @@
   "90ed733a01d81862": ["No hay hilos activos en ", ["project"]],
   "88ebc386a522f422": "Aún no hay hilos en estos proyectos",
   "cbe7b2d6bc34a814": ["Aún no hay hilos en ", ["project"]],
+  "a5c510be6394cee8": "Todos los hilos",
   "9d9449dceadb1b2c": [
     [
       "count",
@@ -21301,6 +21304,7 @@
   "ade891d044b9530c": "Hasta mañana",
   "e2d530b6975f1016": "Descartar aviso de actualización del proveedor",
   "3cef7762c22f5fb1": "Descartar hasta que cambie el estado del proveedor",
+  "44b7c08477214aeb": "Solicitud",
   "0d3c18666db35887": ["Acciones del grupo ", ["name"]],
   "e63f39d2dec63ede": "Desfijar grupo",
   "9f574222c0dc9b59": "Fijar grupo",
@@ -21363,6 +21367,7 @@
     ]
   ],
   "5d951bbad16901a1": "Fijados",
+  "33c60a4eaa144f7f": "Proyectos ocultos",
   "c44f94c59e5d5430": [
     [
       "count",
@@ -23658,8 +23663,6 @@
   "35a601483b01609c": "Sugerencias de Jev",
   "5aea23e7419adcdb": "Las vistas previas del navegador solo están disponibles en la app de escritorio de forkT.",
   "2434d5d4afd2ae04": "No se pudo actualizar el uso compartido con Sentry",
-  "15713351a8c25743": "Ocultar hilos",
-  "e0843c4aaaf429aa": "Mostrar hilos",
   "92f67a0fb7be7d44": "Mostrar hilos anteriores",
   "2cf285866bc481ba": "Este Mac tiene Apple Silicon, pero forkT sigue ejecutando la versión para Intel con Rosetta. Descarga la actualización disponible para cambiar a la versión nativa para Apple Silicon.",
   "5264f18f0b54ad7e": "Este Mac tiene Apple Silicon, pero forkT sigue ejecutando la versión para Intel con Rosetta. Reinicia para instalar la versión para Apple Silicon descargada.",
@@ -23784,6 +23787,16 @@
     "Soy el coordinador de ",
     ["project"],
     ". Dime qué quieres hacer y lo ejecutaré en hilos de tareas y te informaré."
+  ],
+  "0338b042db30b159": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " decisión pendiente"],
+        "other": [["count"], " decisiones pendientes"]
+      }
+    ]
   ],
   "22e18a62399d020f": "Coordinador",
   "164173673db1f9de": [
@@ -24077,6 +24090,7 @@
       }
     ]
   ],
+  "3b7e0382cfd7c314": "Hay hilos anteriores disponibles",
   "d54a03d87edf9e8a": "Aprueba la solicitud de la aplicación que se muestra. El proveedor puede omitir el destino o el efecto.",
   "b2e4d9ef9583ebf8": "Detalles de aprobación",
   "9a8ff2288dbb38ed": [
@@ -24162,8 +24176,10 @@
   "ba06bb0ed9f69a89": "Una nota cambió.",
   "eae67ee55f02ba4a": "Revertido",
   "5fd3e9d8430ef53c": "En cola",
+  "6b4e132f19bd2ab0": ["Informes recibidos: ", ["received"], " de ", ["total"]],
   "4494d827b3bf7fb0": "Coordinador del proyecto",
   "0ed9ab6a5093e04b": "Esperando informe",
+  "c748d716efa74c00": [["done"], " de ", ["total"], " completados"],
   "b725d5af5e6ac805": "Agente",
   "2b90a6fd5fba3a74": "Motivo y fuentes",
   "333f2fb7a5ccef62": "Actualizar nota",

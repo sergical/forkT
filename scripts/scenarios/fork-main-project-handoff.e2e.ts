@@ -136,12 +136,12 @@ test(
       expect(ownerId).toMatch(/^fork:project:/);
       expect((await read(main.threadId)).subagents).toHaveLength(0);
       await expect(screen.getByText(/Waiting on .*subagent/)).toHaveCount(0);
-      const progress = screen.getByRole("link", /Packing list.*Running/);
+      const progress = screen.getByRole("link", /^Packing list\s+Running$/);
       await expect(progress).toBeVisible({ timeout: 15_000 });
       await app.screenshot("main-live-progress");
       const sidebarRow = screen.getByRole("button", /^Packing list, .*Warehouse$/);
       await expect(sidebarRow).toHaveCount(0);
-      await screen.getByRole("button", "Show threads", { exact: true }).tap();
+      await screen.getByRole("button", "All threads", { exact: true }).tap();
       await sidebarRow.press("Enter");
       await expect(browser).toHaveURL(/project-handoff/);
       const owner = await read(ownerId);
@@ -192,7 +192,7 @@ test(
       await t3.open(main);
       await screen.getByRole("button", "Toggle main sidebar", { exact: true }).tap();
       await expect(sidebarRow).toHaveCount(0);
-      await screen.getByRole("button", "Show threads", { exact: true }).tap();
+      await screen.getByRole("button", "All threads", { exact: true }).tap();
       await expect(sidebarRow).toBeVisible();
       await app.screenshot("project-handoff-narrow");
       await sidebarRow.tap();

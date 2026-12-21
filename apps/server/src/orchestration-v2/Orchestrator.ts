@@ -11463,7 +11463,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         commandId: command.commandId,
       });
       const worker = yield* ProjectHandoffWorker;
-      const checkout = worker?.commandId === command.commandId ? worker.checkout : undefined;
+      const handoffWorker = worker?.commandId === command.commandId ? worker : undefined;
+      const checkout = handoffWorker?.checkout;
       const childThreadId =
         checkout !== undefined
           ? projectHandoffWorkerThreadId(command.commandId)
@@ -11507,7 +11508,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           : {
               branch: checkout.branch,
               worktreePath: checkout.worktreePath,
-              lineage: { ...child.lineage, projectHandoffWorker: true },
+              lineage: {
+                ...child.lineage,
+                projectHandoffWorker: true,
+                ...(handoffWorker?.request === undefined
+                  ? {}
+                  : { projectHandoff: handoffWorker.request }),
+              },
             }),
         runtimeMode: command.runtimeMode,
         interactionMode: command.interactionMode,

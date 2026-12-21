@@ -8,12 +8,14 @@ import {
   type OrchestrationV2Run,
   type OrchestrationV2ThreadProjection,
   isOrchestrationV2WorkActive,
+  orchestrationV2SubagentDisplayStatus,
   isForkProjectHandoffThreadId,
   isForkProjectHandoffWorkerThreadId,
   forkCoordinatorProjectId,
   forkProjectReturnMessageId,
   forkProjectBlockerMessageId,
   type EnvironmentId,
+  type ForkProjectHandoffProgress,
   type PlanId,
   type RunId,
   type ProviderThreadId,
@@ -211,26 +213,83 @@ const handoffWork = Effect.fn("ProjectHandoffReturns.handoffWork")(function* (ha
       task.childThreadId !== null &&
       isForkProjectHandoffWorkerThreadId(task.childThreadId),
   );
-  return { run, workers, projection, owned, runs, plans, answeredPlans, threadId };
+  const awaitingPlan = plans.some(
+    (plan) =>
+      plan.status === "active" && owned.has(plan.run_id) && !answeredPlans.has(plan.plan_id),
+  );
+  return { run, workers, projection, owned, runs, awaitingPlan, threadId };
 });
 
 export const projectProgress = Effect.fn("ProjectHandoffReturns.progress")(
   function* (source: ThreadId) {
     if (!isForkMainCoordinatorThreadId(source)) return [];
     const sql = yield* SqlClient.SqlClient;
-    const pending =
-      yield* sql<Handoff>`SELECT run_id, source_thread_id, project_thread_id, environment_id
-    FROM fork_project_thread_returns WHERE source_thread_id = ${source} AND delivered = 0 ORDER BY rowid`;
-    const progress = [];
+    // Counts cover every handoff from a Main message that still has one pending.
+    const pending = yield* sql<
+      Handoff & {
+        readonly title: string | null;
+        readonly source_message_id: MessageId | null;
+        readonly handoffs: number | null;
+        readonly delivered_count: number | null;
+      }
+    >`SELECT handoff.run_id, handoff.source_thread_id, handoff.project_thread_id,
+        handoff.environment_id, handoff.title, handoff.source_message_id,
+        request.handoffs, request.delivered_count
+      FROM fork_project_thread_returns AS handoff
+      LEFT JOIN (
+        SELECT source_message_id, COUNT(*) AS handoffs, SUM(delivered) AS delivered_count
+        FROM fork_project_thread_returns
+        WHERE source_thread_id = ${source} AND source_message_id IN (
+          SELECT source_message_id FROM fork_project_thread_returns
+          WHERE source_thread_id = ${source} AND delivered = 0
+        )
+        GROUP BY source_message_id
+      ) AS request ON request.source_message_id = handoff.source_message_id
+      WHERE handoff.source_thread_id = ${source} AND handoff.delivered = 0
+      ORDER BY handoff.rowid`;
+    if (pending.length === 0) return [];
+    // `delivered` is set after the return commits, so a refresh woken by that return can predate it.
+    // Filtering the thread here keeps SQLite on the primary key instead of Main's message index.
+    const returned = yield* sql<{ readonly message_id: MessageId; readonly thread_id: ThreadId }>`
+      SELECT message_id, thread_id FROM orchestration_v2_projection_messages
+      WHERE ${sql.in(
+        "message_id",
+        pending.map((row) => forkProjectReturnMessageId(row.run_id)),
+      )}`;
+    const delivered = new Set(
+      returned.flatMap((row) => (row.thread_id === source ? [row.message_id] : [])),
+    );
+    const unmarked = new Map<MessageId | null, number>();
     for (const row of pending) {
+      if (!delivered.has(forkProjectReturnMessageId(row.run_id))) continue;
+      unmarked.set(row.source_message_id, (unmarked.get(row.source_message_id) ?? 0) + 1);
+    }
+    const progress: Array<ForkProjectHandoffProgress> = [];
+    for (const row of pending) {
+      if (delivered.has(forkProjectReturnMessageId(row.run_id))) continue;
       const work = yield* handoffWork(row);
       if (!work) continue;
+      const handoffs = row.handoffs ?? 0;
+      const reportsReceived =
+        (row.delivered_count ?? 0) + (unmarked.get(row.source_message_id) ?? 0);
       progress.push({
         runId: row.run_id,
         threadId: row.project_thread_id,
-        status: work.run.status,
-        workers: work.workers.flatMap(({ childThreadId, title, status }) =>
-          childThreadId ? [{ threadId: childThreadId, title, status }] : [],
+        status: work.awaitingPlan ? "waiting" : work.run.status,
+        ...(row.title === null ? {} : { title: row.title }),
+        ...(row.source_message_id === null || handoffs < 2
+          ? {}
+          : { request: { messageId: row.source_message_id, handoffs, reportsReceived } }),
+        workers: work.workers.flatMap((task) =>
+          task.childThreadId
+            ? [
+                {
+                  threadId: task.childThreadId,
+                  title: task.title,
+                  status: orchestrationV2SubagentDisplayStatus(task),
+                },
+              ]
+            : [],
         ),
       });
     }
@@ -249,7 +308,7 @@ const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handof
   const work = yield* handoffWork(handoff);
   if (!work) return;
   const engine = yield* OrchestratorV2;
-  const { run, workers, projection, owned, runs, plans, answeredPlans, threadId } = work;
+  const { run, workers, projection, owned, runs, awaitingPlan, threadId } = work;
   const blockers = yield* pendingDecisions(threadId, [...owned]);
   for (const task of workers) {
     if (task.childThreadId !== null && isOrchestrationV2WorkActive(task.status)) {
@@ -258,10 +317,7 @@ const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handof
   }
   if (
     blockers.length > 0 ||
-    plans.some(
-      (plan) =>
-        plan.status === "active" && owned.has(plan.run_id) && !answeredPlans.has(plan.plan_id),
-    ) ||
+    awaitingPlan ||
     !isTerminalRunStatus(run.status) ||
     (yield* engine.restartContinuationPending(run)) ||
     delegatedTaskAwaitsWork(runs, projection)

@@ -56,7 +56,7 @@ test(
     await expect(browser).toHaveURL(/fork%3Aglobal%3A/);
 
     const inbox = screen.getByRole("link", /^Inbox/);
-    await expect(screen.getByRole("link", "Inbox 2", { exact: true })).toBeVisible();
+    await expect(screen.getByRole("link", /^Inbox\s*2 pending decisions$/)).toBeVisible();
     await inbox.tap();
     await expect(browser).toHaveURL(/\/inbox$/);
     const queue = screen.getByRole("main", { exact: true });
@@ -98,7 +98,7 @@ test(
     await expect(screen.getByRole("button", /^Undo decision: .*Settings form/)).toBeVisible();
     await screen.getByRole("button", /^Undo decision: .*Validation review/).tap();
     await expect(firstForm.getByRole("button", "Send answer")).toBeFocused();
-    await expect(screen.getByRole("link", "Inbox 1", { exact: true })).toBeVisible();
+    await expect(screen.getByRole("link", /^Inbox\s*1 pending decision$/)).toBeVisible();
     await browser.reload();
     await expect(firstForm.getByRole("button", "Send answer")).toBeEnabled();
     await expect(secondForm.getByRole("button", "Send answer")).toBeEnabled();
@@ -111,7 +111,7 @@ test(
         { timeout: 20_000 },
       )
       .toBe("resolved");
-    await expect(screen.getByRole("link", "Inbox 1", { exact: true })).toBeVisible();
+    await expect(screen.getByRole("link", /^Inbox\s*1 pending decision$/)).toBeVisible();
     await expect(queue.getByText("API client · Validation review")).toHaveCount(0);
     await expect(queue.getByText("Web dashboard · Settings form")).toBeVisible();
 

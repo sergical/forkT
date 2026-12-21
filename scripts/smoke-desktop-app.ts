@@ -108,7 +108,7 @@ try {
   try {
     step = "expanding the seeded project’s threads";
     await page
-      .getByRole("button", { name: "Show threads", exact: true })
+      .getByRole("button", { name: "All threads", exact: true })
       .click({ timeout: STEP_TIMEOUT_MS });
     step = `finding "${THREAD_TITLE}" in the sidebar`;
     const thread = page.locator("li[data-thread-item]", { hasText: THREAD_TITLE });

@@ -27,7 +27,9 @@ import {
   projectHandoffMessagePrefix,
   readProjectHandoffWakeParent,
   type ProjectHandoffCheckout,
+  type ProjectHandoffRef,
 } from "./projectHandoffReturn.ts";
+import { firstLineTitle } from "../mcp/firstLineTitle.ts";
 
 const encodeTarget = Schema.encodeEffect(Schema.fromJsonString(OrchestratorMcpTarget));
 const isCoordinatorError = Schema.is(ForkCoordinatorError);
@@ -57,10 +59,13 @@ export class ProjectHandoffRequests extends Context.Service<
       },
       ForkCoordinatorError
     >;
-    readonly checkoutForRun: (
-      run: OrchestrationV2Run | undefined,
-    ) => Effect.Effect<
-      { readonly checkout: ProjectHandoffCheckout; readonly messageId: MessageId } | undefined,
+    readonly checkoutForRun: (run: OrchestrationV2Run | undefined) => Effect.Effect<
+      | {
+          readonly checkout: ProjectHandoffCheckout;
+          readonly messageId: MessageId;
+          readonly request: ProjectHandoffRef | undefined;
+        }
+      | undefined,
       ForkCoordinatorError
     >;
   }
@@ -79,13 +84,16 @@ const make = Effect.gen(function* () {
         !messageId.startsWith(projectHandoffMessagePrefix)
       )
         return null;
-      const [checkout] = yield* sql<ProjectHandoffCheckout>`
+      const [row] = yield* sql<ProjectHandoffCheckout & { readonly title: string | null }>`
       SELECT checkout_path AS checkoutPath, checkout_worktree_path AS worktreePath,
-        checkout_branch AS branch
+        checkout_branch AS branch, title
       FROM fork_project_thread_returns WHERE run_id = ${runId}
         AND project_thread_id = ${threadId} AND checkout_path IS NOT NULL
     `;
-      return checkout ?? null;
+      if (row === undefined) return null;
+      const { title, ...checkout } = row;
+      // Handoffs registered before titles were stored keep their workers as plain rows.
+      return { checkout, request: title === null ? undefined : { id: runId, title } };
     },
     Effect.mapError(() => error("Could not read the project handoff checkout. Retry.")),
   );
@@ -100,8 +108,8 @@ const make = Effect.gen(function* () {
       let run: OrchestrationV2Run | undefined = initialRun;
       while (run !== undefined) {
         const current: OrchestrationV2Run = run;
-        const checkout = yield* checkoutForMessage(threadId, current.id, current.userMessageId);
-        if (checkout !== null) return { checkout, messageId: current.userMessageId };
+        const saved = yield* checkoutForMessage(threadId, current.id, current.userMessageId);
+        if (saved !== null) return { ...saved, messageId: current.userMessageId };
         let parentId: RunId | undefined =
           current.restartContinuationOfRunId ??
           current.usageLimitContinuationOfRunId ??
@@ -181,7 +189,9 @@ const make = Effect.gen(function* () {
             : yield* threads.getThreadRecords(threadId, ["messages"], { messageIds: [messageId] });
         const runId = records?.messages[0]?.runId ?? undefined;
         const checkout =
-          runId === undefined ? null : yield* checkoutForMessage(threadId, runId, messageId);
+          runId === undefined
+            ? undefined
+            : (yield* checkoutForMessage(threadId, runId, messageId))?.checkout;
         const project =
           legacy && shell?.worktreePath == null
             ? yield* projects.getById(input.projectId)
@@ -245,6 +255,8 @@ const make = Effect.gen(function* () {
           coordinatorThreadId: threadId,
           environmentId,
           sourceThreadId,
+          sourceMessageId,
+          title: firstLineTitle(input.title) ?? input.title,
           checkout,
         }),
         // Another retry can commit first, including against a replaced coordinator generation.

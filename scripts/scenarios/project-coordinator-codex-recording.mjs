@@ -33,6 +33,7 @@ const model = "gpt-6.2-sol";
 
 const requests = [
   {
+    project: "Dispatch Desk",
     text: "For Dispatch Desk, check the packing list and write one shipment summary.",
     title: "Packing list and shipment summary",
     plan: "The packing list and summary are one deliverable.",
@@ -45,6 +46,7 @@ const requests = [
     ],
   },
   {
+    project: "Dispatch Desk",
     text: "For Dispatch Desk, keep a selected checkout, restore clipped results, and add Inbox Undo.",
     title: "Checkout, results, and Inbox",
     plan: "Checkout, result display, and Inbox Undo can ship independently.",
@@ -62,6 +64,19 @@ const requests = [
       ["Inbox Undo", "Add Undo to Inbox dismissal.", "Undo restores the dismissed item."],
     ],
   },
+  {
+    project: "Field Notes",
+    text: "For Field Notes, turn this week's site visits into one digest.",
+    title: "Site visit digest",
+    plan: "One digest covers every site visit.",
+    workers: [
+      [
+        "Weekly digest",
+        "Summarize the site visit notes into a weekly digest.",
+        "Four site visits summarized.",
+      ],
+    ],
+  },
 ];
 const statusQuestion = "How is the Dispatch Desk work going?";
 const receipts = NodePath.join(home, "handoff-receipts.json");
@@ -70,14 +85,13 @@ async function waitForFile(name) {
   const file = NodePath.join(home, name);
   if (NodeFS.existsSync(file)) return;
   await new Promise((resolve, reject) => {
-    const watcher = NodeFS.watch(home, (_event, changed) => {
-      if (changed === name) received();
-    }).on("error", reject);
+    const watcher = NodeFS.watch(home, received).on("error", reject);
     function received() {
+      if (!NodeFS.existsSync(file)) return;
       watcher.close();
       resolve();
     }
-    if (NodeFS.existsSync(file)) received();
+    received();
   });
 }
 
@@ -187,25 +201,37 @@ async function reply(params, turn) {
       }
       await waitForFile(`finish-${workerRequest}`);
       publish(worker[2]);
-    } else if (request && prompt === request.text) {
+    } else if (
+      prompt === requests[0].text ||
+      prompt ===
+        requests
+          .slice(1)
+          .map((item) => item.text)
+          .join("\n\n")
+    ) {
       const tool = await connectTools(connection);
       const { projects } = await tool("t3_project_list", {});
-      const project = projects.find((candidate) => candidate.title === "Dispatch Desk");
-      if (!project) throw Error("Dispatch Desk is missing from the project list.");
-      const handoff = {
-        projectId: project.id,
-        task: `Original request: ${request.text}\nUse only the isolated sample. Verify each requested outcome.`,
-        title: request.title,
-        taskType: "build",
-      };
-      const receipt = await tool("t3_project_handoff", handoff);
-      const retry = await tool("t3_project_handoff", handoff);
-      if (retry.threadId !== receipt.threadId || retry.messageId !== receipt.messageId) {
-        throw Error("Retrying Main’s handoff created a different project request.");
+      const sent = index === 0 ? [] : JSON.parse(NodeFS.readFileSync(receipts, "utf8"));
+      const replies = [];
+      for (const job of index === 0 ? [requests[0]] : requests.slice(1)) {
+        const project = projects.find((candidate) => candidate.title === job.project);
+        if (!project) throw Error(`${job.project} is missing from the project list.`);
+        const handoff = {
+          projectId: project.id,
+          task: `Original request: ${job.text}\nUse only the isolated sample. Verify each requested outcome.`,
+          title: job.title,
+          taskType: "build",
+        };
+        const receipt = await tool("t3_project_handoff", handoff);
+        const retry = await tool("t3_project_handoff", handoff);
+        if (retry.threadId !== receipt.threadId || retry.messageId !== receipt.messageId) {
+          throw Error("Retrying Main’s handoff created a different project request.");
+        }
+        sent.push(receipt);
+        replies.push(`${job.project} accepted ${job.title}.\n\n${receipt.link}`);
       }
-      const previous = index === 0 ? [] : JSON.parse(NodeFS.readFileSync(receipts, "utf8"));
-      NodeFS.writeFileSync(receipts, JSON.stringify([...previous, receipt]));
-      publish(`Dispatch Desk accepted ${request.title}.\n\n${receipt.link}`);
+      NodeFS.writeFileSync(receipts, JSON.stringify(sent));
+      publish(replies.join("\n\n"));
     } else if (index === 0 && !implementing) {
       const item = { type: "plan", id: NodeCrypto.randomUUID(), text: request.plan };
       const event = { threadId, turnId: turn.id, item };
@@ -224,8 +250,10 @@ async function reply(params, turn) {
       if (!messageId) throw Error("Main did not receive the coordinator's handoff message ID.");
       const tool = await connectTools(connection);
       const workers = [];
+      // The scenario can release the split as soon as it sees the first worker, before its tool call returns.
+      const finishSplitting = index === 1 ? waitForFile("finish-splitting-1") : undefined;
       for (const [workerIndex, [title, task]] of request.workers.entries()) {
-        if (index === 1 && workerIndex === 1) await waitForFile("finish-splitting-1");
+        if (workerIndex === 1) await finishSplitting;
         const result = await tool("delegate_task", {
           title,
           task,
@@ -279,8 +307,9 @@ async function reply(params, turn) {
       const files = owners.map(([title]) => NodePath.join(home, `outcome-${title}`));
       if (files.every((file) => NodeFS.existsSync(file))) {
         const results = files.map((file) => NodeFS.readFileSync(file, "utf8"));
+        const { project, title } = requests[finishedRequest];
         publish(
-          `Dispatch Desk completed ${requests[finishedRequest].title}.\n\n${results.join("\n\n")}\n\nVerification complete.`,
+          `${project} completed ${title}.\n\n${results.join("\n\n")}\n\nVerification complete.`,
         );
         const item = {
           type: "agentMessage",
@@ -297,12 +326,15 @@ async function reply(params, turn) {
         publish("This worker finished. The other work is still running.");
       }
     } else if (prompt === statusQuestion) {
-      const { threadId: coordinatorId } = JSON.parse(NodeFS.readFileSync(receipts, "utf8")).at(-1);
+      const { threadId: coordinatorId } = JSON.parse(NodeFS.readFileSync(receipts, "utf8"))[1];
       const tool = await connectTools(connection);
       const { thread } = await tool("t3_thread_read", { threadId: coordinatorId });
       if (!thread.activeRunId) throw Error("The coordinator has no active work to report.");
       publish("Dispatch Desk is still working on the open request.");
-    } else if (input.includes("Dispatch Desk completed") || input.includes(shipmentQuestion)) {
+    } else if (
+      requests.some((item) => input.includes(`${item.project} completed`)) ||
+      input.includes(shipmentQuestion)
+    ) {
       publish("The project result is available above.");
     } else {
       throw Error("Unexpected provider turn: " + prompt.slice(-250));

@@ -9,7 +9,9 @@ import { type ThreadListSection } from "@t3tools/client-runtime/state/thread-lis
 import {
   hasUnseenCompletion,
   needsProjectThreadDecision,
+  resolveThreadListRowStatus,
   resolveThreadListStatus,
+  type ThreadListRowStatusInput,
   type ThreadListStatusInput,
   waitsOnlyOnUserAction,
 } from "@t3tools/client-runtime/state/thread-status";
@@ -1234,30 +1236,119 @@ export function groupSidebarThreadsByProject<
   return folders.filter((folder) => folder.threads.length > 0 || keepEmpty(folder.group));
 }
 
+// A proposed plan stays actionable in forkT's Inbox even after the planning turn ends.
+export function resolveFolderThreadStatus(
+  thread: ThreadListRowStatusInput & Pick<SidebarThreadSummary, "hasActionableProposedPlan">,
+) {
+  const status = resolveThreadListRowStatus(thread);
+  return status === "ready" && thread.hasActionableProposedPlan ? "action" : status;
+}
+
 const EMPTY_FOLDER_THREADS: readonly SidebarThreadSummary[] = [];
 
+/**
+ * A folder's rows. `threadCount` is what All threads counts: every listed thread but the
+ * coordinator, the same whether the folder or its list is open. `hiddenThreads` feeds the folder's
+ * status dot, so a closed folder still shows its coordinator's state.
+ */
 export function resolveSidebarFolderThreads(
   folderThreads: readonly SidebarThreadSummary[],
   options: { readonly collapsed: boolean; readonly drilled: boolean },
 ) {
+  const coordinator = folderThreads.find((thread) => isForkCoordinatorThreadId(thread.id));
+  const workers = folderThreads.filter((thread) => !isForkCoordinatorThreadId(thread.id));
+  const threadCount = workers.length;
   if (options.collapsed) {
     return {
       coordinator: undefined,
       threads: EMPTY_FOLDER_THREADS,
       hiddenThreads: folderThreads,
+      threadCount,
     };
   }
-  const coordinator = folderThreads.find((thread) => isForkCoordinatorThreadId(thread.id));
-  const workers = folderThreads.filter((thread) => !isForkCoordinatorThreadId(thread.id));
   if (options.drilled) {
-    return { coordinator, threads: workers, hiddenThreads: EMPTY_FOLDER_THREADS };
+    return { coordinator, threads: workers, hiddenThreads: EMPTY_FOLDER_THREADS, threadCount };
   }
   const threads: SidebarThreadSummary[] = [];
   const hiddenThreads: SidebarThreadSummary[] = [];
   for (const worker of workers) {
     (needsProjectThreadDecision(worker) ? threads : hiddenThreads).push(worker);
   }
-  return { coordinator, threads, hiddenThreads };
+  return { coordinator, threads, hiddenThreads, threadCount };
+}
+
+type SidebarFolderEntry =
+  | { readonly kind: "thread"; readonly thread: SidebarThreadSummary }
+  | {
+      readonly kind: "request";
+      /** The tree row id, unique across environments. */
+      readonly key: string;
+      readonly title: string;
+      readonly collapsed: boolean;
+      readonly members: readonly SidebarThreadSummary[];
+      /** The members listed under the heading: all of them, or only the open thread while closed. */
+      readonly shown: readonly SidebarThreadSummary[];
+    };
+
+/** The tree row id of a request heading; collapse state is saved under it. */
+export function sidebarRequestRowId(environmentId: string, handoffId: string) {
+  return `request:${environmentId}:${handoffId}`;
+}
+
+/**
+ * An open folder's thread list. The workers of one request list together under its heading, at
+ * the first worker's place; every other thread lists on its own. Each thread lists once.
+ */
+export function resolveSidebarFolderEntries(
+  threads: readonly SidebarThreadSummary[],
+  options: {
+    readonly collapsedRequests: ReadonlySet<string>;
+    readonly routeThreadKey: string | null;
+  },
+) {
+  const order: Array<SidebarThreadSummary | string> = [];
+  const requests = new Map<string, { title: string; members: SidebarThreadSummary[] }>();
+  for (const thread of threads) {
+    const handoff = thread.lineage.projectHandoff;
+    if (handoff === undefined) {
+      order.push(thread);
+      continue;
+    }
+    const key = sidebarRequestRowId(thread.environmentId, handoff.id);
+    let request = requests.get(key);
+    if (!request) {
+      request = { title: handoff.title, members: [] };
+      requests.set(key, request);
+      order.push(key);
+    }
+    request.members.push(thread);
+  }
+  const resolved = order.map((item): SidebarFolderEntry => {
+    if (typeof item !== "string") return { kind: "thread", thread: item };
+    const { title, members } = requests.get(item)!;
+    const only = members.length === 1 ? members[0] : undefined;
+    if (only && title.trim() === only.title.trim()) return { kind: "thread", thread: only };
+    const collapsed = options.collapsedRequests.has(item);
+    return {
+      kind: "request",
+      key: item,
+      title,
+      collapsed,
+      members,
+      // A closed request still shows the open thread, as a closed group does.
+      shown: collapsed
+        ? members.filter(
+            (thread) =>
+              scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)) ===
+              options.routeThreadKey,
+          )
+        : members,
+    };
+  });
+  return {
+    entries: resolved,
+    threads: resolved.flatMap((entry) => (entry.kind === "thread" ? [entry.thread] : entry.shown)),
+  };
 }
 
 export type SidebarTopStatusKind =

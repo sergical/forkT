@@ -7904,6 +7904,8 @@
   "b80b9f86f2172c46": "Alle Projekte",
   "7f1ecb85ce32596b": "Branch konnte nicht kopiert werden",
   "373e4ba119612e4e": "Thread-ID konnte nicht kopiert werden",
+  "08ebab2999917626": "In der Seitenleiste anzeigen",
+  "1538da092812d9e6": "In der Seitenleiste ausblenden",
   "98fc8937fe327596": "Der Thread-Titel darf nicht leer sein",
   "44d341907571bd4f": "Thread konnte nicht umbenannt werden",
   "19180f7cff28da58": "Thread konnte nicht erledigt werden",
@@ -7968,6 +7970,7 @@
   "90ed733a01d81862": ["Keine aktiven Threads in ", ["project"]],
   "88ebc386a522f422": "Noch keine Threads in diesen Projekten",
   "cbe7b2d6bc34a814": ["Noch keine Threads in ", ["project"]],
+  "a5c510be6394cee8": "Alle Threads",
   "9d9449dceadb1b2c": [
     [
       "count",
@@ -21381,6 +21384,7 @@
   "ade891d044b9530c": "Bis morgen",
   "e2d530b6975f1016": "Hinweis zum Anbieter-Update schließen",
   "3cef7762c22f5fb1": "Ausblenden, bis sich der Anbieterstatus ändert",
+  "44b7c08477214aeb": "Anfrage",
   "0d3c18666db35887": ["Gruppenaktionen für ", ["name"]],
   "e63f39d2dec63ede": "Gruppe loslösen",
   "9f574222c0dc9b59": "Gruppe anheften",
@@ -21443,6 +21447,7 @@
     ]
   ],
   "5d951bbad16901a1": "Angeheftet",
+  "33c60a4eaa144f7f": "Ausgeblendete Projekte",
   "c44f94c59e5d5430": [
     [
       "count",
@@ -23721,8 +23726,6 @@
   "35a601483b01609c": "Von Jev vorgeschlagen",
   "5aea23e7419adcdb": "Browservorschauen sind nur in der T3-Code-Desktop-App verfügbar.",
   "2434d5d4afd2ae04": "Sentry-Freigabe konnte nicht aktualisiert werden",
-  "15713351a8c25743": "Threads ausblenden",
-  "e0843c4aaaf429aa": "Threads anzeigen",
   "92f67a0fb7be7d44": "Ältere Threads anzeigen",
   "2cf285866bc481ba": "Dieser Mac hat Apple Silicon, aber forkT läuft noch als Intel-Build unter Rosetta. Lade das verfügbare Update herunter, um zum nativen Apple-Silicon-Build zu wechseln.",
   "5264f18f0b54ad7e": "Dieser Mac hat Apple Silicon, aber forkT läuft noch als Intel-Build unter Rosetta. Starte neu, um den heruntergeladenen Apple-Silicon-Build zu installieren.",
@@ -23847,6 +23850,16 @@
     "Ich bin der Koordinator für ",
     ["project"],
     ". Sag mir, was erledigt werden soll, und ich führe es in Task-Threads aus und berichte dir."
+  ],
+  "0338b042db30b159": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ausstehende Entscheidung"],
+        "other": [["count"], " ausstehende Entscheidungen"]
+      }
+    ]
   ],
   "22e18a62399d020f": "Koordinator",
   "164173673db1f9de": [
@@ -24145,6 +24158,7 @@
       }
     ]
   ],
+  "3b7e0382cfd7c314": "Ältere Threads verfügbar",
   "d54a03d87edf9e8a": "Genehmigt die angezeigte App-Anfrage. Der Anbieter gibt möglicherweise kein Ziel oder keine Auswirkung an.",
   "b2e4d9ef9583ebf8": "Genehmigungsdetails",
   "9a8ff2288dbb38ed": [
@@ -24230,8 +24244,10 @@
   "ba06bb0ed9f69a89": "Eine Notiz wurde geändert.",
   "eae67ee55f02ba4a": "Zurückgesetzt",
   "5fd3e9d8430ef53c": "In Warteschlange",
+  "6b4e132f19bd2ab0": [["received"], " von ", ["total"], " Berichten erhalten"],
   "4494d827b3bf7fb0": "Projektkoordinator",
   "0ed9ab6a5093e04b": "Bericht ausstehend",
+  "c748d716efa74c00": [["done"], " von ", ["total"], " erledigt"],
   "b725d5af5e6ac805": "Agent",
   "2b90a6fd5fba3a74": "Begründung und Quellen",
   "333f2fb7a5ccef62": "Notiz aktualisieren",

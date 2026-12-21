@@ -154,7 +154,10 @@ test(
     const href =
       threadPath(api.worker.thread.id) + "#" + new URLSearchParams({ "inbox-question": request });
 
-    const inboxCount = (n: number) => screen.getByRole("link", "Inbox " + n, { exact: true });
+    const inboxCount = (n: number) =>
+      screen.getByRole("link", `Inbox ${n} pending ${n === 1 ? "decision" : "decisions"}`, {
+        exact: true,
+      });
     await inboxCount(2).tap();
     const queue = screen.getByRole("main", { exact: true });
     const askingWorker = queue.getByRole("link", "Billing service", { exact: true });

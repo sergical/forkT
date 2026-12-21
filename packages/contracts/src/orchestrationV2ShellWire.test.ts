@@ -473,11 +473,20 @@ describe("compact shell wire codec", () => {
         workflowStep: true,
       },
     });
+    const handoffWorker = makeFullThreadShell("fork:work:project-handoff:worker:a1", {
+      lineage: {
+        parentThreadId: ThreadId.make("fork:project:project:alpha-workspace:1"),
+        relationshipToParent: "subagent",
+        rootThreadId: ThreadId.make("fork:project:project:alpha-workspace:1"),
+        projectHandoffWorker: true,
+        projectHandoff: { id: RunId.make("run:handoff-a"), title: "Fix the sign-in redirect" },
+      },
+    });
     const snapshot: OrchestrationV2ShellHttpSnapshot = {
       schemaVersion: 1,
       snapshotSequence: 3,
       projects: [makeProjectShell(projectA)],
-      threads: [sideChatThread, workflowThread],
+      threads: [sideChatThread, workflowThread, handoffWorker],
       archivedThreads: [],
     };
     const wire = JSON.parse(

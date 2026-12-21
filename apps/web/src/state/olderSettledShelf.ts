@@ -16,6 +16,33 @@ import { olderSettledThreads, threadFamilies } from "./threads";
 
 const NO_PAGES: ReadonlyMap<EnvironmentId, number> = new Map();
 
+/** Subscribe to the shell's counts without mounting any older pages for closed folders. */
+export function useHasOlderProjectThreads(environmentIds: readonly EnvironmentId[]) {
+  const counts = useAtomValue(
+    olderSettledThreads.shelfAtom(
+      environmentIds.map((environmentId) => ({
+        scope: { environmentId, projectIds: null },
+        pages: 0,
+      })),
+    ),
+  );
+  return (
+    members: ReadonlyArray<{ environmentId: EnvironmentId; projectId: ProjectId }>,
+    threads: readonly EnvironmentThreadShell[],
+  ) =>
+    members.some(({ environmentId, projectId }) => {
+      const older = counts.get(environmentId)?.older;
+      if (!older?.counts.get(projectId)) return false;
+      return (
+        unloadedOlderSettledCount({
+          olderSettled: () => older,
+          scopes: [{ environmentId, projectIds: [projectId] }],
+          threads,
+        }) > 0
+      );
+    });
+}
+
 /**
  * The Settled shelf for one scope when shells leave older settled threads out: which rows it may
  * list, how many threads it holds in all, and the pages read below each environment's cut, whose

@@ -73,6 +73,7 @@ import * as RpcMiddleware from "effect/rpc/RpcMiddleware";
 import {
   EnvironmentId,
   IsoDateTime,
+  MessageId,
   NonNegativeInt,
   ProjectId,
   ThreadId,
@@ -2820,6 +2821,30 @@ export class RpcScopeAuthorization extends RpcMiddleware.Service<RpcScopeAuthori
   { error: EnvironmentAuthorizationError },
 ) {}
 
+export const ForkProjectHandoffProgress = Schema.Struct({
+  runId: RunId,
+  threadId: ThreadId,
+  status: OrchestrationV2RunStatus,
+  /** The request title Main gave the handoff. Absent for handoffs registered before titles. */
+  title: Schema.optional(Schema.String),
+  /** Set when the same Main message made more than one handoff. */
+  request: Schema.optional(
+    Schema.Struct({
+      messageId: MessageId,
+      handoffs: NonNegativeInt,
+      reportsReceived: NonNegativeInt,
+    }),
+  ),
+  workers: Schema.Array(
+    Schema.Struct({
+      threadId: ThreadId,
+      title: Schema.NullOr(Schema.String),
+      status: OrchestrationV2Subagent.fields.status,
+    }),
+  ),
+});
+export type ForkProjectHandoffProgress = typeof ForkProjectHandoffProgress.Type;
+
 export const WsRpcGroup = RpcGroup.make(
   WsIssuesListRpc,
   WsIssuesSummariesRpc,
@@ -2843,20 +2868,7 @@ export const WsRpcGroup = RpcGroup.make(
   }),
   Rpc.make(WS_METHODS.forkProjectProgress, {
     payload: Schema.Struct({ threadId: ThreadId }),
-    success: Schema.Array(
-      Schema.Struct({
-        runId: RunId,
-        threadId: ThreadId,
-        status: OrchestrationV2RunStatus,
-        workers: Schema.Array(
-          Schema.Struct({
-            threadId: ThreadId,
-            title: Schema.NullOr(Schema.String),
-            status: OrchestrationV2Subagent.fields.status,
-          }),
-        ),
-      }),
-    ),
+    success: Schema.Array(ForkProjectHandoffProgress),
     error: ForkCoordinatorError,
   }),
   Rpc.make(WS_METHODS.forkDreamResults, {

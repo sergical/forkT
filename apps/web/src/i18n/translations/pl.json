@@ -8612,6 +8612,8 @@
   "b80b9f86f2172c46": "Wszystkie projekty",
   "7f1ecb85ce32596b": "Nie udało się skopiować gałęzi",
   "373e4ba119612e4e": "Nie udało się skopiować identyfikatora wątku",
+  "08ebab2999917626": "Pokaż na pasku bocznym",
+  "1538da092812d9e6": "Ukryj na pasku bocznym",
   "98fc8937fe327596": "Tytuł wątku nie może być pusty",
   "44d341907571bd4f": "Nie udało się zmienić nazwy wątku",
   "19180f7cff28da58": "Nie udało się dokończyć wątku",
@@ -8680,6 +8682,7 @@
   "90ed733a01d81862": ["Brak aktywnych wątków w ", ["project"]],
   "88ebc386a522f422": "Nie ma jeszcze wątków w tych projektach",
   "cbe7b2d6bc34a814": ["Nie ma jeszcze wątków w ", ["project"]],
+  "a5c510be6394cee8": "Wszystkie wątki",
   "9d9449dceadb1b2c": [
     [
       "count",
@@ -22903,6 +22906,7 @@
   "ade891d044b9530c": "Do jutra",
   "e2d530b6975f1016": "Ukryj powiadomienie o aktualizacji dostawcy",
   "3cef7762c22f5fb1": "Ukryj do zmiany stanu dostawcy",
+  "44b7c08477214aeb": "Zlecenie",
   "0d3c18666db35887": ["Działania dla grupy ", ["name"]],
   "e63f39d2dec63ede": "Odepnij grupę",
   "9f574222c0dc9b59": "Przypnij grupę",
@@ -22969,6 +22973,7 @@
     ]
   ],
   "5d951bbad16901a1": "Przypięty",
+  "33c60a4eaa144f7f": "Ukryte projekty",
   "c44f94c59e5d5430": [
     [
       "count",
@@ -25361,8 +25366,6 @@
   "35a601483b01609c": "Sugestie Jev",
   "5aea23e7419adcdb": "Przeglądarka podglądu jest dostępna tylko w aplikacji desktopowej forkT.",
   "2434d5d4afd2ae04": "Nie udało się zmienić ustawień udostępniania w Sentry",
-  "15713351a8c25743": "Ukryj wątki",
-  "e0843c4aaaf429aa": "Pokaż wątki",
   "92f67a0fb7be7d44": "Pokaż starsze wątki",
   "2cf285866bc481ba": "Ten Mac ma Apple Silicon, ale forkT nadal uruchamia wersję Intel pod Rosettą. Pobierz dostępną aktualizację, aby przełączyć się na natywną wersję Apple Silicon.",
   "5264f18f0b54ad7e": "Ten Mac ma Apple Silicon, ale forkT nadal uruchamia wersję Intel pod Rosettą. Uruchom ponownie, aby zainstalować pobraną wersję Apple Silicon.",
@@ -25489,6 +25492,18 @@
     "Koordynuję projekt ",
     ["project"],
     ". Powiedz mi, co mam zrobić. Rozdzielę pracę między wątki zadań i przedstawię wyniki."
+  ],
+  "0338b042db30b159": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " oczekująca decyzja"],
+        "other": [["count"], " oczekujących decyzji"],
+        "few": [["count"], " oczekujące decyzje"],
+        "many": [["count"], " oczekujących decyzji"]
+      }
+    ]
   ],
   "22e18a62399d020f": "Koordynator",
   "164173673db1f9de": [
@@ -25792,6 +25807,7 @@
       }
     ]
   ],
+  "3b7e0382cfd7c314": "Dostępne są starsze wątki",
   "d54a03d87edf9e8a": "Zatwierdza wyświetloną prośbę aplikacji. Dostawca może pominąć cel lub skutek.",
   "b2e4d9ef9583ebf8": "Szczegóły zatwierdzenia",
   "9a8ff2288dbb38ed": [
@@ -25877,8 +25893,10 @@
   "ba06bb0ed9f69a89": "Notatka uległa zmianie.",
   "eae67ee55f02ba4a": "Wycofano",
   "5fd3e9d8430ef53c": "W kolejce",
+  "6b4e132f19bd2ab0": ["Otrzymano ", ["received"], " z ", ["total"], " raportów"],
   "4494d827b3bf7fb0": "Koordynator projektu",
   "0ed9ab6a5093e04b": "Oczekiwanie na raport",
+  "c748d716efa74c00": ["Ukończono ", ["done"], " z ", ["total"]],
   "b725d5af5e6ac805": "Agent",
   "2b90a6fd5fba3a74": "Uzasadnienie i źródła",
   "333f2fb7a5ccef62": "Zaktualizuj notatkę",

@@ -29,12 +29,14 @@ const shipmentQuestion = "Should the shipment summary use kilograms or pounds?";
 
 const journeys = [
   {
+    project: "Dispatch Desk",
     request: "For Dispatch Desk, check the packing list and write one shipment summary.",
     title: "Packing list and shipment summary",
     plan: "The packing list and summary are one deliverable.",
     workers: [["Shipment summary", "17 kg across 3 parcels."]],
   },
   {
+    project: "Dispatch Desk",
     request:
       "For Dispatch Desk, keep a selected checkout, restore clipped results, and add Inbox Undo.",
     title: "Checkout, results, and Inbox",
@@ -45,13 +47,37 @@ const journeys = [
       ["Inbox Undo", "Undo restores the dismissed item."],
     ],
   },
+  {
+    project: "Field Notes",
+    request: "For Field Notes, turn this week's site visits into one digest.",
+    title: "Site visit digest",
+    plan: "One digest covers every site visit.",
+    workers: [["Weekly digest", "Four site visits summarized."]],
+  },
 ] as const;
+const dispatchJourneys = journeys.slice(0, 2);
+
+// The Inbox row's count is read as "1 pending decision".
+const oneDecision = /^Inbox\s*1 pending decision$/;
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 test(
   "Main gets independent reports while the project coordinator has a worker waiting",
   WEB,
   async ({ t3, app, browser, screen }) => {
     const project = await t3.project("Dispatch Desk");
+    const fieldNotes = await t3.project("Field Notes");
+    const inventory = await t3.project("Inventory API");
+    const labelPrinter = await t3.thread({
+      project,
+      title: "Label printer",
+      messages: ["Check the label printer margins."],
+    });
+    await t3.thread({
+      project: inventory,
+      title: "Stock alerts",
+      messages: ["Check the stock alert threshold."],
+    });
     const home = NodePath.join(NodePath.dirname(project), "dispatch-desk-codex");
     await NodeFSP.mkdir(home);
     const checkoutPath = NodePath.join(NodePath.dirname(project), "selected-dispatch-checkout");
@@ -179,10 +205,10 @@ test(
       await t3.open();
       await openMain();
 
-      const projectThreads = async () => {
+      const projectThreads = async (id = projectId) => {
         const { threads, archivedThreads } = (await snapshot()).snapshot;
         return [...threads, ...archivedThreads].filter(
-          (thread) => thread.projectId === projectId && !forkCoordinatorProjectId(thread.id),
+          (thread) => thread.projectId === id && !forkCoordinatorProjectId(thread.id),
         );
       };
       const send = async (text: string) => {
@@ -192,9 +218,12 @@ test(
       };
 
       const waitForReceipt = async (index: number) => {
-        await expect(
-          screen.getByText(`Dispatch Desk accepted ${journeys[index]!.title}.`),
-        ).toBeVisible({ timeout: 40_000 });
+        const journey = journeys[index]!;
+        await expect(screen.getByText(`${journey.project} accepted ${journey.title}.`)).toBeVisible(
+          {
+            timeout: 40_000,
+          },
+        );
         const receipts: Array<{ threadId: string; messageId?: string; checkoutPath?: string }> =
           JSON.parse(await NodeFSP.readFile(NodePath.join(home, "handoff-receipts.json"), "utf8"));
         const receipt = receipts[index];
@@ -211,7 +240,7 @@ test(
       const planningRunIds: RunId[] = [];
       let shipmentCoordinatorRun: RunId | undefined;
       const workerIdsByTitle = new Map<string, ThreadId>();
-      for (const [index, journey] of journeys.entries()) {
+      for (const [index, journey] of dispatchJourneys.entries()) {
         const baseline = new Set((await projectThreads()).map((thread) => thread.id));
         const newWorkers = async () =>
           (await projectThreads()).filter((thread) => !baseline.has(thread.id));
@@ -251,6 +280,10 @@ test(
           ).toBeVisible({
             timeout: 40_000,
           });
+          // The worker's question and the coordinator's blocker are one decision.
+          await expect(screen.getByRole("link", oneDecision)).toBeVisible({
+            timeout: 40_000,
+          });
           await app.screenshot("waiting-for-shipment-answer");
         }
         if (index === 1) {
@@ -287,7 +320,7 @@ test(
           expect(dispatch.runs.find((run) => run.id === shipmentCoordinatorRun)?.status).toBe(
             "running",
           );
-          await send(journeys[1].request);
+          await send([journeys[1].request, journeys[2].request].join("\n\n"));
           const queued = await waitForReceipt(1);
           expect(queued.threadId).toBe(destination);
           expect(queued.messageId).not.toBe(receipt.messageId);
@@ -337,6 +370,55 @@ test(
       for (const [, result] of journeys[1].workers) {
         await expect(screen.getByText(result, { exact: true })).toBeVisible({ timeout: 40_000 });
       }
+
+      const fieldNotesId = (await snapshot()).snapshot.projects.find(
+        (item) => item.title === "Field Notes",
+      )?.id;
+      if (!fieldNotesId) throw Error("The second scenario project is missing.");
+      const fieldBaseline = new Set(
+        (await projectThreads(fieldNotesId)).map((thread) => thread.id),
+      );
+      const newFieldWorkers = async () =>
+        (await projectThreads(fieldNotesId)).filter((thread) => !fieldBaseline.has(thread.id));
+      await expect(screen.getByRole("group", "1 of 2 reports received")).toBeVisible();
+      const fieldReceipt = await waitForReceipt(2);
+      const fieldCoordinatorId = ThreadId.make(fieldReceipt.threadId);
+      expect(forkCoordinatorProjectId(fieldCoordinatorId)).toBe(fieldNotesId);
+      if (coordinatorId === undefined) throw Error("Dispatch Desk has no coordinator.");
+      expect(fieldCoordinatorId).not.toBe(coordinatorId);
+      expect(await NodeFSP.realpath(fieldReceipt.checkoutPath)).toBe(
+        await NodeFSP.realpath(fieldNotes),
+      );
+      await t3.open({ threadId: fieldCoordinatorId });
+      await expect(screen.getByText(journeys[2].plan, { exact: true })).toBeVisible({
+        timeout: 40_000,
+      });
+      const fieldPlanningRun = (await read(fieldCoordinatorId)).runs.find(
+        (run) => run.userMessageId === fieldReceipt.messageId,
+      );
+      if (!fieldPlanningRun) throw Error("Field Notes did not start a run for its request.");
+      planningRunIds.push(fieldPlanningRun.id);
+      await NodeFSP.writeFile(NodePath.join(home, "launch-2"), "");
+      await openMain();
+      await expect
+        .poll(async () => (await newFieldWorkers()).map((worker) => worker.title), {
+          timeout: 40_000,
+        })
+        .toEqual(["Weekly digest"]);
+      for (const worker of await newFieldWorkers()) {
+        expect(worker.lineage.rootThreadId).toBe(fieldCoordinatorId);
+        workerIdsByTitle.set(worker.title, worker.id);
+      }
+      await expect(screen.getByRole("link", oneDecision)).toBeVisible();
+      await app.screenshot("second-project-while-decision-waits");
+      await NodeFSP.writeFile(NodePath.join(home, "idle-2"), "");
+      await NodeFSP.writeFile(NodePath.join(home, "finish-2"), "");
+      await expect(screen.getByText(journeys[2].workers[0][1], { exact: true })).toBeVisible({
+        timeout: 40_000,
+      });
+      await expect(screen.getByRole("link", oneDecision)).toBeVisible();
+
+      await expect(screen.getByRole("group", "1 of 2 reports received")).toHaveCount(0);
       const beforeShipment = await read(main.id);
       const shipmentWorker = workerIdsByTitle.get("Shipment summary");
       if (shipmentWorker === undefined) throw Error("The shipment worker did not start.");
@@ -362,8 +444,47 @@ test(
       expect(await NodeFSP.readFile(NodePath.join(home, "question-worker"), "utf8")).toBe(
         shipmentWorker,
       );
-      await screen.getByRole("button", /Use kilograms/).tap();
-      await screen.getByRole("button", /^Submit( answer)?$/).tap();
+
+      const folderButton = (title: string) =>
+        screen.getByRole("button", new RegExp(`^${escapeRegExp(title)}(?:,|$)`));
+      const folder = folderButton("Dispatch Desk");
+      const hiddenProjects = screen.getByRole("button", "Hidden projects", { exact: true });
+      await openMain();
+      await folder.secondaryTap();
+      await screen.getByRole("menuitem", "Hide from sidebar", { exact: true }).tap();
+      await expect(hiddenProjects).toBeVisible();
+      await expect(folder).toHaveCount(0);
+      await browser.reload();
+      await expect(hiddenProjects).toBeVisible();
+      await expect(folder).toHaveCount(0);
+      await expect(folderButton("Field Notes")).toBeVisible();
+      await expect(folderButton("Inventory API")).toBeVisible();
+      const hiddenProject = (await snapshot()).snapshot.projects.find(
+        (item) => item.id === projectId,
+      );
+      expect(hiddenProject).toBeDefined();
+      expect(hiddenProject?.archivedAt ?? null).toBeNull();
+      const inboxWithDecision = screen.getByRole("link", oneDecision);
+      await inboxWithDecision.tap();
+      await expect(browser).toHaveURL(/\/inbox$/);
+      const decision = browser.locator("form").filter({ hasText: shipmentQuestion });
+      await expect(decision).toHaveCount(1);
+      await app.screenshot("hidden-project-decision-in-inbox");
+      await decision.getByRole("radio", /Use kilograms/).check();
+      await decision.getByRole("button", "Send answer").tap();
+      await expect
+        .poll(
+          async () =>
+            (await read(shipmentWorker)).runtimeRequests.some(
+              (request) => request.status === "pending",
+            ),
+          { timeout: 30_000 },
+        )
+        .toBe(false);
+      await browser.reload();
+      await expect(screen.getByRole("link", "Inbox", { exact: true })).toBeVisible();
+      await expect(decision).toHaveCount(0);
+      await expect(hiddenProjects).toBeVisible();
       await openMain();
       await NodeFSP.writeFile(NodePath.join(home, "finish-0"), "");
 
@@ -374,12 +495,11 @@ test(
           });
           await expect(screen.getByText(result, { exact: true })).toHaveCount(1);
         }
+        const expectedCwd =
+          journey.project === "Field Notes" ? await NodeFSP.realpath(fieldNotes) : selectedCheckout;
         for (const [title] of journey.workers) {
           const cwd = await NodeFSP.readFile(NodePath.join(home, `cwd-${title}`), "utf8");
-          expect(cwd).toBe(selectedCheckout);
-        }
-        if (index === 0) {
-          await expect(screen.getByText(shipmentQuestion, { exact: true })).toHaveCount(1);
+          expect(cwd).toBe(expectedCwd);
         }
         const mainResult = await read(main.id);
         const returns = mainResult.turnItems.filter(
@@ -396,7 +516,7 @@ test(
         expect(notice.outcome).toBe("completed");
         expect(
           notice.detail?.endsWith(
-            `Dispatch Desk completed ${journey.title}.\n\n${workerReports.join("\n\n")}\n\nVerification complete.`,
+            `${journey.project} completed ${journey.title}.\n\n${workerReports.join("\n\n")}\n\nVerification complete.`,
           ),
         ).toBe(true);
         for (const [title, result] of journey.workers) {
@@ -413,8 +533,11 @@ test(
         (run) =>
           !existingRuns.has(run.id) && isForkProjectHandoffReturnMessageId(run.userMessageId),
       );
-      expect(reports).toHaveLength(2);
+      expect(reports).toHaveLength(journeys.length);
       expect(blockers).toHaveLength(1);
+      const [blocker] = blockers;
+      if (blocker?.type !== "notification") throw Error("Missing project question.");
+      expect(blocker.detail).toContain(shipmentQuestion);
       expect(returnRuns.map((run) => run.id).toSorted()).toEqual(
         [...reports, ...blockers].map((notice) => notice.runId).toSorted(),
       );
@@ -426,7 +549,41 @@ test(
           planningRunIds,
         }),
       );
+      await browser.reload();
+      for (const journey of journeys) {
+        for (const [, result] of journey.workers) {
+          await expect(screen.getByText(result, { exact: true })).toHaveCount(1);
+        }
+      }
       await app.screenshot("main-project-coordinator-results");
+
+      const { threads: listed, archivedThreads } = (await snapshot()).snapshot;
+      const shells = new Map([...listed, ...archivedThreads].map((thread) => [thread.id, thread]));
+      const handoffOf = (threadId: string) =>
+        shells.get(ThreadId.make(threadId))?.lineage.projectHandoff;
+      // Each worker names the coordinator run that registered its handoff, with Main's title.
+      for (const [index, journey] of journeys.entries()) {
+        expect(
+          journey.workers.map(([title]) => handoffOf(workerIdsByTitle.get(title) ?? "")),
+        ).toEqual(journey.workers.map(() => ({ id: planningRunIds[index], title: journey.title })));
+      }
+      for (const threadId of [coordinatorId, fieldCoordinatorId, labelPrinter.threadId]) {
+        expect(handoffOf(threadId)).toBeUndefined();
+      }
+
+      await hiddenProjects.press("Enter");
+      await expect(hiddenProjects).toHaveAttribute("aria-expanded", "true");
+      await expect(folder).toBeVisible();
+      await folder.secondaryTap();
+      const showInSidebar = screen.getByRole("menuitem", "Show in sidebar", { exact: true });
+      await expect(showInSidebar).toBeVisible();
+      await app.screenshot("show-hidden-project");
+      await showInSidebar.tap();
+      await expect(hiddenProjects).toHaveCount(0);
+      await expect(folder).toBeVisible();
+      await browser.reload();
+      await expect(folder).toBeVisible();
+      await expect(hiddenProjects).toHaveCount(0);
 
       const siblingRows = journeys[1].workers.map(([title, result]) => {
         const threadId = workerIdsByTitle.get(title);
@@ -437,29 +594,63 @@ test(
           result,
         };
       });
-      const folder = screen.getByRole("button", /^Dispatch Desk(?:,|$)/);
       const coordinator = screen.getByRole("button", "Coordinator Dispatch Desk", { exact: true });
-      const showThreads = screen.getByRole("button", "Show threads", { exact: true });
-      const hideThreads = screen.getByRole("button", "Hide threads", { exact: true });
+      // Only one folder stays open at a time below, so one All threads control is on screen.
+      const allThreads = screen.getByRole("button", "All threads", { exact: true });
+      const openOnly = async (title: string) => {
+        for (const name of ["Dispatch Desk", "Field Notes", "Inventory API"]) {
+          const button = folderButton(name);
+          const open = String(name === title);
+          if ((await button.getAttribute("aria-expanded")) !== open) await button.tap();
+          await expect(button).toHaveAttribute("aria-expanded", open);
+        }
+      };
+      const sidebarRow = (threadId: string) =>
+        browser.locator(`[data-sidebar-row$=":${threadId}"]`);
+      const requestHeading = (title: string) =>
+        browser
+          .locator("[data-sidebar-row]")
+          .filter({ hasText: new RegExp(`^\\s*${escapeRegExp(title)}`) });
+      // ArrowLeft moves focus to a row's parent in the sidebar tree.
+      const expectSidebarParent = async (row: typeof coordinator, parent: typeof coordinator) => {
+        await row.focus();
+        await row.press("ArrowLeft");
+        await expect(parent).toBeFocused();
+      };
+      const expectGroupedByRequest = async (journey: (typeof journeys)[number]) => {
+        const heading = requestHeading(journey.title);
+        await expect(heading).toHaveCount(1);
+        await expect(heading).toHaveAccessibleName(journey.title);
+        for (const [title] of journey.workers) {
+          const row = sidebarRow(workerIdsByTitle.get(title)!);
+          await expect(row).toHaveCount(1);
+          await expectSidebarParent(row, heading);
+        }
+      };
       const expectHandoffsHidden = async () => {
         await expect(screen.getByRole("button", /^Shipment summary, .*Dispatch Desk$/)).toHaveCount(
           0,
         );
         for (const { row } of siblingRows) await expect(row).toHaveCount(0);
       };
+      await openOnly("Dispatch Desk");
       await expect(coordinator).toBeVisible();
-      await expect(showThreads).toBeVisible();
+      await expect(allThreads).toHaveAttribute("aria-expanded", "false");
       await expectHandoffsHidden();
-      await showThreads.tap();
+      await allThreads.tap();
       await expect(siblingRows[0]!.row).toBeVisible();
       await browser.reload();
       await expect(coordinator).toBeVisible();
-      await expect(showThreads).toBeVisible();
+      await expect(allThreads).toHaveAttribute("aria-expanded", "false");
       await expectHandoffsHidden();
-      await app.screenshot("show-threads-after-reload");
-      await showThreads.press("Enter");
-      await expect(hideThreads).toBeVisible();
+      await app.screenshot("all-threads-closed-after-reload");
+      await allThreads.press("Enter");
+      await expect(allThreads).toHaveAttribute("aria-expanded", "true");
       for (const { row } of siblingRows) await expect(row).toBeVisible();
+      for (const journey of dispatchJourneys) await expectGroupedByRequest(journey);
+      await expectSidebarParent(sidebarRow(labelPrinter.threadId), allThreads);
+      await expect(coordinator).toHaveCount(1);
+      await expectSidebarParent(coordinator, folder);
       await app.screenshot("all-threads-open");
       for (const [index, { row, threadId, result }] of siblingRows.entries()) {
         if (index === 1) await row.press("Enter");
@@ -467,14 +658,29 @@ test(
         await expect(browser).toHaveURL(new RegExp(`/${encodeURIComponent(threadId)}$`));
         await expect(screen.getByText(result, { exact: true })).toBeVisible();
       }
-      await hideThreads.tap();
+      await allThreads.tap();
+      await expect(allThreads).toHaveAttribute("aria-expanded", "false");
       await expectHandoffsHidden();
       await folder.tap();
       await expect(folder).toHaveAttribute("aria-expanded", "false");
-      await expect(showThreads).toHaveCount(0);
+      await expect(allThreads).toHaveCount(0);
       await expect(coordinator).toHaveCount(0);
       await expectHandoffsHidden();
       await app.screenshot("entire-project-closed");
+
+      await openOnly("Field Notes");
+      const fieldCoordinator = screen.getByRole("button", "Coordinator Field Notes", {
+        exact: true,
+      });
+      await expect(fieldCoordinator).toHaveCount(1);
+      await expectSidebarParent(fieldCoordinator, folderButton("Field Notes"));
+      if ((await allThreads.getAttribute("aria-expanded")) !== "true") await allThreads.tap();
+      await expect(allThreads).toHaveAttribute("aria-expanded", "true");
+      await expectGroupedByRequest(journeys[2]);
+      for (const journey of dispatchJourneys) {
+        await expect(requestHeading(journey.title)).toHaveCount(0);
+      }
+      await app.screenshot("second-project-request");
     } finally {
       await NodeFSP.writeFile(settingsPath, original);
       await Effect.runPromise(Scope.close(scope, Exit.void));

@@ -7780,6 +7780,8 @@
   "b80b9f86f2172c46": "Alla projekt",
   "7f1ecb85ce32596b": "Det gick inte att kopiera grenen",
   "373e4ba119612e4e": "Det gick inte att kopiera tråd-ID",
+  "08ebab2999917626": "Visa i sidofältet",
+  "1538da092812d9e6": "Dölj i sidofältet",
   "98fc8937fe327596": "Trådens titel får inte vara tom",
   "44d341907571bd4f": "Det gick inte att byta namn på tråden",
   "19180f7cff28da58": "Det gick inte att markera tråden som klar",
@@ -7844,6 +7846,7 @@
   "90ed733a01d81862": ["Inga aktiva trådar i ", ["project"]],
   "88ebc386a522f422": "Inga trådar i de här projekten än",
   "cbe7b2d6bc34a814": ["Inga trådar i ", ["project"], " än"],
+  "a5c510be6394cee8": "Alla trådar",
   "9d9449dceadb1b2c": [
     [
       "count",
@@ -21193,6 +21196,7 @@
   "ade891d044b9530c": "Till i morgon",
   "e2d530b6975f1016": "Stäng meddelandet om leverantörsuppdatering",
   "3cef7762c22f5fb1": "Stäng tills leverantörsstatusen ändras",
+  "44b7c08477214aeb": "Förfrågan",
   "0d3c18666db35887": ["Gruppåtgärder för ", ["name"]],
   "e63f39d2dec63ede": "Lossa grupp",
   "9f574222c0dc9b59": "Fäst grupp",
@@ -21255,6 +21259,7 @@
     ]
   ],
   "5d951bbad16901a1": "Fäst",
+  "33c60a4eaa144f7f": "Dolda projekt",
   "c44f94c59e5d5430": [
     [
       "count",
@@ -23491,8 +23496,6 @@
   "35a601483b01609c": "Förslag från Jev",
   "5aea23e7419adcdb": "Webbläsarförhandsvisningar finns bara i skrivbordsappen forkT.",
   "2434d5d4afd2ae04": "Det gick inte att uppdatera delningen med Sentry",
-  "15713351a8c25743": "Dölj trådar",
-  "e0843c4aaaf429aa": "Visa trådar",
   "92f67a0fb7be7d44": "Visa äldre trådar",
   "2cf285866bc481ba": "Den här Macen har Apple Silicon, men forkT kör fortfarande Intel-versionen under Rosetta. Ladda ned den tillgängliga uppdateringen för att byta till den inbyggda Apple Silicon-versionen.",
   "5264f18f0b54ad7e": "Den här Macen har Apple Silicon, men forkT kör fortfarande Intel-versionen under Rosetta. Starta om för att installera den nedladdade Apple Silicon-versionen.",
@@ -23617,6 +23620,16 @@
     "Jag är koordinator för ",
     ["project"],
     ". Säg vad du vill ha gjort, så kör jag det i uppgiftstrådar och rapporterar."
+  ],
+  "0338b042db30b159": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " väntande beslut"],
+        "other": [["count"], " väntande beslut"]
+      }
+    ]
   ],
   "22e18a62399d020f": "Koordinator",
   "164173673db1f9de": [
@@ -23906,6 +23919,7 @@
       }
     ]
   ],
+  "3b7e0382cfd7c314": "Det finns äldre trådar",
   "d54a03d87edf9e8a": "Godkänner den appbegäran som visas. Leverantören kan utelämna målet eller effekten.",
   "b2e4d9ef9583ebf8": "Information om godkännandet",
   "9a8ff2288dbb38ed": [
@@ -23991,8 +24005,10 @@
   "ba06bb0ed9f69a89": "En anteckning har ändrats.",
   "eae67ee55f02ba4a": "Återställt",
   "5fd3e9d8430ef53c": "I kö",
+  "6b4e132f19bd2ab0": [["received"], " av ", ["total"], " rapporter mottagna"],
   "4494d827b3bf7fb0": "Projektsamordnare",
   "0ed9ab6a5093e04b": "Väntar på rapport",
+  "c748d716efa74c00": [["done"], " av ", ["total"], " klara"],
   "b725d5af5e6ac805": "Agent",
   "2b90a6fd5fba3a74": "Motivering och källor",
   "333f2fb7a5ccef62": "Uppdatera anteckning",

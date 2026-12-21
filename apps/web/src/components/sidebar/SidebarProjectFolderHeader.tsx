@@ -2,7 +2,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/model
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";
 import type { ContextMenuSource } from "@t3tools/contracts";
-import { ChevronDownIcon, PinIcon, PlusIcon } from "lucide-react";
+import { ChevronDownIcon, EyeIcon, PinIcon, PlusIcon } from "lucide-react";
 import { msg, part, plural, T, useGT, useMessages, Var } from "gt-react";
 import { memo, useState } from "react";
 
@@ -15,9 +15,14 @@ import { useUiStateStore } from "../../uiStateStore";
 import { resolveSidebarFolderDot, resolveThreadLastVisitedAt } from "../Sidebar.logic";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { Button } from "../ui/button";
+import { CollapsibleSectionHeader } from "../ui/collapsible-section-header";
 import { SharedTooltipTrigger, useSharedTooltip } from "../ui/shared-tooltip";
 
 const PROJECT_DRAG_TYPE = "application/x-t3-project-folder";
+
+// An older page can include internal Dream reviews. Count only threads the folder can display.
+export const folderThreadCount = (count: number, hasOlder: boolean) =>
+  !hasOlder ? String(count) : count === 0 ? "…" : `${count}+`;
 
 const FOLDER_DOT_CLASS_NAME = {
   attention: "bg-warning",
@@ -32,6 +37,34 @@ const FOLDER_DOT_LABEL = {
   unread: msg("A hidden thread has an unread result."),
   working: msg("A hidden thread is working."),
 } as const;
+
+/** The most urgent status among threads the list does not show, with this device's visits. */
+function useSidebarFolderDot(threads: readonly EnvironmentThreadShell[]) {
+  const localLastVisitedAtById = useUiStateStore((state) => state.threadLastVisitedAtById);
+  if (threads.some((thread) => thread.hasActionableProposedPlan)) return "attention";
+  return threads.length > 0
+    ? resolveSidebarFolderDot(
+        threads.map((thread) => ({
+          ...thread,
+          lastVisitedAt: resolveThreadLastVisitedAt(
+            thread.lastVisitedAt,
+            localLastVisitedAtById[
+              scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id))
+            ],
+          ),
+        })),
+      )
+    : null;
+}
+
+function SidebarFolderDot({ dot }: { dot: keyof typeof FOLDER_DOT_CLASS_NAME }) {
+  return (
+    <span
+      aria-hidden
+      className={cn("size-1.5 shrink-0 rounded-full", FOLDER_DOT_CLASS_NAME[dot])}
+    />
+  );
+}
 
 function folderSection(group: SidebarProjectSnapshot) {
   return group.archived ? "archived" : group.pinned ? "pinned" : "open";
@@ -51,6 +84,12 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
   group: SidebarProjectSnapshot;
   collapsed: boolean;
   hiddenThreads: readonly EnvironmentThreadShell[];
+  /** The folder's threads, not counting its coordinator; shown while closed. */
+  threadCount: number;
+  hasOlder: boolean;
+  /** Hidden from the list on this device; the folder's action shows it again. */
+  hidden: boolean;
+  onShow: (group: SidebarProjectSnapshot) => void;
   onDragProject: ((key: string | null) => void) | undefined;
   draggedProject: SidebarProjectSnapshot | undefined;
   onDropProject: (group: SidebarProjectSnapshot) => void;
@@ -74,28 +113,19 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
     folderSection(props.draggedProject) === folderSection(group);
   if (dragOver && !canDrop) setDragOver(false);
   const rowId = sidebarFolderRowId(group.projectKey);
-  const localLastVisitedAtById = useUiStateStore((state) => state.threadLastVisitedAtById);
-  const hasHiddenThreads = hiddenThreads.length > 0;
-  const dot = hasHiddenThreads
-    ? resolveSidebarFolderDot(
-        hiddenThreads.map((thread) => ({
-          ...thread,
-          lastVisitedAt: resolveThreadLastVisitedAt(
-            thread.lastVisitedAt,
-            localLastVisitedAtById[
-              scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id))
-            ],
-          ),
-        })),
-      )
-    : null;
-  const hasCount = collapsed && hiddenThreads.length > 0;
-  const count = hiddenThreads.length;
-  const countLabel = hasCount
-    ? m(
-        msg`${plural({ count }, { one: part`${{ count }} hidden thread`, other: part`${{ count }} hidden threads` })}`,
-      )
-    : undefined;
+  const dot = useSidebarFolderDot(hiddenThreads);
+  const count = props.threadCount;
+  const hasCount = collapsed && (count > 0 || props.hasOlder);
+  const countLabel =
+    props.hasOlder && collapsed
+      ? count === 0
+        ? gt`Older threads available`
+        : `${gt`All threads`} · ${folderThreadCount(count, true)}`
+      : hasCount
+        ? m(
+            msg`${plural({ count }, { one: part`${{ count }} hidden thread`, other: part`${{ count }} hidden threads` })}`,
+          )
+        : undefined;
   const description = [dot ? m(FOLDER_DOT_LABEL[dot]) : undefined, countLabel]
     .filter(Boolean)
     .join(" · ");
@@ -152,7 +182,7 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
             contextMenuSourceOf(event),
           );
         }}
-        className="flex h-8 w-full cursor-pointer [&[draggable=true]]:cursor-grab items-center gap-2.5 rounded-(--control-radius) px-(--sidebar-row-content-inset) text-left outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-thread-move-over:bg-sidebar-row-hover data-thread-move-over:ring-1 data-thread-move-over:ring-inset data-thread-move-over:ring-primary/70"
+        className="flex h-8 w-full cursor-pointer pointer-coarse:min-h-11 [&[draggable=true]]:cursor-grab items-center gap-2.5 rounded-(--control-radius) px-(--sidebar-row-content-inset) text-left outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-thread-move-over:bg-sidebar-row-hover data-thread-move-over:ring-1 data-thread-move-over:ring-inset data-thread-move-over:ring-primary/70"
       >
         <ProjectFavicon
           project={group}
@@ -185,12 +215,7 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
             className="size-3 shrink-0 text-sidebar-muted-foreground"
           />
         ) : null}
-        {dot ? (
-          <span
-            aria-hidden
-            className={cn("size-1.5 shrink-0 rounded-full", FOLDER_DOT_CLASS_NAME[dot])}
-          />
-        ) : null}
+        {dot ? <SidebarFolderDot dot={dot} /> : null}
         {/* Reserve the new-thread button's space so it cannot move under a pointer aimed at green. */}
         <span
           className={cn(
@@ -206,41 +231,97 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
               aria-hidden
               className="text-xs tabular-nums text-sidebar-muted-foreground group-hover/project-folder:invisible group-has-[[data-sidebar-action-for]:focus]/project-folder:invisible pointer-coarse:invisible"
             >
-              {hiddenThreads.length}
+              {folderThreadCount(count, props.hasOlder)}
             </span>
           ) : null}
         </span>
         <ChevronDownIcon
           aria-hidden
           className={cn(
-            "size-3 shrink-0 text-sidebar-muted-foreground transition-transform",
+            "size-3 shrink-0 text-sidebar-muted-foreground transition-transform motion-reduce:transition-none",
             collapsed && "-rotate-90",
           )}
         />
       </button>
       {/* Sits over the count, which hides on hover or focus, and left of the chevron. */}
       <span className="absolute inset-y-0 right-6 flex items-center opacity-0 focus-within:opacity-100 group-hover/project-folder:opacity-100 pointer-coarse:opacity-100">
-        <SharedTooltipTrigger
-          render={
-            <Button
-              data-sidebar-action-for={rowId}
-              size="icon-xs"
-              variant="ghost-muted"
-              aria-label={gt`New thread in ${{ project: group.displayName }}`}
-              onClick={() => props.onNewThread(group)}
-            />
-          }
-          label={
-            <>
-              <T>
-                New thread in <Var>{group.displayName}</Var>
-              </T>
-            </>
-          }
-        >
-          <PlusIcon aria-hidden />
-        </SharedTooltipTrigger>
+        {props.hidden ? (
+          <SharedTooltipTrigger
+            render={
+              <Button
+                data-sidebar-action-for={rowId}
+                size="icon-xs"
+                variant="ghost-muted"
+                aria-label={gt`Show in sidebar`}
+                onClick={() => props.onShow(group)}
+              />
+            }
+            label={gt`Show in sidebar`}
+          >
+            <EyeIcon aria-hidden />
+          </SharedTooltipTrigger>
+        ) : (
+          <SharedTooltipTrigger
+            render={
+              <Button
+                data-sidebar-action-for={rowId}
+                size="icon-xs"
+                variant="ghost-muted"
+                aria-label={gt`New thread in ${{ project: group.displayName }}`}
+                onClick={() => props.onNewThread(group)}
+              />
+            }
+            label={
+              <>
+                <T>
+                  New thread in <Var>{group.displayName}</Var>
+                </T>
+              </>
+            }
+          >
+            <PlusIcon aria-hidden />
+          </SharedTooltipTrigger>
+        )}
       </span>
     </li>
   );
 });
+
+const NO_THREADS: readonly EnvironmentThreadShell[] = [];
+
+/**
+ * Leads the folders this device hides from the list. Closed, it keeps their most urgent status, so
+ * hiding a project never hides that something there needs you.
+ */
+export function SidebarHiddenProjectsHeader(props: {
+  folders: ReadonlyArray<{ readonly folderThreads: readonly EnvironmentThreadShell[] }>;
+  expanded: boolean;
+  onToggle: () => void;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const dot = useSidebarFolderDot(
+    props.expanded ? NO_THREADS : props.folders.flatMap((folder) => folder.folderThreads),
+  );
+  return (
+    <li className="mt-2 list-none" data-testid="sidebar-hidden-projects">
+      <CollapsibleSectionHeader
+        variant="panel"
+        data-sidebar-row="shelf:hidden-projects"
+        aria-description={[dot ? m(FOLDER_DOT_LABEL[dot]) : null, props.folders.length]
+          .filter(Boolean)
+          .join(" · ")}
+        expanded={props.expanded}
+        onClick={props.onToggle}
+        accessory={
+          <span aria-hidden className="flex items-center gap-2 font-normal tabular-nums">
+            {dot ? <SidebarFolderDot dot={dot} /> : null}
+            {props.folders.length}
+          </span>
+        }
+      >
+        {gt`Hidden projects`}
+      </CollapsibleSectionHeader>
+    </li>
+  );
+}

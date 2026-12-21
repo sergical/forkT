@@ -688,7 +688,7 @@ describe("sidebar settle sweep", () => {
       </SidebarProvider>,
       { router: "/" },
     );
-    await userEvent.click(screen.getByRole("button", { name: "Show threads" }));
+    await userEvent.click(screen.getByRole("button", { name: "All threads" }));
     const rowAt = (index: number) =>
       screen.container.querySelector<HTMLElement>(`[data-sidebar-row="${keys[index]}"]`)!;
     await expect.element(page.elementLocator(rowAt(3))).toBeInTheDocument();
@@ -751,7 +751,7 @@ describe("sidebar thread click", () => {
     );
     const navigate = vi.spyOn(screen.router!, "navigate").mockResolvedValue(undefined);
 
-    await userEvent.click(screen.getByRole("button", { name: "Show threads" }));
+    await userEvent.click(screen.getByRole("button", { name: "All threads" }));
     const openRow = screen.getByText("Thread 0").first().element();
     await act(() => {
       openRow.dispatchEvent(
@@ -1554,7 +1554,7 @@ describe("sidebar thread hover card", () => {
       </SharedTooltipProvider>,
     );
 
-    await userEvent.click(screen.getByRole("button", { name: "Show threads" }));
+    await userEvent.click(screen.getByRole("button", { name: "All threads" }));
     await userEvent.hover(screen.getByText("Thread 0").first());
 
     const cardLine = () =>

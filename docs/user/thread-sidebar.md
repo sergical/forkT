@@ -77,7 +77,9 @@ Mobile cannot start a thread in a group, drag threads, add several selected thre
 
 ### Group threads by project (beta)
 
-Enable **Settings → Labs → Boring sidebar (group by project)** on web, desktop, or mobile (per device) to group active threads into collapsible project folders. Pinned threads stay above; Snoozed and Settled stay below. In this mode, the Working section and active thread reordering are disabled (dragging a thread onto the composer on web/desktop still works). On web and desktop, drop a thread on another project's folder to open **Move to project…** with that project chosen.
+Enable **Settings → Labs → Boring sidebar (group by project)** on each device to group threads into collapsible project folders. In this mode, the Working section and active thread reordering are disabled. On web and desktop you can still drag a thread onto the composer, or drop it on another project's folder to open **Move to project…** with that project chosen.
+
+On forkT web and desktop, choose **Coordinator** to talk to a project, or **All threads** for its pinned, active, snoozed and settled threads. You can [hide a project and bring it back](t3-fork.md#work-across-projects). The headings for Main’s requests reflect which workers the coordinator started. You don’t need to enable Thread groups to see them.
 
 On web and desktop, set **Settings → General → Project order** to **Manual**, then drag a project heading onto another heading to move the folder and its threads. Pinned projects stay above unpinned projects.
 

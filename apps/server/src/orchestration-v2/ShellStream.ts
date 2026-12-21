@@ -439,7 +439,7 @@ function selectSubscriberThreads(
   );
   const beforeMs = facts.olderSettledBeforeMs;
   const ids = index.flatMap((entry) =>
-    entry.lineage.relationshipToParent === "subagent"
+    facts.subagentThreadIds.has(entry.id)
       ? keptSubagentIds.has(entry.id)
         ? [entry.id]
         : []

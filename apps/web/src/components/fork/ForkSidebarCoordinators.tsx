@@ -1,4 +1,5 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import { needsProjectThreadDecision } from "@t3tools/client-runtime/state/thread-status";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   type EnvironmentId,
@@ -7,8 +8,9 @@ import {
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 import { GitForkIcon, InboxIcon } from "lucide-react";
-import { useGT } from "gt-react";
+import { msg, part, plural, useGT, useMessages } from "gt-react";
 import { useState } from "react";
+import { Badge } from "../ui/badge";
 import { JumpHintBadge } from "../sidebar/SidebarThreadRow";
 import { Link } from "@tanstack/react-router";
 import { useInboxDecisionCount } from "./ForkDecisionInbox";
@@ -19,7 +21,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 
 const rowClassName = (active: boolean) =>
   cn(
-    "flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-(--control-radius) px-(--sidebar-row-content-inset) text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+    "flex h-8 w-full cursor-pointer items-center gap-2.5 pointer-coarse:min-h-11 rounded-(--control-radius) px-(--sidebar-row-content-inset) text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
     active
       ? "bg-sidebar-row-active text-sidebar-foreground"
       : "text-sidebar-foreground/90 hover:bg-sidebar-row-hover",
@@ -113,6 +115,7 @@ function ForkInboxRow({
   jumpLabel: string | null;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const count = useInboxDecisionCount(environmentId);
   return (
     <Link
@@ -122,8 +125,19 @@ function ForkInboxRow({
       activeProps={{ className: rowClassName(true) }}
     >
       <InboxIcon aria-hidden className="size-4 shrink-0" />
-      <span className="min-w-0 flex-1 truncate">{gt`Inbox`}</span>
-      {count > 0 && <span className="text-xs tabular-nums">{count}</span>}
+      <span className={cn("min-w-0 flex-1 truncate", count > 0 && "font-medium")}>{gt`Inbox`}</span>
+      {count > 0 && (
+        <Badge>
+          <span aria-hidden className="tabular-nums">
+            {count}
+          </span>
+          <span className="sr-only">
+            {m(
+              msg`${plural({ count }, { one: part`${{ count }} pending decision`, other: part`${{ count }} pending decisions` })}`,
+            )}
+          </span>
+        </Badge>
+      )}
       {jumpLabel && <JumpHintBadge label={jumpLabel} />}
     </Link>
   );
@@ -165,13 +179,11 @@ export function ForkFolderCoordinatorRow(props: {
   };
   const thread = props.thread;
   const status =
-    thread?.hasPendingApprovals ||
-    thread?.hasPendingUserInput ||
-    thread?.pendingSubagentRequest != null
+    thread && needsProjectThreadDecision(thread)
       ? gt`Needs you`
       : thread?.runtime?.status === "running"
         ? gt`Working`
-        : props.projectName;
+        : null;
   return (
     <li className="list-none">
       <button
@@ -180,13 +192,18 @@ export function ForkFolderCoordinatorRow(props: {
         data-sidebar-parent={props.folderRow}
         aria-current={props.active ? "page" : undefined}
         disabled={opening}
-        className={cn(rowClassName(props.active ?? false), "h-auto min-h-10 px-2.5 ps-9 py-1")}
+        className={cn(rowClassName(props.active ?? false), "h-9 px-2.5 ps-9")}
         onClick={() => void openProject()}
       >
-        <span className="min-w-0 flex-1">
-          <span className="block truncate">{gt`Coordinator`}</span>
-          <span className="block truncate text-xs text-sidebar-muted-foreground">{status}</span>
+        <span className="min-w-0 flex-1 truncate">
+          {gt`Coordinator`}
+          <span className="sr-only"> {props.projectName}</span>
         </span>
+        {status && (
+          <span className="max-w-1/2 shrink-0 truncate text-xs text-sidebar-muted-foreground">
+            {status}
+          </span>
+        )}
       </button>
     </li>
   );

@@ -7703,6 +7703,8 @@
   "b80b9f86f2172c46": "All projects",
   "7f1ecb85ce32596b": "Failed to copy branch",
   "373e4ba119612e4e": "Failed to copy thread ID",
+  "08ebab2999917626": "Show in sidebar",
+  "1538da092812d9e6": "Hide from sidebar",
   "98fc8937fe327596": "Thread title cannot be empty",
   "44d341907571bd4f": "Failed to rename thread",
   "19180f7cff28da58": "Failed to settle thread",
@@ -7767,6 +7769,7 @@
   "90ed733a01d81862": ["No active threads in ", ["project"]],
   "88ebc386a522f422": "No threads in these projects yet",
   "cbe7b2d6bc34a814": ["No threads in ", ["project"], " yet"],
+  "a5c510be6394cee8": "All threads",
   "9d9449dceadb1b2c": [
     [
       "count",
@@ -21032,6 +21035,7 @@
   "ade891d044b9530c": "Until tomorrow",
   "e2d530b6975f1016": "Dismiss provider update notice",
   "3cef7762c22f5fb1": "Dismiss until provider status changes",
+  "44b7c08477214aeb": "Request",
   "0d3c18666db35887": ["Group actions for ", ["name"]],
   "e63f39d2dec63ede": "Unpin group",
   "9f574222c0dc9b59": "Pin group",
@@ -21094,6 +21098,7 @@
     ]
   ],
   "5d951bbad16901a1": "Pinned",
+  "33c60a4eaa144f7f": "Hidden projects",
   "c44f94c59e5d5430": [
     [
       "count",
@@ -23339,8 +23344,6 @@
   "35a601483b01609c": "Suggested by Jev",
   "5aea23e7419adcdb": "Browser previews are only available in the forkT desktop app.",
   "2434d5d4afd2ae04": "Could not update Sentry sharing",
-  "15713351a8c25743": "Hide threads",
-  "e0843c4aaaf429aa": "Show threads",
   "92f67a0fb7be7d44": "Show older threads",
   "2cf285866bc481ba": "This Mac has Apple Silicon, but forkT is still running the Intel build under Rosetta. Download the available update to switch to the native Apple Silicon build.",
   "5264f18f0b54ad7e": "This Mac has Apple Silicon, but forkT is still running the Intel build under Rosetta. Restart to install the downloaded Apple Silicon build.",
@@ -23465,6 +23468,16 @@
     "I'm the coordinator for ",
     ["project"],
     ". Tell me what you want done, and I'll run it in task threads and report back."
+  ],
+  "0338b042db30b159": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " pending decision"],
+        "other": [["count"], " pending decisions"]
+      }
+    ]
   ],
   "22e18a62399d020f": "Coordinator",
   "164173673db1f9de": [
@@ -23758,6 +23771,7 @@
       }
     ]
   ],
+  "3b7e0382cfd7c314": "Older threads available",
   "d54a03d87edf9e8a": "Approves the app request shown here. The provider may omit the target or effect.",
   "b2e4d9ef9583ebf8": "Approval details",
   "9a8ff2288dbb38ed": [
@@ -23844,8 +23858,10 @@
   "ba06bb0ed9f69a89": "A note changed.",
   "eae67ee55f02ba4a": "Rolled back",
   "5fd3e9d8430ef53c": "Queued",
+  "6b4e132f19bd2ab0": [["received"], " of ", ["total"], " reports received"],
   "4494d827b3bf7fb0": "Project coordinator",
   "0ed9ab6a5093e04b": "Awaiting report",
+  "c748d716efa74c00": [["done"], " of ", ["total"], " done"],
   "b725d5af5e6ac805": "Worker",
   "2b90a6fd5fba3a74": "Reason and sources",
   "333f2fb7a5ccef62": "Update note",

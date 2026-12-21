@@ -4150,7 +4150,9 @@ const make = Effect.gen(function* () {
             .pipe(
               Effect.provideService(
                 ProjectHandoffWorker,
-                handoffCheckout === null ? undefined : { commandId, checkout: handoffCheckout },
+                handoff === undefined
+                  ? undefined
+                  : { commandId, checkout: handoff.checkout, request: handoff.request },
               ),
               Effect.mapError((error) =>
                 error._tag === "ThreadManagementProviderInstanceDisabledError"

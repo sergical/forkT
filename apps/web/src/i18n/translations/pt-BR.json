@@ -7842,6 +7842,8 @@
   "b80b9f86f2172c46": "Todos os projetos",
   "7f1ecb85ce32596b": "Falha ao copiar o branch",
   "373e4ba119612e4e": "Falha ao copiar o ID da thread",
+  "08ebab2999917626": "Mostrar na barra lateral",
+  "1538da092812d9e6": "Ocultar da barra lateral",
   "98fc8937fe327596": "O título da thread não pode ficar vazio",
   "44d341907571bd4f": "Falha ao renomear a thread",
   "19180f7cff28da58": "Falha ao concluir a thread",
@@ -7906,6 +7908,7 @@
   "90ed733a01d81862": ["Nenhuma thread ativa em ", ["project"]],
   "88ebc386a522f422": "Ainda não há threads nestes projetos",
   "cbe7b2d6bc34a814": ["Ainda não há threads em ", ["project"]],
+  "a5c510be6394cee8": "Todas as threads",
   "9d9449dceadb1b2c": [
     [
       "count",
@@ -21325,6 +21328,7 @@
   "ade891d044b9530c": "Até amanhã",
   "e2d530b6975f1016": "Dispensar aviso de atualização do provedor",
   "3cef7762c22f5fb1": "Dispensar até o status do provedor mudar",
+  "44b7c08477214aeb": "Pedido",
   "0d3c18666db35887": ["Ações do grupo ", ["name"]],
   "e63f39d2dec63ede": "Desafixar grupo",
   "9f574222c0dc9b59": "Fixar grupo",
@@ -21387,6 +21391,7 @@
     ]
   ],
   "5d951bbad16901a1": "Fixadas",
+  "33c60a4eaa144f7f": "Projetos ocultos",
   "c44f94c59e5d5430": [
     [
       "count",
@@ -23666,8 +23671,6 @@
   "35a601483b01609c": "Sugestões do Jev",
   "5aea23e7419adcdb": "As pré-visualizações no navegador só estão disponíveis no app para desktop do forkT.",
   "2434d5d4afd2ae04": "Não foi possível atualizar o compartilhamento com o Sentry",
-  "15713351a8c25743": "Ocultar conversas",
-  "e0843c4aaaf429aa": "Mostrar conversas",
   "92f67a0fb7be7d44": "Mostrar conversas antigas",
   "2cf285866bc481ba": "Este Mac tem Apple Silicon, mas o forkT ainda está rodando a versão Intel pelo Rosetta. Baixe a atualização disponível para mudar para a versão nativa para Apple Silicon.",
   "5264f18f0b54ad7e": "Este Mac tem Apple Silicon, mas o forkT ainda está rodando a versão Intel pelo Rosetta. Reinicie para instalar a versão para Apple Silicon baixada.",
@@ -23792,6 +23795,16 @@
     "Sou o coordenador de ",
     ["project"],
     ". Diga o que você quer fazer, e eu executo em threads de tarefa e te conto o resultado."
+  ],
+  "0338b042db30b159": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " decisão pendente"],
+        "other": [["count"], " decisões pendentes"]
+      }
+    ]
   ],
   "22e18a62399d020f": "Coordenador",
   "164173673db1f9de": [
@@ -24090,6 +24103,7 @@
       }
     ]
   ],
+  "3b7e0382cfd7c314": "Há threads anteriores disponíveis",
   "d54a03d87edf9e8a": "Aprova a solicitação de aplicativo exibida. O provedor pode omitir o destino ou o efeito.",
   "b2e4d9ef9583ebf8": "Detalhes da aprovação",
   "9a8ff2288dbb38ed": [
@@ -24175,8 +24189,10 @@
   "ba06bb0ed9f69a89": "Uma nota mudou.",
   "eae67ee55f02ba4a": "Revertido",
   "5fd3e9d8430ef53c": "Na fila",
+  "6b4e132f19bd2ab0": ["Relatórios recebidos: ", ["received"], " de ", ["total"]],
   "4494d827b3bf7fb0": "Coordenador do projeto",
   "0ed9ab6a5093e04b": "Aguardando relatório",
+  "c748d716efa74c00": [["done"], " de ", ["total"], " concluídos"],
   "b725d5af5e6ac805": "Agente",
   "2b90a6fd5fba3a74": "Motivo e fontes",
   "333f2fb7a5ccef62": "Atualizar nota",

@@ -46,6 +46,7 @@ import { ThreadGroupIcon } from "../ProjectFavicon";
 import { projectIconTintClassName } from "../../projectIconColors";
 import {
   animateSidebarLayoutChanges,
+  resolveFolderThreadStatus,
   resolveThreadLastVisitedAt,
   type SidebarSection,
   type ThreadGroupDestination,
@@ -100,9 +101,10 @@ const HEADING_STATUS_RANK: Partial<Record<ThreadListStatus, number>> = {
 const UNREAD_DONE_RANK = 6;
 
 /** The status of the member whose row status is most urgent, or null when none has one. */
-function resolveHeadingStatus(
+export function resolveHeadingStatus(
   members: readonly Thread[],
   localLastVisitedAtById: Readonly<Record<string, string>>,
+  inProjectFolder = false,
 ) {
   let best: { status: ThreadListStatus; unread: boolean; goal: boolean; rank: number } | null =
     null;
@@ -112,10 +114,18 @@ function resolveHeadingStatus(
       localLastVisitedAtById[scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id))],
     );
     const row = { ...thread, lastVisitedAt };
-    const status = resolveThreadListRowStatus(row);
+    const status = inProjectFolder
+      ? resolveFolderThreadStatus(row)
+      : resolveThreadListRowStatus(row);
     const unread = status === "ready" && hasUnseenCompletion(row);
     const rank =
-      status === "ready" ? (unread ? UNREAD_DONE_RANK : undefined) : HEADING_STATUS_RANK[status];
+      status === "ready"
+        ? unread
+          ? UNREAD_DONE_RANK
+          : undefined
+        : inProjectFolder && status === "action"
+          ? HEADING_STATUS_RANK.input
+          : HEADING_STATUS_RANK[status];
     if (rank !== undefined && (best === null || rank < best.rank)) {
       best = { status, unread, goal: thread.goal?.status === "active", rank };
     }
@@ -186,6 +196,19 @@ const CollapsedGroupIds = Schema.Array(Schema.String);
 const MAX_COLLAPSED_GROUPS = 200;
 const NO_COLLAPSED_GROUPS: ReadonlyArray<string> = [];
 
+export function useCollapsedSidebarGroups(storageKey: string) {
+  const [stored, setStored] = useLocalStorage(storageKey, NO_COLLAPSED_GROUPS, CollapsedGroupIds);
+  const toggle = (key: string) => {
+    // A closed shelf can hide saved ids, so bound the list instead of dropping unseen groups.
+    setStored((ids) =>
+      ids.includes(key)
+        ? ids.filter((id) => id !== key)
+        : [...ids, key].slice(-MAX_COLLAPSED_GROUPS),
+    );
+  };
+  return { collapsed: new Set(stored), toggle };
+}
+
 /**
  * The sidebar's group outlines and the collapse state they depend on. This is a hook so that
  * its maps are frozen for the sidebar: a map built in the sidebar's render and read on both
@@ -202,23 +225,12 @@ export function useSidebarOutlines(input: {
   readonly loadedThreads: readonly Thread[];
 }) {
   const { routeKey, threadKeys } = input;
-  const [stored, setStored] = useLocalStorage(
-    COLLAPSED_GROUPS_KEY,
-    NO_COLLAPSED_GROUPS,
-    CollapsedGroupIds,
-  );
-  const toggleGroup = (section: SidebarSection, groupId: string) => {
-    const key = collapseKey(section, groupId);
-    // The list can hide a group's threads, so ids it does not show stay saved. The cap bounds storage.
-    setStored((ids) =>
-      ids.includes(key)
-        ? ids.filter((id) => id !== key)
-        : [...ids, key].slice(-MAX_COLLAPSED_GROUPS),
-    );
-  };
+  const { collapsed, toggle } = useCollapsedSidebarGroups(COLLAPSED_GROUPS_KEY);
+  const toggleGroup = (section: SidebarSection, groupId: string) =>
+    toggle(collapseKey(section, groupId));
   const outlines = sidebarOutlines(
     input.sections,
-    new Set(stored),
+    collapsed,
     routeKey,
     input.settledThreads,
     input.loadedThreads,

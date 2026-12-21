@@ -1,6 +1,7 @@
 import {
   forkCoordinatorProjectId,
   forkProjectHandoffThreadId,
+  type OrchestrationV2AppThreadLineage,
   type OrchestrationV2Run,
   type MessageId,
   type OrchestrationV2ConversationMessage,
@@ -121,14 +122,24 @@ export class ProjectHandoffRegistration extends Context.Reference<
       readonly commandId: CommandId;
       readonly environmentId: EnvironmentId;
       readonly sourceThreadId: ThreadId;
+      /** The Main message whose turn made the handoff; groups handoffs from one request. */
+      readonly sourceMessageId: MessageId;
       readonly coordinatorThreadId: ThreadId;
+      readonly title: string;
       readonly checkout?: ProjectHandoffCheckout;
     }
   | undefined
 >("fork/ProjectHandoffRegistration", { defaultValue: () => undefined }) {}
 
+export type ProjectHandoffRef = NonNullable<OrchestrationV2AppThreadLineage["projectHandoff"]>;
+
 export const ProjectHandoffWorker = Context.Reference<
-  { readonly commandId: CommandId; readonly checkout: ProjectHandoffCheckout } | undefined
+  | {
+      readonly commandId: CommandId;
+      readonly checkout: ProjectHandoffCheckout;
+      readonly request: ProjectHandoffRef | undefined;
+    }
+  | undefined
 >("fork/ProjectHandoffWorker", { defaultValue: () => undefined });
 
 export const projectHandoffWorkerThreadId = (commandId: CommandId) =>

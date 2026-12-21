@@ -7889,6 +7889,8 @@
   "b80b9f86f2172c46": "Tous les projets",
   "7f1ecb85ce32596b": "Échec de la copie de la branche",
   "373e4ba119612e4e": "Échec de la copie de l’ID du fil",
+  "08ebab2999917626": "Afficher dans la barre latérale",
+  "1538da092812d9e6": "Masquer dans la barre latérale",
   "98fc8937fe327596": "Le titre du fil ne peut pas être vide",
   "44d341907571bd4f": "Échec du renommage du fil",
   "19180f7cff28da58": "Échec de la clôture du fil",
@@ -7953,6 +7955,7 @@
   "90ed733a01d81862": ["Aucun fil actif dans ", ["project"]],
   "88ebc386a522f422": "Pas encore de fil dans ces projets",
   "cbe7b2d6bc34a814": ["Pas encore de fil dans ", ["project"]],
+  "a5c510be6394cee8": "Toutes les conversations",
   "9d9449dceadb1b2c": [
     [
       "count",
@@ -21417,6 +21420,7 @@
   "ade891d044b9530c": "Jusqu’à demain",
   "e2d530b6975f1016": "Ignorer l’avis de mise à jour du fournisseur",
   "3cef7762c22f5fb1": "Ignorer jusqu’au prochain changement de statut du fournisseur",
+  "44b7c08477214aeb": "Demande",
   "0d3c18666db35887": ["Actions du groupe ", ["name"]],
   "e63f39d2dec63ede": "Désépingler le groupe",
   "9f574222c0dc9b59": "Épingler le groupe",
@@ -21479,6 +21483,7 @@
     ]
   ],
   "5d951bbad16901a1": "Épinglés",
+  "33c60a4eaa144f7f": "Projets masqués",
   "c44f94c59e5d5430": [
     [
       "count",
@@ -23757,8 +23762,6 @@
   "35a601483b01609c": "Suggestions de Jev",
   "5aea23e7419adcdb": "Les aperçus du navigateur ne sont disponibles que dans l’app desktop forkT.",
   "2434d5d4afd2ae04": "Impossible de modifier le partage avec Sentry",
-  "15713351a8c25743": "Masquer les fils",
-  "e0843c4aaaf429aa": "Afficher les fils",
   "92f67a0fb7be7d44": "Afficher les fils plus anciens",
   "2cf285866bc481ba": "Ce Mac est équipé d’Apple Silicon, mais forkT exécute encore la version Intel sous Rosetta. Téléchargez la mise à jour disponible pour passer à la version native Apple Silicon.",
   "5264f18f0b54ad7e": "Ce Mac est équipé d’Apple Silicon, mais forkT exécute encore la version Intel sous Rosetta. Redémarrez pour installer la version Apple Silicon téléchargée.",
@@ -23883,6 +23886,16 @@
     "Je suis le coordinateur de ",
     ["project"],
     ". Dis-moi ce que tu veux faire, je le mène dans des fils de tâches et je te fais un compte rendu."
+  ],
+  "0338b042db30b159": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " décision en attente"],
+        "other": [["count"], " décisions en attente"]
+      }
+    ]
   ],
   "22e18a62399d020f": "Coordinateur",
   "164173673db1f9de": [
@@ -24181,6 +24194,7 @@
       }
     ]
   ],
+  "3b7e0382cfd7c314": "Des conversations plus anciennes sont disponibles",
   "d54a03d87edf9e8a": "Approuve la demande de l’application affichée. Le fournisseur peut omettre la cible ou l’effet.",
   "b2e4d9ef9583ebf8": "Détails de l’approbation",
   "9a8ff2288dbb38ed": [
@@ -24266,8 +24280,10 @@
   "ba06bb0ed9f69a89": "Une note a changé.",
   "eae67ee55f02ba4a": "Annulé",
   "5fd3e9d8430ef53c": "En attente",
+  "6b4e132f19bd2ab0": ["Rapports reçus : ", ["received"], " sur ", ["total"]],
   "4494d827b3bf7fb0": "Coordinateur du projet",
   "0ed9ab6a5093e04b": "En attente du rapport",
+  "c748d716efa74c00": [["done"], " sur ", ["total"], " terminés"],
   "b725d5af5e6ac805": "Agent",
   "2b90a6fd5fba3a74": "Motif et sources",
   "333f2fb7a5ccef62": "Mettre à jour la note",

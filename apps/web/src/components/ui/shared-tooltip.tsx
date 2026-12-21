@@ -512,6 +512,29 @@ export function useSharedTooltip(
   };
 }
 
+/** Keep the focus target on the row and measure its label only on hover or keyboard focus. */
+export function useTruncatedTitleTooltip(
+  title: string,
+  side: SharedTooltipContent["side"] = "top",
+) {
+  const titleRef = useRef<HTMLSpanElement>(null);
+  const tooltip = useSharedTooltip({ render: () => title, contentKey: title, side });
+  const truncated = () => {
+    const label = titleRef.current;
+    return label !== null && label.scrollWidth > label.clientWidth;
+  };
+  const trigger: SharedTooltipTriggerProps | null = tooltip && {
+    ...tooltip,
+    onPointerEnter: (event) => {
+      if (truncated()) tooltip.onPointerEnter(event);
+    },
+    onFocus: (event) => {
+      if (truncated()) tooltip.onFocus(event);
+    },
+  };
+  return { titleRef, trigger };
+}
+
 type Handlers = Partial<Record<keyof SharedTooltipTriggerProps, (event: never) => void>>;
 
 /** The trigger's own handlers run first, then the shared tooltip's. */

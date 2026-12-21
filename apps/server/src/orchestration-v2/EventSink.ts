@@ -1235,12 +1235,13 @@ const layerBase: Layer.Layer<
             if (run === undefined) return yield* Effect.die("Project handoff has no run");
             yield* sql`
               INSERT INTO fork_project_thread_returns (
-                run_id, project_thread_id, source_thread_id, environment_id,
+                run_id, project_thread_id, source_thread_id, source_message_id, environment_id, title,
                 checkout_path, checkout_worktree_path, checkout_branch
               ) VALUES (
-                ${run.payload.id}, ${input.threadId}, ${handoff.sourceThreadId}, ${handoff.environmentId},
-                ${handoff.checkout?.checkoutPath ?? null}, ${handoff.checkout?.worktreePath ?? null},
-                ${handoff.checkout?.branch ?? null}
+                ${run.payload.id}, ${input.threadId}, ${handoff.sourceThreadId},
+                ${handoff.sourceMessageId}, ${handoff.environmentId},
+                ${handoff.title}, ${handoff.checkout?.checkoutPath ?? null},
+                ${handoff.checkout?.worktreePath ?? null}, ${handoff.checkout?.branch ?? null}
               )
             `;
           }

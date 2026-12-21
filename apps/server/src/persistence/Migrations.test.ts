@@ -142,7 +142,7 @@ describe("runMigrations", () => {
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
-  it.effect("preserves legacy handoff returns when adding checkout selection", () =>
+  it.effect("preserves legacy handoff returns without a checkout or request details", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* forkReleaseThrough(9);
@@ -158,13 +158,16 @@ describe("runMigrations", () => {
       yield* runMigrations();
       assert.deepStrictEqual(
         yield* sql`
-          SELECT run_id, delivered, checkout_path, checkout_worktree_path, checkout_branch
+          SELECT run_id, delivered, title, source_message_id, checkout_path,
+            checkout_worktree_path, checkout_branch
           FROM fork_project_thread_returns
         `,
         [
           {
             run_id: "legacy-run",
             delivered: 0,
+            title: null,
+            source_message_id: null,
             checkout_path: null,
             checkout_worktree_path: null,
             checkout_branch: null,
@@ -270,6 +273,7 @@ describe("runMigrations", () => {
         { migration_id: 13, name: "DreamReplies" },
         { migration_id: 14, name: "DreamQueue" },
         { migration_id: 15, name: "DreamEvidence" },
+        { migration_id: 16, name: "ProjectHandoffTitle" },
       ]);
 
       // query_only rejects BEGIN IMMEDIATE, which CLI startup would otherwise take on the live database.

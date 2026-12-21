@@ -216,6 +216,8 @@ it.layer(layerTest)("project handoff mode limits", (it) => {
             coordinatorThreadId: threadId,
             environmentId: EnvironmentId.make("local"),
             sourceThreadId,
+            sourceMessageId: MessageId.make("main-request"),
+            title: "Restricted handoff",
           }),
         );
         const queued = accepted.storedEvents.find(
