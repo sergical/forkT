@@ -28,6 +28,8 @@ import {
   isDelegatedAppThread,
   isDeliveredProviderTurn,
   isForkMainCoordinatorThreadId,
+  projectBlockerPrefix,
+  projectReturnPrefix,
   parseGoalCommand,
   RunId,
   RunAttemptId,
@@ -57,7 +59,11 @@ import { withTurnStartLease, withTurnStartReservation } from "../workspace/works
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import * as ForkCoordinatorStore from "../project/ForkCoordinatorStore.ts";
 import * as ForkRoutedThreads from "../project/ForkRoutedThreads.ts";
-import { forkCoordinatorInstructions } from "../project/forkCoordinatorInstructions.ts";
+import {
+  forkCoordinatorInstructions,
+  mainReportInstructions,
+  mainProjectHints,
+} from "../project/forkCoordinatorInstructions.ts";
 import * as ForkMemoryService from "../project/ForkMemoryService.ts";
 import type * as ProjectService from "../project/ProjectService.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
@@ -1912,7 +1918,35 @@ export const layer: Layer.Layer<
         !projection.attempts.some(
           (candidate) => candidate.runId === followUp.id && candidate.reason === "steering_restart",
         );
-      const promptMessage = withMessageReferences(providerMessage, session, opensThread);
+      let promptMessage = withMessageReferences(providerMessage, session, opensThread);
+      // A decision can be answered in Inbox while this update waits behind another Main turn.
+      if (
+        isForkMainCoordinatorThreadId(input.threadId) &&
+        senderId !== undefined &&
+        providerMessage.creationSource === "server" &&
+        providerMessage.notification?.source.kind === "system" &&
+        providerMessage.id.startsWith(projectBlockerPrefix)
+      ) {
+        const pending = yield* projectionStore
+          .getThreadRecords(senderId, ["runtimeRequests", "turnItems"], {
+            runtimeRequestStatuses: ["pending"],
+            turnItemTypes: ["secret_request"],
+            turnItemStatuses: ["waiting"],
+          })
+          .pipe(Effect.orElseSucceed(() => null));
+        if (
+          pending &&
+          !pending.runtimeRequests.some((request) =>
+            providerMessage.id.endsWith(`:${senderId}:${request.id}`),
+          ) &&
+          !pending.turnItems.some((item) => providerMessage.id.endsWith(`:${senderId}:${item.id}`))
+        ) {
+          promptMessage = {
+            ...promptMessage,
+            text: "This project decision is no longer pending. No action is needed. Wait for the project report.",
+          };
+        }
+      }
       // Keep the item ID in the handoff so the next turn knows the retry delivered it.
       const historyWithPromptReference = (items: ReadonlyArray<OrchestrationV2TurnItem>) =>
         promptMessage.text === providerMessage.text
@@ -3323,6 +3357,19 @@ export const layer: Layer.Layer<
                     ? { threadId: providerMessage.threadId, messageId: providerMessage.id }
                     : undefined,
                 );
+          const destinations =
+            coordinator?.scope === "global" && providerMessage.createdBy === "user"
+              ? yield* coordinators.destinations.pipe(Effect.orElseSucceed(() => []))
+              : [];
+          const reportGroup =
+            coordinator?.scope === "global" &&
+            providerMessage.creationSource === "server" &&
+            providerMessage.notification?.source.kind === "system" &&
+            providerMessage.id.startsWith(projectReturnPrefix)
+              ? yield* coordinators
+                  .reportGroup(input.threadId, providerMessage.id)
+                  .pipe(Effect.orElseSucceed(() => null))
+              : null;
           const memoryContext = includeForkContext
             ? yield* memories
                 .brief({
@@ -3353,6 +3400,11 @@ export const layer: Layer.Layer<
             turnContext,
             coordinatorContext,
             memoryContext,
+            mainProjectHints(
+              destinations.filter((project) => project.id !== projection.thread.projectId),
+              providerMessage.text,
+            ),
+            reportGroup === null ? "" : mainReportInstructions(reportGroup, run.ordinal),
           ]
             .filter((part) => part !== "")
             .join("\n\n");

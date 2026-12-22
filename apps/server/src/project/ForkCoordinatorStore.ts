@@ -2,6 +2,8 @@ import {
   ForkCoordinatorError,
   isForkProjectHandoffThreadId,
   ModelSelection,
+  projectReturnPrefix,
+  type MessageId,
   ProjectId,
   RuntimeMode,
   ThreadId,
@@ -33,12 +35,30 @@ export function defaultCoordinatorTitle(global: boolean) {
   return global ? "forkT · Main coordinator" : "forkT · Project coordinator";
 }
 
+export interface ProjectReport {
+  readonly project: string;
+  readonly title: string | null;
+  readonly report: string | null;
+  readonly ordinal: number | null;
+}
+
 export class ForkCoordinatorStore extends Context.Service<
   ForkCoordinatorStore,
   {
     readonly get: (
       input: Pick<ForkCoordinatorOpenInput, "projectId" | "global">,
     ) => Effect.Effect<CoordinatorRecord | null, ForkCoordinatorError>;
+    readonly destinations: Effect.Effect<
+      ReadonlyArray<{ readonly id: ProjectId; readonly title: string }>,
+      ForkCoordinatorError
+    >;
+    readonly reportGroup: (
+      threadId: ThreadId,
+      messageId: MessageId,
+    ) => Effect.Effect<
+      { readonly original: string | null; readonly reports: ReadonlyArray<ProjectReport> } | null,
+      ForkCoordinatorError
+    >;
     readonly listLegacyDefaultTitles: Effect.Effect<
       ReadonlyArray<{ readonly threadId: ThreadId; readonly scope: string }>,
       ForkCoordinatorError
@@ -166,6 +186,43 @@ export const layer = Layer.effect(
         THEN 'T3 fork · Main coordinator' ELSE 'T3 fork · Project coordinator' END
         AND coalesce(json_extract(t.payload_json, '$.titleRenamed'), 0) = 0
     `.pipe(Effect.mapError(failure));
-    return ForkCoordinatorStore.of({ get, forThread, claim, listLegacyDefaultTitles });
+    const destinations = sql<{ id: ProjectId; title: string }>`
+      SELECT project_id AS id, title FROM projection_projects
+      WHERE deleted_at IS NULL AND archived_at IS NULL
+    `.pipe(Effect.mapError(failure));
+
+    // Resolve the group when Main starts the return. A fast project can finish before
+    // the user turn has even dispatched its last handoff. Delivery flags also lag commits.
+    const reportGroup = Effect.fn("ForkCoordinatorStore.reportGroup")(function* (
+      threadId: ThreadId,
+      messageId: MessageId,
+    ) {
+      const [source] = yield* sql<{ sourceId: MessageId; original: string | null }>`
+        SELECT h.source_message_id AS sourceId, substr(json_extract(m.payload_json, '$.text'), 1, 12001) AS original
+        FROM fork_project_thread_returns h
+        LEFT JOIN orchestration_v2_projection_messages m ON m.thread_id = h.source_thread_id AND m.message_id = h.source_message_id
+        WHERE h.run_id = ${messageId.slice(projectReturnPrefix.length)}
+          AND h.source_thread_id = ${threadId} AND h.source_message_id IS NOT NULL`;
+      if (!source) return null;
+      const reports = yield* sql<ProjectReport>`
+        SELECT coalesce(p.title, h.project_thread_id) AS project, h.title, r.ordinal,
+          substr(json_extract(m.payload_json, '$.text'), 1, 4001) AS report
+        FROM fork_project_thread_returns h
+        LEFT JOIN orchestration_v2_projection_threads t ON t.thread_id = h.project_thread_id
+        LEFT JOIN projection_projects p ON p.project_id = t.project_id
+        LEFT JOIN orchestration_v2_projection_messages m ON m.message_id = ${projectReturnPrefix} || h.run_id AND m.thread_id = h.source_thread_id
+        LEFT JOIN orchestration_v2_projection_runs r ON r.run_id = m.run_id
+        WHERE h.source_thread_id = ${threadId} AND h.source_message_id = ${source.sourceId}
+        ORDER BY h.rowid`;
+      return { original: source.original, reports };
+    }, Effect.mapError(failure));
+    return ForkCoordinatorStore.of({
+      destinations,
+      get,
+      forThread,
+      claim,
+      listLegacyDefaultTitles,
+      reportGroup,
+    });
   }),
 );

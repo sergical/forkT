@@ -48,14 +48,26 @@ async function manifest(cwd) {
   return weights.length + " parcels weigh " + weights.reduce((sum, kg) => sum + kg, 0) + " kg.";
 }
 
+async function initialize(connection) {
+  if (connection.session) return;
+  await callMcp(
+    connection,
+    "initialize",
+    {
+      protocolVersion: "2025-06-18",
+      capabilities: {},
+      clientInfo: { name: "warehouse", version: "1" },
+    },
+    1,
+  );
+  await callMcp(connection, "notifications/initialized", {});
+}
+
 async function reply(params, turn) {
   const { threadId } = params;
   const connection = threads.get(threadId);
-  const prompt = params.input
-    .map((part) => part.text ?? "")
-    .join("\n")
-    .split("User message:")
-    .at(-1);
+  const input = params.input.map((part) => part.text ?? "").join("\n");
+  const prompt = input.split("User message:").at(-1);
   const publish = (text, phase = "final_answer") => {
     const event = {
       threadId,
@@ -71,18 +83,13 @@ async function reply(params, turn) {
       JSON.stringify({ threadId, turnId: turn.id, prompt }) + "\n",
     );
     const handoff = prompt.trim() === "Hand off the packing list check to Warehouse.";
-    if (handoff || prompt.trim() === "Ask Warehouse to check the incoming packing list.") {
-      await callMcp(
-        connection,
-        "initialize",
-        {
-          protocolVersion: "2025-06-18",
-          capabilities: {},
-          clientInfo: { name: "warehouse", version: "1" },
-        },
-        1,
-      );
-      await callMcp(connection, "notifications/initialized", {});
+    const checks = prompt.trim() === "Check the dock and the seals in Warehouse.";
+    if (
+      checks ||
+      handoff ||
+      prompt.trim() === "Ask Warehouse to check the incoming packing list."
+    ) {
+      await initialize(connection);
       const tool = async (name, args, id) => {
         const result = await callMcp(connection, "tools/call", { name, arguments: args }, id);
         return result.structuredContent ?? JSON.parse(result.content[0].text);
@@ -90,46 +97,82 @@ async function reply(params, turn) {
       const { projects } = await tool("t3_project_list", {}, 2);
       const project = projects.find((p) => p.title === "Warehouse");
       if (!project) throw Error("Warehouse is missing from Main's list of projects.");
-      const handoffInput = {
-        projectId: project.id,
-        task: "Weigh the parcels in the incoming packing list. Include the packing guide link.",
-        title: "Packing list",
-        taskType: "build",
-      };
-      const receipt = handoff
-        ? await tool("t3_project_handoff", handoffInput, 3)
-        : await tool(
-            "delegate_task",
-            {
-              task: "Weigh the parcels in the incoming packing list.",
-              title: "Packing list",
-              target: { projectId: project.id },
-            },
-            3,
-          );
-      if (handoff) {
-        const replay = await tool("t3_project_handoff", handoffInput, 4);
-        if (receipt.threadId === undefined || receipt.threadId !== replay.threadId)
-          throw Error("Project handoff did not replay: " + JSON.stringify({ receipt, replay }));
+      if (checks) {
+        const check = (task) => ({ projectId: project.id, task, title: task, taskType: "review" });
+        const sealsCheck = check("Check the crate seals.");
+        const { projects: results } = await tool(
+          "t3_project_handoff_batch",
+          {
+            projects: [
+              check("Check the loading dock."),
+              { ...check("Check the manifest."), projectId: "missing-project" },
+              sealsCheck,
+            ],
+          },
+          3,
+        );
+        const [{ receipt: dock }, missing, { receipt: seals }] = results;
+        const retry = await tool("t3_project_handoff", sealsCheck, 4);
+        if (
+          !missing.error ||
+          !dock?.messageId ||
+          !seals?.messageId ||
+          dock.messageId === seals.messageId ||
+          seals.messageId !== retry.messageId
+        )
+          throw Error("Missing or duplicated Warehouse check.");
+        publish("Checking dock and seals.");
+      } else {
+        const handoffInput = {
+          projectId: project.id,
+          task: "Weigh the parcels in the incoming packing list. Include the packing guide link.",
+          title: "Packing list",
+          taskType: "build",
+        };
+        const receipt = handoff
+          ? await tool("t3_project_handoff", handoffInput, 3)
+          : await tool(
+              "delegate_task",
+              {
+                task: "Weigh the parcels in the incoming packing list.",
+                title: "Packing list",
+                target: { projectId: project.id },
+              },
+              3,
+            );
+        if (handoff) {
+          const replay = await tool("t3_project_handoff", handoffInput, 4);
+          if (receipt.threadId === undefined || receipt.threadId !== replay.threadId)
+            throw Error("Project handoff did not replay: " + JSON.stringify({ receipt, replay }));
+        }
+        NodeFS.writeFileSync(NodePath.join(home, "dispatch.json"), JSON.stringify(receipt));
+        publish(
+          handoff
+            ? `Warehouse is checking the shipment.\n\n${receipt.link}`
+            : "Warehouse is checking the shipment.",
+        );
       }
-      NodeFS.writeFileSync(NodePath.join(home, "dispatch.json"), JSON.stringify(receipt));
+    } else if (
+      prompt.includes("Handoff message ID:") &&
+      prompt.includes("Check the loading dock.")
+    ) {
+      publish("Bay 4 is open.");
+    } else if (
+      prompt.includes("Handoff message ID:") &&
+      prompt.includes("Check the crate seals.")
+    ) {
+      publish("Six seals verified.");
+    } else if (prompt.includes("Bay 4 is open.") || prompt.includes("Six seals verified.")) {
       publish(
-        handoff
-          ? `Warehouse is checking the shipment.\n\n${receipt.link}`
-          : "Warehouse is checking the shipment.",
+        input.includes("Bay 4 is open.") &&
+          input.includes("Six seals verified.") &&
+          input.includes("Check the dock and the seals in Warehouse.") &&
+          !input.includes("3 parcels weigh 17 kg.")
+          ? "Warehouse confirmed bay 4 and all six seals."
+          : "One check is back.",
       );
     } else if (prompt.includes("Handoff message ID:") && prompt.includes("Weigh the parcels")) {
-      await callMcp(
-        connection,
-        "initialize",
-        {
-          protocolVersion: "2025-06-18",
-          capabilities: {},
-          clientInfo: { name: "warehouse", version: "1" },
-        },
-        1,
-      );
-      await callMcp(connection, "notifications/initialized", {});
+      await initialize(connection);
       const response = await callMcp(
         connection,
         "tools/call",

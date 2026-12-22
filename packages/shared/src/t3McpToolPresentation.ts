@@ -435,6 +435,10 @@ const T3_MCP_TOOL_DEFINITIONS = {
     ["Read", "Reading", "Read", "environment preferences"],
     "environment-read",
   ),
+  t3_project_handoff_batch: tool(
+    ["Hand off", "Handing off", "Handed off", "project tasks"],
+    "delegate",
+  ),
   t3_project_handoff: tool(["Hand off", "Handing off", "Handed off", "a project task"], "delegate"),
   t3_project_handoff_yield: tool(["Wait", "Waiting", "Waited", "for a project task"], "delegate"),
   t3_thread_handoff: tool(

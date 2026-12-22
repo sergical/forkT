@@ -70,7 +70,7 @@ export const isForkProjectHandoffThreadId = (threadId: string): boolean =>
 export const isForkProjectHandoffWorkerThreadId = (threadId: string): boolean =>
   threadId.startsWith(projectHandoffThreadPrefix + "worker:");
 
-const projectReturnPrefix = "message:project-handoff-return:";
+export const projectReturnPrefix = "message:project-handoff-return:";
 const projectReturnItemPrefix = `turn-item:message:${encodeURIComponent(projectReturnPrefix)}`;
 
 export const forkProjectReturnMessageId = (runId: RunId) =>
@@ -93,7 +93,7 @@ export function forkProjectReturnRunId(item: OrchestrationV2TurnItem): RunId | n
   }
 }
 
-const projectBlockerPrefix = "message:project-handoff-blocker:";
+export const projectBlockerPrefix = "message:project-handoff-blocker:";
 export const forkProjectBlockerMessageId = (runId: RunId, threadId: ThreadId, key: string) =>
   MessageId.make(`${projectBlockerPrefix}${runId}:${threadId}:${key}`);
 

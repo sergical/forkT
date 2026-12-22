@@ -41,6 +41,11 @@ const handlers = {
       return yield* service.delegateTask(scope, input);
     }),
   ),
+  t3_project_handoff_batch: McpToolAccess.actsAsCaller((input) =>
+    Effect.flatMap(McpInvocationContext.McpInvocationContext, (scope) =>
+      OrchestratorMcpService.handoffProjects(scope, input),
+    ),
+  ),
   t3_project_handoff: McpToolAccess.actsAsCaller((input) =>
     Effect.gen(function* () {
       const scope = yield* McpInvocationContext.McpInvocationContext;

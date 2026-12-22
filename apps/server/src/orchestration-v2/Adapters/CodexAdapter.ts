@@ -63,6 +63,7 @@ import {
   type ServerProviderCompatibilityAdvisory,
   type ServerProviderModel,
   isDelegatedAppThread,
+  isForkMainCoordinatorThreadId,
   ThreadId,
   type TurnItemId,
 } from "@t3tools/contracts";
@@ -1785,7 +1786,8 @@ const CODEX_T3_MCP_SERVERS: ReadonlySet<string> = new Set([
   CODEX_T3_MCP_SERVER,
   CODEX_T3_DIRECT_MCP_SERVER,
 ]);
-const CODEX_DIRECT_ONLY_T3_TOOLS = [...McpProviderSession.CODEX_DIRECT_ONLY_T3_TOOLS];
+const CODEX_SHARED_DIRECT_TOOLS = [...McpProviderSession.CODEX_SHARED_DIRECT_TOOLS];
+const CODEX_MAIN_DIRECT_TOOLS = [...McpProviderSession.CODEX_DIRECT_ONLY_T3_TOOLS];
 
 interface CodexMcpServerNames {
   /** The stdio servers, the ones Codex starts per thread. */
@@ -1843,6 +1845,10 @@ function codexThreadRuntimeParams(input: {
 } {
   const { mcpSession } = input;
   const dream = input.threadId?.startsWith("fork:dream:") === true;
+  const directTools =
+    input.threadId !== null && isForkMainCoordinatorThreadId(input.threadId)
+      ? CODEX_MAIN_DIRECT_TOOLS
+      : CODEX_SHARED_DIRECT_TOOLS;
   const t3Server =
     mcpSession === undefined
       ? undefined
@@ -1872,7 +1878,7 @@ function codexThreadRuntimeParams(input: {
             ...codexUserMcpServers(tools.servers, input.threadId),
             [`mcp_servers.${CODEX_T3_MCP_SERVER}`]: {
               ...t3Server,
-              disabled_tools: CODEX_DIRECT_ONLY_T3_TOOLS,
+              disabled_tools: directTools,
             },
             // Code Mode runs a blocking wait or delegate wait as a nested call, and the model
             // keeps polling it. A second, direct-only registration makes it a plain tool call.
@@ -1882,7 +1888,7 @@ function codexThreadRuntimeParams(input: {
                 ...t3Server.http_headers,
                 [McpProviderSession.MCP_DIRECT_TOOLS_HEADER]: "1",
               },
-              enabled_tools: CODEX_DIRECT_ONLY_T3_TOOLS,
+              enabled_tools: directTools,
               omit_tools_from: ["code_mode", "deferred"],
             },
           };

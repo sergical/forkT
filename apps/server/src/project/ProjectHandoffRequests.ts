@@ -10,6 +10,7 @@ import {
   type RunId,
   type ThreadId,
 } from "@t3tools/contracts";
+import { hashTelemetryId } from "@t3tools/shared/telemetryId";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -41,6 +42,7 @@ export class ProjectHandoffRequests extends Context.Service<
   {
     readonly submit: (request: {
       readonly commandId: CommandId;
+      readonly continuing: boolean;
       readonly legacyThreadId: ThreadId;
       readonly legacyCommandId: CommandId;
       readonly sourceThreadId: ThreadId;
@@ -152,7 +154,8 @@ const make = Effect.gen(function* () {
     "ProjectHandoffRequests.submit",
   )(
     function* ({
-      commandId,
+      commandId: projectCommandId,
+      continuing,
       legacyCommandId,
       legacyThreadId,
       sourceThreadId,
@@ -162,6 +165,28 @@ const make = Effect.gen(function* () {
       limits,
       resolveCheckout,
     }) {
+      // Older builds used one receipt per project and Main message. Keep those receipts
+      // replayable without making new independent tasks collide, even on concurrent calls.
+      const previous = yield* receipts.getByCommandId(projectCommandId);
+      const task = input.task.trim();
+      const sameTask = (text: string) => {
+        const header = text.indexOf("\nRequested task type: ");
+        const boundary = text.indexOf("\n\n", header);
+        return boundary !== -1 && text.slice(boundary + 2).trim() === task;
+      };
+      const key =
+        input.clientRequestId === undefined
+          ? `task:${hashTelemetryId(task)}`
+          : `request:${encodeURIComponent(input.clientRequestId)}`;
+      const previousMessage = Option.isSome(previous)
+        ? (yield* threads.getThreadRecords(previous.value.threadId, ["messages"], {
+            messageIds: [MessageId.make(projectHandoffMessagePrefix + projectCommandId)],
+          })).messages[0]
+        : undefined;
+      const commandId =
+        previousMessage && sameTask(previousMessage.text)
+          ? projectCommandId
+          : CommandId.make(`${projectCommandId}:${key}`);
       const messageId = MessageId.make(projectHandoffMessagePrefix + commandId);
       const accepted = Effect.gen(function* () {
         const current = yield* receipts.getByCommandId(commandId);
@@ -187,7 +212,13 @@ const make = Effect.gen(function* () {
           legacy || shell === null
             ? undefined
             : yield* threads.getThreadRecords(threadId, ["messages"], { messageIds: [messageId] });
-        const runId = records?.messages[0]?.runId ?? undefined;
+        const stored = records?.messages[0];
+        if (stored !== undefined && !sameTask(stored.text)) {
+          return yield* error(
+            "This clientRequestId belongs to a different task. Nothing new was sent. For separate work retry with a new clientRequestId.",
+          );
+        }
+        const runId = stored?.runId ?? undefined;
         const checkout =
           runId === undefined
             ? undefined
@@ -215,6 +246,22 @@ const make = Effect.gen(function* () {
       const saved = yield* accepted;
       if (saved !== undefined) return saved;
 
+      if (continuing && input.clientRequestId === undefined) {
+        const prior = yield* sql<{ title: string | null; threadId: ThreadId }>`
+          SELECT h.title, h.project_thread_id AS threadId FROM fork_project_thread_returns h
+          JOIN orchestration_v2_projection_threads t ON t.thread_id = h.project_thread_id
+          WHERE h.source_thread_id = ${sourceThreadId} AND h.source_message_id = ${sourceMessageId}
+            AND t.project_id = ${input.projectId}
+        `;
+        if (prior.length > 0) {
+          const links = prior.map((row) =>
+            formatThreadLink({ environmentId, threadId: row.threadId }, row.title ?? "Project"),
+          );
+          return yield* error(
+            `Already sent before resuming: ${links.join(", ")}. Check those requests first. Only send additional work with a new clientRequestId.`,
+          );
+        }
+      }
       const checkout = yield* resolveCheckout;
       const { threadId } = yield* coordinators.open(
         { projectId: input.projectId, global: false },
@@ -225,14 +272,14 @@ const make = Effect.gen(function* () {
         `Handoff message ID: ${messageId}`,
         `Original source: ${formatThreadLink({ threadId: sourceThreadId, environmentId }, "Main")} (message ${sourceMessageId})`,
         `Worker checkout: ${checkout.checkoutPath}`,
-        "Use project context to decide scope before starting workers. Keep changes with one outcome in one thread. Start a separate worker for each independently deliverable outcome. Give each worker a taskType, the decisions it needs, and a completion check. Call delegate_task in async mode with this handoffMessageId and a stable clientRequestId for each worker. A selected alternate checkout stays shared. Otherwise you can use the project Workspace setting or request isolation. Finish planning and launch all workers needed for this request before ending your turn. When the only remaining work depends on their results, call t3_project_handoff_yield with one taskId from this turn. If the tool is unavailable, end the turn. Worker results wake you to verify and report back. If a result arrives while other workers are still needed, end the turn again once you have done what you can. Include the worker thread links and any unresolved blockers in your final reply. The server delivers it to Main.",
+        "Check the local project instructions, files and existing tests before deciding what is possible. Verify every requested outcome. If a check is blocked, continue independent work. Use existing artifacts when appropriate and link the evidence in your report. Keep changes with one outcome in one thread. Start a separate worker for each independently deliverable outcome. Give each worker a taskType, the decisions it needs, and a completion check. Call delegate_task in async mode with this handoffMessageId and a stable clientRequestId for each worker. A selected alternate checkout stays shared. Otherwise you can use the project Workspace setting or request isolation. Finish planning and launch all workers needed for this request before ending your turn. When the only remaining work depends on their results, call t3_project_handoff_yield with one taskId from this turn. If the tool is unavailable, end the turn. Worker results wake you to verify and report back. If a result arrives while other workers are still needed, end the turn again once you have done what you can. Include the worker thread links and any unresolved blockers in your final reply. The server delivers it to Main.",
         `Requested task type: ${input.taskType}`,
         ...(input.target === undefined
           ? []
           : [`Requested worker target: ${yield* encodeTarget(input.target)}`]),
         ...(input.escalationReason === undefined
           ? []
-          : [`Routing reason: ${input.escalationReason}`]),
+          : [`Routing reason: ${input.escalationReason.replaceAll(/\s+/g, " ")}`]),
         "",
         input.task,
       ].join("\n");

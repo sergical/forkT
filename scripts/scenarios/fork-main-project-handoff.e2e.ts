@@ -185,6 +185,15 @@ test(
       );
       expect((await read(projectThreadId)).runs).toHaveLength(1);
       await app.screenshot("main-project-result");
+      await send("Check the dock and the seals in Warehouse.");
+      await expect(screen.getByText("Warehouse confirmed bay 4 and all six seals.")).toBeVisible({
+        timeout: 40_000,
+      });
+      expect(
+        (await read(ownerId)).messages.filter(
+          (message) => message.role === "user" && message.text.includes("Handoff message ID:"),
+        ),
+      ).toHaveLength(3);
       await screen.getByRole("link", "Thread, Packing list", { exact: true }).last().click();
       await expect(browser).toHaveURL(/project-handoff/);
       await expect(screen.getByText("3 parcels weigh 17 kg.", { exact: true })).toBeVisible();

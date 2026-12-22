@@ -16,7 +16,13 @@ import type * as Effect from "effect/Effect";
 export const MCP_TOOL_EXPOSURE_HEADER = "t3-tool-exposure";
 /** Sent on Codex's direct-only MCP registration so `tools/list` returns only its direct tools. */
 export const MCP_DIRECT_TOOLS_HEADER = "t3-direct-tools";
-export const CODEX_DIRECT_ONLY_T3_TOOLS = ["t3_thread_wait", "delegate_task"] as const;
+export const CODEX_SHARED_DIRECT_TOOLS = ["t3_thread_wait", "delegate_task"] as const;
+// Main needs its handoff tools alongside delegate_task before the first tool lookup.
+export const CODEX_DIRECT_ONLY_T3_TOOLS = [
+  ...CODEX_SHARED_DIRECT_TOOLS,
+  "t3_project_handoff",
+  "t3_project_handoff_batch",
+] as const;
 export const CODEX_DIRECT_ONLY_T3_TOOL_SET: ReadonlySet<string> = new Set(
   CODEX_DIRECT_ONLY_T3_TOOLS,
 );

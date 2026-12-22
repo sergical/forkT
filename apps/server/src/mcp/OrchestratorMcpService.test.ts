@@ -1831,6 +1831,7 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
             [codex, claude].map((id) => makeStubAdapter(id)),
           ),
           Layer.mock(ProjectService.ProjectService)({
+            listShells: () => Effect.succeed([]),
             getById: () =>
               source === "manual"
                 ? Effect.succeedNone

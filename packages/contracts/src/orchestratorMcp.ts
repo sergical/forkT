@@ -367,6 +367,23 @@ export const OrchestratorMcpProjectHandoffResult = Schema.Struct({
 });
 export type OrchestratorMcpProjectHandoffResult = typeof OrchestratorMcpProjectHandoffResult.Type;
 
+export const OrchestratorMcpProjectBatchInput = Schema.Struct({
+  projects: Schema.Array(OrchestratorMcpProjectHandoffInput).check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(20),
+  ),
+});
+export type OrchestratorMcpProjectBatchInput = typeof OrchestratorMcpProjectBatchInput.Type;
+
+export const OrchestratorMcpProjectBatchResult = Schema.Struct({
+  projects: Schema.Array(
+    Schema.Union([
+      Schema.Struct({ projectId: ProjectId, receipt: OrchestratorMcpProjectHandoffResult }),
+      Schema.Struct({ projectId: ProjectId, error: Schema.String }),
+    ]),
+  ),
+});
+
 export const OrchestratorMcpTaskStatusInput = Schema.Struct({
   taskId: NodeId,
 });

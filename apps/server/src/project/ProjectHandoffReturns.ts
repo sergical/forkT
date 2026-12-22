@@ -111,6 +111,10 @@ function projectReturnForRun(
   );
 }
 
+// Inbox shows approvals immediately. Give quick decisions time to resolve before
+// waking Main for a blocker that may already be gone.
+const approvalGraceMs = 3000;
+
 const pendingDecisions = Effect.fn("ProjectHandoffReturns.pendingDecisions")(function* (
   threadId: ThreadId,
   runIds?: ReadonlyArray<RunId>,
@@ -127,13 +131,12 @@ const pendingDecisions = Effect.fn("ProjectHandoffReturns.pendingDecisions")(fun
       turnItemStatuses: ["waiting"],
     },
   );
-  const blockers: Array<{ threadId: ThreadId; key: string; detail: string }> = secretRequests.map(
-    (item) => ({
+  const blockers: Array<{ threadId: ThreadId; key: string; detail: string; notifyAt?: number }> =
+    secretRequests.map((item) => ({
       threadId,
       key: item.id,
       detail: "Open the linked thread to supply the requested credential.",
-    }),
-  );
+    }));
   if (runtimeRequests.length === 0) return blockers;
   const { turnItems } = yield* engine.getThreadRecords(threadId, ["turnItems"], {
     ...scope,
@@ -146,7 +149,16 @@ const pendingDecisions = Effect.fn("ProjectHandoffReturns.pendingDecisions")(fun
       item.type === "user_input_request"
         ? item.questions.map((question) => question.question).join("\n")
         : (item.prompt ?? item.reason ?? item.title ?? "Open the thread to respond.");
-    blockers.push({ threadId, key: item.requestId, detail });
+    const request = runtimeRequests.find((r) => r.id === item.requestId);
+    if (!request) continue;
+    blockers.push({
+      threadId,
+      key: item.requestId,
+      detail,
+      ...(item.type === "approval_request"
+        ? { notifyAt: DateTime.toEpochMillis(request.createdAt) + approvalGraceMs }
+        : {}),
+    });
   }
   return blockers;
 });
@@ -571,7 +583,9 @@ const deliver = Effect.fn("ProjectHandoffReturns.deliver")(function* (row: Hando
   const result = yield* sql.withTransaction(resultFor(row)).pipe(NodeSqliteClient.readOnly);
   if (result === undefined) return;
   if ("blockers" in result) {
+    const now = DateTime.toEpochMillis(yield* DateTime.now);
     for (const blocker of result.blockers) {
+      if (blocker.notifyAt !== undefined && blocker.notifyAt > now) continue;
       yield* postReturn(row, blocker.threadId, {
         summary: "Project needs your input",
         outcome: "updated",
@@ -622,11 +636,15 @@ export const layer = Layer.effectDiscard(
       Stream.mapEffect(
         Effect.fnUntraced(
           function* (event) {
+            if (event.type === "runtime-request.updated" && event.payload.kind !== "user_input") {
+              yield* Effect.sleep(approvalGraceMs);
+            }
             if (!isForkProjectHandoffWorkerThreadId(event.threadId)) return event.threadId;
             return (yield* threads.getThreadShell(event.threadId))?.lineage.parentThreadId ?? null;
           },
           Effect.orElseSucceed(() => null),
         ),
+        { concurrency: 16, unordered: true },
       ),
       Stream.filter((id) => id !== null),
     );

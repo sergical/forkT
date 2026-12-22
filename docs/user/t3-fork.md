@@ -14,7 +14,7 @@ On web and desktop, type `@` and part of a project name to choose a project. Exa
 
 For suggestions when you haven't named a project, turn on **Settings → Labs → Jev project suggestions** and save a TypeSafe API key. This is off by default. Once enabled, pausing while typing in Main sends draft text and project names to TypeSafe, which may charge for requests. Choose a suggestion to add its name to your draft. You can undo it before sending. The switch applies to this device and environment. The key is shared by devices connected to that environment.
 
-Main can send one handoff per project for each message you send. Put several tasks for a project in the same request and its coordinator can split them among workers. Send another message for a separate handoff. If a project has no coordinator yet, Main’s first handoff creates one. Main leaves an archived coordinator alone.
+You can ask for several things across projects in one message. Main groups the work by project, answers status questions itself, and starts independent requests together. Each project coordinator can split its work among workers. When the reports arrive, Main brings the results and any blockers together. If a project has no coordinator yet, Main’s first handoff creates one. Main leaves an archived coordinator alone.
 
 On desktop and web, Main lists pending requests above the conversation. When several projects take work from the same message, Main counts the reports received for that message. You can keep using Main or open a worker to follow its progress. Questions, plan reviews and approvals go to **Inbox** on the project’s machine. When a project reports back, its answer appears in Main and its entry leaves the pending list.
 

@@ -108,7 +108,7 @@ export const ProjectHandoffRunModeBound = Context.Reference<
 >("fork/ProjectHandoffRunModeBound", { defaultValue: () => undefined });
 
 export const PROJECT_HANDOFF_NEXT =
-  "Reply with the project link and starting folder, then end your turn. forkT delivers the result or blocker to Main automatically. Do not call t3_thread_wait, check status, or request a separate report.";
+  "Continue with the other projects and any questions for Main in this message. Once all requests are accounted for, reply with every project link and starting folder and end the turn. Results return automatically. Do not poll, wait or request a separate report.";
 
 export interface ProjectHandoffCheckout {
   readonly checkoutPath: string;

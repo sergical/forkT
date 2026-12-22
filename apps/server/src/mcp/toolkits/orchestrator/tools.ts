@@ -12,6 +12,8 @@ import {
   OrchestratorMcpCreateThreadsInput,
   OrchestratorMcpCreateThreadsResult,
   OrchestratorMcpDelegateTaskInput,
+  OrchestratorMcpProjectBatchInput,
+  OrchestratorMcpProjectBatchResult,
   OrchestratorMcpProjectHandoffInput,
   OrchestratorMcpProjectHandoffResult,
   OrchestratorMcpDelegateTaskResult,
@@ -108,9 +110,23 @@ const DelegateTaskTool = Tool.make("delegate_task", {
   .annotate(Tool.OpenWorld, true)
   .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
+const ProjectBatchTool = Tool.make("t3_project_handoff_batch", {
+  description:
+    "Main: start all independent projects in one call. Each project gets one task with all its outcomes and constraints. Check each receipt or error. Results return to Main automatically.",
+  parameters: OrchestratorMcpProjectBatchInput,
+  success: OrchestratorMcpProjectBatchResult,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies,
+})
+  .annotate(Tool.Title, "Hand off to projects")
+  .annotate(Tool.Destructive, true)
+  .annotate(Tool.OpenWorld, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.mainCoordinatorOnly);
+
 const ProjectHandoffTool = Tool.make("t3_project_handoff", {
   description:
-    "From Main, queue a request for the destination project coordinator. Its result or blocker returns here automatically. Reply with the returned link and starting folder, then end the turn.",
+    "Main: for a single project, queue all its work together. For multiple projects use t3_project_handoff_batch. Keep the same task on retries. Results return automatically.",
   parameters: OrchestratorMcpProjectHandoffInput,
   success: OrchestratorMcpProjectHandoffResult,
   failure: OrchestratorMcpFailure,
@@ -429,6 +445,7 @@ const EnvironmentUnlinkTool = Tool.make("t3_environment_unlink", {
 export const OrchestratorToolkit = Toolkit.make(
   OrchestratorCapabilitiesTool,
   DelegateTaskTool,
+  ProjectBatchTool,
   ProjectHandoffTool,
   ProjectHandoffYieldTool,
   TaskStatusTool,

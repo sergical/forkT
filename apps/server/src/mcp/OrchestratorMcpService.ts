@@ -40,6 +40,7 @@ import {
   type OrchestratorMcpCreateThreadsResult,
   type OrchestratorMcpCreatedThread,
   OrchestratorMcpDelegateTaskInput,
+  type OrchestratorMcpProjectBatchInput,
   type OrchestratorMcpProjectHandoffInput,
   type OrchestratorMcpProjectHandoffResult,
   forkProjectHandoffThreadId,
@@ -112,6 +113,7 @@ import {
 } from "../project/projectHandoffReturn.ts";
 import * as ProjectHandoffRequests from "../project/ProjectHandoffRequests.ts";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
+import { createProjectMatcher } from "@t3tools/shared/projectMentions";
 import { threadPullRequestUpdatedAtMs } from "@t3tools/shared/threadPullRequests";
 import { fileChangeOperation } from "@t3tools/shared/toolActivity";
 import {
@@ -335,6 +337,25 @@ export class OrchestratorMcpService extends Context.Service<
   OrchestratorMcpService,
   OrchestratorMcpServiceShape
 >()("t3/mcp/OrchestratorMcpService") {}
+
+export const handoffProjects = Effect.fn("OrchestratorMcpService.handoffProjects")(function* (
+  scope: McpInvocationScope,
+  input: OrchestratorMcpProjectBatchInput,
+) {
+  const service = yield* OrchestratorMcpService;
+  const projects = yield* Effect.forEach(
+    input.projects,
+    (request) =>
+      service.handoffProject(scope, request).pipe(
+        Effect.match({
+          onFailure: (cause) => ({ projectId: request.projectId, error: cause.message }),
+          onSuccess: (receipt) => ({ projectId: request.projectId, receipt }),
+        }),
+      ),
+    { concurrency: 4 },
+  );
+  return { projects };
+});
 
 export const isThreadManagementError = Schema.is(ThreadManagementService.ThreadManagementError);
 
@@ -3809,6 +3830,7 @@ const make = Effect.gen(function* () {
           .submit({
             commandId,
             legacyCommandId,
+            continuing: requestRun.id !== activeRun.id,
             legacyThreadId: forkProjectHandoffThreadId(hashTelemetryId(legacyCommandId)),
             resolveCheckout: requireProject(input.projectId).pipe(
               Effect.flatMap((project) =>
@@ -3872,6 +3894,27 @@ const make = Effect.gen(function* () {
           : readTask(scope, taskId, false, true);
       }
       const { scope, parent: caller } = yield* loadThreadCaller(callerScope, "delegate_task");
+      if (
+        isForkMainCoordinatorThreadId(caller.thread.id) &&
+        input.target?.projectId === undefined
+      ) {
+        const active = yield* projects
+          .listShells()
+          .pipe(
+            Effect.mapError(() => failure("orchestration_error", "Could not check project names.")),
+          );
+        const match = createProjectMatcher(
+          active.filter(
+            (project) => project.archivedAt == null && project.id !== caller.thread.projectId,
+          ),
+        );
+        if (match?.([input.title, input.task].join("\n")).length) {
+          return yield* failure(
+            "invalid_request",
+            `This mentions a project name but would launch in Main without a project checkout. If the task is project-free, retry with target.projectId "${caller.thread.projectId}". For project work use t3_project_handoff_batch for all requested projects or t3_project_handoff for one, including separate threads.`,
+          );
+        }
+      }
       const taskProjectId =
         input.target?.projectId !== undefined && input.target.projectId !== caller.thread.projectId
           ? input.target.projectId
