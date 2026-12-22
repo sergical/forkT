@@ -137,6 +137,9 @@ export const blockedProjectTask = () =>
         const send = async (text: string) => {
           const composer = screen.getByRole("textbox", /^Message .*Main coordinator$/);
           await composer.fill(text);
+          await expect(
+            screen.getByRole("button", { name: "Submit message", exact: true }),
+          ).toBeEnabled();
           await composer.press("Enter");
         };
         const dispatch = "Ask Warehouse to check the incoming packing list.";
