@@ -271,6 +271,7 @@ const payPerTokenAuth: ReadonlyMap<string, string> = new Map([
   ["apikey", "an API key"],
   ["agentplatform", "Google Cloud Agent Platform"],
   ["bedrock", "Amazon Bedrock"],
+  ["cloudprovider", "a cloud provider"],
   ["externalprovider", "an external API provider"],
   ["customendpoint", "a custom endpoint"],
 ]);

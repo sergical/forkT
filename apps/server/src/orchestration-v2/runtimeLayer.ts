@@ -500,6 +500,7 @@ export const layerProduction = Layer.mergeAll(
   automaticDreams,
   automaticMemory,
   ForkAgentTracing.layer.pipe(Layer.provide(Layer.merge(layerEventSink, layerStores))),
+  layerCommandReceiptStoreProvided,
   WorktreeBranchSync.layer.pipe(Layer.provide(layerThreadManagementProvided)),
   layerCore,
   layerManagedProjectFoldersProvided,

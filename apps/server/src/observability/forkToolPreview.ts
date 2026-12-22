@@ -5,7 +5,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import type { ServerConfig } from "../config.ts";
-import { scrubFeedbackText } from "../feedback/scrubFeedback.ts";
+import { scrubFeedbackText } from "@t3tools/shared/telemetryScrub";
 
 const REDACTED = "[redacted]";
 const LIMIT = 1_500;
