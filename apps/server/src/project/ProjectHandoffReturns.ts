@@ -21,8 +21,6 @@ import {
   type ProviderThreadId,
   type ThreadId,
 } from "@t3tools/contracts";
-import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
-import { commandIndicatesFailure } from "@t3tools/shared/toolOutput";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import { formatThreadLink, hasThreadLinks, threadLinkRefs } from "@t3tools/shared/threadLinks";
 import {
@@ -52,7 +50,6 @@ import {
   type ThreadManagementProviderInstanceDisabledError,
   isTerminalRunStatus,
 } from "../orchestration-v2/ThreadManagementService.ts";
-import { shellScript } from "../orchestration-v2/shellScript.ts";
 import { ProviderInstanceRegistry } from "../provider/ProviderInstanceRegistry.ts";
 import { forkParked } from "../serverActivation.ts";
 import { assessProjectReport, correctionTitle, isProjectReport } from "./projectHandoffOutcomes.ts";
@@ -321,92 +318,33 @@ export const projectProgress = Effect.fn("ProjectHandoffReturns.progress")(
     ),
 );
 
-// Avoid loading diffs or whole transcripts. Only commands without an exit code
-// need the two output windows used by commandIndicatesFailure. Claude marks
-// failed commands itself, so failure words in passing test names are harmless.
-const proofFor = Effect.fn("ProjectHandoffReturns.proofFor")(function* (
+// Paths only: never load diffs or whole transcripts.
+const changedFilesFor = Effect.fn("ProjectHandoffReturns.changedFilesFor")(function* (
   threadId: ThreadId,
   runIds: RunId[],
   workerIds: ThreadId[],
 ) {
   const sql = yield* SqlClient.SqlClient;
-  const items = yield* sql<{
-    command: string | null;
-    tool: string | null;
-    output: string | null;
-    file: string | null;
-    root: string | null;
-    viewed: string | null;
-    url: string | null;
-    port: number | null;
-    protocol: string | null;
-    path: string | null;
-  }>`
+  const items = yield* sql<{ file: string | null; root: string | null }>`
     SELECT coalesce(json_extract(th.payload_json, '$.worktreePath'), p.workspace_root) AS root,
-      CASE WHEN t.type = 'command_execution' THEN json_extract(t.payload_json, '$.input') END AS command,
-      CASE WHEN t.type = 'command_execution' AND json_extract(t.payload_json, '$.exitCode') IS NULL
-        AND json_extract(t.payload_json, '$.nativeItemRef.driver') IS NOT 'claudeAgent'
-        THEN substr(json_extract(t.payload_json, '$.output'), 1, 32768) ||
-          CASE WHEN length(json_extract(t.payload_json, '$.output')) > 32768
-            THEN char(10) || substr(json_extract(t.payload_json, '$.output'), -32768) ELSE '' END END AS output,
-      coalesce(json_extract(change.value, '$.path'), json_extract(t.payload_json, '$.fileName')) AS file,
-      coalesce(json_extract(t.payload_json, '$.viewedImagePath'),
-        CASE WHEN lower(json_extract(t.payload_json, '$.toolName')) IN ('read', 'read_file', 'view_image')
-          THEN coalesce(json_extract(t.payload_json, '$.input.file_path'), json_extract(t.payload_json, '$.input.path')) END) AS viewed,
-      json_extract(t.payload_json, '$.toolName') AS tool,
-      coalesce(json_extract(t.payload_json, '$.input.url'), json_extract(t.payload_json, '$.input.target.url')) AS url,
-      json_extract(t.payload_json, '$.input.target.port') AS port,
-      json_extract(t.payload_json, '$.input.target.protocol') AS protocol,
-      json_extract(t.payload_json, '$.input.target.path') AS path
+      coalesce(json_extract(change.value, '$.path'), json_extract(t.payload_json, '$.fileName')) AS file
     FROM orchestration_v2_projection_turn_items t
     JOIN orchestration_v2_projection_threads th ON th.thread_id = t.thread_id
     JOIN projection_projects p ON p.project_id = th.project_id
     LEFT JOIN json_each(t.payload_json, CASE WHEN t.type = 'checkpoint' THEN '$.files' ELSE '$.changes' END) AS change
-      ON t.type IN ('file_change','checkpoint')
+      ON true
     WHERE ${sql.in("t.thread_id", [threadId, ...workerIds])}
       AND (t.thread_id <> ${threadId} OR ${sql.in("t.run_id", runIds)})
-      AND t.status = 'completed' AND t.type IN ('file_change', 'command_execution', 'checkpoint', 'dynamic_tool')
-      AND json_extract(t.payload_json, '$.toolNonExecutionKind') IS NULL
-      AND (t.type <> 'command_execution' OR coalesce(json_extract(t.payload_json, '$.exitCode'), 0) = 0)`;
+      AND t.status = 'completed' AND t.type IN ('file_change', 'checkpoint')
+      AND json_extract(t.payload_json, '$.toolNonExecutionKind') IS NULL`;
   const files = new Set<string>();
-  const commands = new Set<string>();
-  const inspected = new Set<string>();
-  for (const item of items) {
-    const addPath = (set: Set<string>, path: string) => {
-      set.add(path);
-      if (item.root && path.startsWith(item.root + "/")) set.add(path.slice(item.root.length + 1));
-      else if (item.root && !path.startsWith("/")) set.add(item.root + "/" + path);
-    };
-    if (item.file) addPath(files, item.file);
-    if (typeof item.viewed === "string") addPath(inspected, item.viewed);
-    if (typeof item.url === "string" || typeof item.port === "number") {
-      const tool = resolveT3McpToolId(item.tool);
-      if (
-        tool === "preview_open" ||
-        tool === "preview_navigate" ||
-        item.tool === "browser_navigate"
-      ) {
-        if (item.url) inspected.add(item.url);
-        else if (item.port) {
-          const origin = `${item.protocol ?? "http"}://localhost:${item.port}`;
-          const path = (item.path ?? "").replace(/^\//u, "");
-          if (!path) inspected.add(origin);
-          inspected.add(origin + "/" + path);
-        }
-      }
-    }
-    if (item.command && !commandIndicatesFailure({ output: item.output ?? undefined })) {
-      const script = shellScript(item.command).trim();
-      commands.add(item.command.trim());
-      commands.add(script);
-      // Codex uses the shell to inspect files. Count direct reads only, never a path printed by echo.
-      const read = /^(?:cat|head|tail|sed|less|more)\s+([^;&|<>\n]+)$/u.exec(script);
-      const path = read?.[1]?.trim().match(/(?:^|\s)(?:"([^"]+)"|'([^']+)'|([^\s'"]+))$/u);
-      const file = path?.[1] ?? path?.[2] ?? path?.[3];
-      if (file && !file.startsWith("-")) addPath(inspected, file.replace(/^\.\//u, ""));
-    }
+  for (const { file, root } of items) {
+    if (!file) continue;
+    files.add(file);
+    if (root && file.startsWith(root + "/")) files.add(file.slice(root.length + 1));
+    else if (root && !file.startsWith("/")) files.add(root + "/" + file);
   }
-  return { commands, files, inspected };
+  return files;
 });
 
 const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handoff: Handoff) {
@@ -454,12 +392,11 @@ const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handof
     const finished = workers.flatMap((task) =>
       task.status === "completed" && task.childThreadId ? [task.childThreadId] : [],
     );
-    const proof = yield* proofFor(threadId, [...owned], finished);
     const report = assessProjectReport(
       schema,
       status === "completed" ? run.output : undefined,
-      workers,
-      proof,
+      // A worker that failed after saving a file still changed it.
+      yield* changedFilesFor(threadId, [...owned], workerIds),
       originalRun.output,
     );
     if (report) {
@@ -475,7 +412,11 @@ const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handof
         details.push(`Workers finished: ${finished.length} of ${workers.length}.`);
       if (status !== "completed") details.push("Evidence check " + status.replace("_", " ") + ".");
       if (result.messageId !== null || result.turnItemId !== null)
-        details.push(report.complete ? result.text : "Unverified project reply: " + result.text);
+        details.push(
+          Object.keys(report.gaps).length === 0
+            ? result.text
+            : "Unverified project reply: " + result.text,
+        );
       return {
         summary: report.summary,
         outcome: report.complete ? ("completed" as const) : ("updated" as const),

@@ -204,37 +204,53 @@ test(
       );
       expect((await read(projectThreadId)).runs).toHaveLength(1);
       await app.screenshot("main-project-result");
+      await screen.getByRole("link", "Thread, Packing list", { exact: true }).last().click();
+      await expect(browser).toHaveURL(/project-handoff/);
+      await expect(screen.getByText("3 parcels weigh 17 kg.", { exact: true })).toBeVisible();
+      await t3.open(main);
       await send("Check the dock and the seals in Warehouse.");
       await expect(
         screen.getByText(
-          "Warehouse is blocked at bay 4. The count is unverified and the log is missing.",
+          "Warehouse is blocked at bay 4. The seals are counted and the seal record is unverified.",
         ),
       ).toBeVisible({
-        timeout: 40_000,
+        timeout: 60_000,
       });
       const coordinator = await read(ownerId);
       const requests = coordinator.messages.filter(
         (message) => message.role === "user" && message.text.includes("Handoff message ID:"),
       );
-      expect(requests).toHaveLength(3);
+      expect(requests).toHaveLength(4);
       const checks = requests.slice(1).map((message) => message.runId);
       const notices = (await read(main.threadId)).turnItems.filter((item) => {
         const id = forkProjectReturnRunId(item);
         return id !== null && checks.includes(id);
       });
-      expect(notices).toHaveLength(2);
-      const dock = notices.find((item) => forkProjectReturnRunId(item) === checks[0]);
-      const seals = notices.find((item) => forkProjectReturnRunId(item) === checks[1]);
-      if (dock?.type !== "notification" || seals?.type !== "notification")
+      expect(notices).toHaveLength(3);
+      const [dock, seals, record] = ["Dock access", "Seal count", "Seal record"].map((title) =>
+        notices.find((item) => item.type === "notification" && item.detail?.includes(title)),
+      );
+      if (
+        dock?.type !== "notification" ||
+        seals?.type !== "notification" ||
+        record?.type !== "notification"
+      )
         throw Error("Missing project reports.");
+      // A blocker and a result the project itself calls unfinished pass through as they are.
       expect(dock.outcome).toBe("updated");
-      expect(dock.detail).toContain("Project handoff blocked");
-      expect(seals.outcome).toBe("updated");
-      expect(seals.detail).toContain("Project handoff incomplete");
-      expect(seals.detail).toContain("No matching successful check");
-      expect(seals.detail).toContain("No signed log.");
-      expect(seals.detail).toContain("Evidence check failed.");
-      expect(seals.detail).toContain("The courier has not signed the paper copy.");
+      expect(dock.detail).toContain("Dock access [blocked] Bay 4 is locked.");
+      expect(dock.detail).toContain("Dock log [incomplete] No dock log.");
+      expect(dock.detail).not.toContain("Evidence check");
+      expect(dock.detail).not.toContain("Unverified project reply");
+      // A check the coordinator did itself, without a worker, counts as done.
+      expect(seals.outcome).toBe("completed");
+      expect(seals.detail).toContain("Seal count [reported] Six seals verified.");
+      // An edit that changed no file is reopened once, and a failed recheck keeps the reply.
+      expect(record.outcome).toBe("updated");
+      expect(record.detail).toContain("No matching file change");
+      expect(record.detail).toContain("Evidence check failed.");
+      expect(record.detail).toContain("Unverified project reply: ");
+      expect(record.detail).toContain("The seal record is saved.");
       expect(
         coordinator.turnItems.filter(
           (item) =>
@@ -242,8 +258,7 @@ test(
         ),
       ).toHaveLength(2);
       await NodeFSP.access(NodePath.join(home, "evidence-only"));
-      await screen.getByRole("link", "Thread, Packing list", { exact: true }).last().click();
-      await expect(browser).toHaveURL(/project-handoff/);
+      await t3.open({ threadId: projectThreadId });
       await expect(screen.getByText("3 parcels weigh 17 kg.", { exact: true })).toBeVisible();
 
       await browser.setViewport({ width: 390, height: 844 });

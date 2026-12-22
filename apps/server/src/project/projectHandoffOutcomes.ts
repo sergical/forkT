@@ -1,8 +1,4 @@
-import type {
-  OrchestrationV2Run,
-  OrchestrationV2Subagent,
-  OrchestratorMcpProjectHandoffInput,
-} from "@t3tools/contracts";
+import type { OrchestrationV2Run, OrchestratorMcpProjectHandoffInput } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 
 const title = "Project handoff outcomes";
@@ -39,7 +35,7 @@ export function projectReportSchema(input: OrchestratorMcpProjectHandoffInput) {
     type: "object",
     title,
     description:
-      "Submit only after workers finish. For done put findings in result. Put ONLY the exact successful verification command in evidence, without commentary, quotes or output. For edit include the changed file path. For check or answer you may instead cite an inspected file path, viewed image path or browser URL. For answer you may quote a finished worker verbatim. For blocked name the external obstacle and what would unblock it. For unfinished work use incomplete. Leave unavailable evidence or file empty.",
+      "Submit only after workers finish. For done put findings in result and, in evidence, the command, file, page or worker thread that shows it. For edit include the changed file path. For blocked name the external obstacle and what would unblock it. For unfinished work use incomplete. Leave unavailable evidence or file empty.",
     properties,
     required: Object.keys(properties),
     additionalProperties: false,
@@ -61,15 +57,14 @@ const isRequirements = Schema.is(
   Schema.Record(Schema.String, Schema.Struct({ description: Schema.String })),
 );
 
+/**
+ * Reopens a report only for what the server knows for certain: a result that never came, and an
+ * edit that names no file that changed. A command string cannot prove an answer or a check.
+ */
 export function assessProjectReport(
   schema: NonNullable<OrchestrationV2Run["outputSchema"]>,
   output: OrchestrationV2Run["output"],
-  workers: ReadonlyArray<OrchestrationV2Subagent>,
-  proof: {
-    readonly commands: ReadonlySet<string>;
-    readonly files: ReadonlySet<string>;
-    readonly inspected: ReadonlySet<string>;
-  },
+  changedFiles: ReadonlySet<string>,
   previous?: OrchestrationV2Run["output"],
 ) {
   const requirements: unknown = schema.properties;
@@ -79,38 +74,31 @@ export function assessProjectReport(
   const prior = isReport(initial) ? initial : undefined;
   const submitted = isReport(latest) ? latest : undefined;
   const gaps: Record<string, Schema.Json> = {};
-  const rows = Object.entries(requirements).map(([key, { description }]) => {
+  const rows = Object.entries(requirements).map(([key, { description: label }]) => {
     const item = submitted?.[key] ?? prior?.[key];
-    const label = description;
     const result = item?.result.trim();
-    if (!item || !result || item.status === "incomplete") {
+    if (!item || !result) {
       gaps[key] = requirements[key]!;
-      return { label, status: "incomplete", detail: result || "No result submitted." };
+      return { label, status: "incomplete", detail: "No result submitted." };
     }
     if (item.status !== "done") return { label, status: item.status, detail: result };
-    const evidence = item.evidence.trim();
     const file = item.file?.trim();
-    const worker =
-      key.startsWith("answer") &&
-      evidence.length > 0 &&
-      workers.some((task) => task.status === "completed" && task.result?.includes(evidence));
-    const edit = key.startsWith("edit");
-    const exact = evidence.match(/^`([^`]+)`/)?.[1] ?? evidence.split(/ [–—] /, 1)[0]!.trim();
-    const checked = proof.commands.has(evidence) || proof.commands.has(exact);
-    const missing =
-      edit && (!file || !proof.files.has(file))
-        ? "No matching file change."
-        : !worker && !checked && (edit || !proof.inspected.has(evidence))
-          ? "No matching successful check, inspection or worker answer."
-          : null;
-    if (missing) gaps[key] = requirements[key]!;
-    return missing
-      ? { label, status: "unverified", detail: missing + " Project claim: " + result }
-      : { label, status: "reported", detail: [result, file, evidence].filter(Boolean).join(" · ") };
+    if (key.startsWith("edit") && (!file || !changedFiles.has(file))) {
+      gaps[key] = requirements[key]!;
+      return {
+        label,
+        status: "unverified",
+        detail: "No matching file change. Project claim: " + result,
+      };
+    }
+    return {
+      label,
+      status: "reported",
+      detail: [result, file, item.evidence.trim()].filter(Boolean).join(" · "),
+    };
   });
   const blocked = rows.some(({ status }) => status === "blocked");
-  const missingWorker = !blocked && !workers.some((task) => task.status === "completed");
-  const incomplete = Object.keys(gaps).length > 0 || missingWorker;
+  const incomplete = rows.some(({ status }) => status === "incomplete" || status === "unverified");
   return {
     gaps,
     complete: !blocked && !incomplete,
@@ -119,9 +107,8 @@ export function assessProjectReport(
       : blocked
         ? "Project handoff blocked"
         : "Project handoff completed",
-    detail: [
-      ...rows.map(({ label, status, detail }) => label + " [" + status + "] " + detail),
-      ...(missingWorker ? ["No project worker completed this handoff."] : []),
-    ].join("\n\n"),
+    detail: rows
+      .map(({ label, status, detail }) => label + " [" + status + "] " + detail)
+      .join("\n\n"),
   };
 }

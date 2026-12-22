@@ -119,23 +119,37 @@ async function reply(params, turn) {
             { title: "Signed log", proof: "check" },
           ],
         };
+        const dockCheck = {
+          ...check("Check the loading dock."),
+          outcomes: [
+            { title: "Dock access", proof: "check" },
+            { title: "Dock log", proof: "check" },
+          ],
+        };
+        const recordCheck = {
+          ...check("Record the seals."),
+          taskType: "build",
+          outcomes: [{ title: "Seal record", proof: "edit" }],
+        };
         const { projects: results } = await tool(
           "t3_project_handoff_batch",
           {
             projects: [
-              check("Check the loading dock."),
+              dockCheck,
               { ...check("Check the manifest."), projectId: "missing-project" },
               sealsCheck,
+              recordCheck,
             ],
           },
           3,
         );
-        const [{ receipt: dock }, missing, { receipt: seals }] = results;
+        const [{ receipt: dock }, missing, { receipt: seals }, { receipt: record }] = results;
         const retry = await tool("t3_project_handoff", sealsCheck, 4);
         if (
           !missing.error ||
           !dock?.messageId ||
           !seals?.messageId ||
+          !record?.messageId ||
           dock.messageId === seals.messageId ||
           seals.messageId !== retry.messageId
         )
@@ -180,7 +194,10 @@ async function reply(params, turn) {
       prompt.includes("Handoff message ID:") &&
       prompt.includes("Check the loading dock.")
     ) {
-      await submit({ check1: { status: "blocked", result: "Bay 4 is locked.", evidence: "" } });
+      await submit({
+        check1: { status: "blocked", result: "Bay 4 is locked.", evidence: "" },
+        check2: { status: "incomplete", result: "No dock log.", evidence: "" },
+      });
       publish("Bay 4 is locked.");
     } else if (
       prompt.includes("Handoff message ID:") &&
@@ -188,15 +205,16 @@ async function reply(params, turn) {
     ) {
       await submit({
         check1: { status: "done", result: "Six seals verified.", evidence: "node count.mjs" },
-        check2: { status: "incomplete", result: "No signed log.", evidence: "" },
+        check2: { status: "done", result: "The log is signed.", evidence: "" },
       });
-      publish("The courier has not signed the paper copy.");
+      publish("Six seals are intact and the log is signed.");
     } else if (prompt.includes("Check the missing evidence for this handoff once.")) {
-      if (prompt.includes("Check the weight file")) {
+      if (prompt.includes("Write the weight")) {
         await submit({
-          check3: {
+          edit2: {
             status: "done",
-            result: "The weight file is readable.",
+            result: "Saved the weight.",
+            file: "weight.txt",
             evidence: verifyWeight,
           },
         });
@@ -215,14 +233,24 @@ async function reply(params, turn) {
         if (denied) NodeFS.writeFileSync(NodePath.join(home, "evidence-only"), "");
         throw Error("The verifier disconnected.");
       }
-    } else if (prompt.includes("Bay 4 is locked.") || prompt.includes("Six seals verified.")) {
+    } else if (prompt.includes("Handoff message ID:") && prompt.includes("Record the seals.")) {
+      await submit({
+        edit1: { status: "done", result: "Recorded the seals.", file: "seals.txt", evidence: "" },
+      });
+      publish("The seal record is saved.");
+    } else if (
+      prompt.includes("Bay 4 is locked.") ||
+      prompt.includes("Six seals verified.") ||
+      prompt.includes("Recorded the seals.")
+    ) {
       publish(
         input.includes("Bay 4 is locked.") &&
-          input.includes("No signed log.") &&
+          input.includes("No dock log.") &&
           input.includes("Six seals verified.") &&
+          input.includes("Recorded the seals.") &&
           input.includes("Check the dock and the seals in Warehouse.") &&
           !input.includes("3 parcels weigh 17 kg.")
-          ? "Warehouse is blocked at bay 4. The count is unverified and the log is missing."
+          ? "Warehouse is blocked at bay 4. The seals are counted and the seal record is unverified."
           : "One check is back.",
       );
     } else if (prompt.includes("Handoff message ID:") && prompt.includes("Weigh the parcels")) {
@@ -253,13 +281,8 @@ async function reply(params, turn) {
       const report = "3 parcels weigh 17 kg.";
       await submit({
         answer1: { status: "done", result: "Packing list weighed.", evidence: report },
-        edit2: {
-          status: "done",
-          result: "Saved the weight.",
-          file: "weight.txt",
-          evidence: verifyWeight,
-        },
-        check3: { status: "incomplete", result: "Missing the command.", evidence: "" },
+        edit2: { status: "done", result: "Saved the weight.", file: "", evidence: verifyWeight },
+        check3: { status: "done", result: "The weight file is readable.", evidence: verifyWeight },
       });
 
       // Codex can leave a final-answer stream open when a replacement stops
@@ -328,17 +351,6 @@ async function reply(params, turn) {
           });
         };
         completed({ type: "fileChange", changes: [{ path, kind: { type: "add" }, diff: report }] });
-        completed({
-          type: "commandExecution",
-          command: `/bin/zsh -lc "node -e "${JSON.stringify(verifyWeight.slice("node -e ".length))}`,
-          cwd,
-          processId: null,
-          source: "unifiedExecStartup",
-          commandActions: [],
-          aggregatedOutput: "",
-          exitCode: null,
-          durationMs: 1,
-        });
         publish(report);
       }
     } else if (prompt.includes("3 parcels weigh 17 kg.") && !prompt.includes("Record shipment")) {
