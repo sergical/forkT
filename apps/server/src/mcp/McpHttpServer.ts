@@ -25,6 +25,7 @@ import {
   AuthSessionId,
   DeviceToolError,
   managedCapabilityDenial,
+  forkCoordinatorProjectId,
   OrchestratorMcpFailure,
   PreviewAutomationError,
   ProviderInteractionMode,
@@ -89,6 +90,7 @@ import { EnvironmentToolkit } from "./toolkits/environment/tools.ts";
 import * as EnvironmentHandlers from "./toolkits/environment/handlers.ts";
 import { ThemeToolkit } from "./toolkits/theme/tools.ts";
 import * as ThemeHandlers from "./toolkits/theme/handlers.ts";
+import { isProjectEvidenceCheck } from "../project/projectHandoffOutcomes.ts";
 import * as ForkLayer from "../project/forkLayer.ts";
 import { MemoryToolkit } from "./toolkits/memory/tools.ts";
 import * as MemoryHandlers from "./toolkits/memory/handlers.ts";
@@ -1961,11 +1963,32 @@ const registerToolCall = Effect.fn("McpHttpServer.registerToolCall")(function* (
 const layerDeferredListing = McpServer.visibility(
   Effect.gen(function* () {
     const exposure = yield* McpToolExposure.McpToolExposure;
+    const threads = yield* Effect.serviceOption(ThreadManagementService.ThreadManagementService);
     // Untraced: it runs once per tool on every list request.
     return Effect.fnUntraced(function* ({ method, target, headers }: McpServer.MiddlewareOptions) {
       const scope = yield* Effect.serviceOption(McpInvocationContext.McpInvocationContext);
       const thread = Option.getOrUndefined(scope)?.thread;
       if (thread?.threadId.startsWith("fork:dream:")) return false;
+      // A correction reuses the provider session, whose advertised tools can be
+      // cached. Gate the actual call, including the inner call from tool_call.
+      if (
+        method === "tools/call" &&
+        thread &&
+        forkCoordinatorProjectId(thread.threadId) !== null &&
+        target !== "t3_submit_output" &&
+        target !== McpToolExposure.TOOL_SEARCH &&
+        target !== McpToolExposure.TOOL_CALL &&
+        Option.isSome(threads)
+      ) {
+        return yield* threads.value
+          .getThreadRecords(thread.threadId, ["runs"], {
+            runStatuses: ThreadManagementService.ACTIVE_RUN_STATUSES,
+          })
+          .pipe(
+            Effect.map(({ runs }) => !runs.some(isProjectEvidenceCheck)),
+            Effect.orElseSucceed(() => false),
+          );
+      }
       if (method !== "tools/list") return true;
       const providerSessionId = thread?.providerSessionId;
       if (

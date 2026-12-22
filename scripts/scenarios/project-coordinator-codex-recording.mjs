@@ -220,6 +220,7 @@ async function reply(params, turn) {
           projectId: project.id,
           task: `Original request: ${job.text}\nUse only the isolated sample. Verify each requested outcome.`,
           title: job.title,
+          outcomes: job.workers.map(([title]) => ({ title, proof: "answer" })),
           taskType: "build",
         };
         const receipt = await tool("t3_project_handoff", handoff);
@@ -308,6 +309,13 @@ async function reply(params, turn) {
       if (files.every((file) => NodeFS.existsSync(file))) {
         const results = files.map((file) => NodeFS.readFileSync(file, "utf8"));
         const { project, title } = requests[finishedRequest];
+        const report = Object.fromEntries(
+          owners.map(([name, , evidence], index) => [
+            "answer" + (index + 1),
+            { status: "done", result: name, evidence },
+          ]),
+        );
+        await tool("t3_submit_output", { json: JSON.stringify(report) });
         publish(
           `${project} completed ${title}.\n\n${results.join("\n\n")}\n\nVerification complete.`,
         );

@@ -1,3 +1,4 @@
+import { isProjectReport } from "../project/projectHandoffOutcomes.ts";
 import {
   ProjectHandoffRegistration,
   ProjectHandoffRunModeBound,
@@ -8931,7 +8932,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         cause: schemaProblem,
       });
     }
-    const output = outputSchema === undefined ? {} : { outputSchema };
     if (
       (freshContext || command.outputSchema !== undefined) &&
       (dispatchMode.type === "steer_active" || dispatchMode.type === "restart_active")
@@ -9219,6 +9219,19 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         cause: `Proposed plan ${sourcePlan.id} is not active.`,
       });
     }
+    // A coordinator can have several handoffs in flight. Each wake owes its own
+    // parent's report, even when another request started more recently.
+    const reportParentId =
+      delegatedCompletion?.parentRunId ??
+      command.notification?.sourceRunId ??
+      (command.sourcePlanRef?.threadId === command.threadId ? sourcePlan?.runId : undefined);
+    const parentSchema =
+      reportParentId && forkCoordinatorProjectId(command.threadId) !== null
+        ? projection.runs.find((run) => run.id === reportParentId)?.outputSchema
+        : undefined;
+    const requestedSchema =
+      outputSchema ?? (isProjectReport(parentSchema) ? parentSchema : undefined);
+    const output = requestedSchema === undefined ? {} : { outputSchema: requestedSchema };
     const completeSourcePlan = (occurredAt: DateTime.Utc) =>
       sourcePlan === null
         ? Effect.void

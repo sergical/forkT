@@ -1,3 +1,4 @@
+import { isProjectReport } from "../project/projectHandoffOutcomes.ts";
 import { parseGoalCommand } from "@t3tools/contracts";
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
 import * as Effect from "effect/Effect";
@@ -56,7 +57,9 @@ export const outputInstructions = (schema: OutputSchema): string =>
     "A program reads the result of this turn, not a person.",
     "When the work is done, call the `t3_submit_output` tool once with `json` set to JSON text matching this JSON Schema:",
     JSON.stringify(schema),
-    "If you could not finish, still submit, with the fields that say so. A rejected submission names what did not fit: correct it and submit again.",
+    isProjectReport(schema)
+      ? "If awaiting a plan, decision or worker, end the turn without submitting. Submit once work settles. Correct any rejected submission."
+      : "If you could not finish, still submit, with the fields that say so. A rejected submission names what did not fit: correct it and submit again.",
   ].join("\n");
 
 /** Why a submission was turned down. What did not fit is in `cause`, never in the problem. */

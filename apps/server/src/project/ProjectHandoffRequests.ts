@@ -30,6 +30,7 @@ import {
   type ProjectHandoffCheckout,
   type ProjectHandoffRef,
 } from "./projectHandoffReturn.ts";
+import { projectReportSchema } from "./projectHandoffOutcomes.ts";
 import { firstLineTitle } from "../mcp/firstLineTitle.ts";
 
 const encodeTarget = Schema.encodeEffect(Schema.fromJsonString(OrchestratorMcpTarget));
@@ -272,7 +273,8 @@ const make = Effect.gen(function* () {
         `Handoff message ID: ${messageId}`,
         `Original source: ${formatThreadLink({ threadId: sourceThreadId, environmentId }, "Main")} (message ${sourceMessageId})`,
         `Worker checkout: ${checkout.checkoutPath}`,
-        "Check the local project instructions, files and existing tests before deciding what is possible. Verify every requested outcome. If a check is blocked, continue independent work. Use existing artifacts when appropriate and link the evidence in your report. Keep changes with one outcome in one thread. Start a separate worker for each independently deliverable outcome. Give each worker a taskType, the decisions it needs, and a completion check. Call delegate_task in async mode with this handoffMessageId and a stable clientRequestId for each worker. A selected alternate checkout stays shared. Otherwise you can use the project Workspace setting or request isolation. Finish planning and launch all workers needed for this request before ending your turn. When the only remaining work depends on their results, call t3_project_handoff_yield with one taskId from this turn. If the tool is unavailable, end the turn. Worker results wake you to verify and report back. If a result arrives while other workers are still needed, end the turn again once you have done what you can. Include the worker thread links and any unresolved blockers in your final reply. The server delivers it to Main.",
+        "Use the local instructions, files and tests. Dispatch one worker per independent deliverable now. Keep all edits to one artifact together. On Codex invoke mcp__t3_code_direct.delegate_task directly or find delegate_task in ALL_TOOLS. Use async mode, taskType, this handoffMessageId and a stable clientRequestId. Give each worker the relevant constraints. Ask it to use the file editing tool, run a separate verification command and return absolute changed paths, the exact command and results. Use shared for a selected checkout. Do available local work even if a remote step is blocked.",
+        "Once all workers are launched, call t3_project_handoff_yield with a taskId from this turn or end the turn. Do not poll or submit results while waiting. Results wake you. Check each outcome against the files and actual results, then use t3_submit_output (on Codex find it in ALL_TOOLS). Report only this request. Never treat starting work as completing it. Main receives the results and worker links automatically.",
         `Requested task type: ${input.taskType}`,
         ...(input.target === undefined
           ? []
@@ -289,6 +291,7 @@ const make = Effect.gen(function* () {
         threadId,
         messageId,
         senderThreadId: sourceThreadId,
+        outputSchema: projectReportSchema(input),
         text,
         attachments: [],
         dispatchMode: { type: "queue_after_active" },

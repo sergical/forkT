@@ -41,6 +41,7 @@ import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import { forkParked } from "../serverActivation.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as Orchestrator from "./Orchestrator.ts";
+import { shellScript } from "./shellScript.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import { isTerminalRunStatus } from "./ThreadManagementService.ts";
 
@@ -81,10 +82,6 @@ const PUSH_COMMAND = new RegExp(
   "u",
 );
 
-// Codex runs each command as `/bin/zsh -lc <script>`, quoting the script in pieces such as
-// `"a "'`b`'" c"`.
-const SHELL_WRAPPER = /^\s*(?:\S*\/)?(?:ba|z|da|k)?sh\s+-l?c\s+(?=["'])([\s\S]*)$/u;
-const SHELL_WORD_PIECE = /"((?:\\[\s\S]|[^"\\])*)"|'([^']*)'|\\([\s\S])|(\S)/gu;
 const HEREDOC_OPENER = /<<-?[ \t]*(['"]?)(\w+)\1/uy;
 const COMMAND_SEPARATOR = /&&|\|\||[;|\n]/u;
 const COMMAND_SEPARATORS = new RegExp(COMMAND_SEPARATOR, "gu");
@@ -92,18 +89,6 @@ const COMMAND_SEPARATORS = new RegExp(COMMAND_SEPARATOR, "gu");
 const LISTS_CHANGE_REQUESTS =
   /\b(?:gh\s+(?:pr\s+(?:list|status)|search\s+prs|api)|glab\s+(?:mr\s+list|api))\b/u;
 const URL_LINE = /^[ \t]*(https?:\/\/\S+)[ \t]*$/gmu;
-
-/** The script a shell input runs, unwrapped from Codex's `sh -lc`. */
-function shellScript(input: string): string {
-  const [, wrapped] = SHELL_WRAPPER.exec(input) ?? [];
-  return wrapped === undefined
-    ? input
-    : Array.from(
-        wrapped.matchAll(SHELL_WORD_PIECE),
-        ([, double, single, escaped, bare]) =>
-          double?.replace(/\\(["\\$`])/gu, "$1") ?? single ?? escaped ?? bare,
-      ).join("");
-}
 
 function heredocOpener(script: string, at: number) {
   HEREDOC_OPENER.lastIndex = at;

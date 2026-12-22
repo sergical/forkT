@@ -1,3 +1,4 @@
+import { isProjectEvidenceCheck } from "../project/projectHandoffOutcomes.ts";
 import { readProjectHandoffModeBound } from "../project/projectHandoffReturn.ts";
 import { exceededDispatchModeLimit } from "./DispatchModeLimit.ts";
 import { WORKSPACE_MISSING_ERROR_CODE, missingWorkspaceMessage } from "@t3tools/contracts";
@@ -1565,6 +1566,7 @@ export const layer: Layer.Layer<
         .resolve({
           thread: projection.thread,
           modelSelection: run.modelSelection,
+          evidenceOnly: isProjectEvidenceCheck(run),
         })
         .pipe(Effect.result);
       if (resolvedPolicy._tag === "Failure") {

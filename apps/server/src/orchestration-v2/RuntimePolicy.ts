@@ -74,6 +74,7 @@ export interface RuntimePolicyV2Shape {
     readonly thread: OrchestrationV2AppThread;
     readonly modelSelection: ModelSelection;
     readonly includeWorkspace?: boolean;
+    readonly evidenceOnly?: boolean;
   }) => Effect.Effect<ProviderAdapter.ProviderAdapterRuntimePolicy, RuntimePolicyV2Error>;
 }
 
@@ -179,11 +180,15 @@ export const layerFromProjectStore: Layer.Layer<
               }),
             ),
           ));
-        if (input.thread.id.startsWith("fork:dream:")) {
+        if (input.evidenceOnly || input.thread.id.startsWith("fork:dream:")) {
           return ProviderAdapter.ProviderAdapterRuntimePolicy.make({
             runtimeMode: "approval-required",
-            // Some adapters reject Plan mode outright. Keep Dream's read-only policy in either mode.
-            interactionMode: provider?.showInteractionModeToggle === false ? "default" : "plan",
+            // Some adapters reject Plan mode. An evidence check only submits a result, never a plan.
+            interactionMode: input.evidenceOnly
+              ? input.thread.interactionMode
+              : provider?.showInteractionModeToggle === false
+                ? "default"
+                : "plan",
             cwd,
             ...(maxRuntimeMode === undefined ? {} : { maxRuntimeMode }),
             approvalPolicy: "never",

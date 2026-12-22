@@ -5,7 +5,10 @@
  * harness capture supplies the prompt and native tools; a cheap model plays the shell. See
  * README.md for how to run it and add cases.
  */
-import { forkCoordinatorInstructions } from "../../apps/server/src/project/forkCoordinatorInstructions.ts";
+import {
+  forkCoordinatorInstructions,
+  mainReportInstructions,
+} from "../../apps/server/src/project/forkCoordinatorInstructions.ts";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeUtil from "node:util";
@@ -392,6 +395,15 @@ export const McpToolUseCase = Schema.Struct({
   privacy: Schema.optional(Schema.Literals(["commit-safe", "private"])),
   setup: Schema.Struct({
     mainCoordinator: Schema.optional(Schema.Boolean),
+    mainReturn: Schema.optional(
+      Schema.Struct({
+        original: Schema.String,
+        initialReply: Schema.optionalKey(Schema.String),
+        reports: Schema.Array(
+          Schema.Struct({ project: Schema.String, title: Schema.String, report: Schema.String }),
+        ),
+      }),
+    ),
     /** A project coordinator with model routing on. */
     routedProjectCoordinator: Schema.optional(Schema.Boolean),
     role: Schema.Literals(["top", "delegated-child", "native-subagent"]),
@@ -1346,6 +1358,18 @@ export const buildMessages = (sample: Sample) => {
   const native = role === "native-subagent";
   const notes = [
     testCase.setup.mainCoordinator ? forkCoordinatorInstructions("main") : undefined,
+    testCase.setup.mainReturn
+      ? mainReportInstructions(
+          {
+            ...testCase.setup.mainReturn,
+            reports: testCase.setup.mainReturn.reports.map((report, ordinal) => ({
+              ...report,
+              ordinal,
+            })),
+          },
+          testCase.setup.mainReturn.reports.length - 1,
+        )
+      : undefined,
     testCase.setup.routedProjectCoordinator
       ? forkCoordinatorInstructions("project", true)
       : undefined,
@@ -3104,9 +3128,14 @@ export const executeCodex = async (
   return valueText(context.__output.join("\n"));
 };
 
-const codexCatalog = (base: Base) => [
+const codexCatalog = (base: Base, setup: McpToolUseCase["setup"]) => [
   ...base.t3
-    .filter((tool) => !isCodexDirectTool(tool.name))
+    .filter(
+      (tool) =>
+        !isCodexDirectTool(tool.name) ||
+        (setup.mainCoordinator && tool.name.startsWith(T3_PREFIX + "t3_project_handoff")) ||
+        (setup.routedProjectCoordinator && tool.name === T3_PREFIX + "delegate_task"),
+    )
     .map((tool) => ({
       name: tool.name.replace("mcp__t3-code__", "mcp__t3_code__"),
       description: `${valueText(tool.description)}\nInput JSON schema: ${JSON.stringify(tool.input_schema)}`,
@@ -3356,7 +3385,7 @@ const runSample = Effect.fn("evaluateMcpToolUse.runSample")(function* (
               use.name === "exec"
                 ? await executeCodex(
                     valueText(use.input),
-                    codexCatalog(base),
+                    codexCatalog(base, testCase.setup),
                     answer,
                     sample.codeStore,
                   )

@@ -56,7 +56,11 @@ export class ForkCoordinatorStore extends Context.Service<
       threadId: ThreadId,
       messageId: MessageId,
     ) => Effect.Effect<
-      { readonly original: string | null; readonly reports: ReadonlyArray<ProjectReport> } | null,
+      {
+        readonly original: string | null;
+        readonly initialReply: string | null;
+        readonly reports: ReadonlyArray<ProjectReport>;
+      } | null,
       ForkCoordinatorError
     >;
     readonly listLegacyDefaultTitles: Effect.Effect<
@@ -197,8 +201,16 @@ export const layer = Layer.effect(
       threadId: ThreadId,
       messageId: MessageId,
     ) {
-      const [source] = yield* sql<{ sourceId: MessageId; original: string | null }>`
-        SELECT h.source_message_id AS sourceId, substr(json_extract(m.payload_json, '$.text'), 1, 12001) AS original
+      const [source] = yield* sql<{
+        sourceId: MessageId;
+        original: string | null;
+        initialReply: string | null;
+      }>`
+        SELECT h.source_message_id AS sourceId, substr(json_extract(m.payload_json, '$.text'), 1, 12001) AS original,
+          (SELECT substr(json_extract(a.payload_json, '$.text'), 1, 3000)
+           FROM orchestration_v2_projection_messages a
+           WHERE a.thread_id = m.thread_id AND a.run_id = m.run_id AND a.role = 'assistant' AND a.streaming = 0
+           ORDER BY a.created_at DESC, a.rowid DESC LIMIT 1) AS initialReply
         FROM fork_project_thread_returns h
         LEFT JOIN orchestration_v2_projection_messages m ON m.thread_id = h.source_thread_id AND m.message_id = h.source_message_id
         WHERE h.run_id = ${messageId.slice(projectReturnPrefix.length)}
@@ -214,7 +226,7 @@ export const layer = Layer.effect(
         LEFT JOIN orchestration_v2_projection_runs r ON r.run_id = m.run_id
         WHERE h.source_thread_id = ${threadId} AND h.source_message_id = ${source.sourceId}
         ORDER BY h.rowid`;
-      return { original: source.original, reports };
+      return { original: source.original, initialReply: source.initialReply, reports };
     }, Effect.mapError(failure));
     return ForkCoordinatorStore.of({
       destinations,

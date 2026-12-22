@@ -345,6 +345,19 @@ export const OrchestratorMcpProjectHandoffInput = Schema.Struct({
   task: OrchestratorMcpPrompt,
   title: OrchestratorMcpTitle,
   taskType: OrchestratorMcpTaskType,
+  outcomes: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        title: TrimmedNonEmptyString.check(Schema.isMaxLength(200)),
+        proof: Schema.Literals(["edit", "check", "answer"]),
+      }),
+    )
+      .check(Schema.isMinLength(1), Schema.isMaxLength(12))
+      .annotate({
+        description:
+          "One per requested result. Use edit for file changes, check for verification and answer for questions or written results.",
+      }),
+  ),
   checkoutPath: Schema.optional(
     TrimmedNonEmptyString.annotate({
       description:

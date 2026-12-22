@@ -2,7 +2,13 @@
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
-import { CommandId, ProviderInstanceId, ThreadId, type RuntimeMode } from "@t3tools/contracts";
+import {
+  CommandId,
+  ProviderInstanceId,
+  ThreadId,
+  forkProjectReturnRunId,
+  type RuntimeMode,
+} from "@t3tools/contracts";
 import { expect } from "e2e";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
@@ -176,8 +182,21 @@ test(
       );
       expect(returns).toHaveLength(1);
       const result = returns[0];
+      expect(result?.type === "notification" && result.outcome).toBe("completed");
       expect(result?.type === "notification" && result.detail).toContain(
-        `Project handoff completed from ${receipt.link}.\n\n3 parcels weigh 17 kg.\n\n**Packed and checked.** See the [packing guide](https://example.com/packing-guide).`,
+        "Check the weight file [reported] The weight file is readable.",
+      );
+      expect(result?.type === "notification" && result.detail).toContain(
+        "Write the weight [reported] Saved the weight.",
+      );
+      expect(await NodeFSP.readFile(NodePath.join(project, "weight.txt"), "utf8")).toBe(
+        "3 parcels weigh 17 kg.",
+      );
+      expect(result?.type === "notification" && result.detail).toContain(
+        `Project handoff completed from ${receipt.link}.`,
+      );
+      expect(result?.type === "notification" && result.detail).toContain(
+        `3 parcels weigh 17 kg.\n\n**Packed and checked.** See the [packing guide](https://example.com/packing-guide).`,
       );
       await expect(screen.getByRole("link", { name: "packing guide" })).toHaveAttribute(
         "href",
@@ -186,14 +205,43 @@ test(
       expect((await read(projectThreadId)).runs).toHaveLength(1);
       await app.screenshot("main-project-result");
       await send("Check the dock and the seals in Warehouse.");
-      await expect(screen.getByText("Warehouse confirmed bay 4 and all six seals.")).toBeVisible({
+      await expect(
+        screen.getByText(
+          "Warehouse is blocked at bay 4. The count is unverified and the log is missing.",
+        ),
+      ).toBeVisible({
         timeout: 40_000,
       });
+      const coordinator = await read(ownerId);
+      const requests = coordinator.messages.filter(
+        (message) => message.role === "user" && message.text.includes("Handoff message ID:"),
+      );
+      expect(requests).toHaveLength(3);
+      const checks = requests.slice(1).map((message) => message.runId);
+      const notices = (await read(main.threadId)).turnItems.filter((item) => {
+        const id = forkProjectReturnRunId(item);
+        return id !== null && checks.includes(id);
+      });
+      expect(notices).toHaveLength(2);
+      const dock = notices.find((item) => forkProjectReturnRunId(item) === checks[0]);
+      const seals = notices.find((item) => forkProjectReturnRunId(item) === checks[1]);
+      if (dock?.type !== "notification" || seals?.type !== "notification")
+        throw Error("Missing project reports.");
+      expect(dock.outcome).toBe("updated");
+      expect(dock.detail).toContain("Project handoff blocked");
+      expect(seals.outcome).toBe("updated");
+      expect(seals.detail).toContain("Project handoff incomplete");
+      expect(seals.detail).toContain("No matching successful check");
+      expect(seals.detail).toContain("No signed log.");
+      expect(seals.detail).toContain("Evidence check failed.");
+      expect(seals.detail).toContain("The courier has not signed the paper copy.");
       expect(
-        (await read(ownerId)).messages.filter(
-          (message) => message.role === "user" && message.text.includes("Handoff message ID:"),
+        coordinator.turnItems.filter(
+          (item) =>
+            item.type === "notification" && item.summary === "Check missing project evidence",
         ),
-      ).toHaveLength(3);
+      ).toHaveLength(2);
+      await NodeFSP.access(NodePath.join(home, "evidence-only"));
       await screen.getByRole("link", "Thread, Packing list", { exact: true }).last().click();
       await expect(browser).toHaveURL(/project-handoff/);
       await expect(screen.getByText("3 parcels weigh 17 kg.", { exact: true })).toBeVisible();

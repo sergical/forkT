@@ -1,3 +1,4 @@
+import { isProjectReport } from "../project/projectHandoffOutcomes.ts";
 import type {
   OrchestrationV2SearchThreadInput,
   OrchestrationV2SearchThreadResult,
@@ -13,6 +14,7 @@ import {
   canonicalJsonDigest,
   type ChatAttachment,
   CommandId,
+  forkCoordinatorProjectId,
   isCompactionCommandMessage,
   isDelegatedAppThread,
   isListedThreadLineage,
@@ -1218,7 +1220,11 @@ const make = Effect.gen(function* () {
       contextBoundaryOrdinal(
         yield* orchestrator.getThreadRecords(input.threadId, ["runs", "turnItems"]),
       ) > owing.ordinal;
-    const owed = forgotten ? undefined : owing;
+    const owed =
+      forgotten ||
+      (forkCoordinatorProjectId(input.threadId) !== null && isProjectReport(owing?.outputSchema))
+        ? undefined
+        : owing;
     const run = active?.outputSchema !== undefined ? active : owed;
     if (active === undefined || run?.outputSchema === undefined) {
       return yield* new ThreadManagementRunOutputRejectedError({

@@ -64,6 +64,7 @@ import {
   type ServerProviderModel,
   isDelegatedAppThread,
   isForkMainCoordinatorThreadId,
+  forkCoordinatorProjectId,
   ThreadId,
   type TurnItemId,
 } from "@t3tools/contracts";
@@ -1878,7 +1879,12 @@ function codexThreadRuntimeParams(input: {
             ...codexUserMcpServers(tools.servers, input.threadId),
             [`mcp_servers.${CODEX_T3_MCP_SERVER}`]: {
               ...t3Server,
-              disabled_tools: directTools,
+              // Coordinators can also discover nonblocking handoffs and async workers
+              // through Code Mode when the model cannot find the direct tools.
+              disabled_tools:
+                input.threadId && forkCoordinatorProjectId(input.threadId) !== null
+                  ? ["t3_thread_wait"]
+                  : CODEX_SHARED_DIRECT_TOOLS,
             },
             // Code Mode runs a blocking wait or delegate wait as a nested call, and the model
             // keeps polling it. A second, direct-only registration makes it a plain tool call.

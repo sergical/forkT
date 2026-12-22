@@ -487,9 +487,12 @@ test(
       await expect(hiddenProjects).toBeVisible();
       await openMain();
       await NodeFSP.writeFile(NodePath.join(home, "finish-0"), "");
+      const latest = screen.getByRole("button", /^Scroll to end/);
 
       for (const [index, journey] of journeys.entries()) {
         for (const [, result] of journey.workers) {
+          // Returning from a worker restores Main's reading position, which can leave newer reports outside the virtualized window.
+          if (await latest.isVisible()) await latest.tap();
           await expect(screen.getByText(result, { exact: true })).toBeVisible({
             timeout: 40_000,
           });

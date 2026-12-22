@@ -27,6 +27,7 @@ const recorded = (method) =>
 const send = (frame) => process.stdout.write(JSON.stringify(frame) + "\n");
 const threads = new Map();
 const model = "gpt-6.2-sol";
+const verifyWeight = `node -e "require('node:fs').readFileSync('weight.txt')"`;
 
 async function manifest(cwd) {
   const name = "packing-list.json";
@@ -68,6 +69,18 @@ async function reply(params, turn) {
   const connection = threads.get(threadId);
   const input = params.input.map((part) => part.text ?? "").join("\n");
   const prompt = input.split("User message:").at(-1);
+  const submit = async (value) => {
+    await initialize(connection);
+    await callMcp(
+      connection,
+      "tools/call",
+      {
+        name: "t3_submit_output",
+        arguments: { json: JSON.stringify(value) },
+      },
+      8,
+    );
+  };
   const publish = (text, phase = "final_answer") => {
     const event = {
       threadId,
@@ -99,7 +112,13 @@ async function reply(params, turn) {
       if (!project) throw Error("Warehouse is missing from Main's list of projects.");
       if (checks) {
         const check = (task) => ({ projectId: project.id, task, title: task, taskType: "review" });
-        const sealsCheck = check("Check the crate seals.");
+        const sealsCheck = {
+          ...check("Check the crate seals."),
+          outcomes: [
+            { title: "Seal count", proof: "check" },
+            { title: "Signed log", proof: "check" },
+          ],
+        };
         const { projects: results } = await tool(
           "t3_project_handoff_batch",
           {
@@ -127,6 +146,11 @@ async function reply(params, turn) {
           projectId: project.id,
           task: "Weigh the parcels in the incoming packing list. Include the packing guide link.",
           title: "Packing list",
+          outcomes: [
+            { title: "Parcel total", proof: "answer" },
+            { title: "Write the weight", proof: "edit" },
+            { title: "Check the weight file", proof: "check" },
+          ],
           taskType: "build",
         };
         const receipt = handoff
@@ -156,19 +180,49 @@ async function reply(params, turn) {
       prompt.includes("Handoff message ID:") &&
       prompt.includes("Check the loading dock.")
     ) {
-      publish("Bay 4 is open.");
+      await submit({ check1: { status: "blocked", result: "Bay 4 is locked.", evidence: "" } });
+      publish("Bay 4 is locked.");
     } else if (
       prompt.includes("Handoff message ID:") &&
       prompt.includes("Check the crate seals.")
     ) {
-      publish("Six seals verified.");
-    } else if (prompt.includes("Bay 4 is open.") || prompt.includes("Six seals verified.")) {
+      await submit({
+        check1: { status: "done", result: "Six seals verified.", evidence: "node count.mjs" },
+        check2: { status: "incomplete", result: "No signed log.", evidence: "" },
+      });
+      publish("The courier has not signed the paper copy.");
+    } else if (prompt.includes("Check the missing evidence for this handoff once.")) {
+      if (prompt.includes("Check the weight file")) {
+        await submit({
+          check3: {
+            status: "done",
+            result: "The weight file is readable.",
+            evidence: verifyWeight,
+          },
+        });
+        publish("Weight check supplied.");
+      } else {
+        await initialize(connection);
+        const denied = await callMcp(
+          connection,
+          "tools/call",
+          { name: "t3_project_list", arguments: {} },
+          7,
+        ).then(
+          () => false,
+          () => true,
+        );
+        if (denied) NodeFS.writeFileSync(NodePath.join(home, "evidence-only"), "");
+        throw Error("The verifier disconnected.");
+      }
+    } else if (prompt.includes("Bay 4 is locked.") || prompt.includes("Six seals verified.")) {
       publish(
-        input.includes("Bay 4 is open.") &&
+        input.includes("Bay 4 is locked.") &&
+          input.includes("No signed log.") &&
           input.includes("Six seals verified.") &&
           input.includes("Check the dock and the seals in Warehouse.") &&
           !input.includes("3 parcels weigh 17 kg.")
-          ? "Warehouse confirmed bay 4 and all six seals."
+          ? "Warehouse is blocked at bay 4. The count is unverified and the log is missing."
           : "One check is back.",
       );
     } else if (prompt.includes("Handoff message ID:") && prompt.includes("Weigh the parcels")) {
@@ -197,6 +251,16 @@ async function reply(params, turn) {
       prompt.includes("3 parcels weigh 17 kg.")
     ) {
       const report = "3 parcels weigh 17 kg.";
+      await submit({
+        answer1: { status: "done", result: "Packing list weighed.", evidence: report },
+        edit2: {
+          status: "done",
+          result: "Saved the weight.",
+          file: "weight.txt",
+          evidence: verifyWeight,
+        },
+        check3: { status: "incomplete", result: "Missing the command.", evidence: "" },
+      });
 
       // Codex can leave a final-answer stream open when a replacement stops
       // mid-link. The adapter flushes the draft when the turn ends.
@@ -251,6 +315,30 @@ async function reply(params, turn) {
           },
         });
       } else {
+        const cwd = params.cwd ?? connection.thread.cwd;
+        const path = NodePath.join(cwd, "weight.txt");
+        NodeFS.writeFileSync(path, report);
+        const completed = (fields) => {
+          const item = { ...fields, id: NodeCrypto.randomUUID(), status: "inProgress" };
+          const event = { threadId, turnId: turn.id, item };
+          send({ method: "item/started", params: { ...event, startedAtMs: Date.now() } });
+          send({
+            method: "item/completed",
+            params: { ...event, item: { ...item, status: "completed" }, completedAtMs: Date.now() },
+          });
+        };
+        completed({ type: "fileChange", changes: [{ path, kind: { type: "add" }, diff: report }] });
+        completed({
+          type: "commandExecution",
+          command: `/bin/zsh -lc "node -e "${JSON.stringify(verifyWeight.slice("node -e ".length))}`,
+          cwd,
+          processId: null,
+          source: "unifiedExecStartup",
+          commandActions: [],
+          aggregatedOutput: "",
+          exitCode: null,
+          durationMs: 1,
+        });
         publish(report);
       }
     } else if (prompt.includes("3 parcels weigh 17 kg.") && !prompt.includes("Record shipment")) {

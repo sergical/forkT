@@ -3,7 +3,7 @@ import {
   ForkCoordinatorError,
   isForkMainCoordinatorThreadId,
   EventId,
-  type MessageId,
+  MessageId,
   type OrchestrationV2Notification,
   type OrchestrationV2Run,
   type OrchestrationV2ThreadProjection,
@@ -21,6 +21,8 @@ import {
   type ProviderThreadId,
   type ThreadId,
 } from "@t3tools/contracts";
+import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
+import { commandIndicatesFailure } from "@t3tools/shared/toolOutput";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import { formatThreadLink, hasThreadLinks, threadLinkRefs } from "@t3tools/shared/threadLinks";
 import {
@@ -50,7 +52,10 @@ import {
   type ThreadManagementProviderInstanceDisabledError,
   isTerminalRunStatus,
 } from "../orchestration-v2/ThreadManagementService.ts";
+import { shellScript } from "../orchestration-v2/shellScript.ts";
+import { ProviderInstanceRegistry } from "../provider/ProviderInstanceRegistry.ts";
 import { forkParked } from "../serverActivation.ts";
+import { assessProjectReport, correctionTitle, isProjectReport } from "./projectHandoffOutcomes.ts";
 import { projectHandoffWakeParent } from "./projectHandoffReturn.ts";
 
 interface Handoff {
@@ -316,6 +321,94 @@ export const projectProgress = Effect.fn("ProjectHandoffReturns.progress")(
     ),
 );
 
+// Avoid loading diffs or whole transcripts. Only commands without an exit code
+// need the two output windows used by commandIndicatesFailure. Claude marks
+// failed commands itself, so failure words in passing test names are harmless.
+const proofFor = Effect.fn("ProjectHandoffReturns.proofFor")(function* (
+  threadId: ThreadId,
+  runIds: RunId[],
+  workerIds: ThreadId[],
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const items = yield* sql<{
+    command: string | null;
+    tool: string | null;
+    output: string | null;
+    file: string | null;
+    root: string | null;
+    viewed: string | null;
+    url: string | null;
+    port: number | null;
+    protocol: string | null;
+    path: string | null;
+  }>`
+    SELECT coalesce(json_extract(th.payload_json, '$.worktreePath'), p.workspace_root) AS root,
+      CASE WHEN t.type = 'command_execution' THEN json_extract(t.payload_json, '$.input') END AS command,
+      CASE WHEN t.type = 'command_execution' AND json_extract(t.payload_json, '$.exitCode') IS NULL
+        AND json_extract(t.payload_json, '$.nativeItemRef.driver') IS NOT 'claudeAgent'
+        THEN substr(json_extract(t.payload_json, '$.output'), 1, 32768) ||
+          CASE WHEN length(json_extract(t.payload_json, '$.output')) > 32768
+            THEN char(10) || substr(json_extract(t.payload_json, '$.output'), -32768) ELSE '' END END AS output,
+      coalesce(json_extract(change.value, '$.path'), json_extract(t.payload_json, '$.fileName')) AS file,
+      coalesce(json_extract(t.payload_json, '$.viewedImagePath'),
+        CASE WHEN lower(json_extract(t.payload_json, '$.toolName')) IN ('read', 'read_file', 'view_image')
+          THEN coalesce(json_extract(t.payload_json, '$.input.file_path'), json_extract(t.payload_json, '$.input.path')) END) AS viewed,
+      json_extract(t.payload_json, '$.toolName') AS tool,
+      coalesce(json_extract(t.payload_json, '$.input.url'), json_extract(t.payload_json, '$.input.target.url')) AS url,
+      json_extract(t.payload_json, '$.input.target.port') AS port,
+      json_extract(t.payload_json, '$.input.target.protocol') AS protocol,
+      json_extract(t.payload_json, '$.input.target.path') AS path
+    FROM orchestration_v2_projection_turn_items t
+    JOIN orchestration_v2_projection_threads th ON th.thread_id = t.thread_id
+    JOIN projection_projects p ON p.project_id = th.project_id
+    LEFT JOIN json_each(t.payload_json, CASE WHEN t.type = 'checkpoint' THEN '$.files' ELSE '$.changes' END) AS change
+      ON t.type IN ('file_change','checkpoint')
+    WHERE ${sql.in("t.thread_id", [threadId, ...workerIds])}
+      AND (t.thread_id <> ${threadId} OR ${sql.in("t.run_id", runIds)})
+      AND t.status = 'completed' AND t.type IN ('file_change', 'command_execution', 'checkpoint', 'dynamic_tool')
+      AND json_extract(t.payload_json, '$.toolNonExecutionKind') IS NULL
+      AND (t.type <> 'command_execution' OR coalesce(json_extract(t.payload_json, '$.exitCode'), 0) = 0)`;
+  const files = new Set<string>();
+  const commands = new Set<string>();
+  const inspected = new Set<string>();
+  for (const item of items) {
+    const addPath = (set: Set<string>, path: string) => {
+      set.add(path);
+      if (item.root && path.startsWith(item.root + "/")) set.add(path.slice(item.root.length + 1));
+      else if (item.root && !path.startsWith("/")) set.add(item.root + "/" + path);
+    };
+    if (item.file) addPath(files, item.file);
+    if (typeof item.viewed === "string") addPath(inspected, item.viewed);
+    if (typeof item.url === "string" || typeof item.port === "number") {
+      const tool = resolveT3McpToolId(item.tool);
+      if (
+        tool === "preview_open" ||
+        tool === "preview_navigate" ||
+        item.tool === "browser_navigate"
+      ) {
+        if (item.url) inspected.add(item.url);
+        else if (item.port) {
+          const origin = `${item.protocol ?? "http"}://localhost:${item.port}`;
+          const path = (item.path ?? "").replace(/^\//u, "");
+          if (!path) inspected.add(origin);
+          inspected.add(origin + "/" + path);
+        }
+      }
+    }
+    if (item.command && !commandIndicatesFailure({ output: item.output ?? undefined })) {
+      const script = shellScript(item.command).trim();
+      commands.add(item.command.trim());
+      commands.add(script);
+      // Codex uses the shell to inspect files. Count direct reads only, never a path printed by echo.
+      const read = /^(?:cat|head|tail|sed|less|more)\s+([^;&|<>\n]+)$/u.exec(script);
+      const path = read?.[1]?.trim().match(/(?:^|\s)(?:"([^"]+)"|'([^']+)'|([^\s'"]+))$/u);
+      const file = path?.[1] ?? path?.[2] ?? path?.[3];
+      if (file && !file.startsWith("-")) addPath(inspected, file.replace(/^\.\//u, ""));
+    }
+  }
+  return { commands, files, inspected };
+});
+
 const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handoff: Handoff) {
   const work = yield* handoffWork(handoff);
   if (!work) return;
@@ -336,19 +429,77 @@ const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handof
   )
     return { blockers };
   const workerIds = [...new Set(workers.flatMap((task) => task.childThreadId ?? []))];
+  const messageId = MessageId.make(`message:project-report-check:${handoff.run_id}`);
+  const followUp = runs.find((r) => r.userMessageId === messageId);
+  const originalRun = followUp
+    ? (delegatedTaskResultRun(runs.filter((r) => r.ordinal < followUp.ordinal)) ?? run)
+    : run;
   const report = yield* engine.getThreadRecords(
     threadId,
     ["messages", "turnItems", "providerTurns"],
     {
       messageRoles: ["assistant"],
-      messageRunIds: [run.id],
-      turnItemRunIds: [run.id],
+      messageRunIds: [originalRun.id],
+      turnItemRunIds: [originalRun.id],
       turnItemTypes: [...SUBAGENT_RESULT_TURN_ITEM_TYPES],
-      providerTurnAttemptIds: run.activeAttemptId === null ? [] : [run.activeAttemptId],
+      providerTurnAttemptIds:
+        originalRun.activeAttemptId === null ? [] : [originalRun.activeAttemptId],
     },
   );
-  const result = projectReturnForRun(report, run);
+  const result = projectReturnForRun(report, originalRun);
   const status = runOutcome(run);
+  const root = runs.find((candidate) => candidate.id === handoff.run_id);
+  const schema = root?.outputSchema;
+  if (runOutcome(originalRun) === "completed" && schema && isProjectReport(schema)) {
+    const finished = workers.flatMap((task) =>
+      task.status === "completed" && task.childThreadId ? [task.childThreadId] : [],
+    );
+    const proof = yield* proofFor(threadId, [...owned], finished);
+    const report = assessProjectReport(
+      schema,
+      status === "completed" ? run.output : undefined,
+      workers,
+      proof,
+      originalRun.output,
+    );
+    if (report) {
+      const instance = yield* (yield* ProviderInstanceRegistry).getInstance(run.providerInstanceId);
+      // Only request corrections on adapters that can submit output in the read-only sandbox.
+      const ask =
+        (instance?.driverKind === "codex" || instance?.driverKind === "claudeAgent") &&
+        Object.keys(report.gaps).length > 0 &&
+        followUp === undefined &&
+        !workers.some((w) => w.status === "cancelled" || w.status === "interrupted");
+      const details = [report.detail];
+      if (workers.length > 0)
+        details.push(`Workers finished: ${finished.length} of ${workers.length}.`);
+      if (status !== "completed") details.push("Evidence check " + status.replace("_", " ") + ".");
+      if (result.messageId !== null || result.turnItemId !== null)
+        details.push(report.complete ? result.text : "Unverified project reply: " + result.text);
+      return {
+        summary: report.summary,
+        outcome: report.complete ? ("completed" as const) : ("updated" as const),
+        detail: details.join("\n\n"),
+        workerIds,
+        followUp: ask
+          ? {
+              messageId,
+              schema: {
+                ...schema,
+                title: correctionTitle,
+                properties: report.gaps,
+                required: Object.keys(report.gaps),
+              },
+              text: [
+                "Check the missing evidence for this handoff once. Submit only the requested corrections with t3_submit_output. Do not repeat actions, change files, start workers, or ask again for a decision. Use existing records only. Preserve other outcomes. Mark missing work incomplete or explain an external blocker.",
+                "Original handoff: " + root.userMessageId,
+                report.detail.slice(0, 4000),
+              ].join("\n"),
+            }
+          : undefined,
+      };
+    }
+  }
   if (status === "completed" && result.messageId === null && result.turnItemId === null) {
     return {
       summary: "Project finished without a report",
@@ -593,7 +744,42 @@ const deliver = Effect.fn("ProjectHandoffReturns.deliver")(function* (row: Hando
         detail: blocker.detail,
       });
     }
-  } else if (yield* postReturn(row, row.project_thread_id, result)) {
+    return;
+  }
+  if ("followUp" in result && result.followUp) {
+    const { messageId, schema, text } = result.followUp;
+    const sent = yield* threads
+      .dispatch({
+        type: "message.dispatch",
+        commandId: CommandId.make(`project-report-check:${row.run_id}`),
+        threadId: row.project_thread_id,
+        messageId,
+        text,
+        outputSchema: schema,
+        notification: {
+          source: { kind: "system" },
+          sourceRunId: row.run_id,
+          outcome: "updated",
+          summary: "Check missing project evidence",
+          detail: text,
+        },
+        attachments: [],
+        dispatchMode: { type: "queue_after_active" },
+        createdBy: "agent",
+        creationSource: "server",
+      })
+      .pipe(
+        Effect.as(true),
+        Effect.catch((cause) =>
+          Effect.logWarning("Could not request project evidence", {
+            runId: row.run_id,
+            cause,
+          }).pipe(Effect.as(false)),
+        ),
+      );
+    if (sent) return;
+  }
+  if (yield* postReturn(row, row.project_thread_id, result)) {
     yield* sql`UPDATE fork_project_thread_returns SET delivered = 1 WHERE run_id = ${row.run_id}`;
   }
 });
