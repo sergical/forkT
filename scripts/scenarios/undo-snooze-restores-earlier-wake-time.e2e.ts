@@ -35,6 +35,8 @@ test(
       localStorage.setItem("t3code:sidebar:snoozed-expanded", "true");
     });
     await t3.open(awake);
+    // forkT's sidebar lists a project's threads under All threads.
+    await screen.getByRole("button", "All threads", { exact: true }).tap();
     const rowSelector = `[data-sidebar-row$=":${snoozed.threadId}"]`;
     const row = browser.locator(rowSelector);
     await row.waitFor();
