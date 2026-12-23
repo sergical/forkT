@@ -1066,6 +1066,7 @@ function makeLocalCommandHarness(input: {
               return {
                 project: {
                   workspaceRoot: input.workspaceRoot ?? "/tmp/native-account-project",
+                  trackedFolders: [],
                 } as never,
                 worktreePath: input.worktreePath,
               };
@@ -1102,6 +1103,7 @@ function makeLocalCommandHarness(input: {
         input.gitWorkflow === undefined
           ? Layer.mock(GitWorkflow.GitWorkflowService)({
               pruneWorktrees: () => Effect.void,
+              repositoryRoot: () => Effect.succeed(null),
               listLocalBranchNames: () => Effect.succeed(["feature/restore"]),
               createWorktree,
               updateWorktreeSubmodules,
@@ -1112,12 +1114,14 @@ function makeLocalCommandHarness(input: {
           get: () =>
             Effect.succeedSome({
               workspaceRoot: input.workspaceRoot ?? "/tmp/native-account-project",
+              trackedFolders: [],
             } as never),
         }),
         Layer.mock(ProjectService.ProjectService)({
           getById: () =>
             Effect.succeedSome({
               workspaceRoot: input.workspaceRoot ?? "/tmp/native-account-project",
+              trackedFolders: [],
             } as never),
         }),
         Layer.mock(ProjectionStore.ProjectionStoreV2)({
@@ -1128,6 +1132,7 @@ function makeLocalCommandHarness(input: {
           getTurnItem: () => Effect.succeed(null),
           getRuntimeRecoveryProjection,
           getRun,
+          getProviderSwitchHistory: () => Effect.succeed([]),
           getTurnStartHistory: () =>
             input.sideChat !== undefined || input.previousTurn !== undefined
               ? Effect.succeed([])

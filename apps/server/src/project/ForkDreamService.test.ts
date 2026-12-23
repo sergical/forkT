@@ -44,6 +44,14 @@ import * as Dream from "./ForkDreamService.ts";
 
 const projectId = ProjectId.make("dream-project");
 const modelSelection = { instanceId: ProviderInstanceId.make("codex"), model: "test" };
+// Rewinding the migration records to an older Dream schema reruns migration 16 too.
+const undoProjectHandoffTitle = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`DROP INDEX fork_project_thread_return_source_pending`;
+  yield* sql`DROP INDEX fork_project_thread_return_request`;
+  yield* sql`ALTER TABLE fork_project_thread_returns DROP COLUMN title`;
+  yield* sql`ALTER TABLE fork_project_thread_returns DROP COLUMN source_message_id`;
+});
 const seed = Effect.gen(function* () {
   yield* runMigrations();
   const sql = yield* SqlClient.SqlClient;
@@ -403,6 +411,7 @@ it.effect("repeated Dreams leave one decision per proposal, including after an u
           '$[#]',
           json((SELECT suggestions_json -> 0 FROM fork_dream_reviews WHERE thread_id=${first.threadId})))
           WHERE thread_id=${second.threadId}`;
+      yield* undoProjectHandoffTitle;
       yield* sql`DELETE FROM fork_sql_migrations WHERE migration_id>=14`;
       yield* runMigrations();
       const [upgraded] = yield* sql<{ status: string }>`
@@ -859,6 +868,7 @@ it.effect(
         yield* sql`UPDATE fork_dream_reviews SET launch_attempts = NULL WHERE thread_id = ${initial.threadId!}`;
         yield* sql`DROP INDEX fork_dream_replies_due`;
         yield* sql`ALTER TABLE fork_dream_reviews DROP COLUMN reply_status`;
+        yield* undoProjectHandoffTitle;
         yield* sql`DELETE FROM fork_sql_migrations WHERE migration_id > 11`;
         yield* runForkMigrations();
         assert.strictEqual((yield* dreams.review(initial.threadId!))?.state, "incomplete");

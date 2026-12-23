@@ -12704,8 +12704,9 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       END`;
     };
 
-    // Migrations 98, 138 and 150 index these exact expressions, so reads take them from the index
-    // instead of parsing every active thread's payload. Changing one here needs a matching index change.
+    // Migrations 98, 138 and 150, and fork migration 17, index these exact expressions, so reads take
+    // them from the index instead of parsing every active thread's payload. Changing one here needs a
+    // matching index change.
     const indexedField = (path: string, read: "json_extract" | "json_type" = "json_extract") =>
       sql.literal(
         `CASE WHEN json_valid(t.payload_json) THEN ${read}(t.payload_json, '${path}') END`,
