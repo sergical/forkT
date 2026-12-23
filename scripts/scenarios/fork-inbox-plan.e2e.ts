@@ -2,7 +2,7 @@
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
+import { ProviderDriverKind, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 import { APP_DIR, T3_HOME } from "../e2e.config.ts";
@@ -87,6 +87,19 @@ test(
     await expect(queue.getByText("All caught up.")).toBeVisible({ timeout: 20_000 });
 
     await expect(screen.getByRole("button", /^Undo decision:/)).toHaveCount(0, { timeout: 20_000 });
+    // The Undo window ends in this tab, then the tab sends. Reloading before the server has the
+    // last reply would drop it on its way.
+    const revisionRuns = () =>
+      runPromise(
+        Effect.gen(function* () {
+          const client = yield* rpcClient(T3_HOME, app.baseUrl ?? "");
+          const projection = yield* client["orchestration.getThreadProjection"]({
+            threadId: ThreadId.make(workers.get("Revise worker")!.threadId),
+          });
+          return projection.runs.length;
+        }).pipe(Effect.scoped),
+      );
+    await expect.poll(revisionRuns, { timeout: 20_000 }).toBe(2);
     await t3.open(workers.get("Implement worker")!);
     await expect(
       screen.getByText("Recorded response:", { exact: false }).filter({ hasText: "Accept" }),
