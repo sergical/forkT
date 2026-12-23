@@ -523,17 +523,22 @@ describe("fork subscription routing", () => {
     expect(turn.reason).toContain("no record of which pool chose it");
   });
 
-  it("limits a Grok Build account by its overall figure when that is all it reports", () => {
-    const grok = (used: number) =>
+  it("limits a Grok Build account by its overall figure when it reports one bucket or none", () => {
+    const grok = (total: number, ...buckets: ServerProviderUsageWindow[]) =>
       otherProvider(grokBuild, "cursor", "grok-5", {
         auth: { status: "authenticated" },
-        usageLimits: { checkedAt, windows: [weekly("totalPercentUsed", used)] },
+        usageLimits: { checkedAt, windows: [...buckets, weekly("totalPercentUsed", total)] },
       });
     const input = { settings: withPool("build", [["cursor", "*"]]), projectId, now };
     const picked = recommendForkRoute({ ...input, providers: [grok(40)] });
     expect(picked.selection).toEqual({ instanceId: grokBuild, model: "grok-5" });
     expect(picked.limitingWindow?.remainingPercent).toBe(60);
     expect(recommendForkRoute({ ...input, providers: [grok(100)] }).selection).toBeNull();
+    const reserve = withPool("build", [["cursor", "*"]], { minRemainingPercent: 10 });
+    const oneBucket = grok(95, weekly("autoPercentUsed", 20));
+    expect(
+      recommendForkRoute({ ...input, settings: reserve, providers: [oneBucket] }).selection,
+    ).toBeNull();
   });
 
   it("escalates a failed task to the next stronger pool and says why", () => {

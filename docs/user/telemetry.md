@@ -12,7 +12,7 @@ Minimal events can include a hashed install ID, project and thread counts, provi
 
 ## Relay connection diagnostics
 
-forkT builds include no connection tracing endpoint, so no traces are sent. To send them to your own collector, start the server with `T3CODE_RELAY_CLIENT_OTLP_TRACES_URL`, `T3CODE_RELAY_CLIENT_OTLP_TRACES_DATASET` and `T3CODE_RELAY_CLIENT_OTLP_TRACES_TOKEN` set, together with `T3CODE_TELEMETRY_TIER=minimal|full`. These traces describe connection timings, request paths, environment and thread IDs, and failures. On mobile, **Settings → Diagnostics → Send connection traces** controls the phone's preference separately from **Send crash reports**.
+forkT builds include no connection tracing endpoint, so no traces are sent. To send them to your own collector, start the server with `T3CODE_RELAY_CLIENT_OTLP_TRACES_URL` (an `https://` address), `T3CODE_RELAY_CLIENT_OTLP_TRACES_DATASET` and `T3CODE_RELAY_CLIENT_OTLP_TRACES_TOKEN` set, together with `T3CODE_TELEMETRY_TIER=minimal|full`. These traces describe connection timings, request paths, environment and thread IDs, and failures. On mobile, **Settings → Diagnostics → Send connection traces** controls the phone's preference separately from **Send crash reports**.
 
 Set `DO_NOT_TRACK=1`, `T3CODE_TELEMETRY_ENABLED=false` or `T3CODE_TELEMETRY_TIER=off` to lock usage reporting and relay tracing off. Administrators can enforce this with [managed policy](./managed-policy.md#other-capabilities). Restart the desktop app or server after changing its environment.
 

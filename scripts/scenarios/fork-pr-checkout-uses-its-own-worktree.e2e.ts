@@ -79,6 +79,9 @@ test(
     });
 
     await t3.open("/");
+    // forkT's home is Main, which has no checkout of its own: start in the project.
+    await screen.getByRole("button", "New thread in demo", { exact: true }).tap();
+    await expect(browser).toHaveURL(/\/draft\//);
     await browser
       .locator('[data-slot="combobox-trigger"][aria-label^="Branch:"]:visible')
       .first()

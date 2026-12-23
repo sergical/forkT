@@ -266,6 +266,7 @@ async function reply(params, turn) {
         });
         if (!result.taskId || !result.childThreadId) throw Error(`Worker ${title} did not start.`);
         workers.push(result.taskId);
+        NodeFS.writeFileSync(NodePath.join(home, `task-${title}`), result.taskId);
       }
       await waitForFile(`idle-${index}`);
       if (index === 0) {
@@ -289,13 +290,16 @@ async function reply(params, turn) {
       publish("The worker is waiting for the shipment units.", "commentary");
     } else if (prompt.startsWith("Delegated task ")) {
       const tool = await connectTools(connection);
-      const finished = [...prompt.matchAll(/^Delegated task (\S+) \(([^)]+)\)/gm)];
+      const finished = [...prompt.matchAll(/^Delegated task "([^"]+)" \[/gm)].map(
+        ([, title]) => title,
+      );
       const finishedRequest = requests.findIndex((item) =>
-        item.workers.some(([title]) => finished.some(([, , name]) => name === title)),
+        item.workers.some(([title]) => finished.includes(title)),
       );
       if (finishedRequest < 0) throw Error("The completion wake did not identify a worker.");
       const owners = requests[finishedRequest].workers;
-      for (const [, taskId, title] of finished) {
+      for (const title of finished) {
+        const taskId = NodeFS.readFileSync(NodePath.join(home, `task-${title}`), "utf8");
         const result = await tool("task_status", { taskId });
         if (result.status !== "completed" || !result.summary || !result.link) {
           throw Error(`Worker ${title} did not return a completed result and link.`);

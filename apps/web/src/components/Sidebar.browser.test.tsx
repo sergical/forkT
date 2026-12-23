@@ -217,6 +217,9 @@ it("offers a way back when the environment filter hides every thread", async () 
   using stack = new DisposableStack();
   const ui = useUiStateStore.getState();
   stack.defer(() => useUiStateStore.setState(ui, true));
+  const previousSettings = getClientSettings();
+  stack.defer(() => __setClientSettingsForTests(previousSettings));
+  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, boringSidebarEnabled: false });
   const local = project("web");
   const remote = { ...project("api"), environmentId: EnvironmentId.make("remote") };
   useUiStateStore.setState({
@@ -411,8 +414,11 @@ describe("sidebar render isolation", () => {
     vi.mocked(useNowMinute).mockReturnValue("2026-01-01T00:00");
     vi.mocked(useProjects).mockReturnValue([activeProject]);
     vi.mocked(useQuietThreadShells).mockReturnValue([active, ...settled]);
+    const previousSettings = getClientSettings();
+    __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, boringSidebarEnabled: false });
     await using _restore = {
       [Symbol.asyncDispose]: async () => {
+        __setClientSettingsForTests(previousSettings);
         vi.mocked(useNowMinute).mockReset();
         vi.mocked(useProjects).mockReset();
         vi.mocked(useQuietThreadShells).mockReset();
@@ -1064,6 +1070,7 @@ describe("sidebar settled placement", () => {
     const previousSettings = getClientSettings();
     __setClientSettingsForTests({
       ...DEFAULT_CLIENT_SETTINGS,
+      boringSidebarEnabled: false,
       sidebarRowLayout: { hidden: ["projectIcon"] },
     });
     const activeProject = project("active");
@@ -1686,6 +1693,7 @@ describe("sidebar thread group rows", () => {
     const previousSettings = getClientSettings();
     __setClientSettingsForTests({
       ...DEFAULT_CLIENT_SETTINGS,
+      boringSidebarEnabled: false,
       sidebarRowLayout: { hidden: ["projectIcon"] },
     });
     await using _restore = {

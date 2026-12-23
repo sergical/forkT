@@ -45,6 +45,10 @@ test(
     await screen.getByRole("button", "Main coordinator").tap();
     const mainUrl = new RegExp(`/${environment}/${encodeURIComponent(main.threadId)}$`);
     await expect(browser).toHaveURL(mainUrl);
+    await screen.getByRole("button", "New thread in Shortcut project", { exact: true }).tap();
+    await expect(browser).toHaveURL(/\/draft\//);
+    await screen.getByRole("link", "Home", { exact: true }).tap();
+    await expect(browser).toHaveURL(mainUrl);
     await app.open(`/${environment}/${encodeURIComponent(worker.threadId)}`);
     await screen.getByRole("textbox", "Message Project worker").tap();
     await browser.keyboard.press("ControlOrMeta+1");

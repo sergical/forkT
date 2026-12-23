@@ -1245,7 +1245,7 @@ it("a confirmed sidebar rename shows the new title while the server is saving it
     acceptCommands: true,
     holdCommand: (command) => command.type === "thread.metadata.update",
   });
-  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`, showFullSidebar);
   const threadKey = scopedThreadKey(scopeThreadRef(ENVIRONMENT_ID, thread.id));
   const row = await vi.waitFor(() => {
     const element = document.querySelector<HTMLElement>(
