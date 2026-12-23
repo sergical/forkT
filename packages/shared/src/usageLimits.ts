@@ -159,14 +159,20 @@ export function modelUsageWindows(
     case "cursor": {
       const api = windows.find((window) => window.id === "apiPercentUsed");
       const auto = windows.find((window) => window.id === "autoPercentUsed");
-      if (api === undefined && auto === undefined)
-        return windows.filter((window) => window.id === "totalPercentUsed");
-      if (!/^(auto|default|grok|composer)/.test(model)) return api ? [api] : [];
+      // An account that reports only one bucket, or neither, is also limited by its overall figure.
+      const total =
+        api === undefined || auto === undefined
+          ? windows.filter((window) => window.id === "totalPercentUsed")
+          : [];
+      if (!/^(auto|default|grok|composer)/.test(model)) return api ? [api, ...total] : total;
       // Auto models stop only once both buckets are spent, so the roomier one limits them.
       const buckets = [auto, api].filter((window) => window !== undefined);
       return buckets.length === 0
-        ? []
-        : [buckets.reduce((a, b) => ((a.usedPercent ?? 0) <= (b.usedPercent ?? 0) ? a : b))];
+        ? total
+        : [
+            buckets.reduce((a, b) => ((a.usedPercent ?? 0) <= (b.usedPercent ?? 0) ? a : b)),
+            ...total,
+          ];
     }
     case "antigravity": {
       const family = model.match(/^(gemini|claude|gpt)-/)?.[1];

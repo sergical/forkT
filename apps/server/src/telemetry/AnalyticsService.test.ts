@@ -91,7 +91,8 @@ const sentBy = <E>(
               Layer.succeed(HostProcess.Architecture, "arm64"),
               Layer.succeed(HttpClient.HttpClient, client),
               ManagedPolicy.layerTest(policy),
-              ServerSettings.layerTest(settings),
+              // forkT starts at Off, so the fixtures opt in unless a test saves its own tier.
+              ServerSettings.layerTest({ telemetryTier: "minimal", ...settings }),
             ),
           ),
         ),
@@ -490,17 +491,25 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AnalyticsService
   it.effect("shutdown stops waiting for a telemetry endpoint that never answers", () =>
     Effect.gen(function* () {
       const scope = yield* Scope.make();
+      let started = 0;
       const context = yield* Layer.buildWithScope(
         AnalyticsService.layer.pipe(
           Layer.provide(
             Layer.mergeAll(
               ServerConfig.ServerConfig.layerTest(process.cwd(), { prefix: "t3-telemetry-" }),
+              ConfigProvider.layer(
+                ConfigProvider.fromUnknown({ FORKT_ANALYTICS_HOST: "http://localhost" }),
+              ),
               Layer.succeed(HostProcess.Environment, {}),
               Layer.succeed(
                 HttpClient.HttpClient,
-                HttpClient.make(() => Effect.never),
+                HttpClient.make(() => {
+                  started += 1;
+                  return Effect.never;
+                }),
               ),
               ManagedPolicy.layerTest(),
+              ServerSettings.layerTest({ telemetryTier: "minimal" }),
             ),
           ),
         ),
@@ -513,6 +522,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AnalyticsService
       const shutdown = yield* Scope.close(scope, Exit.void).pipe(Effect.forkChild);
       yield* TestClock.adjust("1 second");
       yield* Fiber.join(shutdown);
+      assert.equal(started, 1);
     }),
   );
 });

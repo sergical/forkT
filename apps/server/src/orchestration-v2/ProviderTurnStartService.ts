@@ -517,7 +517,6 @@ export const layer: Layer.Layer<
     const routedThreads = yield* ForkRoutedThreads.optional;
     const projects = yield* ProjectStore.ProjectStoreV2;
     const setupScripts = yield* ProjectSetupScriptRunner.ProjectSetupScriptRunner;
-    // Optional so the orchestration core keeps running without the provider registry in tests.
     const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
     const providerAuth = yield* ProviderAuthService.ProviderAuthService;
     const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
