@@ -525,6 +525,11 @@ jobs:
           key: vitest-modules-server-${{ matrix.shard }}-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
           restore-keys: vitest-modules-server-${{ matrix.shard }}-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
 
+      # The slowest server tests create hundreds of Git repositories and SQLite databases in /tmp.
+      - name: Keep temporary files in memory
+        if: steps.changes.outputs.test_server != 'false'
+        run: sudo mount -t tmpfs -o size=8g,mode=1777 tmpfs /tmp
+
       - name: Test
         if: steps.changes.outputs.test_server != 'false'
         env:
