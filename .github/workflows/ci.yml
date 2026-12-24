@@ -15,8 +15,8 @@ concurrency:
 
 jobs:
   # Skips jobs a pull request cannot affect: a web change does not run the
-  # server shards, a server change does not run the mobile tests, and the macOS
-  # lint runs only for native mobile sources.
+  # server shards, a server change does not run the mobile tests, and the
+  # native lint runs only for native mobile sources.
   # .github/scripts/ci-changes.cjs maps changed files to workspace packages and
   # their dependents. Pushes to main still run every Linux job. Detection fails
   # open: if the diff cannot be resolved, everything runs.
@@ -649,8 +649,8 @@ jobs:
     name: Mobile Native Static Analysis
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.mobile_native != 'false' }}
-    runs-on: macos-26-intel
-    timeout-minutes: 25
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -658,19 +658,48 @@ jobs:
           sparse-checkout: |
             /*
             !/.repos/
+            !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
           sparse-checkout-cone-mode: false
 
       - name: Setup Vite+
-        uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+        uses: ./.github/actions/setup-ci-deps
         with:
-          node-version-file: package.json
-          cache: true
-          run-install: |
-            args:
-              - --filter=@t3tools/scripts...
+          install: "false"
 
+      # The check imports only these two packages. Downloading them beats unpacking the full store.
+      - name: Install the check's dependencies
+        run: vp install --filter=@t3tools/scripts --filter=@t3tools/shared
+
+      # The linters only read source text, so they do not need macOS. Homebrew has no Intel
+      # macOS builds of their Java dependency, and building it there ran past the job limit.
+      # Keep these versions close to Homebrew's, which apps/mobile/Brewfile installs locally.
       - name: Install mobile native static analysis tools
-        run: brew bundle install --file apps/mobile/Brewfile
+        run: |
+          bin="$RUNNER_TEMP/native-lint"
+          mkdir -p "$bin"
+          cd "$bin"
+          fetch() {
+            curl -fsSL --retry 3 --max-time 120 -o "$1" "$2"
+            echo "$3  $1" | sha256sum --check --quiet
+          }
+          fetch swiftlint.zip \
+            https://github.com/realm/SwiftLint/releases/download/0.65.1/swiftlint_linux_amd64.zip \
+            caeed6f4a679c35539ffaf124f6c4ab4a8416917f7d8796279dc52b74026059d
+          fetch ktlint \
+            https://github.com/ktlint/ktlint/releases/download/2.0.0/ktlint \
+            863fb449dff3d682a28eef9d00efec86e7da80228a413a11d235eda7472478e5
+          fetch detekt.zip \
+            https://github.com/detekt/detekt/releases/download/v1.23.8/detekt-cli-1.23.8.zip \
+            ff9f9258879ff2ec4349114740221498afec46a85cf6302c9f80b06eb4429501
+          unzip -q swiftlint.zip swiftlint
+          unzip -q detekt.zip
+          ln -s detekt-cli-1.23.8/bin/detekt-cli detekt
+          chmod +x swiftlint ktlint detekt-cli-1.23.8/bin/detekt-cli
+          echo "$bin" >> "$GITHUB_PATH"
+          # The statement_position rule needs SourceKit. The runner image's Swift toolchain has it.
+          sourcekit="$(dirname "$(dirname "$(readlink -f "$(command -v swift)")")")/lib"
+          test -f "$sourcekit/libsourcekitdInProc.so"
+          echo "LINUX_SOURCEKIT_LIB_PATH=$sourcekit" >> "$GITHUB_ENV"
 
       - name: Lint mobile native sources
         run: vp run lint:mobile
@@ -732,7 +761,7 @@ jobs:
           echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
           # A job may skip only when `changes` said every gate it represents was
           # not needed. Gates are keyed by job name, except merged Build and the
-          # macOS lint.
+          # native lint.
           echo "$RESULTS" | jq -e '.changes.outputs as $gates
             | {build: ["build", "desktop_launch"], mobile_native_static_analysis: ["mobile_native"]} as $renamed
             | all(to_entries[];
