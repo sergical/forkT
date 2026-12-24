@@ -3,11 +3,10 @@ import * as NodeModule from "node:module";
 import * as NodePath from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 
+import { compileInWorkers, compileLikeMetro } from "../scripts/react-compiler-bailouts.mts";
+
 const mobileRoot = NodePath.resolve(__dirname, "..");
 const requireFromMobile = NodeModule.createRequire(NodePath.join(mobileRoot, "package.json"));
-const babel: {
-  transformFileSync: (file: string, options: Record<string, unknown>) => unknown;
-} = requireFromMobile("@babel/core");
 const metroConfig: Promise<{ transformer: { babelTransformerPath: string } }> =
   requireFromMobile("./metro.config.js");
 
@@ -22,77 +21,13 @@ const KNOWN_BAILOUTS: Record<string, string> = {
   "src/native/T3ComposerEditor.native.tsx": "ref read during render",
 };
 
-// Use Metro's iOS release flags; experiments.reactCompiler enables supportsReactCompiler.
-const metroCaller = {
-  name: "metro",
-  bundler: "metro",
-  platform: "ios",
-  isDev: false,
-  isServer: false,
-  isNodeModule: false,
-  supportsStaticESM: true,
-  supportsReactCompiler: true,
-};
-
 const sourceFiles = NodeFS.readdirSync(NodePath.join(mobileRoot, "src"), { recursive: true })
   .map(String)
   .filter((file) => /\.tsx?$/.test(file) && !/\.(test\.tsx?|d\.ts)$/.test(file))
   .map((file) => `src/${file.split(NodePath.sep).join("/")}`)
   .sort();
 
-type CompilerLoc = { readonly start?: { readonly line?: number } } | null;
-
-interface CompilerEvent {
-  readonly kind: string;
-  readonly detail?: {
-    readonly options?: {
-      readonly category?: string;
-      readonly reason?: string;
-      readonly loc?: CompilerLoc;
-      readonly details?: readonly { readonly loc?: CompilerLoc }[];
-    };
-  };
-}
-
-// babel.config.js is the file Metro loads; the logger rides on the preset's
-// own react-compiler option so the plugin runs with Metro's exact settings.
-function compileLikeMetro(file: string, events: CompilerEvent[], output: Record<string, unknown>) {
-  const babelConfig = requireFromMobile("./babel.config.js")({ cache: () => {} });
-  const presets = babelConfig.presets.map(([name, options]: [string, object]) =>
-    name === "babel-preset-expo"
-      ? [
-          requireFromMobile.resolve(name),
-          {
-            ...options,
-            "react-compiler": {
-              logger: { logEvent: (_: string, event: CompilerEvent) => events.push(event) },
-            },
-          },
-        ]
-      : [name, options],
-  );
-  return babel.transformFileSync(NodePath.join(mobileRoot, file), {
-    babelrc: false,
-    configFile: false,
-    cwd: mobileRoot,
-    plugins: babelConfig.plugins,
-    presets,
-    caller: metroCaller,
-    code: false,
-    ...output,
-  });
-}
-
-function compilerBailouts(file: string): string[] {
-  const events: CompilerEvent[] = [];
-  compileLikeMetro(file, events, {});
-  return events
-    .filter((event) => event.kind === "CompileError" || event.kind === "CompileSkip")
-    .map(
-      (event) =>
-        `line ${(event.detail?.options?.loc ?? event.detail?.options?.details?.[0]?.loc)?.start?.line ?? "?"}: ${event.detail?.options?.category ?? event.kind} ${event.detail?.options?.reason ?? ""}`,
-    );
-}
+const results = await compileInWorkers(sourceFiles);
 
 interface AstNode {
   readonly type: string;
@@ -166,7 +101,10 @@ describe("React Compiler coverage", () => {
   });
 
   it.each(sourceFiles)("compiles %s", (file) => {
-    const bailouts = compilerBailouts(file);
+    const result = results.get(file);
+    expect(result?.error, `${file} did not compile`).toBeUndefined();
+    const bailouts = result?.bailouts;
+    expect(bailouts, `${file} was not compiled`).toBeDefined();
     if (file in KNOWN_BAILOUTS) {
       expect(bailouts, `${file} compiles now; remove it from KNOWN_BAILOUTS`).not.toEqual([]);
     } else {
