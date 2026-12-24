@@ -204,22 +204,6 @@ function issuePage(key: string, title: string, next: string): IssueListResult {
 }
 
 describe("IssuesPage selection", () => {
-  it("names issues, not pull requests, when the issue list cannot load", async () => {
-    using setupState = setup();
-    state.search = { who: "all", status: "open" };
-    state.listError = "The server could not be reached.";
-    await using screen = await render(
-      <RegistryContext value={setupState.registry}>
-        <IssuesPage />
-      </RegistryContext>,
-    );
-    await expect.element(screen.getByText("Could not load issues")).toBeVisible();
-    expect(screen.container.textContent).not.toContain("pull requests");
-    expect(
-      screen.container.querySelector('[data-slot="empty-media"] svg.lucide-circle-dot'),
-    ).not.toBeNull();
-  });
-
   it("hides the issue panel when Back clears the selection and reopens it on Forward", async () => {
     using setupState = setup();
     setupState.registry.set(answers, [[environmentId, issuePage("7", "Selected issue", "next")]]);

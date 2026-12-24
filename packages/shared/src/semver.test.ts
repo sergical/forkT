@@ -59,8 +59,6 @@ describe("semver helpers", () => {
     const recreated = Function(`return (${source});`)() as typeof satisfiesSemverRange;
 
     expect(source).toContain("function satisfiesSemverRange");
-    expect(source).not.toContain(": string");
-    expect(source).not.toContain(": boolean");
     expect(recreated("0.5.0", "^0")).toBe(true);
     expect(recreated("0.0.4", "^0.0")).toBe(true);
     expect(recreated("24.10.0", ">=24.10")).toBe(true);

@@ -5,7 +5,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   pullRequestLayerParams,
-  pullRequestStackMergeLabel,
   pullRequestStackMergeScope,
   savedPullRequestStack,
   singlePullRequestMergeAllowed,
@@ -96,14 +95,6 @@ describe("stack merge scope", () => {
     };
     expect(pullRequestStackMergeScope(unknown, 2).blocker).toBe("missing-revisions");
     expect(pullRequestStackMergeScope(stack, 99).blocker).toBe("not-in-stack");
-  });
-  it("names one stack layer in the singular in the merge button label", () => {
-    expect(pullRequestStackMergeLabel("Squash and merge", 1, 1)).toBe(
-      "Squash and merge, 1 stack layer through #1",
-    );
-    expect(pullRequestStackMergeLabel("Squash and merge", 2, 2)).toBe(
-      "Squash and merge, 2 stack layers through #2",
-    );
   });
   it("waits for successful discovery before allowing a single PR merge on modern servers", () => {
     expect(

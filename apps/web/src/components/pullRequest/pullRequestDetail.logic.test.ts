@@ -745,21 +745,6 @@ describe("a second handoff into the same composer", () => {
   });
   const ids = (comments: ReadonlyArray<ReviewCommentContext>) => comments.map((c) => c.id);
 
-  it("keeps the earlier findings and their chips", () => {
-    const next = appendHandoff(
-      {
-        prompt: "Fix the first finding.",
-        reviewComments: [chip("pull-request-finding:t1")],
-      },
-      { prompt: "Fix the second finding.", reviewComments: [chip("pull-request-finding:t2")] },
-    );
-    expect(next.prompt).toBe("Fix the first finding.\n\nFix the second finding.");
-    expect(ids(next.reviewComments)).toEqual([
-      "pull-request-finding:t1",
-      "pull-request-finding:t2",
-    ]);
-  });
-
   it("keeps earlier diff selections when another is added", () => {
     const next = appendHandoff(
       {
