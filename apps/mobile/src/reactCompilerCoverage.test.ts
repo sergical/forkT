@@ -3,7 +3,7 @@ import * as NodeModule from "node:module";
 import * as NodePath from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 
-import { compileInWorkers, compileLikeMetro } from "../scripts/react-compiler-bailouts.mts";
+import { compileInWorker, compileLikeMetro } from "../scripts/react-compiler-bailouts.mts";
 
 const mobileRoot = NodePath.resolve(__dirname, "..");
 const requireFromMobile = NodeModule.createRequire(NodePath.join(mobileRoot, "package.json"));
@@ -26,8 +26,6 @@ const sourceFiles = NodeFS.readdirSync(NodePath.join(mobileRoot, "src"), { recur
   .filter((file) => /\.tsx?$/.test(file) && !/\.(test\.tsx?|d\.ts)$/.test(file))
   .map((file) => `src/${file.split(NodePath.sep).join("/")}`)
   .sort();
-
-const results = await compileInWorkers(sourceFiles);
 
 interface AstNode {
   readonly type: string;
@@ -100,11 +98,8 @@ describe("React Compiler coverage", () => {
     expect(transformed("false")).not.toContain("react/compiler-runtime");
   });
 
-  it.each(sourceFiles)("compiles %s", (file) => {
-    const result = results.get(file);
-    expect(result?.error, `${file} did not compile`).toBeUndefined();
-    const bailouts = result?.bailouts;
-    expect(bailouts, `${file} was not compiled`).toBeDefined();
+  it.concurrent.each(sourceFiles)("compiles %s", async (file) => {
+    const bailouts = await compileInWorker(file);
     if (file in KNOWN_BAILOUTS) {
       expect(bailouts, `${file} compiles now; remove it from KNOWN_BAILOUTS`).not.toEqual([]);
     } else {

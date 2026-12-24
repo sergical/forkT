@@ -79,47 +79,62 @@ function compilerBailouts(file: string): string[] {
     );
 }
 
-export interface CompileResult {
+interface CompileResult {
   readonly file: string;
-  readonly bailouts?: readonly string[];
+  readonly bailouts: readonly string[];
   readonly error?: string;
 }
 
-const WORKER_FILES_KEY = "reactCompilerFiles";
+interface CompileWorker {
+  readonly thread: NodeWorkerThreads.Worker;
+  readonly pending: Map<string, PromiseWithResolvers<readonly string[]>>;
+}
 
-/** Babel compiles synchronously, so one thread needs minutes for the whole app. */
-export async function compileInWorkers(files: readonly string[]) {
-  const count = Math.min(4, NodeOS.availableParallelism(), files.length);
-  const results = new Map<string, CompileResult>();
-  await Promise.all(
-    Array.from(
-      { length: count },
-      (_, index) =>
-        new Promise<void>((resolve, reject) => {
-          const worker = new NodeWorkerThreads.Worker(new URL(import.meta.url), {
-            workerData: { [WORKER_FILES_KEY]: files.filter((_, at) => at % count === index) },
-          });
-          worker.on("message", (result: CompileResult) => results.set(result.file, result));
-          worker.on("error", reject);
-          worker.on("exit", (code) =>
-            code === 0 ? resolve() : reject(new Error(`Compile worker exited with ${code}`)),
-          );
-        }),
-    ),
-  );
-  return results;
+const IS_COMPILE_WORKER = "isReactCompilerWorker";
+const workers: CompileWorker[] = [];
+
+function startWorker(): CompileWorker {
+  const pending: CompileWorker["pending"] = new Map();
+  const thread = new NodeWorkerThreads.Worker(new URL(import.meta.url), {
+    workerData: { [IS_COMPILE_WORKER]: true },
+  });
+  thread.unref();
+  thread.on("message", ({ file, bailouts, error }: CompileResult) => {
+    const request = pending.get(file);
+    pending.delete(file);
+    if (error === undefined) request?.resolve(bailouts);
+    else request?.reject(new Error(error));
+  });
+  thread.on("error", (error) => {
+    for (const request of pending.values()) request.reject(error);
+  });
+  const worker = { thread, pending };
+  workers.push(worker);
+  return worker;
+}
+
+/** Compiles on up to four threads: Babel is synchronous, so one needs minutes for the whole app. */
+export function compileInWorker(file: string): Promise<readonly string[]> {
+  const idlest = workers.toSorted((a, b) => a.pending.size - b.pending.size)[0];
+  const limit = Math.min(4, NodeOS.availableParallelism());
+  const worker =
+    idlest && (idlest.pending.size === 0 || workers.length >= limit) ? idlest : startWorker();
+  const request = Promise.withResolvers<readonly string[]>();
+  worker.pending.set(file, request);
+  // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker thread has no origin.
+  worker.thread.postMessage(file);
+  return request.promise;
 }
 
 // Vitest may itself run tests in worker threads, so the key tells the two apart.
-const workerFiles: unknown = NodeWorkerThreads.workerData?.[WORKER_FILES_KEY];
-if (Array.isArray(workerFiles)) {
-  for (const file of workerFiles) {
+if (NodeWorkerThreads.workerData?.[IS_COMPILE_WORKER] === true) {
+  NodeWorkerThreads.parentPort?.on("message", (file: string) => {
     let result: CompileResult;
     try {
       result = { file, bailouts: compilerBailouts(file) };
     } catch (error) {
-      result = { file, error: String(error) };
+      result = { file, bailouts: [], error: String(error) };
     }
     NodeWorkerThreads.parentPort?.postMessage(result);
-  }
+  });
 }
