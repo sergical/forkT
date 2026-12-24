@@ -144,12 +144,15 @@ runs:
       shell: bash
       env:
         INSTALL_ARGS: ${{ inputs.install-args }}
+        # A download takes about 10s, but an unreachable registry can retry for many minutes.
+        # Only Linux jobs skip the store; macOS has no `timeout`.
+        LIMIT: ${{ inputs.cache-pnpm-store != 'true' && 'timeout 120' || '' }}
       # Git Bash puts its GNU tar first, which reads C:\... as a remote host and
       # breaks postinstall scripts. INSTALL_ARGS is unquoted so each filter is its
       # own argument.
       run: |
         if [[ "$RUNNER_OS" == Windows ]]; then PATH="$(cygpath -S):$PATH"; fi
-        vp install $INSTALL_ARGS
+        $LIMIT vp install $INSTALL_ARGS
 
     # Without the store the install needs the npm registry. If that fails, the full
     # store that other jobs keep has every package.
