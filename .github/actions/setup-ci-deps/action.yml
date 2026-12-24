@@ -17,6 +17,10 @@ inputs:
     description: Set to "false" when a concurrent job with the same install args saves the pnpm store
     required: false
     default: "true"
+  cache-pnpm-store:
+    description: Set to "false" to download packages instead of restoring and saving the pnpm store
+    required: false
+    default: "true"
 runs:
   using: composite
   steps:
@@ -104,9 +108,11 @@ runs:
     # Blacksmith sticky disk mounts in under a second, but pnpm then copies every
     # package across filesystems instead of hard-linking it: install took 28-49s
     # against 9s plus an 11s restore.
+    # Filtered installs in ci.yml skip the store: a GitHub-hosted runner needs about 30s to
+    # unpack its 1.7 GB, and downloading only the filtered packages takes 10-15s in total.
     - name: Restore pnpm store
       id: pnpm_cache
-      if: inputs.install == 'true'
+      if: inputs.install == 'true' && inputs.cache-pnpm-store == 'true'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.pnpm_store.outputs.path }}
@@ -148,7 +154,7 @@ runs:
     # compress the store for nothing; all but one pass save-pnpm-store: false.
     - name: Save pnpm store
       if: >-
-        inputs.install == 'true' && inputs.save-pnpm-store == 'true' &&
+        inputs.install == 'true' && inputs.cache-pnpm-store == 'true' && inputs.save-pnpm-store == 'true' &&
         (github.event_name != 'pull_request' || github.base_ref == github.event.repository.default_branch) &&
         steps.pnpm_cache.outputs.cache-hit != 'true' &&
         (steps.pnpm_store.outputs.namespace == 'full' ||
