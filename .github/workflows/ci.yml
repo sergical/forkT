@@ -263,18 +263,72 @@ jobs:
         timeout-minutes: 3
         run: node apps/web/scripts/verify-built-boot.ts
 
-  # Each package runs its own test workers. Give one suite at a time the four hosted CPUs.
+  # Each package runs its own test workers. Give one suite at a time the four hosted CPUs,
+  # and spread the suites over several runners. Packages no group names run in `Other`, so a
+  # new package is always tested. Groups are balanced by duration.
   test:
     permissions:
       contents: read
       id-token: write
-    name: Test
+    name: Test ${{ matrix.group }}
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.test != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: Mobile 1
+            packages: "@t3tools/mobile"
+            shard: 1/2
+          - group: Mobile 2
+            packages: "@t3tools/mobile"
+            shard: 2/2
+          - group: Runtime
+            packages: "@t3tools/client-runtime @t3tools/oxlint-plugin-t3code"
+          - group: Desktop
+            packages: "@t3tools/desktop @t3tools/scripts @t3tools/ssh @t3tools/evals"
+          - group: Shared
+            packages: "@t3tools/shared @t3tools/mobile-nitro t3code-relay"
+          - group: Other
+    env:
+      # Every package a group above names. `Other` runs the rest.
+      GROUPED_PACKAGES: >-
+        @t3tools/mobile @t3tools/client-runtime @t3tools/oxlint-plugin-t3code
+        @t3tools/desktop @t3tools/scripts @t3tools/ssh @t3tools/evals
+        @t3tools/shared @t3tools/mobile-nitro t3code-relay
     steps:
+      # `changes` lists the affected packages, or nothing when all of them are.
+      - name: Select packages
+        id: select
+        env:
+          GROUP: ${{ matrix.group }}
+          GROUP_PACKAGES: ${{ matrix.packages }}
+          TEST_PACKAGES: ${{ needs.changes.outputs.test_packages }}
+        run: |
+          has() { [[ " $1 " == *" $2 "* ]]; }
+          selected=()
+          if [[ -n "$TEST_PACKAGES" ]]; then
+            for package in $TEST_PACKAGES; do
+              if [[ "$GROUP" == Other ]]; then
+                has "$GROUPED_PACKAGES" "$package" || selected+=("$package")
+              elif has "$GROUP_PACKAGES" "$package"; then
+                selected+=("$package")
+              fi
+            done
+          elif [[ "$GROUP" == Other ]]; then
+            for package in t3 @t3tools/monorepo @t3tools/web $GROUPED_PACKAGES; do
+              selected+=("!$package")
+            done
+          else
+            selected=($GROUP_PACKAGES)
+          fi
+          echo "Selected: ${selected[*]:-none}"
+          echo "packages=${selected[*]}" >> "$GITHUB_OUTPUT"
+
       - name: Checkout
+        if: steps.select.outputs.packages != ''
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           sparse-checkout: |
@@ -286,6 +340,7 @@ jobs:
       # The desktop tests compile the browser secret helper. The install runs in
       # the background while Vite+ installs; the step before the tests waits for it.
       - name: Start installing browser secret helper build libraries
+        if: matrix.group == 'Desktop' && steps.select.outputs.packages != ''
         run: |
           (
             set +e
@@ -302,6 +357,7 @@ jobs:
           ) > "$RUNNER_TEMP/apt.log" 2>&1 < /dev/null &
 
       - name: Setup Vite+
+        if: steps.select.outputs.packages != ''
         uses: ./.github/actions/setup-ci-deps
         with:
           task-cache-read-token: ${{ secrets.T3_TASK_CACHE_READ_TOKEN }}
@@ -309,21 +365,26 @@ jobs:
       # electron's install.js (run by ensure:electron) reads this cache before it
       # downloads from GitHub. The key changes only with the Electron version.
       - name: Cache Electron download
+        if: matrix.group == 'Desktop' && steps.select.outputs.packages != ''
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/electron
           key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('node_modules/.pnpm/electron@*/node_modules/electron/package.json') }}
 
       - name: Ensure Electron runtime is installed
+        if: matrix.group == 'Desktop' && steps.select.outputs.packages != ''
         run: vp run --filter @t3tools/desktop ensure:electron
 
       - name: Test preview artifact validation
+        if: matrix.group == 'Desktop' && steps.select.outputs.packages != ''
         run: python3 -B .github/scripts/stage-preview-bundle.test.py
 
       - name: Test release checks
+        if: matrix.group == 'Desktop' && steps.select.outputs.packages != ''
         run: node --test .github/scripts/asc-next-build-number.test.mjs .github/scripts/check-nightly-release.test.cjs .github/scripts/thread-transfer-report.test.cjs .github/scripts/vercel-deployment-output.test.cjs .github/scripts/workflow-credentials.test.cjs
 
       - name: Finish installing browser secret helper build libraries
+        if: matrix.group == 'Desktop' && steps.select.outputs.packages != ''
         timeout-minutes: 5
         run: |
           # Give up before the step timeout so a stuck install still prints its log.
@@ -332,21 +393,19 @@ jobs:
           test -s "$RUNNER_TEMP/apt-status" || { echo "::error::apt did not finish in 280s"; exit 1; }
           exit "$(cat "$RUNNER_TEMP/apt-status")"
 
-      # `changes` lists the affected packages, or nothing when all of them are.
       - name: Test
+        if: steps.select.outputs.packages != ''
         env:
-          TEST_PACKAGES: ${{ needs.changes.outputs.test_packages }}
+          SELECTED_PACKAGES: ${{ steps.select.outputs.packages }}
+          SHARD: ${{ matrix.shard }}
           T3CODE_CLIENT_WIRE_BENCHMARK_REPORT_PATH: ${{ runner.temp }}/t3code-client-wire-benchmark.md
           T3CODE_CLIENT_WIRE_BENCHMARK_RESULT_PATH: ${{ runner.temp }}/client-wire-benchmark.json
         run: |
           set -o pipefail
-          filters=(--filter '!t3' --filter '!@t3tools/monorepo' --filter '!@t3tools/web')
-          if [[ -n "$TEST_PACKAGES" ]]; then
-            filters=()
-            for package in $TEST_PACKAGES; do filters+=(--filter "$package"); done
-          fi
+          filters=()
+          for package in $SELECTED_PACKAGES; do filters+=(--filter "$package"); done
           # The runner's trace writer can crash on surrogate pairs in test output.
-          vp run --parallel --concurrency-limit 1 "${filters[@]}" test 2>&1 | python3 -u -c '
+          vp run --parallel --concurrency-limit 1 "${filters[@]}" test ${SHARD:+--shard "$SHARD"} 2>&1 | python3 -u -c '
           import sys
           for line in sys.stdin:
               sys.stdout.write(line.encode("ascii", "backslashreplace").decode("ascii"))
