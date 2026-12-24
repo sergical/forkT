@@ -751,8 +751,6 @@ describe("releaseManagedTunnelOnShutdown", () => {
     }).pipe(run);
   });
 
-  // regression: an unconfirmed fallback published whatever held the confirmed origin's old port
-
   it.effect("requests startup recovery for a legacy config without a recorded tunnel ID", () => {
     const { applyConfigCalls, requests, run } = makeReleaseHarness([
       [
