@@ -138,7 +138,9 @@ runs:
         key: pnpm-verified-v1-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}
 
     - name: Install dependencies
+      id: install
       if: inputs.install == 'true'
+      continue-on-error: ${{ inputs.cache-pnpm-store != 'true' }}
       shell: bash
       env:
         INSTALL_ARGS: ${{ inputs.install-args }}
@@ -148,6 +150,24 @@ runs:
       run: |
         if [[ "$RUNNER_OS" == Windows ]]; then PATH="$(cygpath -S):$PATH"; fi
         vp install $INSTALL_ARGS
+
+    # Without the store the install needs the npm registry. If that fails, the full
+    # store that other jobs keep has every package.
+    - name: Restore pnpm store after a failed download
+      if: steps.install.outcome == 'failure' && inputs.cache-pnpm-store != 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.pnpm_store.outputs.path }}
+        key: pnpm-full-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}
+        restore-keys: |
+          pnpm-full-v1-${{ runner.os }}-${{ runner.arch }}-
+
+    - name: Install dependencies from the store
+      if: steps.install.outcome == 'failure' && inputs.cache-pnpm-store != 'true'
+      shell: bash
+      env:
+        INSTALL_ARGS: ${{ inputs.install-args }}
+      run: vp install $INSTALL_ARGS
 
     - name: Save lockfile verification
       if: inputs.install == 'true' && steps.pnpm_verified.outputs.cache-hit != 'true'
