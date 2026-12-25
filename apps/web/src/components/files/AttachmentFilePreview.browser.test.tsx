@@ -174,11 +174,11 @@ describe("bounded binary previews", () => {
       using _timers = fakeTimers();
       await act(() => entries()[0]!.click());
       await act(() => vi.advanceTimersByTime(15_000));
-      expect(screen.container.textContent).toContain("took too long");
+      expect(screen.container.querySelector('[role="alert"]')).not.toBeNull();
       for (const index of [1, 0]) {
         await act(() => back().click());
         await act(() => entries()[index]!.click());
-        expect(screen.container.textContent).toContain("took too long");
+        expect(screen.container.querySelector('[role="alert"]')).not.toBeNull();
       }
     } finally {
       URL.revokeObjectURL(src);

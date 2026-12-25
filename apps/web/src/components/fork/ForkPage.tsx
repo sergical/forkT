@@ -8,7 +8,7 @@ import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { randomUUID } from "../../lib/utils";
 import { Link, useLocation, useNavigate, useSearch } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { dreamChangeActions } from "@t3tools/client-runtime/state/fork-memory";
 import { forkMemory } from "../../state/forkMemory";
@@ -732,6 +732,7 @@ function MemoryEditor({
   }>({ request: IDLE_REQUEST, target: destination });
   const setRequest = (next: RequestState) => setAttempt({ request: next, target: destination });
   const busy = request.status === "running";
+  const form = useRef<HTMLFormElement>(null);
   const [confirmForget, setConfirmForget] = useState(false);
   const canSave = useAtomValue(forkMemory.save.permissionAtom(environmentId));
   const canForget = useAtomValue(forkMemory.forget.permissionAtom(environmentId));
@@ -767,7 +768,7 @@ function MemoryEditor({
     if (result._tag === "Success") {
       setRequest(IDLE_REQUEST);
       changed((count) => count + 1);
-      onSaved(result.value);
+      if (form.current) onSaved(result.value);
     } else setRequest({ status: "failed", error: String(squashAtomCommandFailure(result)) });
   };
   const remove = async () => {
@@ -780,12 +781,13 @@ function MemoryEditor({
     if (result._tag === "Success") {
       setRequest(IDLE_REQUEST);
       changed((count) => count + 1);
-      onSaved(null);
+      if (form.current) onSaved(null);
     } else setRequest({ status: "failed", error: String(squashAtomCommandFailure(result)) });
   };
   return (
     <div className="space-y-4 rounded-xl border p-4">
       <form
+        ref={form}
         className="space-y-4"
         onSubmit={(event) => {
           event.preventDefault();

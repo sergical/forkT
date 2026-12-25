@@ -332,7 +332,7 @@ function DreamSuggestion({
   const request = useAtomValue(forkMemory.dreamDecisionState(thread, fetched.suggestionId));
   const suggestion =
     (request.status === "decided"
-      ? request.review.suggestions.find((item) => item.suggestionId === fetched.suggestionId)
+      ? request.review.suggestions.find((item) => item.memoryId === fetched.memoryId)
       : undefined) ?? fetched;
   const busy = request.status === "deciding";
   const { status } = suggestion;

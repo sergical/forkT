@@ -72,6 +72,7 @@ import {
   type BrowserMicrophone,
 } from "../../speech/browserMicrophones";
 import {
+  microphoneEntryKey,
   microphoneOrder,
   preferredMicrophoneId,
   rememberMicrophones,
@@ -1899,6 +1900,8 @@ export function VoiceSettingsPanel() {
               </div>
             </SettingsRow>
             <MicrophoneTest
+              // Follows the chosen order, not what is connected, so unplugging keeps the recording.
+              key={order[0] && microphoneEntryKey(order[0])}
               microphoneId={selectedMicrophone}
               onMicrophoneAccess={() => void refreshMicrophones()}
             />
