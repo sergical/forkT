@@ -12,7 +12,6 @@ import { forkMemory } from "../../../state/forkMemory";
 import { useEnvironmentQuery } from "../../../state/query";
 import { useAtomCommand } from "../../../state/use-atom-command";
 
-/** Recent automatic memory changes on each environment, each with its own Undo. */
 export function MemoryChangesRows({
   environments,
 }: {

@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// An eval script, not server code: it runs the local Claude and Codex CLIs.
 // oxlint-disable effecttsgo/node-builtin-import -- This offline eval reads fixtures and reports results through the Node CLI.
 // oxlint-disable effecttsgo/global-console -- This offline eval reads fixtures and reports results through the Node CLI.
 import * as NodeChildProcess from "node:child_process";
@@ -26,7 +25,6 @@ const models = values.model ?? ["claude:sonnet", "codex:gpt-6.2-sol"];
 const selected = values.case ? cases.filter((entry) => values.case!.includes(entry.id)) : cases;
 const samples = Number(values.samples);
 
-/** The turn text a forkT worker sees, built from the server's own guidance and memory brief. */
 function prompt(entry: Case, guided: boolean) {
   const brief = buildMemoryBrief(
     entry.memories.map(([title, body], index) => ({

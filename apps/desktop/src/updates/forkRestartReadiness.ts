@@ -18,7 +18,6 @@ function coordinatorRoute(route: string) {
   }
 }
 
-/** Creates a one-shot readiness receipt for an installer-launched desktop. */
 export function forkRestartReadiness(stateDir: string, args: readonly string[]) {
   const attempt = args.find((arg) => arg.startsWith(attemptFlag))?.slice(attemptFlag.length);
   if (!attempt || !/^restart\.\w{8}$/.test(attempt)) return undefined;

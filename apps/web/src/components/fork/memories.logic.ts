@@ -130,7 +130,7 @@ export interface MemoryPaletteEntry {
   readonly search: MemoriesSearch;
 }
 
-/** Memories a palette search found, ready to open. Unavailable scopes are left out. */
+/** Unavailable scopes are left out. */
 export function memoryPaletteEntries(input: {
   readonly results: ReadonlyArray<{
     readonly environmentId: EnvironmentId;

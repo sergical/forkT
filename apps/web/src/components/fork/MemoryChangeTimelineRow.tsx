@@ -8,7 +8,6 @@ import { WorkLogButton, WorkLogRow } from "../chat/WorkLog";
 import type { MemoryChange } from "./memories.logic";
 import { memoryDetailSearch } from "./memories.logic";
 
-/** One quiet line for a memory an agent saved, updated or removed in this thread. */
 export function MemoryChangeTimelineRow({ change }: { change: MemoryChange }) {
   const gt = useGT();
   const navigate = useNavigate();
