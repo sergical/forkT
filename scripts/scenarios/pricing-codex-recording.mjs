@@ -3,7 +3,7 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeReadline from "node:readline";
-import { callTool, connect, finishTurn, send } from "./recorded-codex-mcp.mjs";
+import { callMcp } from "./recorded-codex-mcp.mjs";
 
 if (process.argv.includes("--version")) {
   console.log("codex-cli 0.200.0");
@@ -25,14 +25,28 @@ const turnStart = recorded("turn/start").result;
 const questionTemplate = recorded("item/tool/requestUserInput");
 const threads = new Map();
 const requests = new Map();
+const send = (frame) => process.stdout.write(JSON.stringify(frame) + "\n");
 const question = "Does the new price apply immediately or at renewal?";
 const options = ["Immediately", "At renewal"];
 const apiTask = "Update the billing API when the effective date is decided.";
 const webTask = "Update the checkout page with the agreed effective date.";
 
 async function tool(connection, name, args) {
-  await connect(connection, "pricing-scenario");
-  return callTool(connection, name, args);
+  if (!connection.session) {
+    await callMcp(
+      connection,
+      "initialize",
+      {
+        protocolVersion: "2025-06-18",
+        capabilities: {},
+        clientInfo: { name: "pricing-scenario", version: "1" },
+      },
+      1,
+    );
+    await callMcp(connection, "notifications/initialized", {});
+  }
+  const result = await callMcp(connection, "tools/call", { name, arguments: args }, 2);
+  return result.structuredContent ?? JSON.parse(result.content[0].text);
 }
 
 function ask(threadId, turnId) {
@@ -132,10 +146,23 @@ async function respond({ threadId, input, cwd }, turn) {
     } else {
       publish("Acknowledged.");
     }
-    finishTurn(threadId, turn);
+    send({
+      method: "turn/completed",
+      params: { threadId, turn: { ...turn, status: "completed" } },
+    });
   } catch (error) {
     publish("Pricing task failed: " + error.message);
-    finishTurn(threadId, turn, error);
+    send({
+      method: "turn/completed",
+      params: {
+        threadId,
+        turn: {
+          ...turn,
+          status: "failed",
+          error: { message: error.message, additionalDetails: null, codexErrorInfo: null },
+        },
+      },
+    });
   }
 }
 
