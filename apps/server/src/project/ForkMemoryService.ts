@@ -151,15 +151,21 @@ const topicWords = (title: string) =>
       ),
   );
 
-function decisionMatches(rows: ReadonlyArray<typeof MemoryRow.Type>) {
-  const live = rows.flatMap((row) =>
-    row.payload &&
-    !row.payload.archived &&
-    !row.flagged &&
-    !row.inactive &&
-    row.payload.projectId !== null
-      ? [row.payload]
-      : [],
+// Lists read these fields in SQL. Decoding whole payloads, with their source copies, on the server
+// thread stalled every connection for the length of a 500-note index.
+type ListedMemory = Pick<ForkMemory, "id" | "kind" | "title" | "revision" | "updatedAt">;
+type IndexRow = ListedMemory &
+  Pick<ForkMemory, "projectId"> & {
+    readonly archived: number | null;
+    readonly origin: ForkMemory["origin"] | null;
+    readonly flagged: number | null;
+    readonly inactive?: number;
+    readonly body?: string | null;
+  };
+
+function decisionMatches(rows: ReadonlyArray<IndexRow>) {
+  const live = rows.filter(
+    (row) => !row.archived && !row.flagged && !row.inactive && row.projectId !== null,
   );
   const decisions = live
     .flatMap((note) =>
@@ -321,7 +327,6 @@ const make = Effect.gen(function* () {
     return lines.slice(ref.startLine - 1, ref.endLine).join("\n");
   });
 
-  /** Rechecks every cited note in a scope and returns the IDs whose code no longer backs them. */
   const verifyCitations = Effect.fn("fork.memory.verifyCitations")(function* (
     projectId: ForkMemoryKey["projectId"],
     checkoutRoot: string | undefined,
@@ -411,21 +416,22 @@ const make = Effect.gen(function* () {
     const terms = input.query.match(/[\p{L}\p{N}_]+/gu)?.slice(0, 12) ?? [];
     if (input.query.trim() !== "" && terms.length === 0) return [];
     const match = terms.map((term) => `"${term}"`).join(" OR ");
-    const rows = yield* (
-      match === ""
-        ? sql`
-          SELECT payload_json AS payload, revision FROM fork_memories
-          WHERE scope = ${scope} AND payload_json IS NOT NULL AND json_extract(payload_json, '$.archived') IS NOT 1
-          ORDER BY json_extract(payload_json, '$.updatedAt') DESC, memory_id LIMIT 100
+    const fields = sql`m.memory_id AS id, m.revision, json_extract(m.payload_json, '$.kind') AS kind,
+      json_extract(m.payload_json, '$.title') AS title, json_extract(m.payload_json, '$.body') AS body,
+      json_extract(m.payload_json, '$.updatedAt') AS updatedAt`;
+    const rows = yield* match === ""
+      ? sql<ListedMemory & Pick<ForkMemory, "body">>`
+          SELECT ${fields} FROM fork_memories m
+          WHERE m.scope = ${scope} AND m.payload_json IS NOT NULL AND json_extract(m.payload_json, '$.archived') IS NOT 1
+          ORDER BY json_extract(m.payload_json, '$.updatedAt') DESC, m.memory_id LIMIT 100
         `
-        : sql`
-          SELECT m.payload_json AS payload, m.revision FROM fork_memory_search s
+      : sql<ListedMemory & Pick<ForkMemory, "body">>`
+          SELECT ${fields} FROM fork_memory_search s
           JOIN fork_memories m ON m.scope = s.scope AND m.memory_id = s.memory_id
           WHERE fork_memory_search MATCH ${match} AND s.scope = ${scope} AND m.payload_json IS NOT NULL AND json_extract(m.payload_json, '$.archived') IS NOT 1
           ORDER BY rank, m.memory_id LIMIT 20
-        `
-    ).pipe(Effect.flatMap(decodeRows));
-    return rows.flatMap((row) => (row.payload === null ? [] : [row.payload]));
+        `;
+    return rows.map((row) => ({ ...row, projectId: input.projectId }));
   }, Effect.mapError(storageError));
 
   const decisionPage = Effect.fn("ForkMemoryService.decisionPage")(function* (
@@ -476,51 +482,50 @@ const make = Effect.gen(function* () {
     // Prefix terms, all required: the palette searches as the user types.
     const match = terms.map((term) => `"${term}"*`).join(" AND ");
     // A deleted project's memories stay hidden, as `checkProject` hides them per scope.
-    const rows = yield* (
-      match === ""
-        ? sql`
-          SELECT m.payload_json AS payload, m.revision, m.check_failed AS flagged,
-            p.archived_at IS NOT NULL AS inactive FROM fork_memories m
+    const main = scopeOf(MAIN_COORDINATOR_MEMORY_SCOPE);
+    const fields = sql`json_extract(m.payload_json, '$.projectId') AS projectId, m.memory_id AS id,
+      json_extract(m.payload_json, '$.kind') AS kind, json_extract(m.payload_json, '$.title') AS title,
+      m.revision, json_extract(m.payload_json, '$.updatedAt') AS updatedAt,
+      json_extract(m.payload_json, '$.archived') AS archived,
+      json_extract(m.payload_json, '$.origin') AS origin, m.check_failed AS flagged`;
+    const rows = yield* match === ""
+      ? sql<IndexRow>`
+          SELECT ${fields}, p.archived_at IS NOT NULL AS inactive,
+            CASE WHEN m.scope = ${main} OR json_extract(m.payload_json, '$.kind') = 'decision'
+              THEN json_extract(m.payload_json, '$.body') END AS body
+          FROM fork_memories m
           LEFT JOIN projection_projects p ON p.project_id = substr(m.scope, 9)
           WHERE m.payload_json IS NOT NULL
-            AND (m.scope IN ('personal', ${scopeOf(MAIN_COORDINATOR_MEMORY_SCOPE)}) OR (p.project_id IS NOT NULL AND p.deleted_at IS NULL))
+            AND (m.scope IN ('personal', ${main}) OR (p.project_id IS NOT NULL AND p.deleted_at IS NULL))
           ORDER BY m.scope <> 'personal', m.scope,
             json_extract(m.payload_json, '$.updatedAt') DESC, m.memory_id
           LIMIT 500
         `
-        : sql`
-          SELECT m.payload_json AS payload, m.revision, m.check_failed AS flagged FROM fork_memory_search s
+      : sql<IndexRow>`
+          SELECT ${fields} FROM fork_memory_search s
           JOIN fork_memories m ON m.scope = s.scope AND m.memory_id = s.memory_id
           LEFT JOIN projection_projects p ON p.project_id = substr(m.scope, 9)
           WHERE fork_memory_search MATCH ${match} AND m.payload_json IS NOT NULL
-            AND (m.scope IN ('personal', ${scopeOf(MAIN_COORDINATOR_MEMORY_SCOPE)}) OR (p.project_id IS NOT NULL AND p.deleted_at IS NULL))
+            AND (m.scope IN ('personal', ${main}) OR (p.project_id IS NOT NULL AND p.deleted_at IS NULL))
           ORDER BY m.scope <> 'personal', m.scope,
             bm25(fork_memory_search, 0, 0, 10.0, 1.0), m.memory_id
           LIMIT 50
-        `
-    ).pipe(Effect.flatMap(decodeRows));
+        `;
     const matches = match === "" ? decisionMatches(rows) : undefined;
-    const entries = rows.flatMap((row) =>
-      row.payload === null
-        ? []
-        : [
-            {
-              ...(row.payload.projectId === MAIN_COORDINATOR_MEMORY_SCOPE &&
-              matches?.has(row.payload.id)
-                ? { newerDecision: matches.get(row.payload.id)! }
-                : {}),
-              ...(row.payload.archived && { archived: true }),
-              ...(row.payload.origin && { origin: row.payload.origin }),
-              ...(row.flagged && !row.payload.archived && { flagged: true }),
-              projectId: row.payload.projectId,
-              id: row.payload.id,
-              kind: row.payload.kind,
-              title: row.payload.title,
-              revision: row.payload.revision,
-              updatedAt: row.payload.updatedAt,
-            },
-          ],
-    );
+    const entries = rows.map((row) => ({
+      ...(row.projectId === MAIN_COORDINATOR_MEMORY_SCOPE && matches?.has(row.id)
+        ? { newerDecision: matches.get(row.id)! }
+        : {}),
+      ...(row.archived && { archived: true }),
+      ...(row.origin && { origin: row.origin }),
+      ...(row.flagged && !row.archived && { flagged: true }),
+      projectId: row.projectId,
+      id: row.id,
+      kind: row.kind,
+      title: row.title,
+      revision: row.revision,
+      updatedAt: row.updatedAt,
+    }));
     yield* Effect.annotateCurrentSpan("fork.memory.result_count", entries.length);
     return entries;
   }, Effect.mapError(storageError));
@@ -674,7 +679,7 @@ const make = Effect.gen(function* () {
     return selection.text;
   }, Effect.mapError(storageError));
 
-  /** Writes the next revision and its search row; callers hold the transaction and checked the base. */
+  /** Callers hold the transaction and have checked the base revision. */
   const writeRevision = Effect.fn("ForkMemoryService.writeRevision")(function* (
     memory: ForkMemory,
     commandId: string,
