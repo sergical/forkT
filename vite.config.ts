@@ -5,6 +5,10 @@ import { remoteCacheUrl } from "./infra/task-cache/src/remoteCache.ts";
 import { cachedTestInclude, cachedTestTasks } from "./scripts/lib/cached-tests.ts";
 import { cliTestFiles } from "./scripts/lib/cli-test-files.ts";
 import legacyMockSoupAllowlist from "./oxlint-plugin-t3code/legacy-mock-soup-allowlist.json" with { type: "json" };
+import {
+  forkLintOverrides,
+  forkUntranslatedCopyExemptions,
+} from "./oxlint-plugin-t3code/fork-lint-overrides.ts";
 
 const TEST_EXCLUDE = [
   "**/.repos/**",
@@ -310,7 +314,7 @@ export const untranslatedCopy = {
     "**/{test-fixtures,*TestFixtures}.ts",
     "apps/mobile/src/features/development/**",
     "packages/client-runtime/src/rpc/**",
-    "apps/web/src/components/fork/**",
+    ...forkUntranslatedCopyExemptions,
   ],
   rules: { "t3code/no-untranslated-copy": "error" as const },
 };
@@ -977,6 +981,7 @@ export default defineConfig({
           "t3code/no-mobile-uniwind-theme-escape-hatches": ["error", { allowUniwindTheme: true }],
         },
       },
+      ...forkLintOverrides,
     ],
     options: {
       reportUnusedDisableDirectives: "error",
