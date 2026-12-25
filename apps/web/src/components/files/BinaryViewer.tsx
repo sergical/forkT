@@ -297,7 +297,10 @@ export default function BinaryViewer(props: {
               flushSync(() => {
                 setError(null);
                 setEntry(null);
-                if (cancelledId !== null) setWorker({ status: "idle" });
+                if (cancelledId !== null)
+                  setWorker((current) =>
+                    current.status === "stopped" ? current : { status: "idle" },
+                  );
                 if (selectedPath) setSelectedPath(null);
                 else setFolder(nextFolder);
               });

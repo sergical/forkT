@@ -1899,7 +1899,6 @@ export function VoiceSettingsPanel() {
               </div>
             </SettingsRow>
             <MicrophoneTest
-              key={selectedMicrophone}
               microphoneId={selectedMicrophone}
               onMicrophoneAccess={() => void refreshMicrophones()}
             />

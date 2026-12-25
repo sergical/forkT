@@ -158,6 +158,33 @@ describe("bounded binary previews", () => {
     }
   });
 
+  it("says why at once when more files are opened after an archive file took too long", async () => {
+    const src = URL.createObjectURL(
+      await new JSZip().file("a.txt", "a").file("b.txt", "b").generateAsync({ type: "blob" }),
+    );
+    try {
+      await using screen = await render(<BinaryViewer src={src} name="slow.zip" kind="archive" />);
+      const entries = () => [
+        ...screen.container.querySelectorAll<HTMLButtonElement>("tbody button"),
+      ];
+      const back = () =>
+        screen.container.querySelector<HTMLButtonElement>('[aria-label="Back to archive"]')!;
+      await vi.waitFor(() => expect(entries()).toHaveLength(2), 10_000);
+      using _worker = vi.spyOn(Worker.prototype, "postMessage").mockImplementation(() => undefined);
+      using _timers = fakeTimers();
+      await act(() => entries()[0]!.click());
+      await act(() => vi.advanceTimersByTime(15_000));
+      expect(screen.container.textContent).toContain("took too long");
+      for (const index of [1, 0]) {
+        await act(() => back().click());
+        await act(() => entries()[index]!.click());
+        expect(screen.container.textContent).toContain("took too long");
+      }
+    } finally {
+      URL.revokeObjectURL(src);
+    }
+  });
+
   it("lays out right-to-left archive entry names right to left", async () => {
     const src = URL.createObjectURL(
       await new JSZip()

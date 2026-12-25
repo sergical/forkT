@@ -43,7 +43,7 @@ import {
   ReviewSettingsLink,
   useDreamRefresh,
 } from "./ForkDreamReview";
-import { IDLE_REQUEST } from "./requestState";
+import { IDLE_REQUEST, type RequestState } from "./requestState";
 
 interface Comparison {
   main: ForkMemoryIndexEntry;
@@ -58,8 +58,8 @@ function DecisionComparison({
 }: Comparison & { environmentId: EnvironmentId; project: string }) {
   const gt = useGT();
   const [open, setOpen] = useState(false);
-  const [request, setRequest] = useState(IDLE_REQUEST);
-  const busy = request.status === "running";
+  const [request, setRequest] = useState<RequestState | { readonly status: "saved" }>(IDLE_REQUEST);
+  const busy = request.status === "running" || request.status === "saved";
   const error = request.status === "failed" ? request.error : null;
   const canSave = useAtomValue(forkMemory.save.permissionAtom(environmentId));
   const save = useAtomCommand(forkMemory.save);
@@ -106,10 +106,12 @@ function DecisionComparison({
           a.citations && { citations: a.citations.map(({ text: _text, ...ref }) => ref) }),
       },
     });
-    // A saved choice stays running until the refreshed list drops this comparison.
-    if (result._tag === "Failure")
+    if (result._tag === "Failure") {
       setRequest({ status: "failed", error: String(squashAtomCommandFailure(result)) });
-    else changed((count) => count + 1);
+      return;
+    }
+    setRequest({ status: "saved" });
+    changed((count) => count + 1);
   };
   return (
     <details

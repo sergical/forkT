@@ -773,8 +773,7 @@ function IssueRoute(props: { readonly params: IssueParams }) {
   const { comments, nextCursor, loadingOlder, canLoadOlder } = useAtomValue(pager.view);
   const [commenting, setCommenting] = useState(false);
   const [stateMove, setStateMove] = useState<StateMove>({ status: "idle" });
-  const moving = stateMove.status === "running";
-  const busy = commenting || moving;
+  const busy = commenting || stateMove.status === "running";
   const [olderCommentsError, setOlderCommentsError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -840,7 +839,7 @@ function IssueRoute(props: { readonly params: IssueParams }) {
       {
         type: "identity",
         key: "identity",
-        data: { detail, access, busy: moving, nowMs },
+        data: { detail, access, busy, nowMs },
       },
       ...(shownError === null
         ? []
@@ -898,7 +897,6 @@ function IssueRoute(props: { readonly params: IssueParams }) {
     detailResult.waiting,
     loadingOlder,
     m,
-    moving,
     nextCursor,
     rows,
     shownError,
@@ -985,7 +983,7 @@ function IssueRoute(props: { readonly params: IssueParams }) {
       ? null
       : {
           active: "details",
-          revision: `${detail.displayKey}:${detail.state.name}:${detail.labels.length}:${detail.assignees.length}:${detail.linkedPullRequests.length}:${moving ? 1 : 0}`,
+          revision: `${detail.displayKey}:${detail.state.name}:${detail.labels.length}:${detail.assignees.length}:${detail.linkedPullRequests.length}:${busy ? 1 : 0}`,
           panes: [
             {
               key: "details",
@@ -994,7 +992,7 @@ function IssueRoute(props: { readonly params: IssueParams }) {
                 <IssueDetailsInspectorPane
                   detail={detail}
                   access={access}
-                  busy={moving}
+                  busy={busy}
                   nowMs={Date.now()}
                   params={params}
                   moveTo={moveTo}

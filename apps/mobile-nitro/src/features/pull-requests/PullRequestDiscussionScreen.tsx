@@ -260,6 +260,7 @@ export function PullRequestDiscussionScreen() {
         <TextButton
           label={m(msg("Load more replies"))}
           busy={running === "more"}
+          disabled={running !== null}
           onPress={() => void more()}
         />
       ),

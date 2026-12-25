@@ -404,7 +404,7 @@ function DreamItem({
     });
   };
   const request = useAtomValue(forkMemory.dreamDecisionState(thread, id));
-  const busy = request.status === "deciding";
+  const busy = request.status === "deciding" || request.status === "decided";
   const error = request.status === "failed" ? request.error : null;
   const edit = "editId" in item;
   const retire = !edit && item.action === "retire";

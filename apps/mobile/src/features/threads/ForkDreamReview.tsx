@@ -221,13 +221,17 @@ function DreamChanges({
   );
 }
 
-function DreamEdit({ thread, edit }: { thread: ScopedThreadRef; edit: ForkDreamEdit }) {
+function DreamEdit({ thread, edit: fetched }: { thread: ScopedThreadRef; edit: ForkDreamEdit }) {
   const gt = useGT();
   const m = useMessages();
   const navigation = useNavigation();
   const decide = useAtomCommand(forkMemory.decideDream);
   const canDecide = useAtomValue(forkMemory.decideDream.permissionAtom(thread.environmentId));
-  const request = useAtomValue(forkMemory.dreamDecisionState(thread, edit.editId));
+  const request = useAtomValue(forkMemory.dreamDecisionState(thread, fetched.editId));
+  const edit =
+    (request.status === "decided"
+      ? request.review.edits.find((item) => item.editId === fetched.editId)
+      : undefined) ?? fetched;
   const busy = request.status === "deciding";
   const branchThreadId = edit.branchThreadId;
   const choose = (decision: "branch" | "keep") =>
@@ -316,7 +320,7 @@ function MemoryWording({
 
 function DreamSuggestion({
   thread,
-  suggestion,
+  suggestion: fetched,
 }: {
   thread: ScopedThreadRef;
   suggestion: ForkDreamSuggestion;
@@ -325,7 +329,11 @@ function DreamSuggestion({
   const m = useMessages();
   const decide = useAtomCommand(forkMemory.decideDream);
   const canDecide = useAtomValue(forkMemory.decideDream.permissionAtom(thread.environmentId));
-  const request = useAtomValue(forkMemory.dreamDecisionState(thread, suggestion.suggestionId));
+  const request = useAtomValue(forkMemory.dreamDecisionState(thread, fetched.suggestionId));
+  const suggestion =
+    (request.status === "decided"
+      ? request.review.suggestions.find((item) => item.suggestionId === fetched.suggestionId)
+      : undefined) ?? fetched;
   const busy = request.status === "deciding";
   const { status } = suggestion;
   const canUndo = useEnvironmentServerConfig(thread.environmentId)?.environment.capabilities

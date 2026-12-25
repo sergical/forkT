@@ -811,6 +811,7 @@ function MemoryEditor({
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             required
+            readOnly={busy}
             maxLength={160}
           />
         </label>
@@ -818,6 +819,7 @@ function MemoryEditor({
           <label htmlFor="memory-kind">{gt`Kind`}</label>
           <Select
             value={kind}
+            disabled={busy}
             onValueChange={(value) => {
               if (value) setKind(value);
             }}
@@ -840,6 +842,7 @@ function MemoryEditor({
             value={body}
             onChange={(event) => setBody(event.target.value)}
             required
+            readOnly={busy}
             maxLength={8000}
             rows={7}
           />
@@ -849,6 +852,7 @@ function MemoryEditor({
           <Input
             value={reason}
             onChange={(event) => setReason(event.target.value)}
+            readOnly={busy}
             maxLength={1000}
             placeholder={gt`What changed or why this matters`}
           />

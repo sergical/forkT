@@ -95,22 +95,22 @@ export function TextButton(props: {
   readonly label: string;
   readonly onPress: () => void;
   readonly busy?: boolean;
+  readonly disabled?: boolean;
   readonly color?: string;
 }) {
   const m = useMessages();
   const theme = useTheme();
+  const disabled = props.busy === true || props.disabled === true;
   return (
     <Pressable
       onPress={props.onPress}
-      disabled={props.busy === true}
+      disabled={disabled}
       layout={{ alignItems: "center", paddingTop: 14, paddingBottom: 14 }}
     >
       <Text
         fontSize={15}
         fontWeight="semibold"
-        color={
-          props.busy === true ? theme.tertiary : (props.color ?? theme.secondaryButtonForeground)
-        }
+        color={disabled ? theme.tertiary : (props.color ?? theme.secondaryButtonForeground)}
       >
         {props.busy === true ? m(msg("Loading…")) : props.label}
       </Text>
