@@ -246,6 +246,7 @@ it("offers a way back when the environment filter hides every thread", async () 
 
 // regression: #33251 opening a thread outside the project filter reset it to All projects
 it("keeps unrelated projects filtered out when a thread outside the filter opens", async () => {
+  using _flatSidebar = useFlatSidebarForTest();
   using stack = new DisposableStack();
   const ui = useUiStateStore.getState();
   stack.defer(() => useUiStateStore.setState(ui, true));
