@@ -171,6 +171,9 @@ it.effect("preserves installed status after probes and cleans failed agent activ
     expect(modes.at(-1)).toBe("stop-agent");
     expect(yield* host.current).toBeNull();
     rejectConfig = false;
+    // A failed activation must not start agent tools again behind a plain connect.
+    yield* host.ensureReady(() => Effect.void);
+    expect(modes.at(-1)).toBe("start");
     yield* host.ensureAgentReady(() => Effect.void);
     yield* host.platformAvailability("ios");
     expect((yield* host.summary).agentDeviceInstalled).toBe(true);

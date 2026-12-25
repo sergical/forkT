@@ -1,4 +1,8 @@
-import { MAIN_COORDINATOR_MEMORY_SCOPE, type ForkMemory } from "@t3tools/contracts/forkMemory";
+import {
+  MAIN_COORDINATOR_MEMORY_SCOPE,
+  type ForkMemory,
+  type ForkMemoryChange,
+} from "@t3tools/contracts/forkMemory";
 import { CommandId, EnvironmentId, type ProjectId } from "@t3tools/contracts/baseSchemas";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { randomUUID } from "../../lib/utils";
@@ -9,6 +13,7 @@ import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime"
 import { dreamChangeActions } from "@t3tools/client-runtime/state/fork-memory";
 import { forkMemory } from "../../state/forkMemory";
 import { useDreamRefresh } from "./ForkDreamReview";
+import { IDLE_REQUEST, type RequestState } from "./requestState";
 import { MemoryReviews } from "./MemoryReviews";
 import { ForkMemorySettings } from "../settings/ForkMemorySettings";
 import { useProjects } from "../../state/entities";
@@ -503,22 +508,11 @@ function AutomaticChanges({
   filter: string;
 }) {
   const gt = useGT();
-  const m = useMessages();
   const changes = useEnvironmentQuery(forkMemory.automaticChanges({ environmentId, input: {} }));
-  const undo = useAtomCommand(forkMemory.undo, { label: "undo memory change" });
-  const canUndo = useAtomValue(forkMemory.undo.permissionAtom(environmentId));
-  const [error, setError] = useState<string | null>(null);
   const recent = (changes.data ?? [])
     .filter((change) => filter === "all" || (change.projectId ?? "personal") === filter)
     .slice(0, 20);
   if (recent.length === 0) return null;
-  const run = async (batchId: string, changeId: string) => {
-    setError(null);
-    const result = await undo({ environmentId, input: { batchId, changeId } });
-    if (result._tag === "Failure") setError(String(squashAtomCommandFailure(result)));
-    else if (result.value.skipped > 0)
-      setError(gt`This note changed again since, so it was left as it is.`);
-  };
   return (
     <section className="space-y-1" aria-label={gt`Recent automatic changes`}>
       <h3 className="px-2 text-xs font-medium text-muted-foreground">
@@ -526,43 +520,75 @@ function AutomaticChanges({
       </h3>
       <ul>
         {recent.map((change) => (
-          <li key={change.changeId} className="flex items-center gap-2 px-2 py-1 text-sm">
-            <Link
-              to="/settings/memories"
-              search={memoryDetailSearch({
-                environmentId,
-                projectId: change.projectId,
-                id: change.id,
-              })}
-              state={true}
-              className="min-w-0 flex-1 truncate hover:underline"
-            >
-              {change.title}
-            </Link>
-            <span className="shrink-0 text-xs text-muted-foreground">
-              {originLabel(gt, change.origin)} · {m(dreamChangeActions[change.action])}
-            </span>
-            {change.undone ? (
-              <span className="shrink-0 text-xs text-muted-foreground">{gt`Undone`}</span>
-            ) : (
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={!canUndo}
-                onClick={() => void run(change.batchId, change.changeId)}
-              >
-                {gt`Undo`}
-              </Button>
-            )}
-          </li>
+          <AutomaticChangeRow key={change.changeId} environmentId={environmentId} change={change} />
         ))}
       </ul>
-      {error ? (
-        <p role="alert" className="px-2 text-sm">
-          {error}
+    </section>
+  );
+}
+
+function AutomaticChangeRow({
+  environmentId,
+  change,
+}: {
+  environmentId: EnvironmentId;
+  change: ForkMemoryChange;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const undo = useAtomCommand(forkMemory.undo, { label: "undo memory change" });
+  const canUndo = useAtomValue(forkMemory.undo.permissionAtom(environmentId));
+  const [request, setRequest] = useState(IDLE_REQUEST);
+  const run = async () => {
+    setRequest({ status: "running" });
+    const result = await undo({
+      environmentId,
+      input: { batchId: change.batchId, changeId: change.changeId },
+    });
+    if (result._tag === "Failure")
+      setRequest({ status: "failed", error: String(squashAtomCommandFailure(result)) });
+    else if (result.value.skipped > 0)
+      setRequest({
+        status: "failed",
+        error: gt`This note changed again since, so it was left as it is.`,
+      });
+    else setRequest(IDLE_REQUEST);
+  };
+  return (
+    <li className="flex flex-wrap items-center gap-2 px-2 py-1 text-sm">
+      <Link
+        to="/settings/memories"
+        search={memoryDetailSearch({
+          environmentId,
+          projectId: change.projectId,
+          id: change.id,
+        })}
+        state={true}
+        className="min-w-0 flex-1 truncate hover:underline"
+      >
+        {change.title}
+      </Link>
+      <span className="shrink-0 text-xs text-muted-foreground">
+        {originLabel(gt, change.origin)} · {m(dreamChangeActions[change.action])}
+      </span>
+      {change.undone ? (
+        <span className="shrink-0 text-xs text-muted-foreground">{gt`Undone`}</span>
+      ) : (
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={!canUndo || request.status === "running"}
+          onClick={() => void run()}
+        >
+          {gt`Undo`}
+        </Button>
+      )}
+      {request.status === "failed" && !change.undone ? (
+        <p role="alert" className="basis-full">
+          {request.error}
         </p>
       ) : null}
-    </section>
+    </li>
   );
 }
 
@@ -699,8 +725,13 @@ function MemoryEditor({
   const [reason, setReason] = useState("");
   const [chosenKind, setKind] = useState<ForkMemory["kind"] | undefined>(memory?.kind);
   const kind = chosenKind ?? (projectId === null ? "preference" : "decision");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const destination = `${environmentId}/${projectId}`;
+  const [{ request, target }, setAttempt] = useState<{
+    readonly request: RequestState;
+    readonly target: string;
+  }>({ request: IDLE_REQUEST, target: destination });
+  const setRequest = (next: RequestState) => setAttempt({ request: next, target: destination });
+  const busy = request.status === "running";
   const [confirmForget, setConfirmForget] = useState(false);
   const canSave = useAtomValue(forkMemory.save.permissionAtom(environmentId));
   const canForget = useAtomValue(forkMemory.forget.permissionAtom(environmentId));
@@ -712,8 +743,7 @@ function MemoryEditor({
   );
   const submit = async () => {
     if (busy || !canSave || !available) return;
-    setBusy(true);
-    setError(null);
+    setRequest({ status: "running" });
     const result = await save({
       environmentId,
       input: {
@@ -734,24 +764,24 @@ function MemoryEditor({
           }),
       },
     });
-    setBusy(false);
     if (result._tag === "Success") {
+      setRequest(IDLE_REQUEST);
       changed((count) => count + 1);
       onSaved(result.value);
-    } else setError(String(squashAtomCommandFailure(result)));
+    } else setRequest({ status: "failed", error: String(squashAtomCommandFailure(result)) });
   };
   const remove = async () => {
     if (busy || !memory || !canForget) return;
-    setBusy(true);
+    setRequest({ status: "running" });
     const result = await forget({
       environmentId,
       input: { projectId, id, expectedRevision: memory.revision },
     });
-    setBusy(false);
     if (result._tag === "Success") {
+      setRequest(IDLE_REQUEST);
       changed((count) => count + 1);
       onSaved(null);
-    } else setError(String(squashAtomCommandFailure(result)));
+    } else setRequest({ status: "failed", error: String(squashAtomCommandFailure(result)) });
   };
   return (
     <div className="space-y-4 rounded-xl border p-4">
@@ -823,9 +853,9 @@ function MemoryEditor({
             placeholder={gt`What changed or why this matters`}
           />
         </label>
-        {error ? (
+        {request.status === "failed" && target === destination ? (
           <p role="alert" className="text-sm">
-            {error}
+            {request.error}
           </p>
         ) : null}
         <div className="flex gap-2">

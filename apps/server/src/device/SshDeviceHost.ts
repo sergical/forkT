@@ -671,8 +671,10 @@ export const make = Effect.fn("SshDeviceHost.make")(function* (
               const failedScope = connectionScope;
               connectionScope = null;
               if (failedScope) yield* Scope.close(failedScope, Exit.void);
-              if (enabled)
+              if (enabled) {
+                wantsAgent = false;
                 yield* provide(bootstrap(config, owner, "stop-agent")).pipe(Effect.ignore);
+              }
             }),
           ),
         );

@@ -1,5 +1,5 @@
 import { WS_METHODS } from "@t3tools/contracts/rpc";
-import { type ForkDreamDecideInput, type ForkDreamSuggestion } from "@t3tools/contracts/forkDream";
+import { type ForkDreamDecideInput } from "@t3tools/contracts/forkDream";
 import { type ScopedThreadRef } from "@t3tools/contracts/environment";
 import { type EnvironmentId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
@@ -14,6 +14,11 @@ import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,
 } from "./runtime.ts";
+
+/** What this client is doing about one suggestion; the server's review holds the decision itself. */
+export type DreamDecisionState =
+  | { readonly status: "idle" | "deciding" }
+  | { readonly status: "failed"; readonly error: string };
 
 export function createForkMemoryAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
@@ -52,11 +57,7 @@ export function createForkMemoryAtoms<R, E>(
     input: Pick<ForkDreamDecideInput, "threadId" | "suggestionId">;
   }) => JSON.stringify([environmentId, input.threadId, input.suggestionId]);
   const decisionStates = Atom.family((_key: string) =>
-    Atom.make<{
-      busy: boolean;
-      confirmed: ForkDreamSuggestion["status"] | null;
-      error: string | null;
-    }>({ busy: false, confirmed: null, error: null }).pipe(Atom.setIdleTTL(0)),
+    Atom.make<DreamDecisionState>({ status: "idle" }).pipe(Atom.setIdleTTL(0)),
   );
   const dreamReview = createGuardedEnvironmentRpcQuery(runtime, {
     label: "fork-dream:review",
@@ -92,28 +93,18 @@ export function createForkMemoryAtoms<R, E>(
       tag: WS_METHODS.forkDreamDecide,
       concurrency: { mode: "singleFlight", key: decisionKey },
       onStart: (target, registry) =>
-        registry.update(decisionStates(decisionKey(target)), (state) => ({
-          ...state,
-          busy: true,
-          error: null,
-        })),
+        registry.set(decisionStates(decisionKey(target)), { status: "deciding" }),
       onSettled: (target, registry, exit) =>
         Effect.sync(() => {
           const { environmentId, input } = target;
           const state = decisionStates(decisionKey(target));
-          if (Exit.isSuccess(exit)) {
-            const confirmed =
-              exit.value.suggestions.find((item) => item.suggestionId === input.suggestionId)
-                ?.status ?? null;
-            registry.set(state, { busy: false, confirmed, error: null });
-            registry.update(changes(environmentId), (value) => value + 1);
-          } else {
-            registry.update(state, (previous) => ({
-              ...previous,
-              busy: false,
-              error: String(Cause.squash(exit.cause)),
-            }));
-          }
+          registry.set(
+            state,
+            Exit.isSuccess(exit)
+              ? { status: "idle" }
+              : { status: "failed", error: String(Cause.squash(exit.cause)) },
+          );
+          if (Exit.isSuccess(exit)) registry.update(changes(environmentId), (value) => value + 1);
           registry.refresh(
             dreamReview.query({ environmentId, input: { threadId: input.threadId } }),
           );

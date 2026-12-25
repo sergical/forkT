@@ -114,6 +114,11 @@ function ArchiveFile(props: { readonly path: string; readonly bytes: Uint8Array<
   );
 }
 
+/** A stopped worker cannot answer again; only a new viewer for the file can. */
+type PreviewWorkerState =
+  | { readonly status: "busy" | "idle" }
+  | { readonly status: "stopped"; readonly reason: string };
+
 export default function BinaryViewer(props: {
   readonly src: string;
   readonly name: string;
@@ -137,7 +142,8 @@ export default function BinaryViewer(props: {
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [selectedTable, setSelectedTable] = useState("");
   const [page, setPage] = useState(0);
-  const [busy, setBusy] = useState(true);
+  const [worker, setWorker] = useState<PreviewWorkerState>({ status: "busy" });
+  const busy = worker.status === "busy";
   const [incorrectPassword, setIncorrectPassword] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [downloadTooLarge, setDownloadTooLarge] = useState<PreviewFailure | null>(null);
@@ -149,13 +155,18 @@ export default function BinaryViewer(props: {
   const archiveListRef = useRef<HTMLDivElement | null>(null);
   const archiveMemberScrollTopRef = useRef(0);
   const send = (request: BinaryWorkerRequest) => {
-    setBusy(true);
+    if (worker.status === "stopped") {
+      setError(worker.reason);
+      return;
+    }
+    setWorker({ status: "busy" });
     setError(null);
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => {
       activeEntryIdRef.current = null;
-      setError(resolve(msg("This file took too long to preview. Close it and try again.")));
-      setBusy(false);
+      const reason = resolve(msg("This file took too long to preview. Close it and try again."));
+      setError(reason);
+      setWorker({ status: "stopped", reason });
       workerRef.current?.terminate();
       workerRef.current = null;
     }, 15_000);
@@ -172,7 +183,7 @@ export default function BinaryViewer(props: {
       if (controller.signal.aborted) return;
       activeEntryIdRef.current = null;
       setError(message);
-      setBusy(false);
+      setWorker({ status: "stopped", reason: message });
       controller.abort();
       worker.terminate();
       workerRef.current = null;
@@ -196,7 +207,7 @@ export default function BinaryViewer(props: {
         activeEntryIdRef.current = null;
       }
       if (timerRef.current) clearTimeout(timerRef.current);
-      setBusy(false);
+      setWorker({ status: "idle" });
       if (result.type !== "error") handleLoad();
       if (result.type === "password") setIncorrectPassword(result.incorrect);
       else if (result.type === "error") {
@@ -286,7 +297,7 @@ export default function BinaryViewer(props: {
               flushSync(() => {
                 setError(null);
                 setEntry(null);
-                if (cancelledId !== null) setBusy(false);
+                if (cancelledId !== null) setWorker({ status: "idle" });
                 if (selectedPath) setSelectedPath(null);
                 else setFolder(nextFolder);
               });
@@ -315,12 +326,12 @@ export default function BinaryViewer(props: {
               <Select
                 value={selectedTable}
                 onValueChange={(value) => {
-                  if (!busy && value !== null) selectPage(0, value);
+                  if (worker.status === "idle" && value !== null) selectPage(0, value);
                 }}
               >
                 <SelectTrigger
                   aria-label={gt({ context: "noun, database table picker" })`Table`}
-                  aria-disabled={busy}
+                  aria-disabled={worker.status !== "idle"}
                   aria-busy={busy}
                   size="xs"
                 >
@@ -339,7 +350,7 @@ export default function BinaryViewer(props: {
             </div>
             <FileSurfaceAction
               label={gt`Previous rows`}
-              disabled={busy || page === 0}
+              disabled={worker.status !== "idle" || page === 0}
               focusableWhenDisabled
               onPress={() => selectPage(page - 1)}
             >
@@ -352,7 +363,7 @@ export default function BinaryViewer(props: {
             </span>
             <FileSurfaceAction
               label={gt`Next rows`}
-              disabled={busy || (page + 1) * SQLITE_PAGE_SIZE >= table.count}
+              disabled={worker.status !== "idle" || (page + 1) * SQLITE_PAGE_SIZE >= table.count}
               focusableWhenDisabled
               onPress={() => selectPage(page + 1)}
             >

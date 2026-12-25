@@ -42,6 +42,12 @@ type Line =
       readonly more: ReadonlyArray<ProjectCandidate>;
     };
 
+/** How the picked projects came over; a stopped import never leaves `pending`. */
+type ImportOutcome =
+  | { readonly status: "pending" }
+  | { readonly status: "imported"; readonly threads: number }
+  | { readonly status: "partial"; readonly warning: string };
+
 interface Choice {
   readonly label: string;
   readonly primary?: boolean;
@@ -112,7 +118,7 @@ export function ForkOnboarding({
   const [importSelection, setImportSelection] = useState<WelcomeImportSelection | null>(null);
   const [isImporting, setIsImporting] = useState(false);
   const holdPage = useRef(false);
-  const imported = useRef<{ readonly threads: number } | null>(null);
+  const imported = useRef<ImportOutcome>({ status: "pending" });
   const projectImport = useProjectImport({
     scans,
     importSelection,
@@ -120,8 +126,8 @@ export function ForkOnboarding({
     isImporting,
     setIsImporting,
     holdPageRef: holdPage,
-    onDone: async (_project, _warning, threads = 0) => {
-      imported.current = { threads };
+    onDone: async (_project, warning, threads = 0) => {
+      imported.current = warning ? { status: "partial", warning } : { status: "imported", threads };
       // Returning true keeps the import busy for a page that navigates away; this one stays.
       setIsImporting(false);
       return true;
@@ -307,15 +313,17 @@ export function ForkOnboarding({
         if (bring === "skip") return finish();
         if (bring === "import") {
           const chosen = candidates.filter((candidate) => read().picked?.has(candidate.key));
-          imported.current = null;
+          imported.current = { status: "pending" };
           await read().projectImport.runImport(chosen);
           // Setup finishes after the import returns; a stopped import never reports back.
-          await waitFor(() => imported.current !== null || !read().isImporting, 15_000);
+          await waitFor(() => readImported().status !== "pending" || !read().isImporting, 15_000);
           const result = readImported();
           await say(
-            result === null
+            result.status === "pending"
               ? "That didn't go through. You can add them any time from Add project."
-              : `Done. ${chosen.length} ${chosen.length === 1 ? "project" : "projects"}, ${result.threads} ${result.threads === 1 ? "thread" : "threads"}. I'm not starting cold.`,
+              : result.status === "partial"
+                ? result.warning
+                : `Done. ${chosen.length} ${chosen.length === 1 ? "project" : "projects"}, ${result.threads} ${result.threads === 1 ? "thread" : "threads"}. I'm not starting cold.`,
           );
         }
       } else {

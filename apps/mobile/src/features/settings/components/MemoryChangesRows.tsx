@@ -84,7 +84,7 @@ function ChangeRow({
           />
         )}
       </View>
-      {error && <AppText accessibilityRole="alert">{error}</AppText>}
+      {error && !change.undone && <AppText accessibilityRole="alert">{error}</AppText>}
     </View>
   );
 }
