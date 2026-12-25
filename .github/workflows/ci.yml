@@ -357,14 +357,14 @@ jobs:
           path: ${{ runner.temp }}/desktop-launch-check
           if-no-files-found: ignore
 
-  # Each package runs its own test workers, so a runner gives one suite at a time its four
-  # CPUs. One runner for every package took ~9 minutes and gated each run; the split below
-  # balances recorded durations. A package not named here runs in `packages`.
+  # Each package runs its own test workers. Give one suite at a time the four hosted CPUs,
+  # and spread the suites over several runners. Packages no group names run in `Other`, so a
+  # new package is always tested. Groups are balanced by duration.
   test:
     permissions:
       contents: read
       id-token: write
-    name: Test ${{ matrix.suite }}
+    name: Test ${{ matrix.group }}
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.test != 'false' }}
     runs-on: ubuntu-24.04
@@ -372,36 +372,59 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [mobile, clients, packages]
+        include:
+          - group: Mobile 1
+            packages: "@t3tools/mobile"
+            shard: 1/2
+          - group: Mobile 2
+            packages: "@t3tools/mobile"
+            shard: 2/2
+          - group: Runtime
+            packages: "@t3tools/client-runtime @t3tools/oxlint-plugin-t3code"
+          - group: Desktop
+            packages: "@t3tools/desktop @t3tools/scripts @t3tools/ssh @t3tools/evals"
+          - group: Shared
+            packages: "@t3tools/shared @t3tools/mobile-nitro t3code-relay"
+          - group: Other
+    env:
+      # Every package a group above names. `Other` runs the rest.
+      GROUPED_PACKAGES: >-
+        @t3tools/mobile @t3tools/client-runtime @t3tools/oxlint-plugin-t3code
+        @t3tools/desktop @t3tools/scripts @t3tools/ssh @t3tools/evals
+        @t3tools/shared @t3tools/mobile-nitro t3code-relay
     steps:
       # `changes` lists the affected packages, or nothing when all of them are.
       - name: Select packages
         id: select
         env:
-          SUITE: ${{ matrix.suite }}
+          GROUP: ${{ matrix.group }}
+          GROUP_PACKAGES: ${{ matrix.packages }}
           TEST_PACKAGES: ${{ needs.changes.outputs.test_packages }}
         run: |
-          mobile="@t3tools/mobile"
-          clients="@t3tools/client-runtime @t3tools/desktop @t3tools/shared @t3tools/mobile-nitro"
-          filters=()
+          has() { [[ " $1 " == *" $2 "* ]]; }
+          selected=()
           if [[ -n "$TEST_PACKAGES" ]]; then
             for package in $TEST_PACKAGES; do
-              case " $mobile " in *" $package "*) owner=mobile ;; *)
-                case " $clients " in *" $package "*) owner=clients ;; *) owner=packages ;; esac ;;
-              esac
-              [[ "$owner" == "$SUITE" ]] && filters+=("$package")
+              if [[ "$GROUP" == Other ]]; then
+                has "$GROUPED_PACKAGES" "$package" || selected+=("$package")
+              elif has "$GROUP_PACKAGES" "$package"; then
+                selected+=("$package")
+              fi
             done
-          elif [[ "$SUITE" == packages ]]; then
-            for package in t3 @t3tools/monorepo @t3tools/web $mobile $clients; do filters+=("!$package"); done
+          elif [[ "$GROUP" == Other ]]; then
+            for package in t3 @t3tools/monorepo @t3tools/web $GROUPED_PACKAGES; do
+              selected+=("!$package")
+            done
           else
-            filters=(${!SUITE})
+            selected=($GROUP_PACKAGES)
           fi
-          echo "filters=${filters[*]}" >> "$GITHUB_OUTPUT"
+          echo "Selected: ${selected[*]:-none}"
+          echo "packages=${selected[*]}" >> "$GITHUB_OUTPUT"
 
-      # The preview and release checks below cover no package, so `packages` runs them even
+      # The preview and release checks below cover no package, so `Desktop` runs them even
       # when it has no package to test. They need Node.js but no installed dependencies.
       - name: Checkout
-        if: matrix.suite == 'packages' || steps.select.outputs.filters != ''
+        if: matrix.group == 'Desktop' || steps.select.outputs.packages != ''
         env:
           SPARSE_PATTERNS: |
             /*
@@ -409,10 +432,10 @@ jobs:
             !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
         run: *shallow_checkout
 
-      # Only the desktop tests (in `clients`) compile the browser secret helper. The install runs in
+      # Only the desktop tests compile the browser secret helper. The install runs in
       # the background while Vite+ installs; the step before the tests waits for it.
       - name: Start installing browser secret helper build libraries
-        if: matrix.suite == 'clients' && contains(steps.select.outputs.filters, '@t3tools/desktop')
+        if: matrix.group == 'Desktop' && contains(steps.select.outputs.packages, '@t3tools/desktop')
         run: |
           (
             set +e
@@ -429,35 +452,35 @@ jobs:
           ) > "$RUNNER_TEMP/apt.log" 2>&1 < /dev/null &
 
       - name: Setup Vite+
-        if: matrix.suite == 'packages' || steps.select.outputs.filters != ''
+        if: matrix.group == 'Desktop' || steps.select.outputs.packages != ''
         uses: ./.github/actions/setup-ci-deps
         with:
-          install: ${{ steps.select.outputs.filters != '' }}
+          install: ${{ steps.select.outputs.packages != '' }}
           task-cache-read-token: ${{ secrets.T3_TASK_CACHE_READ_TOKEN }}
 
       # electron's install.js (run by ensure:electron) reads this cache before it
       # downloads from GitHub. The key changes only with the Electron version.
       - name: Restore Electron download
-        if: matrix.suite == 'clients' && contains(steps.select.outputs.filters, '@t3tools/desktop')
+        if: matrix.group == 'Desktop' && contains(steps.select.outputs.packages, '@t3tools/desktop')
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/electron
           key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('node_modules/.pnpm/electron@*/node_modules/electron/package.json') }}
 
       - name: Ensure Electron runtime is installed
-        if: matrix.suite == 'clients' && contains(steps.select.outputs.filters, '@t3tools/desktop')
+        if: matrix.group == 'Desktop' && contains(steps.select.outputs.packages, '@t3tools/desktop')
         run: vp run --filter @t3tools/desktop ensure:electron
 
       - name: Test preview artifact validation
-        if: matrix.suite == 'packages'
+        if: matrix.group == 'Desktop'
         run: python3 -B .github/scripts/stage-preview-bundle.test.py
 
       - name: Test release checks
-        if: matrix.suite == 'packages'
+        if: matrix.group == 'Desktop'
         run: node --test .github/scripts/*.test.mjs .github/scripts/*.test.cjs
 
       - name: Finish installing browser secret helper build libraries
-        if: matrix.suite == 'clients' && contains(steps.select.outputs.filters, '@t3tools/desktop')
+        if: matrix.group == 'Desktop' && contains(steps.select.outputs.packages, '@t3tools/desktop')
         timeout-minutes: 5
         run: |
           # Give up before the step timeout so a stuck install still prints its log.
@@ -467,41 +490,42 @@ jobs:
           exit "$(cat "$RUNNER_TEMP/apt-status")"
 
       - name: Restore fork test results
-        if: steps.select.outputs.filters != ''
+        if: steps.select.outputs.packages != ''
         uses: ./.github/actions/fork-test-results
         with:
           mode: restore
-          suite: ${{ matrix.suite }}
+          suite: ${{ matrix.group }}
 
       - name: Test
-        if: steps.select.outputs.filters != ''
+        if: steps.select.outputs.packages != ''
         env:
-          FILTERS: ${{ steps.select.outputs.filters }}
+          SELECTED_PACKAGES: ${{ steps.select.outputs.packages }}
+          SHARD: ${{ matrix.shard }}
         run: |
           set -o pipefail
           filters=()
-          for package in $FILTERS; do filters+=(--filter "$package"); done
+          for package in $SELECTED_PACKAGES; do filters+=(--filter "$package"); done
           # The runner's trace writer can crash on surrogate pairs in test output.
-          vp run --parallel --concurrency-limit 1 "${filters[@]}" test 2>&1 | python3 -u -c '
+          vp run --parallel --concurrency-limit 1 "${filters[@]}" test ${SHARD:+--shard "$SHARD"} 2>&1 | python3 -u -c '
           import sys
           for line in sys.stdin:
               sys.stdout.write(line.encode("ascii", "backslashreplace").decode("ascii"))
           '
 
       - name: Save fork test results
-        if: steps.select.outputs.filters != ''
+        if: steps.select.outputs.packages != ''
         uses: ./.github/actions/fork-test-results
         with:
           mode: save
-          suite: ${{ matrix.suite }}
+          suite: ${{ matrix.group }}
 
       # `@t3tools/client-runtime#test` is remotely cached, so run the wire benchmark
       # uncached whenever client-runtime is in scope so `Check` always gets its artifact.
       # It also runs after a failed suite: a budget regression must still publish its numbers.
       - name: Measure client wire benchmark
         if: >-
-          !cancelled() && matrix.suite == 'clients' &&
-          contains(steps.select.outputs.filters, '@t3tools/client-runtime')
+          !cancelled() && matrix.group == 'Runtime' &&
+          contains(steps.select.outputs.packages, '@t3tools/client-runtime')
         working-directory: packages/client-runtime
         env:
           T3CODE_CLIENT_WIRE_BENCHMARK_REPORT_PATH: ${{ runner.temp }}/t3code-client-wire-benchmark.md
