@@ -1657,19 +1657,6 @@ export function insertComposerDraftText(
   rememberComposerDraftSelection(draftKey, text, caret);
 }
 
-export function appendComposerDraftText(draftKey: string, value: string): void {
-  updateComposerDrafts((current) => {
-    const existing = normalizeDraft(current[draftKey]);
-    return {
-      ...current,
-      [draftKey]: {
-        ...existing,
-        text: `${existing.text}${value}`,
-      },
-    };
-  });
-}
-
 // Pasted images all share one name, so an image's bytes decide whether it is a repeat.
 function isSameAttachment(a: DraftComposerAttachment, b: DraftComposerAttachment): boolean {
   if (a.mimeType !== b.mimeType || a.sizeBytes !== b.sizeBytes || a.name !== b.name) return false;

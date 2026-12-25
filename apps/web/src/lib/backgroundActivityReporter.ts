@@ -1,7 +1,10 @@
 import { EnvironmentRegistry } from "@t3tools/client-runtime/connection";
 import {
   EnvironmentRpcSubscriptionObserver,
+  reportFingerprint,
   request,
+  scopeForSubscription,
+  stableScopeKey,
   type EnvironmentRpcSubscriptionObservation,
 } from "@t3tools/client-runtime/rpc";
 import type { BackgroundScope, ClientActivityReportInput } from "@t3tools/contracts/background";
@@ -82,21 +85,6 @@ function notifyRetainedScopesChanged(): void {
   }
 }
 
-function stableScopeKey(environmentId: EnvironmentId, scope: BackgroundScope): string {
-  switch (scope.type) {
-    case "server-config":
-    case "diagnostics":
-      return JSON.stringify([environmentId, scope.type]);
-    case "provider-status":
-      return JSON.stringify([environmentId, scope.type, scope.instanceId ?? null]);
-    case "vcs-status":
-    case "git-refs":
-      return JSON.stringify([environmentId, scope.type, scope.cwd]);
-    case "thread":
-      return JSON.stringify([environmentId, scope.type, scope.threadId]);
-  }
-}
-
 function getClientId(): string {
   try {
     const existing = window.localStorage.getItem(CLIENT_ID_STORAGE_KEY);
@@ -151,32 +139,6 @@ function createActivityReport(
     ttlMs: LEASE_TTL_MS,
     observedAt: DateTime.makeUnsafe(observedAtMs),
   };
-}
-
-function reportFingerprint(report: ClientActivityReportInput): string {
-  return JSON.stringify([
-    report.clientId,
-    report.clientKind,
-    report.visible,
-    report.focused,
-    report.recentlyInteracted,
-    report.appState,
-    report.scopes,
-  ]);
-}
-
-function scopeForSubscription(
-  observation: EnvironmentRpcSubscriptionObservation,
-): BackgroundScope | null {
-  if (observation.method === WS_METHODS.subscribeResourceTelemetry) {
-    return { type: "diagnostics" };
-  }
-  if (observation.method !== WS_METHODS.subscribeVcsStatus) {
-    return null;
-  }
-  const input = observation.input as { readonly cwd?: unknown; readonly includeRemote?: unknown };
-  if (input.includeRemote === false) return null;
-  return typeof input.cwd === "string" ? { type: "vcs-status", cwd: input.cwd } : null;
 }
 
 function retainBackgroundScope(environmentId: EnvironmentId, scope: BackgroundScope): () => void {

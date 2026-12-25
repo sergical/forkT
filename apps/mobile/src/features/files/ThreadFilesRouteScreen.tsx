@@ -93,6 +93,7 @@ import {
 } from "./filePath";
 import { useWorkspaceFileAssetUrlState } from "./workspaceFileAssetUrl";
 import { MOBILE_FULL_FILE_MAX_BYTES, useFullFileText } from "./useFullFileText";
+import { firstRouteParam } from "../../lib/firstRouteParam";
 
 function FilesBrowserHeader(props: {
   readonly projectName: string;
@@ -198,11 +199,6 @@ function FileHeader(props: {
 const isProjectReadFileError = Schema.is(ProjectReadFileError);
 
 type FileViewMode = "preview" | "source";
-
-function firstRouteParam(value: string | string[] | undefined): string | null {
-  const first = Array.isArray(value) ? value[0] : value;
-  return first === undefined || first.trim().length === 0 ? null : first;
-}
 
 function normalizeRoutePath(value: string | string[] | undefined): string | null {
   const path = Array.isArray(value) ? value.join("/") : value;

@@ -103,7 +103,7 @@ export function ReadOnlySourcePreview(props: { name: string; text: string; wordW
   );
 }
 
-function renderedToggleLabel(
+export function renderedToggleLabel(
   mode: "markdown" | "mermaid" | "html" | "table",
   rendered: boolean,
   resolve: MessageResolver,

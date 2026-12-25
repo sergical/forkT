@@ -34,7 +34,7 @@ import { Avatar } from "./PullRequestUI.tsx";
 
 const normalizedReviewState = (state: string | null) => state?.toUpperCase().replaceAll("-", "_");
 
-function hasMoreLines(text: string, limit: number): boolean {
+export function hasMoreLines(text: string, limit: number): boolean {
   let count = 0;
   let idx = -1;
   while ((idx = text.indexOf("\n", idx + 1)) !== -1) {

@@ -4,21 +4,6 @@ import { m, type MessageResolver } from "../../i18n/messages.ts";
 
 export const PROMPT_LINK_PARAM_KEYS = ["prompt", "repo", "pr", "provider", "model"] as const;
 
-type RouteParams = Readonly<Record<string, unknown>> | undefined;
-
-export function promptLinkSearchFromParams(
-  params: RouteParams,
-  keys: ReadonlyArray<string> = PROMPT_LINK_PARAM_KEYS,
-): string | null {
-  const search = new URLSearchParams();
-  for (const key of keys) {
-    const raw = params?.[key];
-    const value = Array.isArray(raw) ? raw[0] : raw;
-    if (typeof value === "string") search.set(key, value);
-  }
-  return search.size > 0 ? search.toString() : null;
-}
-
 export function promptLinkSearchFromQuery(
   query: URLSearchParams,
   keys: ReadonlyArray<string> = PROMPT_LINK_PARAM_KEYS,
@@ -29,14 +14,6 @@ export function promptLinkSearchFromQuery(
     if (value !== null) search.set(key, value);
   }
   return search.size > 0 ? search.toString() : null;
-}
-
-export function withoutPromptLinkParams(params: object | undefined): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(params ?? {}).filter(
-      ([key]) => !(PROMPT_LINK_PARAM_KEYS as ReadonlyArray<string>).includes(key),
-    ),
-  );
 }
 
 export function promptLinkNotice(

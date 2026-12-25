@@ -177,6 +177,7 @@ import {
   forgetWorkspaceThread,
   workspaceThreadReopening,
 } from "../layout/workspace/workspace-selection-store";
+import { firstRouteParam } from "../../lib/firstRouteParam";
 
 const selectHasDeferredTurnWork = (rows: ReadonlyArray<ThreadStructureVisibleTurnItem>) =>
   rows.some((row) => row.item.deferredWork?.deferredTurn === true);
@@ -184,11 +185,6 @@ const selectHasDeferredTurnWork = (rows: ReadonlyArray<ThreadStructureVisibleTur
 const selectRetryablePreparation = (structure: ThreadStructure | null) =>
   structure !== null &&
   workspacePreparationRetryRunIds(structure.runs, structure.turnItems).size > 0;
-
-function firstRouteParam(value: string | string[] | undefined): string | null {
-  const first = Array.isArray(value) ? value[0] : value;
-  return first === undefined || first.trim().length === 0 ? null : first;
-}
 
 const RECONNECT_ERROR_DELAY_MS = 5_000;
 const NO_ENVIRONMENT_ATOM = Atom.make(false);

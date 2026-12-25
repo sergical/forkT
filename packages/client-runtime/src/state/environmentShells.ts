@@ -1,5 +1,4 @@
-import { mSource, msg } from "gt-i18n";
-import type { M } from "gt-i18n";
+import { msg } from "gt-i18n";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
 import {
@@ -150,11 +149,6 @@ export class ShellSyncError extends Schema.TaggedError<ShellSyncError>()("ShellS
   override get message(): string {
     return SHELL_SYNCHRONIZATION_ERROR_MESSAGE;
   }
-}
-
-/** @public The shell's sync error in the active language. */
-export function shellErrorText(_error: ShellSyncError, resolve: M = mSource): string {
-  return resolve(SHELL_SYNCHRONIZATION_ERROR_MESSAGE);
 }
 
 /**
