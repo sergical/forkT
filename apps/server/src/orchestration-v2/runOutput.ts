@@ -1,5 +1,5 @@
 import { isProjectReport } from "../project/projectHandoffOutcomes.ts";
-import { parseGoalCommand } from "@t3tools/contracts";
+import { parseGoalCommand } from "@t3tools/contracts/orchestrationV2";
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
 import * as Effect from "effect/Effect";
 import * as JsonSchema from "effect/JsonSchema";

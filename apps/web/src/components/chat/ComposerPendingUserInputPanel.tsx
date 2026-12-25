@@ -1,4 +1,5 @@
-import { type RuntimeRequestId, type ScopedThreadRef } from "@t3tools/contracts";
+import type { RuntimeRequestId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { markdownFieldsDirection, markdownProseDirection, textDirection } from "~/textDirection";
 import { useGT, useMessages } from "gt-react";
 import { sharedAnswerNotice } from "@t3tools/client-runtime/state/thread-requests";

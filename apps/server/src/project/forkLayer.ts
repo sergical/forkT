@@ -1,5 +1,5 @@
 import * as Layer from "effect/Layer";
-import { FetchHttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Coordinator from "./ForkCoordinatorService.ts";
 import * as Store from "./ForkCoordinatorStore.ts";
 import * as Memory from "./ForkMemoryService.ts";

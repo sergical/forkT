@@ -1,19 +1,15 @@
-import { assert, it } from "@effect/vitest";
 import {
-  CommandId,
-  DEFAULT_FORK_ROUTING_POOLS,
   DEFAULT_SERVER_SETTINGS,
-  MessageId,
-  ProjectId,
-  ProviderInstanceId,
-  ProviderDriverKind,
   type ServerSettings as ServerSettingsValue,
-  type ServerProvider,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
+import { type ServerProvider } from "@t3tools/contracts/server";
+import { ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { DEFAULT_FORK_ROUTING_POOLS } from "@t3tools/contracts/forkCoordinator";
+import { CommandId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { FetchHttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";

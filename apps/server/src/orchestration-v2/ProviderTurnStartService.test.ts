@@ -1,14 +1,11 @@
-import * as BackgroundCompactionService from "./BackgroundCompactionService.ts";
-import type { ServerProviderUsageLimits } from "@t3tools/contracts";
-import { codexRateLimitsToLimits } from "../provider/codexUsageLimits.ts";
-import * as ProviderRegistryMock from "../provider/testUtils/providerRegistryMock.ts";
-import { forkCoordinatorInstructions } from "../project/forkCoordinatorInstructions.ts";
-import * as ForkCoordinatorStore from "../project/ForkCoordinatorStore.ts";
-import * as ForkRoutedThreads from "../project/ForkRoutedThreads.ts";
-import * as ForkMemoryService from "../project/ForkMemoryService.ts";
-import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import { expect, vi } from "vite-plus/test";
-import { it as effectIt } from "@effect/vitest";
+import { type ServerProviderUsageLimits } from "@t3tools/contracts/providerUsageLimits";
+import { ProviderSetupError } from "@t3tools/contracts/providerSetup";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import {
+  type OrchestrationV2ThreadProjection,
+  OrchestrationV2DomainEvent,
+} from "@t3tools/contracts/orchestrationV2";
+import { DEFAULT_FORK_ROUTING_POOLS } from "@t3tools/contracts/forkCoordinator";
 import {
   CheckpointScopeId,
   ContextHandoffId,
@@ -18,18 +15,22 @@ import {
   ProviderSessionId,
   ProviderThreadId,
   ProviderTurnId,
-  DEFAULT_FORK_ROUTING_POOLS,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ProviderSetupError,
   RunAttemptId,
   RunId,
   ScheduledTaskId,
   ThreadId,
   ProjectId,
-  type OrchestrationV2ThreadProjection,
-  OrchestrationV2DomainEvent,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import * as BackgroundCompactionService from "./BackgroundCompactionService.ts";
+import { codexRateLimitsToLimits } from "../provider/codexUsageLimits.ts";
+import * as ProviderRegistryMock from "../provider/testUtils/providerRegistryMock.ts";
+import { forkCoordinatorInstructions } from "../project/forkCoordinatorInstructions.ts";
+import * as ForkCoordinatorStore from "../project/ForkCoordinatorStore.ts";
+import * as ForkRoutedThreads from "../project/ForkRoutedThreads.ts";
+import * as ForkMemoryService from "../project/ForkMemoryService.ts";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import { expect, vi } from "vite-plus/test";
+import { it as effectIt } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

@@ -1,10 +1,10 @@
+import { isForkMainCoordinatorThreadId } from "@t3tools/contracts/forkCoordinator";
 import {
   FULL_ACCESS_OVERRIDE_QUESTION,
   fullAccessOverrideExplanation,
   PUSH_HOOKS_APPROVAL_LABEL,
   PUSH_HOOKS_APPROVAL_QUESTION,
 } from "@t3tools/client-runtime/state/thread-requests";
-import { isForkMainCoordinatorThreadId } from "@t3tools/contracts";
 import { msg, T, useMessages, type Msg } from "gt-react";
 import { ShieldIcon } from "lucide-react";
 import { memo, use } from "react";

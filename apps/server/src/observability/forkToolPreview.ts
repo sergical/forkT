@@ -1,6 +1,6 @@
+import { type OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 import type { ProviderToolCallIdentity } from "@t3tools/provider-core/server/ProviderHost";
-import type { OtlpSerialization } from "effect/observability";
-import type { OrchestrationV2TurnItem } from "@t3tools/contracts";
+import type * as OtlpSerialization from "effect/observability/OtlpSerialization";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 

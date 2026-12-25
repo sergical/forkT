@@ -1,4 +1,5 @@
-import type { OrchestrationV2Run, OrchestratorMcpProjectHandoffInput } from "@t3tools/contracts";
+import { type OrchestratorMcpProjectHandoffInput } from "@t3tools/contracts/orchestratorMcp";
+import { type OrchestrationV2Run } from "@t3tools/contracts/orchestrationV2";
 import * as Schema from "effect/Schema";
 
 const title = "Project handoff outcomes";

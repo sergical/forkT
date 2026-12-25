@@ -1,10 +1,10 @@
+import { MessageId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 // oxlint-disable effecttsgo/node-builtin-import -- This offline eval reads fixtures and reports results through the Node CLI.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
-import { MessageId, ProjectId, ThreadId } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { MemoryCaptureOutput } from "../../packages/provider-core/src/server/textGenerationOperations.ts";
 import { toJsonSchemaObject } from "../../packages/provider-core/src/server/textGenerationUtils.ts";

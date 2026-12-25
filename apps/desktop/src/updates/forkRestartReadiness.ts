@@ -1,9 +1,8 @@
+import { isForkCoordinatorThreadId } from "@t3tools/contracts/forkCoordinator";
 // oxlint-disable effecttsgo/node-builtin-import -- The external installer consumes a file written by the desktop.
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import * as NodeProcess from "node:process";
-
-import { isForkCoordinatorThreadId } from "@t3tools/contracts";
 
 const attemptFlag = "--t3-fork-restart-attempt=";
 const routeFlag = "--t3-fork-restart-route=";

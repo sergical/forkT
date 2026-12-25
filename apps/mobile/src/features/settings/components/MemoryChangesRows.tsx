@@ -1,7 +1,8 @@
+import { type ForkMemoryChange } from "@t3tools/contracts/forkMemory";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useAtomValue } from "@effect/atom-react";
 import { dreamChangeActions } from "@t3tools/client-runtime/state/fork-memory";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ForkMemoryChange } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";

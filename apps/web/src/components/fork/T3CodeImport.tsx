@@ -1,15 +1,14 @@
-import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import { normalizeProjectPathForComparison } from "@t3tools/client-runtime/state/projects";
+import { CommandId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   AuthOrchestrationOperateScope,
   AuthFilesystemReadScope,
   AuthSettingsWriteScope,
   AuthProvidersManageScope,
-  CommandId,
-  type EnvironmentId,
-  type T3CodeFolder,
-} from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+} from "@t3tools/contracts/auth";
+import { type T3CodeFolder } from "@t3tools/contracts/agentSessions";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import { normalizeProjectPathForComparison } from "@t3tools/client-runtime/state/projects";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { T, useGT, useMessages } from "gt-react";
 import { useContext, useRef, useState } from "react";
 

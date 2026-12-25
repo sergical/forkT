@@ -1,15 +1,11 @@
-import {
-  WS_METHODS,
-  type EnvironmentId,
-  type ForkDreamDecideInput,
-  type ForkDreamSuggestion,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import { type ForkDreamDecideInput, type ForkDreamSuggestion } from "@t3tools/contracts/forkDream";
+import { type ScopedThreadRef } from "@t3tools/contracts/environment";
+import { type EnvironmentId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import type { EnvironmentShellState } from "./shell.ts";
 import type { EnvironmentThreadShell } from "./models.ts";

@@ -1,17 +1,16 @@
+import { type ForkProjectHandoffProgress } from "@t3tools/contracts/rpc";
+import {
+  type OrchestrationV2RunStatus,
+  type OrchestrationV2Subagent,
+} from "@t3tools/contracts/orchestrationV2";
+import { forkCoordinatorProjectId } from "@t3tools/contracts/forkCoordinator";
+import { type ScopedThreadRef } from "@t3tools/contracts/environment";
+import { ProjectId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useAtomValue } from "@effect/atom-react";
 import { Link } from "@tanstack/react-router";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import {
-  forkCoordinatorProjectId,
-  ProjectId,
-  type EnvironmentId,
-  type ForkProjectHandoffProgress,
-  type ScopedThreadRef,
-  type OrchestrationV2RunStatus,
-  type OrchestrationV2Subagent,
-} from "@t3tools/contracts";
-import { groupBy } from "effect/Array";
+import * as Arr from "effect/Array";
 import { useGT } from "gt-react";
 import { useProject, useQuietThreadShellSelector } from "../../state/entities";
 import { forkMemory } from "../../state/forkMemory";
@@ -72,7 +71,7 @@ export function ProjectProgress({ thread }: { thread: ScopedThreadRef }) {
     allowed ? forkMemory.projectProgress.query({ environmentId, input: { threadId } }) : null,
   );
   if (!allowed || !data?.length) return null;
-  const groups = groupBy(data, (handoff): string =>
+  const groups = Arr.groupBy(data, (handoff): string =>
     handoff.request ? `message:${handoff.request.messageId}` : `run:${handoff.runId}`,
   );
   return (

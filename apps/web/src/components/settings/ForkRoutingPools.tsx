@@ -1,4 +1,6 @@
-import { useAtomValue } from "@effect/atom-react";
+import { type ServerProvider } from "@t3tools/contracts/server";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
 import {
   DEFAULT_FORK_ROUTING_POOLS,
   FORK_ANY_PROVIDER,
@@ -6,13 +8,11 @@ import {
   forkRoutingDriverKind,
   forkRoutingPool,
   forkRoutingPoolIndex,
-  PROVIDER_DISPLAY_NAMES,
-  ProviderDriverKind,
-  type EnvironmentId,
   type ForkRoutingPool,
   type ForkTaskType,
-  type ServerProvider,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/forkCoordinator";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { useAtomValue } from "@effect/atom-react";
 import { T, useGT } from "gt-react";
 import { ArrowDownIcon, ArrowUpIcon, XIcon } from "lucide-react";
 import { useState } from "react";

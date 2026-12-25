@@ -1,4 +1,4 @@
-import type { ForkMemorySaveInput } from "@t3tools/contracts";
+import { type ForkMemorySaveInput } from "@t3tools/contracts/forkMemory";
 import type {
   CaptureMessage,
   CaptureNote,

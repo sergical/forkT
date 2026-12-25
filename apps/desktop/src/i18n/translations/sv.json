@@ -189,5 +189,10 @@
   "e5e278a1a3754a3f": ["forkT ", ["version"], " är tillgänglig."],
   "d8b9220fcd539931": ["Du kör forkT ", ["version"], "."],
   "4ab9563a547caca1": "En ny version av forkT laddas redan ner.",
-  "d3edba385b252ff6": ["forkT ", ["version"], " laddas redan ner."]
+  "d3edba385b252ff6": ["forkT ", ["version"], " laddas redan ner."],
+  "7ac6c5e098aabe51": "Tidsgränsen för wslpath överskreds i väntan på svar från WSL.",
+  "98f22d2462790e6b": "Stänga av den lokala miljön?",
+  "d477df43f982cd14": "Bakgrundstjänsten körs redan, så T3 Code kan inte starta sin egen server. Tjänsten fortsätter köras och du kan ansluta till den under Inställningar → Miljöer.",
+  "ef38662af2745542": "Stäng av och öppna",
+  "e7526290d42a763c": ["Öppna ", ["appName"]]
 }

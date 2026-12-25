@@ -1,10 +1,10 @@
-import { MAIN_COORDINATOR_MEMORY_SCOPE } from "@t3tools/contracts";
+import { MAIN_COORDINATOR_MEMORY_SCOPE, type ForkMemory } from "@t3tools/contracts/forkMemory";
+import { CommandId, EnvironmentId, type ProjectId } from "@t3tools/contracts/baseSchemas";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { randomUUID } from "../../lib/utils";
 import { Link, useLocation, useNavigate, useSearch } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
 import { useState } from "react";
-import { CommandId, EnvironmentId, type ForkMemory, type ProjectId } from "@t3tools/contracts";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { dreamChangeActions } from "@t3tools/client-runtime/state/fork-memory";
 import { forkMemory } from "../../state/forkMemory";

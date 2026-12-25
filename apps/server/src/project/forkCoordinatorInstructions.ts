@@ -1,6 +1,9 @@
+import {
+  MAIN_COORDINATOR_MEMORY_SCOPE,
+  type ForkMemorySourceRef,
+} from "@t3tools/contracts/forkMemory";
 import { createProjectMatcher } from "@t3tools/shared/projectMentions";
 import type { ProjectReport } from "./ForkCoordinatorStore.ts";
-import { MAIN_COORDINATOR_MEMORY_SCOPE, type ForkMemorySourceRef } from "@t3tools/contracts";
 
 /**
  * `main` coordinates across projects, `project` is a project's persistent coordinator, and

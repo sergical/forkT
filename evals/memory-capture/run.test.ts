@@ -1,4 +1,4 @@
-import { CommandId, ProjectId } from "@t3tools/contracts";
+import { CommandId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { expect, it } from "vite-plus/test";
 import { cases, passed } from "./cases.ts";
 

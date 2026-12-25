@@ -1,10 +1,9 @@
+import { type OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 import {
-  EnvironmentId,
   MAIN_COORDINATOR_MEMORY_SCOPE,
-  ProjectId,
   type ForkMemoryIndexEntry,
-  type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/forkMemory";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 
 export interface MemoryRef {
   readonly environmentId: EnvironmentId;

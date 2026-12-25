@@ -1,5 +1,6 @@
+import { type ScopedThreadRef } from "@t3tools/contracts/environment";
+import { type RuntimeRequestId } from "@t3tools/contracts/baseSchemas";
 import { useSyncExternalStore } from "react";
-import type { RuntimeRequestId, ScopedThreadRef } from "@t3tools/contracts";
 import {
   isAtomCommandOutcomeUnknown,
   squashAtomCommandFailure,

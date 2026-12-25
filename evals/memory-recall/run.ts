@@ -1,3 +1,4 @@
+import { CommandId, ProjectId, RunId } from "@t3tools/contracts/baseSchemas";
 // oxlint-disable effecttsgo/node-builtin-import -- This offline eval reads fixtures and reports results through the Node CLI.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
@@ -5,7 +6,6 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { CommandId, ProjectId, RunId } from "@t3tools/contracts";
 import * as Sqlite from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

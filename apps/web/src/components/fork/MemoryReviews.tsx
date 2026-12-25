@@ -1,15 +1,17 @@
-import { useAtomValue, useAtomSet } from "@effect/atom-react";
-import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import {
+  MAIN_COORDINATOR_MEMORY_SCOPE,
+  type ForkMemoryIndexEntry,
+} from "@t3tools/contracts/forkMemory";
+import { type ForkDreamResult } from "@t3tools/contracts/forkDream";
+import { type ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
   CommandId,
-  MAIN_COORDINATOR_MEMORY_SCOPE,
   type EnvironmentId,
-  type ForkDreamResult,
-  type ForkMemoryIndexEntry,
   type ProjectId,
-  type ScopedThreadRef,
   type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { useAtomValue, useAtomSet } from "@effect/atom-react";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
 import {
   dreamResultLabel,

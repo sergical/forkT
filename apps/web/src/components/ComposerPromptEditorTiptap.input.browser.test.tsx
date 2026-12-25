@@ -14,14 +14,9 @@ import {
 
 import { RegistryProvider } from "@effect/atom-react";
 import * as Effect from "effect/Effect";
-import { Atom } from "effect/reactivity";
-import {
-  EnvironmentId,
-  ProjectId,
-  MessageId,
-  type ServerProviderSkill,
-  ThreadId,
-} from "@t3tools/contracts";
+import * as Atom from "effect/reactivity/Atom";
+import { EnvironmentId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ServerProviderSkill } from "@t3tools/contracts/server";
 import { serializeAssistantCitation } from "@t3tools/shared/assistantCitations";
 import { collectComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import type { Editor } from "@tiptap/core";
@@ -39,6 +34,7 @@ import { act, fakeTimers, render } from "../../test/render";
 import { serializeEditorDoc } from "@t3tools/client-runtime/composer-editor/rich-text-doc";
 import { isMacPlatform } from "~/lib/utils";
 import { registerCommands } from "~/shortcuts/dispatcher";
+import { useDictationShortcut } from "~/speech/useDictationShortcut";
 import { forkMemory } from "~/state/forkMemory";
 import { environmentProjects } from "~/state/projects";
 import { serverEnvironment } from "~/state/server";
@@ -370,6 +366,55 @@ it("leaves an Escape to the input method while the editor is composing", async (
   });
   expect(composerCalls).toBe(0);
   expect(reached.every((claimed) => claimed)).toBe(true);
+});
+
+function RecordingComposer({ cancel }: { cancel: () => void }) {
+  useDictationShortcut({
+    keybindings: [],
+    speech: {
+      available: true,
+      state: { phase: "recording", error: null, errorAction: null },
+      start: async () => {},
+      stop: async () => {},
+      bindRecording: () => ({ stop: async () => {}, cancel: () => {} }),
+      cancel,
+    },
+    disabled: false,
+    terminalOpen: false,
+    modelPickerOpen: false,
+  });
+  return composer("");
+}
+
+it("keeps dictation recording on an Escape the composing editor holds", async () => {
+  const cancel = vi.fn();
+  await using screen = await render(<RecordingComposer cancel={cancel} />);
+  const editor = editorIn(screen.container);
+  const pressEscape = () =>
+    act(async () => {
+      editor.view.dom.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Escape",
+          code: "Escape",
+          keyCode: 27,
+          isComposing: false,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+  await act(async () => {
+    editor.view.focus();
+    editor.view.dom.dispatchEvent(new CompositionEvent("compositionstart"));
+  });
+  expect(editor.view.composing).toBe(true);
+  await pressEscape();
+  expect(cancel).not.toHaveBeenCalled();
+  await act(async () => {
+    editor.view.dom.dispatchEvent(new CompositionEvent("compositionend"));
+  });
+  await pressEscape();
+  expect(cancel).toHaveBeenCalledOnce();
 });
 
 it.each([true])(

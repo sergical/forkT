@@ -1,13 +1,9 @@
-import { assert, it } from "@effect/vitest";
 import {
-  CommandId,
   MAIN_COORDINATOR_MEMORY_SCOPE,
-  MessageId,
-  ProjectId,
-  ThreadId,
-  RunId,
   type ForkMemorySaveInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/forkMemory";
+import { CommandId, MessageId, ProjectId, ThreadId, RunId } from "@t3tools/contracts/baseSchemas";
+import { assert, it } from "@effect/vitest";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";

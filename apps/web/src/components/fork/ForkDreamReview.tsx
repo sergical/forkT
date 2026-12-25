@@ -1,3 +1,10 @@
+import {
+  type ForkDreamEdit,
+  type ForkDreamReview as ForkDreamReviewData,
+  type ForkDreamSuggestion,
+} from "@t3tools/contracts/forkDream";
+import { type ScopedThreadRef } from "@t3tools/contracts/environment";
+import { type ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useAtomValue } from "@effect/atom-react";
 import {
   dreamChangeActions,
@@ -9,13 +16,6 @@ import {
   dreamSuggestionsLabel,
 } from "@t3tools/client-runtime/state/fork-memory";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type {
-  ForkDreamEdit,
-  ForkDreamReview as ForkDreamReviewData,
-  ForkDreamSuggestion,
-  ScopedThreadRef,
-  ThreadId,
-} from "@t3tools/contracts";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";

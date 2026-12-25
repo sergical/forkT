@@ -1,14 +1,12 @@
+import { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
   ForkCoordinatorError,
   isForkProjectHandoffThreadId,
-  ModelSelection,
   projectReturnPrefix,
-  type MessageId,
-  ProjectId,
-  RuntimeMode,
-  ThreadId,
   type ForkCoordinatorOpenInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/forkCoordinator";
+import { type MessageId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

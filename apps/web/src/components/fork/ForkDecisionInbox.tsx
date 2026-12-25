@@ -1,13 +1,8 @@
-import {
-  AuthFilesystemReadScope,
-  AuthOrchestrationOperateScope,
-  isForkMainCoordinatorThreadId,
-  type OrchestrationV2PlanArtifact,
-  type EnvironmentId,
-  type ProjectId,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { type OrchestrationV2PlanArtifact } from "@t3tools/contracts/orchestrationV2";
+import { isForkMainCoordinatorThreadId } from "@t3tools/contracts/forkCoordinator";
+import { type ScopedThreadRef } from "@t3tools/contracts/environment";
+import { type EnvironmentId, type ProjectId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { AuthFilesystemReadScope, AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import {
@@ -34,7 +29,7 @@ import { useEnvironmentQuery } from "~/state/query";
 import { newMessageId } from "~/lib/utils";
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRightIcon } from "lucide-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useAtomValue } from "@effect/atom-react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";

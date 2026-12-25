@@ -1,4 +1,5 @@
-import type { ModelSelection, ServerSettingsPatch } from "@t3tools/contracts";
+import { type ServerSettingsPatch } from "@t3tools/contracts/settings";
+import { type ModelSelection } from "@t3tools/contracts/modelSelection";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { useEnvironmentServerConfig } from "../../state/entities";

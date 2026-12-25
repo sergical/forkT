@@ -1,13 +1,10 @@
+import type { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2LinkOrigin } from "@t3tools/contracts/orchestrationV2";
 import {
-  type EnvironmentId,
-  type OrchestrationV2LinkOrigin,
   OrchestratorMcpEnvironmentTarget,
   OrchestratorMcpFailure,
-  type ProviderInteractionMode,
-  type RunId,
-  type RuntimeMode,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestratorMcp";
+import type { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -17,13 +14,15 @@ import * as Semaphore from "effect/Semaphore";
 import * as Struct from "effect/Struct";
 import type * as Layer from "effect/Layer";
 import type * as Scope from "effect/Scope";
-import { McpSchema } from "effect/ai";
-import type { Tool, Toolkit } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import type * as Tool from "effect/ai/Tool";
+import type * as Toolkit from "effect/ai/Toolkit";
 
 import {
   DispatchModeLimit,
   type DispatchModeRefusal,
 } from "../orchestration-v2/DispatchModeLimit.ts";
+import * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import * as ToolFailures from "./ToolFailures.ts";
 import {
@@ -136,15 +135,35 @@ const refuseReadOnlyClient = McpInvocationContext.McpInvocationContext.pipe(
   ),
 );
 
-const writingCaller = refuseReadOnlyClient.pipe(
-  Effect.andThen(loadCaller()),
-  Effect.tap(assertLiveCaller),
-);
+/**
+ * An agent can start a turn on its own and call a tool before the run that shows the turn is
+ * active, so wait for that run. It needs the thread's lock to start: never wait under one.
+ */
+const liveCaller = Effect.fn("McpToolAccess.liveCaller")(function* <E, R>(
+  load: Effect.Effect<Caller, E, R>,
+) {
+  const wakes = yield* ProviderContinuationRequests.ProviderContinuationRequests;
+  const { thread } = yield* McpInvocationContext.McpInvocationContext;
+  const loadActive = Effect.gen(function* () {
+    while (true) {
+      // Taken before the read, so a run that starts during it is not missed.
+      const nextRun = thread === undefined ? undefined : wakes.settled?.(thread.threadId);
+      const current = yield* load;
+      if (nextRun === undefined || current.caller?.activeRunId !== null) return current;
+      yield* nextRun;
+    }
+  });
+  const current = yield* loadActive.pipe(
+    Effect.timeoutOption("60 seconds"),
+    Effect.flatMap(Option.match({ onNone: () => load, onSome: Effect.succeed })),
+  );
+  yield* assertLiveCaller(current);
+  return current;
+});
 
-const orchestratingCaller = refuseReadOnlyClient.pipe(
-  Effect.andThen(readCaller()),
-  Effect.tap(assertLiveCaller),
-);
+const writingCaller = refuseReadOnlyClient.pipe(Effect.andThen(liveCaller(loadCaller())));
+
+const orchestratingCaller = refuseReadOnlyClient.pipe(Effect.andThen(liveCaller(readCaller())));
 
 const assertHandoffCanForward = (caller: Caller) =>
   caller.projectHandoffBound === undefined
@@ -382,31 +401,28 @@ const fullAccessRequired =
   "Changing projects or environment settings needs a live full-access/default calling thread or a full-access client.";
 const changesEnvironment = "change projects or environment settings";
 
-const environmentWriteCaller = <R = never>(
-  allowLinked = false,
+const allowEnvironmentWrite = <R = never>(
+  caller: Caller,
+  allowLinked: boolean,
   localAutoScope?: (
     threadId: ThreadId,
     subagent: boolean,
   ) => Effect.Effect<boolean, OrchestratorMcpFailure, R>,
-) =>
-  orchestratingCaller.pipe(
-    Effect.tap((caller) =>
-      allowLinked ? Effect.void : assertNotLinked(caller, changesEnvironment),
-    ),
-    Effect.tap((caller) => {
-      const full = assertFullAccessNamingLink(caller, fullAccessRequired, changesEnvironment);
-      if (
-        localAutoScope === undefined ||
-        caller.limits.runtimeMode !== "auto" ||
-        caller.limits.interactionMode !== "default" ||
-        !caller.caller?.activeRunId
-      )
-        return full;
-      return localAutoScope(caller.caller.id, caller.scope.thread?.subagent === true).pipe(
-        Effect.flatMap((allowed) => (allowed ? Effect.void : full)),
-      );
-    }),
+) => {
+  const full = assertFullAccessNamingLink(caller, fullAccessRequired, changesEnvironment);
+  const access =
+    localAutoScope === undefined ||
+    caller.limits.runtimeMode !== "auto" ||
+    caller.limits.interactionMode !== "default" ||
+    !caller.caller?.activeRunId
+      ? full
+      : localAutoScope(caller.caller.id, caller.scope.thread?.subagent === true).pipe(
+          Effect.flatMap((allowed) => (allowed ? Effect.void : full)),
+        );
+  return (allowLinked ? Effect.void : assertNotLinked(caller, changesEnvironment)).pipe(
+    Effect.andThen(access),
   );
+};
 
 /** Recheck after waits before writing; caller modes may have changed. */
 export const writesEnvironment = <P, A, E, R, LocalR = never>(
@@ -431,11 +447,18 @@ export const writesEnvironment = <P, A, E, R, LocalR = never>(
   const localAutoScope = options?.localAutoScope;
   return declare(
     (params: P) => {
-      const check = environmentWriteCaller(
-        options?.linkedCallers === "allowed",
-        localAutoScope && ((threadId, subagent) => localAutoScope(params, threadId, subagent)),
+      const allow = (caller: Caller) =>
+        allowEnvironmentWrite(
+          caller,
+          options?.linkedCallers === "allowed",
+          localAutoScope && ((threadId, subagent) => localAutoScope(params, threadId, subagent)),
+        );
+      // Handlers check again under a thread lock, where nothing may wait for a wake's run.
+      const recheck = readCaller().pipe(Effect.tap(assertLiveCaller), Effect.tap(allow));
+      return orchestratingCaller.pipe(
+        Effect.tap(allow),
+        Effect.flatMap(() => handle(params, recheck)),
       );
-      return check.pipe(Effect.flatMap(() => handle(params, check)));
     },
     // Linked work never reaches a link at all; that is checked as the call goes.
     () =>

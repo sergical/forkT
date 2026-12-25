@@ -1,12 +1,9 @@
+import { isForkMainCoordinatorThreadId } from "@t3tools/contracts/forkCoordinator";
+import { type ScopedThreadRef } from "@t3tools/contracts/environment";
+import { type EnvironmentId, type ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { needsProjectThreadDecision } from "@t3tools/client-runtime/state/thread-status";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import {
-  type EnvironmentId,
-  isForkMainCoordinatorThreadId,
-  type ProjectId,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
 import { GitForkIcon, InboxIcon } from "lucide-react";
 import { msg, part, plural, useGT, useMessages } from "gt-react";
 import { useState } from "react";

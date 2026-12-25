@@ -189,5 +189,10 @@
   "e5e278a1a3754a3f": ["forkT ", ["version"], " is available."],
   "d8b9220fcd539931": ["You're running forkT ", ["version"], "."],
   "4ab9563a547caca1": "A new version of forkT is already downloading.",
-  "d3edba385b252ff6": ["forkT ", ["version"], " is already downloading."]
+  "d3edba385b252ff6": ["forkT ", ["version"], " is already downloading."],
+  "7ac6c5e098aabe51": "wslpath timed out waiting for WSL to respond.",
+  "98f22d2462790e6b": "Turn off local environment?",
+  "d477df43f982cd14": "The background service is already running, so T3 Code can't start its own server. The service keeps running, and you can connect to it in Settings → Environments.",
+  "ef38662af2745542": "Turn off and open",
+  "e7526290d42a763c": ["Open ", ["appName"]]
 }

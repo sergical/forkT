@@ -10,7 +10,10 @@ export interface ProviderTextDeltaUpdate {
   readonly completed: boolean;
   readonly completedByTurnFlush?: true;
   readonly discarded?: true;
+  readonly interrupted?: true;
 }
+
+type FlushAction = (itemId: string) => "complete" | "interrupt" | "discard" | "skip";
 
 export interface ProviderTextDeltaCoalescer {
   readonly append: (input: {
@@ -24,10 +27,7 @@ export interface ProviderTextDeltaCoalescer {
     readonly finalText?: string;
     readonly emitEmpty?: boolean;
   }) => Effect.Effect<string>;
-  readonly flushTurn: (
-    turnId: string,
-    discardItem?: (itemId: string) => boolean,
-  ) => Effect.Effect<void>;
+  readonly flushTurn: (turnId: string, action?: FlushAction) => Effect.Effect<void>;
 }
 
 interface BufferedProviderText {
@@ -56,7 +56,7 @@ export const makeProviderTextDeltaCoalescer = Effect.fn("makeProviderTextDeltaCo
       readonly completed: boolean;
       readonly onlyDirty: boolean;
       readonly releaseSchedule?: boolean;
-      readonly discardItem?: (itemId: string) => boolean;
+      readonly action?: FlushAction;
     }) =>
       flushLock.withPermit(
         Effect.gen(function* () {
@@ -66,8 +66,10 @@ export const makeProviderTextDeltaCoalescer = Effect.fn("makeProviderTextDeltaCo
             if (!options.predicate(message) || (options.onlyDirty && !message.dirty)) {
               continue;
             }
+            const action = options.action?.(message.itemId);
+            if (action === "skip") continue;
             matchedKeys.push(key);
-            const discarded = options.discardItem?.(message.itemId) === true;
+            const discarded = action === "discard";
             updates.push({
               turnId: message.turnId,
               itemId: message.itemId,
@@ -75,6 +77,7 @@ export const makeProviderTextDeltaCoalescer = Effect.fn("makeProviderTextDeltaCo
               completed: options.completed,
               ...(options.completed ? { completedByTurnFlush: true as const } : {}),
               ...(discarded ? { discarded: true as const } : {}),
+              ...(action === "interrupt" ? { interrupted: true as const } : {}),
             });
           }
           const emitUpdates = Effect.forEach(updates, input.emit, { discard: true });
@@ -153,12 +156,12 @@ export const makeProviderTextDeltaCoalescer = Effect.fn("makeProviderTextDeltaCo
             return text;
           }),
         ),
-      flushTurn: (turnId, discardItem) =>
+      flushTurn: (turnId, action) =>
         drain({
           predicate: (message) => message.turnId === turnId,
           completed: true,
           onlyDirty: false,
-          ...(discardItem ? { discardItem } : {}),
+          ...(action ? { action } : {}),
         }),
     };
   },

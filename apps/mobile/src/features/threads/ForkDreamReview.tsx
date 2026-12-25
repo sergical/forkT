@@ -1,3 +1,9 @@
+import {
+  type ForkDreamEdit,
+  type ForkDreamReview as ForkDreamReviewData,
+  type ForkDreamSuggestion,
+} from "@t3tools/contracts/forkDream";
+import { type ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useAtomValue } from "@effect/atom-react";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import {
@@ -10,12 +16,6 @@ import {
   dreamReviewNote,
 } from "@t3tools/client-runtime/state/fork-memory";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type {
-  ForkDreamEdit,
-  ForkDreamReview as ForkDreamReviewData,
-  ForkDreamSuggestion,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
 import { useGT, useLocale, useMessages } from "gt-react-native";
 import { useEffect, useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
@@ -27,7 +27,7 @@ import { scopedThreadKey } from "../../lib/scopedEntities";
 import { forkMemory } from "../../state/forkMemory";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { requestThreadMessageJump } from "./threadMessageJump";
+import { requestThreadMessageJump } from "@t3tools/client-runtime/thread-message-jump";
 
 function DreamDetails({ label, children }: { label: string; children: ReactNode }) {
   const [expanded, setExpanded] = useState(false);

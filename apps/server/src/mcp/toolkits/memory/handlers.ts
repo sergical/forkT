@@ -1,10 +1,7 @@
-import {
-  MAIN_COORDINATOR_MEMORY_SCOPE,
-  isForkMainCoordinatorThreadId,
-  OrchestratorMcpFailure,
-  type ForkMemoryError,
-  type ProjectId,
-} from "@t3tools/contracts";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import { MAIN_COORDINATOR_MEMORY_SCOPE, type ForkMemoryError } from "@t3tools/contracts/forkMemory";
+import { isForkMainCoordinatorThreadId } from "@t3tools/contracts/forkCoordinator";
+import { type ProjectId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as ForkCoordinatorStore from "../../../project/ForkCoordinatorStore.ts";
 import * as ForkDreamService from "../../../project/ForkDreamService.ts";

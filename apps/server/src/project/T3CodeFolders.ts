@@ -1,11 +1,10 @@
+import { type T3CodeFolder, AgentSessionScanError } from "@t3tools/contracts/agentSessions";
 import * as NodeSqlite from "node:sqlite";
-import type { T3CodeFolder } from "@t3tools/contracts";
-import { AgentSessionScanError } from "@t3tools/contracts";
 import { normalizeProjectPathForComparison } from "@t3tools/shared/path";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
-import type { PlatformError } from "effect/PlatformError";
+import type * as PlatformError from "effect/PlatformError";
 
 function readFolders(database: string): T3CodeFolder[] {
   const db = new NodeSqlite.DatabaseSync(database, { readOnly: true });
@@ -64,7 +63,7 @@ export const scanT3CodeFolders = Effect.fn("AgentSessionScanner.scanT3CodeFolder
   home: string,
   readLinkedWorktree: (
     directory: string,
-  ) => Effect.Effect<{ branch: string | null } | null, PlatformError>,
+  ) => Effect.Effect<{ branch: string | null } | null, PlatformError.PlatformError>,
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;

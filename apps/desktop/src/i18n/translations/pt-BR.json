@@ -189,5 +189,10 @@
   "e5e278a1a3754a3f": ["O forkT ", ["version"], " está disponível."],
   "d8b9220fcd539931": ["Você está usando o forkT ", ["version"], "."],
   "4ab9563a547caca1": "Uma nova versão do forkT já está sendo baixada.",
-  "d3edba385b252ff6": ["O forkT ", ["version"], " já está sendo baixado."]
+  "d3edba385b252ff6": ["O forkT ", ["version"], " já está sendo baixado."],
+  "7ac6c5e098aabe51": "O tempo de espera do wslpath pela resposta do WSL se esgotou.",
+  "98f22d2462790e6b": "Desativar o ambiente local?",
+  "d477df43f982cd14": "O serviço em segundo plano já está em execução, então o T3 Code não pode iniciar o próprio servidor. O serviço continua em execução, e você pode se conectar a ele em Configurações → Ambientes.",
+  "ef38662af2745542": "Desativar e abrir",
+  "e7526290d42a763c": ["Abrir ", ["appName"]]
 }

@@ -1,16 +1,20 @@
 import {
-  forkCoordinatorProjectId,
-  forkProjectHandoffThreadId,
   type OrchestrationV2AppThreadLineage,
   type OrchestrationV2Run,
-  type MessageId,
   type OrchestrationV2ConversationMessage,
+} from "@t3tools/contracts/orchestrationV2";
+import {
+  forkCoordinatorProjectId,
+  forkProjectHandoffThreadId,
+} from "@t3tools/contracts/forkCoordinator";
+import {
+  type MessageId,
   type NodeId,
   type RunId,
   type CommandId,
   type EnvironmentId,
   type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
 import { hashTelemetryId } from "@t3tools/shared/telemetryId";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

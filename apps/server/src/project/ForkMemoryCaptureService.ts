@@ -1,12 +1,9 @@
 import {
-  CommandId,
   MAIN_COORDINATOR_MEMORY_SCOPE,
-  MessageId,
-  ProjectId,
-  ThreadId,
   type ForkMemory,
   type ForkMemorySaveInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/forkMemory";
+import { CommandId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { MemoryCaptureChange } from "@t3tools/provider-core/server/textGeneration";
 import { routineSpan } from "@t3tools/shared/observability";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";

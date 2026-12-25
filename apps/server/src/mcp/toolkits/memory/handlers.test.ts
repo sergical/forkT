@@ -1,17 +1,16 @@
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ForkMemoryError, MAIN_COORDINATOR_MEMORY_SCOPE } from "@t3tools/contracts/forkMemory";
+import {
+  CommandId,
+  EnvironmentId,
+  MessageId,
+  ProjectId,
+  ThreadId,
+} from "@t3tools/contracts/baseSchemas";
 import { ForkDreamService } from "../../../project/ForkDreamService.ts";
 import { ForkCoordinatorStore } from "../../../project/ForkCoordinatorStore.ts";
 import { ForkCoordinatorService } from "../../../project/ForkCoordinatorService.ts";
 import { expect, it } from "@effect/vitest";
-import {
-  CommandId,
-  EnvironmentId,
-  ForkMemoryError,
-  MAIN_COORDINATOR_MEMORY_SCOPE,
-  MessageId,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
-} from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";

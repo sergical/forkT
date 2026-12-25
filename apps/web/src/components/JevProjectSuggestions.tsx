@@ -1,12 +1,12 @@
-import { useAtomValue } from "@effect/atom-react";
-import { Link } from "@tanstack/react-router";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import {
-  type EnvironmentId,
   FORK_JEV_MAX_PROJECTS,
   FORK_JEV_MAX_TEXT,
   FORK_JEV_MAX_TITLE,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/forkCoordinator";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { useAtomValue } from "@effect/atom-react";
+import { Link } from "@tanstack/react-router";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import type { Editor, EditorEvents } from "@tiptap/core";
 import { closeHistory, isHistoryTransaction } from "@tiptap/pm/history";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";

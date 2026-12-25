@@ -1,8 +1,9 @@
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 // oxlint-disable effecttsgo/node-builtin-import -- Verify what the two real Git checkouts contain.
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
-import { ProviderDriverKind, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 import { T3_HOME } from "../e2e.config.ts";

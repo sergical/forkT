@@ -1,10 +1,12 @@
 import {
-  forkCoordinatorProjectId,
-  isForkMainCoordinatorThreadId,
   type OrchestrationV2AppThread,
   type OrchestrationV2ServerCommand,
   type OrchestrationV2DomainEvent,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import {
+  forkCoordinatorProjectId,
+  isForkMainCoordinatorThreadId,
+} from "@t3tools/contracts/forkCoordinator";
 import type { ProviderAdapterTurnMessage } from "@t3tools/provider-core/server/ProviderAdapter";
 import { hashTelemetryId } from "@t3tools/shared/telemetryId";
 import * as Context from "effect/Context";

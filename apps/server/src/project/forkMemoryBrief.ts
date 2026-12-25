@@ -1,4 +1,4 @@
-import type { ForkMemory } from "@t3tools/contracts";
+import { type ForkMemory } from "@t3tools/contracts/forkMemory";
 
 export const MEMORY_BRIEF_MAX_BYTES = 6000;
 const heading =

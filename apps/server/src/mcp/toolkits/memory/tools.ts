@@ -1,17 +1,22 @@
 import {
-  ForkDream,
-  ForkDreamInput,
-  ForkCoordinator,
-  ForkCoordinatorOpenInput,
+  OrchestratorMcpEnvironmentTarget,
+  OrchestratorMcpFailure,
+} from "@t3tools/contracts/orchestratorMcp";
+import {
   ForkMemory,
   ForkMemoryForgetInput,
   ForkMemoryKey,
   ForkMemorySaveInput,
   ForkMemorySearchInput,
-  OrchestratorMcpEnvironmentTarget,
-  OrchestratorMcpFailure,
-} from "@t3tools/contracts";
-import { Tool, Toolkit } from "effect/ai";
+} from "@t3tools/contracts/forkMemory";
+import {
+  ForkDream,
+  ForkDreamInput,
+  ForkCoordinator,
+  ForkCoordinatorOpenInput,
+} from "@t3tools/contracts/forkCoordinator";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 import * as Schema from "effect/Schema";
 import * as ForkCoordinatorStore from "../../../project/ForkCoordinatorStore.ts";
 import * as ForkDreamService from "../../../project/ForkDreamService.ts";

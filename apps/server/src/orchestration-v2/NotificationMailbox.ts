@@ -1,13 +1,15 @@
+import type { MessageId } from "@t3tools/contracts/baseSchemas";
 import {
   isForkCoordinatorThreadId,
   isForkProjectHandoffReturnMessageId,
+} from "@t3tools/contracts/forkCoordinator";
+import {
   latestProviderTurnForAttempt,
-  type MessageId,
+  withMessageSenderNote,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
-  withMessageSenderNote,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import { projectHandoffMessagePrefix } from "../project/projectHandoffReturn.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import type { ProviderAdapterSessionRuntime } from "@t3tools/provider-core/server/ProviderAdapter";

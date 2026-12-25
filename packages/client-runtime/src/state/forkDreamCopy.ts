@@ -1,10 +1,10 @@
-import type {
-  ForkDreamEdit,
-  ForkDreamResult,
-  ForkDreamReview,
-  ForkDreamSuggestion,
-  ForkMemoryChange,
-} from "@t3tools/contracts";
+import { type ForkMemoryChange } from "@t3tools/contracts/forkMemory";
+import {
+  type ForkDreamEdit,
+  type ForkDreamResult,
+  type ForkDreamReview,
+  type ForkDreamSuggestion,
+} from "@t3tools/contracts/forkDream";
 import { msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
 

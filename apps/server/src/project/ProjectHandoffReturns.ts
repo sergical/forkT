@@ -1,26 +1,30 @@
+import { type ForkProjectHandoffProgress } from "@t3tools/contracts/rpc";
 import {
-  CommandId,
-  ForkCoordinatorError,
-  isForkMainCoordinatorThreadId,
-  EventId,
-  MessageId,
   type OrchestrationV2Notification,
   type OrchestrationV2Run,
   type OrchestrationV2ThreadProjection,
   isOrchestrationV2WorkActive,
   orchestrationV2SubagentDisplayStatus,
+} from "@t3tools/contracts/orchestrationV2";
+import {
+  ForkCoordinatorError,
+  isForkMainCoordinatorThreadId,
   isForkProjectHandoffThreadId,
   isForkProjectHandoffWorkerThreadId,
   forkCoordinatorProjectId,
   forkProjectReturnMessageId,
   forkProjectBlockerMessageId,
+} from "@t3tools/contracts/forkCoordinator";
+import {
+  CommandId,
+  EventId,
+  MessageId,
   type EnvironmentId,
-  type ForkProjectHandoffProgress,
   type PlanId,
   type RunId,
   type ProviderThreadId,
   type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import { formatThreadLink, hasThreadLinks, threadLinkRefs } from "@t3tools/shared/threadLinks";
 import {
@@ -218,7 +222,7 @@ const handoffWork = Effect.fn("ProjectHandoffReturns.handoffWork")(function* (ha
       sourcePlanRef?.threadId === threadId ? [sourcePlanRef.planId] : [],
     ),
   );
-  const run = delegatedTaskResultRun(runs);
+  const run = delegatedTaskResultRun(runs, projection.messages);
   if (run === undefined) return;
   const workers = projection.subagents.filter(
     (task) =>
@@ -370,7 +374,10 @@ const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handof
   const messageId = MessageId.make(`message:project-report-check:${handoff.run_id}`);
   const followUp = runs.find((r) => r.userMessageId === messageId);
   const originalRun = followUp
-    ? (delegatedTaskResultRun(runs.filter((r) => r.ordinal < followUp.ordinal)) ?? run)
+    ? (delegatedTaskResultRun(
+        runs.filter((r) => r.ordinal < followUp.ordinal),
+        projection.messages,
+      ) ?? run)
     : run;
   const report = yield* engine.getThreadRecords(
     threadId,

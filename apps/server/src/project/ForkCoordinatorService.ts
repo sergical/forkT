@@ -1,12 +1,8 @@
+import { isProviderAvailable } from "@t3tools/contracts/server";
+import { type RuntimeMode, type ProviderInteractionMode } from "@t3tools/contracts/providerPolicy";
+import { type ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
-  CommandId,
   ForkCoordinatorError,
-  MessageId,
-  type ModelSelection,
-  type RuntimeMode,
-  type ProviderInteractionMode,
-  type ThreadId,
-  type ProjectId,
   type ForkCoordinator,
   type ForkCoordinatorOpenInput,
   type ForkProjectSuggestions,
@@ -14,8 +10,13 @@ import {
   forkPayPerTokenRoute,
   forkRoutingPool,
   forkRoutingPoolIndex,
-  isProviderAvailable,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/forkCoordinator";
+import {
+  CommandId,
+  MessageId,
+  type ThreadId,
+  type ProjectId,
+} from "@t3tools/contracts/baseSchemas";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as DateTime from "effect/DateTime";
 import * as Context from "effect/Context";
@@ -24,7 +25,10 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
-import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as ManagedProjectFolders from "./ManagedProjectFolders.ts";
 import * as ProjectService from "./ProjectService.ts";
 import * as ForkCoordinatorStore from "./ForkCoordinatorStore.ts";

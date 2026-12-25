@@ -1,15 +1,11 @@
+import { resolveProviderInstanceEnabled } from "@t3tools/contracts/settings";
+import { CommandId, type EnvironmentId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Sentry from "@sentry/react";
-import {
-  CommandId,
-  type EnvironmentId,
-  type ThreadId,
-  resolveProviderInstanceEnabled,
-} from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { msg, useGT, useMessages, plural, part } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
-import { sortModelsForProviderInstance } from "../../modelOrdering";
+import { sortModelsForProviderInstance } from "@t3tools/client-runtime/model-ordering";
 import { T3CodeImport, useProviderImport } from "./T3CodeImport";
 import { cn, randomUUID } from "../../lib/utils";
 import {

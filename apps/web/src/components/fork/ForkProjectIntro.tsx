@@ -1,5 +1,5 @@
+import { CommandId, type EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import { CommandId, type EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { msg, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 

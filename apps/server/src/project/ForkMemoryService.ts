@@ -12,15 +12,13 @@ import {
   ForkMemorySearchInput,
   ForkMemorySource,
   ForkMemorySummary,
-  ProjectId,
-  RunId,
-  ThreadId,
   type ForkMemoryChangesInput,
   type ForkMemoryCitationRef,
   type ForkMemoryOrigin,
   type ForkMemoryUndoInput,
   type ForkMemoryUndoResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/forkMemory";
+import { ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { hashTelemetryId } from "@t3tools/shared/telemetryId";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

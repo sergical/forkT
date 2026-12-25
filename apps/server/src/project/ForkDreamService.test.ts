@@ -1,24 +1,22 @@
-import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
-import { assert, it } from "@effect/vitest";
+import { type ServerProvider } from "@t3tools/contracts/server";
+import { WS_METHODS, WsRpcGroup } from "@t3tools/contracts/rpc";
+import { ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { MAIN_COORDINATOR_MEMORY_SCOPE } from "@t3tools/contracts/forkMemory";
 import {
   CommandId,
   RunId,
   ProjectId,
-  ProviderInstanceId,
-  ProviderDriverKind,
-  type ServerProvider,
   ThreadId,
   MessageId,
-  MAIN_COORDINATOR_MEMORY_SCOPE,
   EnvironmentId,
-  WS_METHODS,
-  WsRpcGroup,
-  AuthOrchestrationReadScope,
-  AuthOrchestrationOperateScope,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { AuthOrchestrationReadScope, AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
+import { assert, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as FileSystem from "effect/FileSystem";
-import { McpSchema, McpServer } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as McpServer from "effect/ai/McpServer";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as RpcTest from "effect/rpc/RpcTest";
 import * as RpcAuthorization from "../auth/RpcAuthorization.ts";

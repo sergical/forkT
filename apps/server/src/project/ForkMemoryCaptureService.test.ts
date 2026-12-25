@@ -1,5 +1,6 @@
+import { TextGenerationError } from "@t3tools/contracts/git";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import { assert, it } from "@effect/vitest";
-import { ProjectId, TextGenerationError } from "@t3tools/contracts";
 import type { MemoryCaptureChange } from "@t3tools/provider-core/server/textGeneration";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";

@@ -1,4 +1,5 @@
-import { EnvironmentId, ProjectId, type ForkMemoryIndexEntry } from "@t3tools/contracts";
+import { type ForkMemoryIndexEntry } from "@t3tools/contracts/forkMemory";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

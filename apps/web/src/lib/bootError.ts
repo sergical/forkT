@@ -1,4 +1,4 @@
-import type { DesktopBridge, DesktopUpdateState } from "@t3tools/contracts";
+import type { DesktopBridge, DesktopUpdateState } from "@t3tools/contracts/ipc";
 
 import { FORK_REPOSITORY_URL } from "../branding.logic";
 import { sendStartupFeedback } from "./startupFeedback";

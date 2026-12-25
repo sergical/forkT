@@ -1,27 +1,35 @@
 import {
-  CommandId,
-  ForkCoordinatorError,
+  resolveProjectProviderInstanceEnabled,
+  type ServerSettings as Settings,
+} from "@t3tools/contracts/settings";
+import { isProviderAvailable } from "@t3tools/contracts/server";
+import { ModelSelection } from "@t3tools/contracts/modelSelection";
+import {
+  ForkMemory,
+  MAIN_COORDINATOR_MEMORY_SCOPE,
+  type ForkMemorySaveInput,
+} from "@t3tools/contracts/forkMemory";
+import {
   ForkDreamEdit,
   ForkDreamSubmitInput,
   ForkDreamSuggestion,
   ForkDreamWording,
-  ForkMemory,
+  type ForkDreamDecideInput,
+  type ForkDreamResult,
+  type ForkDreamReview,
+} from "@t3tools/contracts/forkDream";
+import {
+  ForkCoordinatorError,
+  type ForkDream,
+  type ForkDreamInput,
+} from "@t3tools/contracts/forkCoordinator";
+import {
+  CommandId,
   MessageId,
-  MAIN_COORDINATOR_MEMORY_SCOPE,
-  ModelSelection,
   ProjectId,
   type RunId,
   ThreadId,
-  type ForkDream,
-  type ForkDreamDecideInput,
-  type ForkDreamInput,
-  type ForkDreamResult,
-  isProviderAvailable,
-  resolveProjectProviderInstanceEnabled,
-  type ServerSettings as Settings,
-  type ForkDreamReview,
-  type ForkMemorySaveInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
 import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import { routineSpan } from "@t3tools/shared/observability";

@@ -1,15 +1,16 @@
 import {
-  CommandId,
-  ForkCoordinatorError,
-  MessageId,
   OrchestratorMcpTarget,
-  forkCoordinatorProjectId,
-  type EnvironmentId,
   type OrchestratorMcpProjectHandoffInput,
-  type OrchestrationV2Run,
+} from "@t3tools/contracts/orchestratorMcp";
+import { type OrchestrationV2Run } from "@t3tools/contracts/orchestrationV2";
+import { ForkCoordinatorError, forkCoordinatorProjectId } from "@t3tools/contracts/forkCoordinator";
+import {
+  CommandId,
+  MessageId,
+  type EnvironmentId,
   type RunId,
   type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
 import { hashTelemetryId } from "@t3tools/shared/telemetryId";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import * as Context from "effect/Context";

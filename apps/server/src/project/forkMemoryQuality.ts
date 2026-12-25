@@ -1,8 +1,6 @@
-import {
-  MAIN_COORDINATOR_MEMORY_SCOPE,
-  type ForkDreamSuggestion,
-  type ProjectId,
-} from "@t3tools/contracts";
+import { MAIN_COORDINATOR_MEMORY_SCOPE } from "@t3tools/contracts/forkMemory";
+import { type ForkDreamSuggestion } from "@t3tools/contracts/forkDream";
+import { type ProjectId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";
 import { pendingDreamSuggestions } from "./forkDreamQueue.ts";

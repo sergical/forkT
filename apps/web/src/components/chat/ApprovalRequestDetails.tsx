@@ -1,4 +1,5 @@
-import { isForkMainCoordinatorThreadId, type EnvironmentId } from "@t3tools/contracts";
+import { isForkMainCoordinatorThreadId } from "@t3tools/contracts/forkCoordinator";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { Link } from "@tanstack/react-router";
 import { useQuietThreadShell } from "../../state/entities";
 import { buildThreadRouteParams } from "../../threadRoutes";
