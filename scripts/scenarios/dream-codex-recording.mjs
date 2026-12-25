@@ -1,28 +1,13 @@
 import * as NodeCrypto from "node:crypto";
-import * as NodeFS from "node:fs";
 import * as NodeReadline from "node:readline";
-import { callMcp } from "./recorded-codex-mcp.mjs";
+import { callMcp, connect, finishTurn, recorded, send } from "./recorded-codex-mcp.mjs";
 
 if (process.argv.includes("--version")) {
   console.log("codex-cli 0.200.0");
   process.exit(0);
 }
 
-const frames = NodeFS.readFileSync(
-  new URL(
-    "../../apps/server/testkit/fixtures/proposed_plan/codex_transcript.ndjson",
-    import.meta.url,
-  ),
-  "utf8",
-)
-  .trim()
-  .split("\n")
-  .map(JSON.parse)
-  .filter((row) => row.type === "emit_inbound");
-const response = (method) =>
-  frames.find((row) => row.label === method && row.frame.id)?.frame.result;
 const threads = new Map();
-const send = (frame) => process.stdout.write(JSON.stringify(frame) + "\n");
 
 async function respond(
   input,
@@ -45,18 +30,7 @@ async function respond(
       throw new Error("Dream must run read-only without prompting for approvals.");
     }
     const mcp = (method, params, id) => callMcp(connection, method, params, id);
-    if (!dream && connection.server && !connection.session) {
-      await mcp(
-        "initialize",
-        {
-          protocolVersion: "2025-06-18",
-          capabilities: {},
-          clientInfo: { name: "dream-scenario", version: "1" },
-        },
-        1,
-      );
-      await mcp("notifications/initialized", {});
-    }
+    if (!dream && connection.server) await connect(connection, "dream-scenario");
     let reply;
     if (dream) {
       const sources = JSON.parse(
@@ -150,22 +124,9 @@ async function respond(
       method: "item/completed",
       params: { threadId, turnId: turn.id, item, completedAtMs: Date.now() },
     });
-    send({
-      method: "turn/completed",
-      params: { threadId, turn: { ...turn, status: "completed" } },
-    });
+    finishTurn(threadId, turn);
   } catch (error) {
-    send({
-      method: "turn/completed",
-      params: {
-        threadId,
-        turn: {
-          ...turn,
-          status: "failed",
-          error: { message: String(error.message), additionalDetails: null, codexErrorInfo: null },
-        },
-      },
-    });
+    finishTurn(threadId, turn, error);
   }
 }
 
@@ -175,9 +136,9 @@ for await (const line of NodeReadline.createInterface({ input: process.stdin }))
   if (method === "thread/start" || method === "thread/resume") {
     const threadId = params.threadId ?? NodeCrypto.randomUUID();
     const server = params.config?.["mcp_servers.t3-code"] ?? threads.get(threadId)?.server;
-    const thread = { ...response("thread/start").thread, id: threadId, cwd: params.cwd };
+    const thread = { ...recorded("thread/start").thread, id: threadId, cwd: params.cwd };
     threads.set(threadId, { server, thread });
-    send({ id, result: { ...response("thread/start"), thread } });
+    send({ id, result: { ...recorded("thread/start"), thread } });
   } else if (method === "config/read") {
     send({ id, result: { config: { mcp_servers: {} }, origins: {} } });
   } else if (method === "account/read") {
@@ -189,7 +150,7 @@ for await (const line of NodeReadline.createInterface({ input: process.stdin }))
   } else if (method === "model/list") {
     send({ id, result: { data: [], nextCursor: null } });
   } else if (method === "turn/start") {
-    const turn = { ...response(method).turn, id: NodeCrypto.randomUUID() };
+    const turn = { ...recorded(method).turn, id: NodeCrypto.randomUUID() };
     send({ id, result: { turn } });
     send({ method: "turn/started", params: { threadId: params.threadId, turn } });
     setImmediate(() => respond(params.input, turn, params.threadId, params));
@@ -199,7 +160,7 @@ for await (const line of NodeReadline.createInterface({ input: process.stdin }))
       result:
         method === "thread/read"
           ? { thread: threads.get(params.threadId)?.thread }
-          : (response(method) ?? {}),
+          : (recorded(method) ?? {}),
     });
   }
 }

@@ -128,7 +128,6 @@ const reviewInfo = {
   main: Schema.optionalKey(Schema.Literal(true)),
   instanceId: Schema.optionalKey(ProviderInstanceId),
   model: Schema.optionalKey(Schema.String),
-  reviewedCount: Schema.optionalKey(NonNegativeInt),
   failure: Schema.optionalKey(
     Schema.Literals([
       "allowance",

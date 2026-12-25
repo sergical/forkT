@@ -134,12 +134,6 @@ export function createForkMemoryAtoms<R, E>(
       tag: WS_METHODS.forkCoordinatorOpen,
     }),
     changes,
-    search: createEnvironmentRpcQueryAtomFamily(runtime, {
-      label: "fork-memory:search",
-      tag: WS_METHODS.forkMemorySearch,
-      staleTimeMs: 0,
-      refreshTrigger,
-    }),
     index: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "fork-memory:index",
       tag: WS_METHODS.forkMemoryIndex,

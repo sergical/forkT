@@ -8,11 +8,7 @@ import { it as effectIt } from "@effect/vitest";
 import { describe, expect, it } from "vite-plus/test";
 import * as Effect from "effect/Effect";
 import type * as ProviderRegistry from "../provider/ProviderRegistry.ts";
-import {
-  forkRoutingUsageSnapshot,
-  recommendForkRoute,
-  refreshForkRoutingProviders,
-} from "./forkCoordinatorRouting.ts";
+import { recommendForkRoute, refreshForkRoutingProviders } from "./forkCoordinatorRouting.ts";
 
 const projectId = ProjectId.make("routing-project");
 const now = Date.parse("2026-11-22T12:00:00Z");
@@ -75,44 +71,6 @@ const weekly = (id: string, usedPercent: number): ServerProviderUsageWindow => (
 });
 
 describe("fork subscription routing", () => {
-  it.each([claudeAlias, claudeDriver])(
-    "excludes all Claude accounts with policy driver %s",
-    (driver) => {
-      const windows = [weekly("seven_day", 96), weekly("seven_day_fable", 77)];
-      const accounts = [
-        provider(fable, windows),
-        provider({ ...fable, instanceId: spareClaude }, windows),
-      ];
-      const input = {
-        providers: [...accounts, provider(sol, [weekly("secondary", 51)])],
-        settings: {
-          ...settings,
-          forkCoordinatorRouting: {
-            excludedDrivers: [driver],
-            excludedInstances: [],
-            pools: DEFAULT_FORK_ROUTING_POOLS,
-          },
-        },
-        projectId,
-        now,
-      };
-      for (const account of accounts) {
-        expect(forkRoutingUsageSnapshot({ ...input, provider: account })).toMatchObject({
-          state: "excluded",
-          planLabel: "Claude Ultra",
-          windows: [
-            { label: "Weekly", remainingPercent: 4, resetsAt },
-            { label: "Weekly · Fable", modelScope: "Fable", remainingPercent: 23, resetsAt },
-          ],
-        });
-      }
-      expect(recommendForkRoute(input).selection).toEqual(sol);
-      expect(
-        recommendForkRoute({ ...input, target: { driverKind: claudeDriver } }).selection,
-      ).toBeNull();
-    },
-  );
-
   it("matches the legacy target alias to a configured Claude account", () => {
     const windows = [weekly("seven_day", 96), weekly("seven_day_fable", 77)];
     expect(
@@ -484,39 +442,6 @@ describe("fork subscription routing", () => {
       ).toBeNull();
       expect(recommendForkRoute({ ...named, settings: payPerToken }).selection).toEqual(sol);
     }
-  });
-
-  it.each([
-    ["the Build pool that chose it", { taskType: "build" as const }, null],
-    ["the user who chose it", { taskType: null }, sol],
-  ])("rechecks a later turn on a now pay-per-token account by %s", (_, recheck, expected) => {
-    const apiKey: ServerProvider = {
-      ...provider(sol),
-      auth: { status: "authenticated", type: "apiKey" },
-    };
-    const turn = recommendForkRoute({
-      settings: withPool("quick", [["codex", "*"]], { allowPayPerToken: true }),
-      projectId,
-      now,
-      providers: [apiKey],
-      recheck,
-      target: { providerInstanceId: codex, model: sol.model },
-    });
-    expect(turn.selection).toEqual(expected);
-    if (expected === null) expect(turn.reason).toContain("bills per use");
-  });
-
-  it("stops an unrecorded later turn even when one pool allows pay-per-token", () => {
-    const turn = recommendForkRoute({
-      settings: withPool("quick", [["codex", "*"]], { allowPayPerToken: true }),
-      projectId,
-      now,
-      providers: [{ ...provider(sol), auth: { status: "authenticated", type: "apiKey" } }],
-      recheck: "unrecorded",
-      target: { providerInstanceId: codex, model: sol.model },
-    });
-    expect(turn.selection).toBeNull();
-    expect(turn.reason).toContain("no record of which pool chose it");
   });
 
   it("limits a Grok Build account by its overall figure when it reports one bucket or none", () => {

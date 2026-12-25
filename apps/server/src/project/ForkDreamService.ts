@@ -114,7 +114,6 @@ const decisionCommand = (threadId: ThreadId, suggestionId: string) =>
 const decodeModel = Schema.decodeUnknownEffect(Schema.fromJsonString(ModelSelection));
 const decodeWording = Schema.decodeUnknownEffect(ForkDreamWording);
 const decodeReply = Schema.decodeEffect(Schema.fromJsonString(ForkDreamSubmitInput));
-const decodeReviewedIds = Schema.decodeEffect(Schema.fromJsonString(Schema.Array(Schema.String)));
 const CORRECTION_PREFIX = "dream-correction:";
 const correctionCommand = (threadId: ThreadId) => CommandId.make(`${CORRECTION_PREFIX}${threadId}`);
 
@@ -992,9 +991,6 @@ export const layer = Layer.effect(
         ...(model && { instanceId: model.instanceId, model: model.model }),
         ...(state === "incomplete" &&
           !run?.stopped && { failure: yield* describeFailure(threadId, row, run) }),
-        ...(row?.reviewed_ids_json && {
-          reviewedCount: (yield* decodeReviewedIds(row.reviewed_ids_json)).length,
-        }),
         ...(row?.memory_scope === MAIN_COORDINATOR_MEMORY_SCOPE && { main: true as const }),
         state,
         ...(state === "incomplete" && run?.stopped ? { cancelled: true as const } : {}),
@@ -1008,17 +1004,15 @@ export const layer = Layer.effect(
     const results = Effect.fn("fork.dream.results")(function* (requester?: ThreadId) {
       const all = requester === undefined;
       const rows = yield* sql<
-        Omit<ForkDreamResult, "main" | "reviewedCount"> & {
+        Omit<ForkDreamResult, "main"> & {
           stopped: number;
           isMain: number;
-          reviewed: number | null;
         }
       >`
       SELECT d.thread_id AS threadId, d.project_id AS projectId,
         d.memory_scope = ${MAIN_COORDINATOR_MEMORY_SCOPE} AS isMain,
         json_extract(d.model_json, '$.instanceId') AS instanceId,
         json_extract(d.model_json, '$.model') AS model,
-        json_array_length(d.reviewed_ids_json) AS reviewed,
         CASE WHEN d.snapshot_json IS NULL THEN 'legacy'
           WHEN r.status NOT IN ('completed','interrupted','failed','cancelled','rolled_back')
             OR (r.status='completed' AND d.reply_status = 'waiting' AND NOT ${stopRequested}) THEN 'running'
@@ -1047,10 +1041,9 @@ export const layer = Layer.effect(
             OR EXISTS (SELECT 1 FROM fork_memory_changes c WHERE c.batch_id = 'dream:' || d.thread_id)))
         AND t.project_id = d.project_id AND t.deleted_at IS NULL AND (${all ? 1 : 0} OR r.status IN ('completed','interrupted','failed','cancelled','rolled_back'))
       ORDER BY completedAt DESC, d.rowid DESC`;
-      return rows.map(({ stopped, isMain, reviewed, ...result }) => ({
+      return rows.map(({ stopped, isMain, ...result }) => ({
         ...result,
         ...(isMain ? { main: true as const } : {}),
-        ...(reviewed !== null && { reviewedCount: reviewed }),
         ...(stopped && result.state === "incomplete" && { cancelled: true as const }),
       }));
     }, mapError("Could not read this conversation's Dream results."));

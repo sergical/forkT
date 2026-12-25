@@ -3,7 +3,15 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeReadline from "node:readline";
-import { callMcp } from "./recorded-codex-mcp.mjs";
+import {
+  answerAccount,
+  callMcp,
+  callTool,
+  connect,
+  finishTurn,
+  recorded,
+  send,
+} from "./recorded-codex-mcp.mjs";
 
 if (process.argv.includes("--version")) {
   console.log("codex-cli 0.200.0");
@@ -11,20 +19,6 @@ if (process.argv.includes("--version")) {
 }
 
 const home = process.env.CODEX_HOME;
-const transcript = NodeFS.readFileSync(
-  new URL(
-    "../../apps/server/testkit/fixtures/proposed_plan/codex_transcript.ndjson",
-    import.meta.url,
-  ),
-  "utf8",
-)
-  .trim()
-  .split("\n")
-  .map(JSON.parse)
-  .filter((row) => row.type === "emit_inbound");
-const recorded = (method) =>
-  transcript.find((row) => row.label === method && row.frame.id)?.frame.result;
-const send = (frame) => process.stdout.write(JSON.stringify(frame) + "\n");
 const threads = new Map();
 const questions = new Map();
 const yieldingTurns = new Map();
@@ -96,28 +90,8 @@ async function waitForFile(name) {
 }
 
 async function connectTools(connection) {
-  if (!connection.session) {
-    await callMcp(
-      connection,
-      "initialize",
-      {
-        protocolVersion: "2025-06-18",
-        capabilities: {},
-        clientInfo: { name: "project-coordinator-scenario", version: "1" },
-      },
-      1,
-    );
-    await callMcp(connection, "notifications/initialized", {});
-  }
-  return async (name, args) => {
-    const result = await callMcp(
-      connection,
-      "tools/call",
-      { name, arguments: args },
-      NodeCrypto.randomUUID(),
-    );
-    return result.structuredContent ?? JSON.parse(result.content[0].text);
-  };
+  await connect(connection, "project-coordinator-scenario");
+  return (name, args) => callTool(connection, name, args);
 }
 
 async function confirmShipmentWorker(connection) {
@@ -351,22 +325,9 @@ async function reply(params, turn) {
     } else {
       throw Error("Unexpected provider turn: " + prompt.slice(-250));
     }
-    send({
-      method: "turn/completed",
-      params: { threadId, turn: { ...turn, status: "completed" } },
-    });
+    finishTurn(threadId, turn);
   } catch (error) {
-    send({
-      method: "turn/completed",
-      params: {
-        threadId,
-        turn: {
-          ...turn,
-          status: "failed",
-          error: { message: error.message, additionalDetails: null, codexErrorInfo: null },
-        },
-      },
-    });
+    finishTurn(threadId, turn, error);
   }
 }
 
@@ -412,49 +373,5 @@ for await (const line of NodeReadline.createInterface({ input: process.stdin }))
     if (params.input.some((part) => part.text?.includes("is blocked on a question"))) {
       await confirmShipmentWorker(threads.get(params.threadId));
     }
-  } else if (method === "account/rateLimits/read") {
-    const primary = JSON.parse(
-      NodeFS.readFileSync(NodePath.join(home, "session-window.json"), "utf8"),
-    );
-    send({
-      id,
-      result: {
-        rateLimits: { limitId: "codex", planType: "pro", primary },
-        rateLimitsByLimitId: null,
-        rateLimitResetCredits: null,
-        accountId: null,
-      },
-    });
-  } else {
-    const responses = {
-      "account/read": {
-        account: { type: "chatgpt", email: "warehouse@example.invalid", planType: "pro" },
-        requiresOpenaiAuth: true,
-      },
-      "config/read": { config: {}, origins: {} },
-      "model/list": {
-        data: [
-          {
-            id: model,
-            model,
-            displayName: model,
-            description: model,
-            hidden: false,
-            isDefault: true,
-            serviceTiers: [],
-            additionalSpeedTiers: [],
-            inputModalities: ["text"],
-            supportsPersonality: false,
-            defaultReasoningEffort: "medium",
-            supportedReasoningEfforts: [{ reasoningEffort: "medium", description: "Medium" }],
-          },
-        ],
-        nextCursor: null,
-      },
-      "skills/list": { data: [] },
-      "thread/read": { thread: threads.get(params?.threadId)?.thread },
-      "thread/unsubscribe": { status: "unsubscribed" },
-    };
-    send({ id, result: responses[method] ?? recorded(method) ?? {} });
-  }
+  } else answerAccount({ id, method, params }, { home, model, threads });
 }

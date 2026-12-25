@@ -3,7 +3,15 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeReadline from "node:readline";
-import { callMcp } from "./recorded-codex-mcp.mjs";
+import {
+  answerAccount,
+  callMcp,
+  callTool,
+  connect,
+  finishTurn,
+  recorded,
+  send,
+} from "./recorded-codex-mcp.mjs";
 
 if (process.argv.includes("--version")) {
   console.log("codex-cli 0.200.0");
@@ -11,20 +19,6 @@ if (process.argv.includes("--version")) {
 }
 
 const home = process.env.CODEX_HOME;
-const transcript = NodeFS.readFileSync(
-  new URL(
-    "../../apps/server/testkit/fixtures/proposed_plan/codex_transcript.ndjson",
-    import.meta.url,
-  ),
-  "utf8",
-)
-  .trim()
-  .split("\n")
-  .map(JSON.parse)
-  .filter((row) => row.type === "emit_inbound");
-const recorded = (method) =>
-  transcript.find((row) => row.label === method && row.frame.id)?.frame.result;
-const send = (frame) => process.stdout.write(JSON.stringify(frame) + "\n");
 const threads = new Map();
 const model = "gpt-6.2-sol";
 const verifyWeight = `node -e "require('node:fs').readFileSync('weight.txt')"`;
@@ -49,28 +43,13 @@ async function manifest(cwd) {
   return weights.length + " parcels weigh " + weights.reduce((sum, kg) => sum + kg, 0) + " kg.";
 }
 
-async function initialize(connection) {
-  if (connection.session) return;
-  await callMcp(
-    connection,
-    "initialize",
-    {
-      protocolVersion: "2025-06-18",
-      capabilities: {},
-      clientInfo: { name: "warehouse", version: "1" },
-    },
-    1,
-  );
-  await callMcp(connection, "notifications/initialized", {});
-}
-
 async function reply(params, turn) {
   const { threadId } = params;
   const connection = threads.get(threadId);
   const input = params.input.map((part) => part.text ?? "").join("\n");
   const prompt = input.split("User message:").at(-1);
   const submit = async (value) => {
-    await initialize(connection);
+    await connect(connection, "warehouse");
     await callMcp(
       connection,
       "tools/call",
@@ -102,11 +81,8 @@ async function reply(params, turn) {
       handoff ||
       prompt.trim() === "Ask Warehouse to check the incoming packing list."
     ) {
-      await initialize(connection);
-      const tool = async (name, args, id) => {
-        const result = await callMcp(connection, "tools/call", { name, arguments: args }, id);
-        return result.structuredContent ?? JSON.parse(result.content[0].text);
-      };
+      await connect(connection, "warehouse");
+      const tool = (name, args) => callTool(connection, name, args);
       const { projects } = await tool("t3_project_list", {}, 2);
       const project = projects.find((p) => p.title === "Warehouse");
       if (!project) throw Error("Warehouse is missing from Main's list of projects.");
@@ -220,7 +196,7 @@ async function reply(params, turn) {
         });
         publish("Weight check supplied.");
       } else {
-        await initialize(connection);
+        await connect(connection, "warehouse");
         const denied = await callMcp(
           connection,
           "tools/call",
@@ -254,7 +230,7 @@ async function reply(params, turn) {
           : "One check is back.",
       );
     } else if (prompt.includes("Handoff message ID:") && prompt.includes("Weigh the parcels")) {
-      await initialize(connection);
+      await connect(connection, "warehouse");
       const response = await callMcp(
         connection,
         "tools/call",
@@ -312,47 +288,20 @@ async function reply(params, turn) {
     } else if (prompt.includes("Weigh the parcels in the incoming packing list.")) {
       publish("Waiting for the packing list.", "commentary");
       const report = await manifest(params.cwd ?? connection.thread.cwd);
-      if (prompt.includes("Include the packing guide link.")) {
-        // Codex can leave a final-answer stream open when a replacement stops
-        // mid-link. The adapter flushes the draft when the turn ends.
-        publish(
-          `${report}\n\n**Packed and checked.** See the [packing guide](https://example.com/packing-guide).`,
-        );
-        const draftId = NodeCrypto.randomUUID();
+      const cwd = params.cwd ?? connection.thread.cwd;
+      const path = NodePath.join(cwd, "weight.txt");
+      NodeFS.writeFileSync(path, report);
+      const completed = (fields) => {
+        const item = { ...fields, id: NodeCrypto.randomUUID(), status: "inProgress" };
+        const event = { threadId, turnId: turn.id, item };
+        send({ method: "item/started", params: { ...event, startedAtMs: Date.now() } });
         send({
-          method: "item/started",
-          params: {
-            threadId,
-            turnId: turn.id,
-            item: { type: "agentMessage", id: draftId, text: "", phase: "final_answer" },
-            startedAtMs: Date.now() + 1,
-          },
+          method: "item/completed",
+          params: { ...event, item: { ...item, status: "completed" }, completedAtMs: Date.now() },
         });
-        send({
-          method: "item/agentMessage/delta",
-          params: {
-            threadId,
-            turnId: turn.id,
-            itemId: draftId,
-            delta: "See the [packing guide](https://example.com/packing",
-          },
-        });
-      } else {
-        const cwd = params.cwd ?? connection.thread.cwd;
-        const path = NodePath.join(cwd, "weight.txt");
-        NodeFS.writeFileSync(path, report);
-        const completed = (fields) => {
-          const item = { ...fields, id: NodeCrypto.randomUUID(), status: "inProgress" };
-          const event = { threadId, turnId: turn.id, item };
-          send({ method: "item/started", params: { ...event, startedAtMs: Date.now() } });
-          send({
-            method: "item/completed",
-            params: { ...event, item: { ...item, status: "completed" }, completedAtMs: Date.now() },
-          });
-        };
-        completed({ type: "fileChange", changes: [{ path, kind: { type: "add" }, diff: report }] });
-        publish(report);
-      }
+      };
+      completed({ type: "fileChange", changes: [{ path, kind: { type: "add" }, diff: report }] });
+      publish(report);
     } else if (prompt.includes("3 parcels weigh 17 kg.") && !prompt.includes("Record shipment")) {
       publish("Request: Packing list. Warehouse weighed the shipment.");
     } else if (prompt.trim() === "Confirm that Main is available again.") {
@@ -362,22 +311,9 @@ async function reply(params, turn) {
     } else {
       throw Error("Unexpected provider turn: " + prompt.slice(-250));
     }
-    send({
-      method: "turn/completed",
-      params: { threadId, turn: { ...turn, status: "completed" } },
-    });
+    finishTurn(threadId, turn);
   } catch (error) {
-    send({
-      method: "turn/completed",
-      params: {
-        threadId,
-        turn: {
-          ...turn,
-          status: "failed",
-          error: { message: error.message, additionalDetails: null, codexErrorInfo: null },
-        },
-      },
-    });
+    finishTurn(threadId, turn, error);
   }
 }
 
@@ -402,49 +338,5 @@ for await (const line of NodeReadline.createInterface({ input: process.stdin }))
     send({ id, result: { turn } });
     send({ method: "turn/started", params: { threadId: params.threadId, turn } });
     void reply(params, turn);
-  } else if (method === "account/rateLimits/read") {
-    const primary = JSON.parse(
-      NodeFS.readFileSync(NodePath.join(home, "session-window.json"), "utf8"),
-    );
-    send({
-      id,
-      result: {
-        rateLimits: { limitId: "codex", planType: "pro", primary },
-        rateLimitsByLimitId: null,
-        rateLimitResetCredits: null,
-        accountId: null,
-      },
-    });
-  } else {
-    const responses = {
-      "account/read": {
-        account: { type: "chatgpt", email: "warehouse@example.invalid", planType: "pro" },
-        requiresOpenaiAuth: true,
-      },
-      "config/read": { config: {}, origins: {} },
-      "model/list": {
-        data: [
-          {
-            id: model,
-            model,
-            displayName: model,
-            description: model,
-            hidden: false,
-            isDefault: true,
-            serviceTiers: [],
-            additionalSpeedTiers: [],
-            inputModalities: ["text"],
-            supportsPersonality: false,
-            defaultReasoningEffort: "medium",
-            supportedReasoningEfforts: [{ reasoningEffort: "medium", description: "Medium" }],
-          },
-        ],
-        nextCursor: null,
-      },
-      "skills/list": { data: [] },
-      "thread/read": { thread: threads.get(params?.threadId)?.thread },
-      "thread/unsubscribe": { status: "unsubscribed" },
-    };
-    send({ id, result: responses[method] ?? recorded(method) ?? {} });
-  }
+  } else answerAccount({ id, method, params }, { home, model, threads });
 }

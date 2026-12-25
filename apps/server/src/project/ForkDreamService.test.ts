@@ -635,7 +635,6 @@ it.effect(
               state: "ready" as const,
               instanceId: ProviderInstanceId.make("devReplay"),
               model: "question",
-              reviewedCount: 0,
               pendingCount: 4,
               suggestionCount: 4,
               changeCount: 0,
