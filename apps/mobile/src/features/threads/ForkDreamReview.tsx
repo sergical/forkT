@@ -232,7 +232,7 @@ function DreamEdit({ thread, edit: fetched }: { thread: ScopedThreadRef; edit: F
     (request.status === "decided"
       ? request.review.edits.find((item) => item.editId === fetched.editId)
       : undefined) ?? fetched;
-  const busy = request.status === "deciding";
+  const busy = request.status === "deciding" || request.status === "decided";
   const branchThreadId = edit.branchThreadId;
   const choose = (decision: "branch" | "keep") =>
     decide({
@@ -334,7 +334,7 @@ function DreamSuggestion({
     (request.status === "decided"
       ? request.review.suggestions.find((item) => item.memoryId === fetched.memoryId)
       : undefined) ?? fetched;
-  const busy = request.status === "deciding";
+  const busy = request.status === "deciding" || request.status === "decided";
   const { status } = suggestion;
   const canUndo = useEnvironmentServerConfig(thread.environmentId)?.environment.capabilities
     .forkDreamInbox;
