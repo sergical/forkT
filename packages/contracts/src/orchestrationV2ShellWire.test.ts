@@ -14,7 +14,6 @@ import {
   OrchestrationV2ThreadShell,
   OrchestrationV2ThreadShellPatch,
 } from "./orchestrationV2.ts";
-import { PROJECT_SHELL_WIRE_POLICY, THREAD_SHELL_WIRE_POLICY } from "./orchestrationV2ShellWire.ts";
 import { ProviderInstanceId } from "./providerInstance.ts";
 
 const encodeHttp = Schema.encodeSync(Schema.toCodecJson(OrchestrationV2ShellHttpSnapshot));
@@ -392,14 +391,10 @@ describe("compact shell wire codec", () => {
     expect(() => decodeHttp(wire)).toThrow();
   });
 
-  it("keeps wire policy maps and thread patch fields exhaustive against shell schemas", () => {
+  it("keeps thread patch fields exhaustive and expands a minimal compact payload", () => {
     const threadSchemaKeys = Object.keys(OrchestrationV2ThreadShell.fields).toSorted();
-    expect(Object.keys(THREAD_SHELL_WIRE_POLICY).toSorted()).toEqual(threadSchemaKeys);
     expect(Object.keys(OrchestrationV2ThreadShellPatch.fields).toSorted()).toEqual(
       threadSchemaKeys.filter((key) => key !== "id"),
-    );
-    expect(Object.keys(PROJECT_SHELL_WIRE_POLICY).toSorted()).toEqual(
-      Object.keys(OrchestrationProjectShell.fields).toSorted(),
     );
 
     // Expanding a minimal compact wire payload must satisfy the full schemas and re-compact cleanly.

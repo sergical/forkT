@@ -55,6 +55,20 @@
     "deleteOldToolCalls": { "value": false, "locked": true },
     "fastWorktreeCheckout": { "value": false, "locked": true },
     "favorites": { "value": null, "locked": true },
+    "forkAutomaticDreams": { "value": false, "locked": true },
+    "forkAutomaticMemoryCapture": { "value": false, "locked": true },
+    "forkCoordinatorModelSelection": { "value": null, "locked": true },
+    "forkCoordinatorRouting": {
+      "value": { "excludedDrivers": [], "excludedInstances": [], "pools": [] },
+      "locked": true
+    },
+    "forkCoordinatorRoutingSaved": {
+      "value": { "excludedDrivers": [], "excludedInstances": [], "pools": [] },
+      "locked": true
+    },
+    "forkDreamFallback": { "value": null, "locked": true },
+    "forkDreamModel": { "value": null, "locked": true },
+    "forkJev": { "value": { "apiKey": "" }, "locked": true },
     "ghqCloneLayout": { "value": false, "locked": true },
     "githubStarPromptDismissed": { "value": false, "locked": true },
     "guestSharingEnabled": { "value": false, "locked": true },

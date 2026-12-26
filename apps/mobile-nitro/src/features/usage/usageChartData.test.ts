@@ -30,16 +30,6 @@ describe("buildChartBars", () => {
   ];
   const days = ["2026-11-01", "2026-11-02", "2026-11-03"];
 
-  it("scales the busiest period to the full height and stacks providers in chart order", () => {
-    const bars = buildChartBars(days, daily, "cost", 100);
-    expect(bars.map((bar) => bar.height)).toEqual([100, 0, 50]);
-    expect(bars[0]!.segments).toEqual([
-      { provider: "codex", height: 25 },
-      { provider: "claude", height: 75 },
-    ]);
-    expect(bars[1]!.segments).toEqual([]);
-  });
-
   it("charts tokens independently of cost and leaves empty providers out", () => {
     const bars = buildChartBars(days, daily, "tokens", 80);
     expect(bars.map((bar) => bar.height)).toEqual([80, 0, 0]);

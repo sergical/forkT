@@ -51,7 +51,7 @@ const isObject = (value: unknown): value is JsonObject =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 // Exhaustive against OrchestrationV2ThreadShell.Encoded; matches ProjectionStore.shellFromState defaults.
-export const THREAD_SHELL_WIRE_POLICY = {
+const THREAD_SHELL_WIRE_POLICY = {
   createdBy: { default: "user" },
   creationSource: { default: "web" },
   id: "keep",
@@ -129,7 +129,7 @@ export const THREAD_SHELL_WIRE_POLICY = {
   deletedAt: "null",
 } as const satisfies ShellWirePolicy<ThreadShellEncoded, ThreadShellDerivedKey>;
 
-export const PROJECT_SHELL_WIRE_POLICY = {
+const PROJECT_SHELL_WIRE_POLICY = {
   id: "keep",
   title: "keep",
   hasCustomTitle: "keep",

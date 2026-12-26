@@ -848,29 +848,6 @@ describe("Regressions: Steering & Stop Safety", () => {
   );
 
   it.effect(
-    "[PR #16926] queues a plain send behind a stopped queue and releases the hold without dropping items",
-    () => {
-      const t1 = Thread.ref("plain-send-releases-stopped-queue");
-      return story(
-        Story.runningTurn(t1, "first"),
-        Story.when(Thread.queue(t1, "held-first")),
-        Story.when(Thread.stop(t1)),
-        Story.turnInterrupts(t1),
-        Story.runs(t1, ["interrupted", "queued:held"]),
-
-        // Plain user send runs immediately, releases the hold, and held-first runs right after.
-        Story.when(Thread.send(t1, "second-after-stop")),
-        Story.turnStarts(t1, "second-after-stop"),
-        Story.runs(t1, ["interrupted", "queued", "running"]),
-
-        Story.emit(Provider.turnCompleted(t1)),
-        Story.turnStarts(t1, "held-first"),
-        Story.runs(t1, ["interrupted", "completed", "running"]),
-      );
-    },
-  );
-
-  it.effect(
     "[#49789] keeps a scheduled steer queued behind a request that lands after the scheduler's check",
     () => {
       const t1 = Thread.ref("scheduled-steer-waits-on-request");

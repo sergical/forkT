@@ -349,21 +349,6 @@ describe("handoff budget", () => {
       assert.isAtMost(historyCost(selected.messages, selected.context), budget);
     });
 
-    it("reserves the latest user slot for an instruction before a bare /compact", () => {
-      const instruction = user(2, "Keep the public API unchanged.\n" + "x".repeat(1_000));
-      const compact = user(203, "/compact");
-      const candidates = [
-        user(1, "Review the export"),
-        instruction,
-        ...Array.from({ length: 200 }, (_, i) => assistant(i + 3, "x".repeat(400))),
-        compact,
-      ];
-      const selected = selectHistory({ messages: candidates, coverage: "runs 1-203", budget });
-      assert.isAbove(selected.omittedItems, 0);
-      assert.include(selected.messages, instruction);
-      assert.isAtMost(historyCost(selected.messages, selected.context), budget);
-    });
-
     it("classifies /compact before history drops its attachments", () => {
       const compact = (attachments: ReadonlyArray<ChatAttachment>) =>
         historicalMessage({

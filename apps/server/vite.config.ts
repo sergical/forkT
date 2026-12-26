@@ -3,6 +3,7 @@ import "vite-plus/test/config";
 import * as NodeFS from "node:fs";
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- tsdown needs the asset path when it reads this config.
 import * as NodePath from "node:path";
+import * as NodeOS from "node:os";
 import * as NodeModule from "node:module";
 import { defineConfig, mergeConfig } from "vite-plus";
 
@@ -239,6 +240,9 @@ export default mergeConfig(
         "./src/testUtils/gitConfig.setup.ts",
         "./src/testUtils/managedServiceEnv.setup.ts",
       ],
+      // macOS reports a symlink as the temp directory, so paths that code resolves
+      // never equal the ones a test built from it.
+      env: { TMPDIR: NodeFS.realpathSync(NodeOS.tmpdir()) },
       hookTimeout: 120_000,
       testTimeout: 120_000,
     },
