@@ -609,6 +609,7 @@ function NewMemory({
     `${target.environmentId}/${target.projectId ?? "personal"}`;
   const gt = useGT();
   const [target, setTarget] = useState(initial);
+  const [saving, setSaving] = useState(false);
   if (!target) return null;
   const available = targets.some((candidate) => keyOf(candidate) === keyOf(target));
   return (
@@ -617,6 +618,7 @@ function NewMemory({
         <label htmlFor="memory-scope">{gt`Save to`}</label>
         <Select
           value={keyOf(target)}
+          disabled={saving}
           onValueChange={(value) => {
             const next = targets.find((t) => keyOf(t) === value);
             if (next) setTarget(next);
@@ -642,6 +644,7 @@ function NewMemory({
         environmentId={target.environmentId}
         projectId={target.projectId}
         memory={null}
+        onBusyChange={setSaving}
         onSaved={(saved) => {
           if (saved !== null) onSaved({ ...target, id: saved.id });
         }}
@@ -708,6 +711,7 @@ function MemoryEditor({
   environmentId,
   projectId,
   memory,
+  onBusyChange,
   onSaved,
   onClose,
 }: {
@@ -715,6 +719,7 @@ function MemoryEditor({
   projectId: ProjectId | null;
   available?: boolean;
   memory: ForkMemory | null;
+  onBusyChange?: (busy: boolean) => void;
   onSaved: (saved: ForkMemory | null) => void;
   onClose: () => void;
 }) {
@@ -730,7 +735,10 @@ function MemoryEditor({
     readonly request: RequestState;
     readonly target: string;
   }>({ request: IDLE_REQUEST, target: destination });
-  const setRequest = (next: RequestState) => setAttempt({ request: next, target: destination });
+  const setRequest = (next: RequestState) => {
+    setAttempt({ request: next, target: destination });
+    onBusyChange?.(next.status === "running");
+  };
   const busy = request.status === "running";
   const form = useRef<HTMLFormElement>(null);
   const [confirmForget, setConfirmForget] = useState(false);
