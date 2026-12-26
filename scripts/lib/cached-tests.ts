@@ -125,6 +125,15 @@ export function cachedTestTasks(
   if (!Array.isArray(uncached) || !uncached.every((file) => typeof file === "string")) {
     throw new Error("Invalid uncached test files");
   }
+  const seconds = "seconds" in request ? request.seconds : {};
+  if (
+    typeof seconds !== "object" ||
+    seconds === null ||
+    !Object.values(seconds).every((value) => typeof value === "number" && value >= 0)
+  ) {
+    throw new Error("Invalid recorded test durations");
+  }
+  const recordedSeconds = new Map<string, number>(Object.entries(seconds));
   const files: Array<string> = [];
   for (const file of request.files) {
     if (
@@ -185,7 +194,11 @@ export function cachedTestTasks(
     for (const group of groups) {
       const key = NodeCrypto.createHash("sha256").update(group.join("\0")).digest("hex");
       const cached = !uncached.includes(group[0]!);
-      tasks[`test-cache:${key}`] = {
+      // vp starts ready tasks in descending name order. The longest go first, so that none
+      // starts last and runs alone while the other workers sit idle.
+      const longest = Math.max(...group.map((file) => recordedSeconds.get(file) ?? 0));
+      const order = String(Math.round(longest)).padStart(4, "0");
+      tasks[`test-cache:${order}-${key}`] = {
         dependsOn: [runTask],
         command: `${cached ? `${includeMarker}=1 ` : ""}${command} ${group.map((file) => `'${NodePath.relative(directory, NodePath.join(root, file)).replaceAll("'", "'\"'\"'")}'`).join(" ")}`,
         ...(directory === root ? {} : { cwd: NodePath.relative(root, directory) }),

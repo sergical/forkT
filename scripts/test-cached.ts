@@ -71,11 +71,24 @@ if (files.length === 0) {
 console.log(
   `Cached tests: ${files.length} files, ${groupSize} per task, concurrency ${concurrency}`,
 );
+// Projects that shard by recorded durations keep them here, relative to the project.
+const weightsFile =
+  values.shard && NodePath.resolve(positionals[0]!, "src/testUtils/shardWeights.json");
+const recordedSeconds: Record<string, number> =
+  weightsFile && NodeFS.existsSync(weightsFile)
+    ? JSON.parse(NodeFS.readFileSync(weightsFile, "utf8"))
+    : {};
 const run = NodeCrypto.randomBytes(16).toString("hex");
 const request = JSON.stringify({
   run,
   files,
   groupSize,
+  seconds: Object.fromEntries(
+    Object.entries(recordedSeconds).map(([file, seconds]) => [
+      NodePath.relative(root, NodePath.resolve(positionals[0]!, file)),
+      seconds,
+    ]),
+  ),
   uncached: values.uncached.map((file) => NodePath.relative(root, NodePath.resolve(file))),
 });
 function runCachedTests(requestFile: string) {
