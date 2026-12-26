@@ -111,7 +111,7 @@ const primitiveAttributes = (attributes: Record<string, unknown> | undefined) =>
   return result;
 };
 
-class SentryEffectSpan implements Tracer.Span {
+export class SentryEffectSpan implements Tracer.Span {
   readonly _tag = "Span";
   readonly name: string;
   readonly spanId: string;

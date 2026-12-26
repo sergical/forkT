@@ -382,16 +382,18 @@ it("computes per-task bounded backoff for delegated completion wakes that fail b
   const errorItem = (
     runId: RunId,
     failureClass: "provider_error" | "usage_limit" | "permission_error" | "validation_error",
+    code: string | null = null,
   ) =>
     ({
       id: TurnItemId.make(`item:err:${runId}`),
       runId,
       nodeId: null,
+      providerTurnId: null,
       ordinal: 1,
       status: "failed",
       updatedAt: DateTime.makeUnsafe(1_000),
       type: "error",
-      failure: { class: failureClass, message: failureClass },
+      failure: { class: failureClass, code, message: failureClass },
     }) as unknown as OrchestrationV2TurnItem;
 
   const attempt1 = deliveryRun(2);
@@ -476,6 +478,18 @@ it("computes per-task bounded backoff for delegated completion wakes that fail b
         messages,
         providerTurns: [],
         turnItems: [errorItem(attempt1.id, failureClass)],
+      }),
+    );
+  }
+
+  // A start forkT blocked waits for a manual retry; a queued wake would deliver the result twice.
+  for (const code of ["fork_subscription_routing", "project_provider_disabled"]) {
+    assert.isUndefined(
+      delegatedDeliveryStartRetry(attempt1, parent.id, [taskA], {
+        runs: [parent, attempt1],
+        messages,
+        providerTurns: [],
+        turnItems: [errorItem(attempt1.id, "provider_error", code)],
       }),
     );
   }

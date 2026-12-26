@@ -34,7 +34,6 @@ import { SettingsRow } from "./settingsLayout";
 const driverName = (driver: string) =>
   PROVIDER_DISPLAY_NAMES[ProviderDriverKind.make(forkRoutingDriverKind(driver))] ?? driver;
 
-/** One option per connected model, plus one "any model" option per provider. */
 function poolOptions(providers: readonly ServerProvider[]) {
   const seen = new Set<string>();
   return providers.flatMap((provider) => {

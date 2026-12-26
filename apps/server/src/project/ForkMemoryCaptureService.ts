@@ -26,7 +26,6 @@ import {
 } from "./forkMemoryQuality.ts";
 import * as ForkMemoryService from "./ForkMemoryService.ts";
 
-/** At most this many automatic writes come from one run. */
 const CAPTURE_MAX_CHANGES = 3;
 const MIN_RUN_CHARS = 20;
 const RUN_TEXT_BUDGET = 12_000;

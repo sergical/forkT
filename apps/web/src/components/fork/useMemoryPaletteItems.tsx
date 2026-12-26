@@ -37,7 +37,6 @@ const searchAcrossEnvironments = Atom.family((key: string) =>
   }),
 );
 
-/** Saved memories whose title or text match a typed query. Empty for an empty query. */
 export function useMemoryPaletteItems(query: string): CommandPaletteActionItem[] {
   const gt = useGT();
   const navigate = useNavigate();
