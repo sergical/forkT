@@ -209,6 +209,7 @@ describe("detectComposerTrigger", () => {
     "$5–$10",
     "$1,000+",
     "$5-$10).",
+    "$20/",
     "$3/1M",
     "$8/user/month",
     "budget $9.99",
