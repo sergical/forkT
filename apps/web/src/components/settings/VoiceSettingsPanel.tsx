@@ -72,7 +72,6 @@ import {
   type BrowserMicrophone,
 } from "../../speech/browserMicrophones";
 import {
-  microphoneEntryKey,
   microphoneOrder,
   preferredMicrophoneId,
   rememberMicrophones,
@@ -1456,6 +1455,7 @@ export function VoiceSettingsPanel() {
   } | null>(null);
   const { environments } = useEnvironments();
   const [microphones, setMicrophones] = useState<BrowserMicrophone[]>([]);
+  const [microphoneChoices, setMicrophoneChoices] = useState(0);
   // Before the first mic press picks it, the same-machine environment is what dictation will use.
   const localDefaultPrepared = Option.getOrNull(
     usePreparedConnection(destination.localDefaultEnvironmentId ?? null),
@@ -1895,13 +1895,17 @@ export function VoiceSettingsPanel() {
             >
               <div className="mt-3 pb-2">
                 <DeviceEditorLock>
-                  <MicrophoneOrderList order={order} devices={microphones} />
+                  <MicrophoneOrderList
+                    order={order}
+                    devices={microphones}
+                    onChooseMicrophone={() => setMicrophoneChoices((count) => count + 1)}
+                  />
                 </DeviceEditorLock>
               </div>
             </SettingsRow>
             <MicrophoneTest
-              // Follows the chosen order, not what is connected, so unplugging keeps the recording.
-              key={order[0] && microphoneEntryKey(order[0])}
+              // A new choice starts the test over; unplugging a microphone keeps its recording.
+              key={microphoneChoices}
               microphoneId={selectedMicrophone}
               onMicrophoneAccess={() => void refreshMicrophones()}
             />
