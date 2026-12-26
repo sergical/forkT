@@ -751,6 +751,24 @@ describe("releaseManagedTunnelOnShutdown", () => {
     }).pipe(run);
   });
 
+  // regression: an unconfirmed fallback published whatever held the confirmed origin's old port
+  it.effect("has no mode that starts the stored connector without a confirmed origin", () => {
+    const { applyConfigCalls, requests, run } = makeReleaseHarness([tunnelSecret]);
+
+    return Effect.gen(function* () {
+      const link = yield* CloudLink.CloudLink;
+      expect(
+        yield* link.startManagedTunnelIfOriginConfirmed(
+          "http://127.0.0.1:3773",
+          // @ts-expect-error the unconfirmed mode is gone; the relay's ingress could target anything
+          { requireConfirmedOrigin: false },
+        ),
+      ).toBe(false);
+      expect(applyConfigCalls).toEqual([]);
+      expect(requests).toEqual([]);
+    }).pipe(run);
+  });
+
   it.effect("requests startup recovery for a legacy config without a recorded tunnel ID", () => {
     const { applyConfigCalls, requests, run } = makeReleaseHarness([
       [

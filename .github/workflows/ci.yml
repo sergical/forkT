@@ -398,8 +398,10 @@ jobs:
           fi
           echo "filters=${filters[*]}" >> "$GITHUB_OUTPUT"
 
+      # The preview and release checks below cover no package, so `packages` runs them even
+      # when it has no package to test. They need Node.js but no installed dependencies.
       - name: Checkout
-        if: steps.select.outputs.filters != ''
+        if: matrix.suite == 'packages' || steps.select.outputs.filters != ''
         env:
           SPARSE_PATTERNS: |
             /*
@@ -427,9 +429,10 @@ jobs:
           ) > "$RUNNER_TEMP/apt.log" 2>&1 < /dev/null &
 
       - name: Setup Vite+
-        if: steps.select.outputs.filters != ''
+        if: matrix.suite == 'packages' || steps.select.outputs.filters != ''
         uses: ./.github/actions/setup-ci-deps
         with:
+          install: ${{ steps.select.outputs.filters != '' }}
           task-cache-read-token: ${{ secrets.T3_TASK_CACHE_READ_TOKEN }}
 
       # electron's install.js (run by ensure:electron) reads this cache before it
@@ -446,11 +449,11 @@ jobs:
         run: vp run --filter @t3tools/desktop ensure:electron
 
       - name: Test preview artifact validation
-        if: matrix.suite == 'packages' && steps.select.outputs.filters != ''
+        if: matrix.suite == 'packages'
         run: python3 -B .github/scripts/stage-preview-bundle.test.py
 
       - name: Test release checks
-        if: matrix.suite == 'packages' && steps.select.outputs.filters != ''
+        if: matrix.suite == 'packages'
         run: node --test .github/scripts/*.test.mjs .github/scripts/*.test.cjs
 
       - name: Finish installing browser secret helper build libraries
