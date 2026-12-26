@@ -49,4 +49,19 @@ describe("buildChartDays", () => {
       },
     ]);
   });
+
+  it("charts tokens independently of cost and leaves empty providers out", () => {
+    expect(buildChartDays(days, daily, "tokens")).toEqual([
+      {
+        day: "2026-11-01",
+        total: 400,
+        values: [
+          { provider: "codex", value: 300 },
+          { provider: "claude", value: 100 },
+        ],
+      },
+      { day: "2026-11-02", total: 0, values: [] },
+      { day: "2026-11-03", total: 0, values: [] },
+    ]);
+  });
 });
