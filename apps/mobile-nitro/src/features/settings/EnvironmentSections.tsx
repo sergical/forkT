@@ -214,6 +214,11 @@ function supportsEnvironmentUpdate(capabilities: {
   );
 }
 
+type ServerUpdateRequest =
+  | { readonly status: "idle" | "checking" | "updating" }
+  | { readonly status: "updated"; readonly notice: string }
+  | { readonly status: "failed"; readonly error: string | null };
+
 /** The T3 Code version on the environment, a release check and the update itself. */
 export function ServerUpdateSection(props: {
   readonly environmentId: EnvironmentId;
@@ -228,9 +233,8 @@ export function ServerUpdateSection(props: {
     readonly fromVersion: string;
     readonly targetVersion: string | null;
   } | null>(null);
-  const [busy, setBusy] = useState<"check" | "update" | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [request, setRequest] = useState<ServerUpdateRequest>({ status: "idle" });
+  const requesting = request.status === "checking" || request.status === "updating";
   const version = config?.environment.serverVersion ?? check?.fromVersion ?? null;
   const capabilities = config?.environment.capabilities;
   const managedPolicy = config?.managedPolicy;
@@ -247,10 +251,8 @@ export function ServerUpdateSection(props: {
       supportsEnvironmentUpdate(capabilities);
 
   const runCheck = async () => {
-    if (busy !== null || running) return;
-    setBusy("check");
-    setError(null);
-    setNotice(null);
+    if (requesting || running) return;
+    setRequest({ status: "checking" });
     let fromVersion = version;
     if (props.outdated || fromVersion === null) {
       const described = await runAtomCommand(
@@ -259,22 +261,21 @@ export function ServerUpdateSection(props: {
         props.environmentId,
       );
       if (described._tag !== "Success") {
-        setBusy(null);
-        setError(failureText(described, mNow));
+        setRequest({ status: "failed", error: failureText(described, mNow) });
         return;
       }
       fromVersion = described.value.serverVersion;
     }
     const result = await runAtomCommand(appAtomRegistry, checkEnvironmentUpdate, fromVersion);
-    setBusy(null);
-    if (result._tag === "Success") setCheck({ fromVersion, targetVersion: result.value });
-    else setError(failureText(result, mNow));
+    if (result._tag === "Success") {
+      setRequest({ status: "idle" });
+      setCheck({ fromVersion, targetVersion: result.value });
+    } else setRequest({ status: "failed", error: failureText(result, mNow) });
   };
 
   const runUpdate = async (targetVersion: string, fromVersion: string) => {
-    if (busy !== null || running) return;
-    setBusy("update");
-    setError(null);
+    if (requesting || running) return;
+    setRequest({ status: "updating" });
     const result = props.outdated
       ? await runAtomCommand(appAtomRegistry, updateOutdatedServer, {
           environmentId: props.environmentId,
@@ -285,11 +286,14 @@ export function ServerUpdateSection(props: {
           environmentId: props.environmentId,
           input: { targetVersion },
         });
-    setBusy(null);
-    if (result._tag === "Success") setNotice(mNow(msg`Updated to ${{ version: targetVersion }}.`));
-    else setError(failureText(result, mNow));
+    setRequest(
+      result._tag === "Success"
+        ? { status: "updated", notice: mNow(msg`Updated to ${{ version: targetVersion }}.`) }
+        : { status: "failed", error: failureText(result, mNow) },
+    );
   };
 
+  const error = request.status === "failed" ? request.error : null;
   const status = running
     ? state.stage === "resuming"
       ? m(msg("Restarting and reconnecting…"))
@@ -318,7 +322,7 @@ export function ServerUpdateSection(props: {
             : m(msg`Managed by ${{ organization: managedPolicy.organization }}.`),
           updatesDenial,
           updatesDenial === undefined ? status : undefined,
-          notice,
+          request.status === "updated" ? request.notice : undefined,
           capabilities?.serverSelfUpdate === "desktop-managed"
             ? m(msg("The desktop app on this machine closes and relaunches to update."))
             : undefined,
@@ -344,7 +348,7 @@ export function ServerUpdateSection(props: {
           icon="arrow.clockwise"
           title={m(msg("Check for updates"))}
           busyTitle={m(msg("Checking…"))}
-          busy={busy === "check"}
+          busy={request.status === "checking"}
           disabled={running || (!props.connected && !props.outdated)}
           onPress={() => void runCheck()}
         />
@@ -360,7 +364,7 @@ export function ServerUpdateSection(props: {
           confirmTitle={m(
             msg("Tap again to update and restart. Running threads may be interrupted."),
           )}
-          disabled={busy !== null || running}
+          disabled={requesting || running}
           onConfirm={() => void runUpdate(release.targetVersion!, release.fromVersion)}
         />
       ) : null}

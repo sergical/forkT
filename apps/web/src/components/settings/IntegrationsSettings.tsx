@@ -899,6 +899,14 @@ function DeviceIntegrationSettings() {
   );
 }
 
+type DeviceToolOperation =
+  | { readonly status: "idle" }
+  | {
+      readonly status: "pending";
+      readonly kind: "hub" | "check" | "agent" | "update-hub" | "update-agent";
+    }
+  | { readonly status: "update-failed"; readonly tool: "hub" | "agent"; readonly message: string };
+
 function DeviceIntegrationControls({
   environmentId,
   enabled,
@@ -920,17 +928,16 @@ function DeviceIntegrationControls({
   );
   const configure = useAtomCommand(deviceEnvironment.configure, { reportFailure: false });
   const list = useAtomCommand(deviceEnvironment.list, { reportFailure: false });
-  const [pending, setPending] = useState<
-    "hub" | "check" | "agent" | "update-hub" | "update-agent" | null
-  >(null);
+  const [operation, setOperation] = useState<DeviceToolOperation>({ status: "idle" });
+  const pending = operation.status === "pending" ? operation.kind : null;
   const { busy } = deviceHubReadiness(state);
 
   const update = async (
-    kind: NonNullable<typeof pending>,
+    kind: "hub" | "agent",
     input: { enabled?: boolean; agentAccessEnabled?: boolean },
   ) => {
     if (!environmentId || !readEnvironmentScope(environmentId, AuthSettingsWriteScope)) return;
-    setPending(kind);
+    setOperation({ status: "pending", kind });
     const results = await Promise.allSettled(
       environments.map(async (environment) => {
         if (environment.connection.phase !== "connected" || !environment.serverConfig) {
@@ -945,7 +952,7 @@ function DeviceIntegrationControls({
         });
       }),
     );
-    setPending(null);
+    setOperation({ status: "idle" });
     const failed = environments.filter((_, index) => {
       const result = results[index];
       return result?.status !== "fulfilled" || result.value._tag === "Failure";
@@ -960,9 +967,6 @@ function DeviceIntegrationControls({
   };
 
   const messages = useMessages();
-  const [updateError, setUpdateError] = useState<{ tool: "hub" | "agent"; message: string } | null>(
-    null,
-  );
   const localTools = state.hosts.find((host) => host.kind === "local")?.tools;
   const versionActions = (tool: "hub" | "agent") => {
     const version = localTools?.[tool];
@@ -976,17 +980,18 @@ function DeviceIntegrationControls({
               disabled={!environmentId || pending !== null || busy}
               onClick={() => {
                 if (!environmentId) return;
-                setUpdateError(null);
-                setPending(`update-${tool}`);
-                void list({ environmentId, input: { updateTool: tool } })
-                  .then((result) => {
-                    if (result._tag === "Failure")
-                      setUpdateError({
-                        tool,
-                        message: formatEnvironmentQueryError(result.cause, messages),
-                      });
-                  })
-                  .finally(() => setPending(null));
+                setOperation({ status: "pending", kind: `update-${tool}` });
+                void list({ environmentId, input: { updateTool: tool } }).then((result) =>
+                  setOperation(
+                    result._tag === "Failure"
+                      ? {
+                          status: "update-failed",
+                          tool,
+                          message: formatEnvironmentQueryError(result.cause, messages),
+                        }
+                      : { status: "idle" },
+                  ),
+                );
               }}
             >
               {pending === `update-${tool}` ? gt`Updating…` : gt({ context: "verb" })`Update`}
@@ -999,9 +1004,9 @@ function DeviceIntegrationControls({
               disabled={!environmentId || pending !== null || busy}
               onClick={() => {
                 if (!environmentId) return;
-                setPending("check");
-                void list({ environmentId, input: { inspectOnly: true } }).finally(() =>
-                  setPending(null),
+                setOperation({ status: "pending", kind: "check" });
+                void list({ environmentId, input: { inspectOnly: true } }).then(() =>
+                  setOperation({ status: "idle" }),
                 );
               }}
             >
@@ -1009,9 +1014,9 @@ function DeviceIntegrationControls({
             </Button>
           ) : null}
         </div>
-        {updateError?.tool === tool ? (
+        {operation.status === "update-failed" && operation.tool === tool ? (
           <p role="alert" className="text-xs text-destructive">
-            {updateError.message}
+            {operation.message}
           </p>
         ) : null}
       </div>

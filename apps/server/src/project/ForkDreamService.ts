@@ -244,6 +244,14 @@ const terminal = (status: string | null | undefined) =>
   status !== null &&
   ["completed", "failed", "interrupted", "cancelled", "rolled_back"].includes(status);
 
+/** A completed run still counts until its reply is read, unless the user stopped it. */
+const reviewInProgress = (
+  run: { readonly status: string; readonly stopped: number } | undefined,
+  replyStatus: ReviewRow["reply_status"],
+) =>
+  !terminal(run?.status) ||
+  (run?.status === "completed" && !run.stopped && replyStatus === "waiting");
+
 export const layer = Layer.effect(
   ForkDreamService,
   Effect.gen(function* () {
@@ -461,11 +469,7 @@ export const layer = Layer.effect(
             return yield* error("The requested Dream was deleted.");
           if (prior) return { row: previous, snapshot: "same_request" } as const;
           const run = yield* reviewRun(previous.thread_id);
-          if (
-            thread?.deleted_at === null &&
-            (!terminal(run?.status) ||
-              (run?.status === "completed" && !run.stopped && previous.reply_status === "waiting"))
-          ) {
+          if (thread?.deleted_at === null && reviewInProgress(run, previous.reply_status)) {
             return { row: previous, snapshot: "active" } as const;
           }
         }
@@ -963,11 +967,9 @@ export const layer = Layer.effect(
       const row = yield* record(threadId);
       if (row && thread.project_id !== row.project_id) return null;
       const run = yield* reviewRun(threadId);
-      const status = run?.status;
       const state = !row?.snapshot_json
         ? "legacy"
-        : !terminal(status) ||
-            (status === "completed" && !run?.stopped && row.reply_status === "waiting")
+        : reviewInProgress(run, row.reply_status)
           ? "running"
           : row.suggestions_json === null
             ? "incomplete"

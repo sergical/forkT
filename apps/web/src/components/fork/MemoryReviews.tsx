@@ -43,6 +43,7 @@ import {
   ReviewSettingsLink,
   useDreamRefresh,
 } from "./ForkDreamReview";
+import { IDLE_REQUEST, type RequestState } from "./requestState";
 
 interface Comparison {
   main: ForkMemoryIndexEntry;
@@ -57,8 +58,9 @@ function DecisionComparison({
 }: Comparison & { environmentId: EnvironmentId; project: string }) {
   const gt = useGT();
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [request, setRequest] = useState<RequestState | { readonly status: "saved" }>(IDLE_REQUEST);
+  const busy = request.status === "running" || request.status === "saved";
+  const error = request.status === "failed" ? request.error : null;
   const canSave = useAtomValue(forkMemory.save.permissionAtom(environmentId));
   const save = useAtomCommand(forkMemory.save);
   const changed = useAtomSet(forkMemory.changes(environmentId));
@@ -83,7 +85,7 @@ function DecisionComparison({
     !b.flagged;
   const choose = async (replace: boolean) => {
     if (!ready || busy || !canSave) return;
-    setBusy(true);
+    setRequest({ status: "running" });
     const chosen = replace ? b : a;
     const result = await save({
       environmentId,
@@ -105,9 +107,11 @@ function DecisionComparison({
       },
     });
     if (result._tag === "Failure") {
-      setError(String(squashAtomCommandFailure(result)));
-      setBusy(false);
-    } else changed((count) => count + 1);
+      setRequest({ status: "failed", error: String(squashAtomCommandFailure(result)) });
+      return;
+    }
+    setRequest({ status: "saved" });
+    changed((count) => count + 1);
   };
   return (
     <details
@@ -158,7 +162,7 @@ function DecisionComparison({
               <Button
                 variant="link"
                 onClick={() => {
-                  setError(null);
+                  setRequest(IDLE_REQUEST);
                   changed((count) => count + 1);
                 }}
               >{gt`Refresh`}</Button>

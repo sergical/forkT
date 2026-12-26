@@ -84,25 +84,28 @@ export function PullRequestDiscussionScreen() {
         );
   const [extra, setExtra] = useState<ReadonlyArray<PullRequestThreadComment>>([]);
   const [cursor, setCursor] = useState<string | null | undefined>();
-  const [busy, setBusy] = useState(false);
+  const [running, setRunning] = useState<"resolve" | "more" | null>(null);
   const pending = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const refresh = () => appAtomRegistry.refresh(pullRequests.activity(target));
 
-  const operation = async (run: () => Promise<string | null>) => {
+  const operation = async (
+    kind: NonNullable<typeof running>,
+    run: () => Promise<string | null>,
+  ) => {
     if (pending.current) return;
     pending.current = true;
-    setBusy(true);
+    setRunning(kind);
     setError(null);
     setNotice(null);
     const failure = await run();
     pending.current = false;
-    setBusy(false);
+    setRunning(null);
     setError(failure);
   };
   const toggleResolved = () =>
-    operation(async () => {
+    operation("resolve", async () => {
       if (!thread || !permissions.canResolve) return null;
       const result = await runAtomCommand(
         appAtomRegistry,
@@ -118,7 +121,7 @@ export function PullRequestDiscussionScreen() {
     });
   const nextCursor = cursor === undefined ? thread?.nextCommentsCursor : cursor;
   const more = () =>
-    operation(async () => {
+    operation("more", async () => {
       if (!thread || !nextCursor) return null;
       const result = await runAtomCommand(
         appAtomRegistry,
@@ -254,7 +257,12 @@ export function PullRequestDiscussionScreen() {
     blocks.push({
       key: "more",
       node: (
-        <TextButton label={m(msg("Load more replies"))} busy={busy} onPress={() => void more()} />
+        <TextButton
+          label={m(msg("Load more replies"))}
+          busy={running === "more"}
+          disabled={running !== null}
+          onPress={() => void more()}
+        />
       ),
     });
   }
@@ -310,7 +318,7 @@ export function PullRequestDiscussionScreen() {
                     },
                   ],
                   onSelect: () => {
-                    if (!busy) void toggleResolved();
+                    if (running === null) void toggleResolved();
                   },
                 },
               }
