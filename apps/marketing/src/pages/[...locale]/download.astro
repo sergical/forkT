@@ -65,6 +65,13 @@ const imageProps = {
       </p>
     </header>
 
+    {/* Linux visitors see Linux first. The list stays hidden until the parser reaches that section
+        and moves it up, so sections that already painted never jump. */}
+    <script is:inline>
+      if (/Linux/i.test(navigator.userAgent) && !/Android/i.test(navigator.userAgent)) {
+        document.documentElement.classList.add("linux-first");
+      }
+    </script>
     <div class="platforms">
       <section class="platform-section" data-rise style="--d:240ms">
         <div class="platform-header">
@@ -143,6 +150,14 @@ const imageProps = {
         </p>
         <p class="linux-note">{t.linuxNote}</p>
       </section>
+      <script is:inline>
+        if (document.documentElement.classList.contains("linux-first")) {
+          const linux = document.getElementById("linux");
+          linux.style.setProperty("--d", "240ms");
+          linux.parentElement.prepend(linux);
+          document.documentElement.classList.remove("linux-first");
+        }
+      </script>
 
       <!-- Mobile has no nightly build. -->
       <section class="platform-section platform-section--mobile" data-rise style="--d:420ms">
@@ -205,17 +220,13 @@ const imageProps = {
 
   const page = document.getElementById("download-page")!;
   const platform = detectPlatform(navigator.userAgent, navigator.maxTouchPoints);
-  if (platform?.os === "linux") {
+  if (platform?.os === "linux" && platform.arch === "arm64") {
     const linux = document.getElementById("linux")!;
-    linux.parentElement!.prepend(linux);
-    linux.style.setProperty("--d", "240ms");
-    if (platform.arch === "arm64") {
-      for (const link of linux.querySelectorAll<HTMLElement>("[data-arm-asset]")) {
-        link.dataset.asset = link.dataset.armAsset!;
-      }
-      for (const label of linux.querySelectorAll<HTMLElement>("[data-arm-label]")) {
-        label.textContent = label.dataset.armLabel!;
-      }
+    for (const link of linux.querySelectorAll<HTMLElement>("[data-arm-asset]")) {
+      link.dataset.asset = link.dataset.armAsset!;
+    }
+    for (const label of linux.querySelectorAll<HTMLElement>("[data-arm-label]")) {
+      label.textContent = label.dataset.armLabel!;
     }
   }
 
@@ -470,6 +481,10 @@ const imageProps = {
     display: flex;
     flex-direction: column;
     gap: 2.5rem;
+  }
+
+  :global(.linux-first) .platforms {
+    visibility: hidden;
   }
 
   .platform-section {
