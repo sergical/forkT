@@ -80,6 +80,7 @@ describe("detectComposerTrigger", () => {
 
   it.each([
     "https://example.com/review",
+    "Use /review ",
     "@app/_components/table.tsx:266-271???",
     "Check @terminal-1:12",
     "See @app.ts:42.",
@@ -100,7 +101,7 @@ describe("detectComposerTrigger", () => {
     },
   );
 
-  it.each(["# Heading", "https://example.com/#123"])(
+  it.each(["# Heading", "issue#123", "https://example.com/#123"])(
     "does not detect a pull request in %j",
     (text) => {
       expect(detectComposerTrigger(text, text.length)).toBeNull();
@@ -162,6 +163,13 @@ describe("detectComposerTrigger", () => {
       rangeStart: "请看，".length,
       rangeEnd: text.length,
     });
+    expect(detectComposerTrigger("请看，@a.ts:12", "请看，@a.ts:12".length)).toBeNull();
+    expect(detectComposerTrigger("user@host", "user@host".length)).toBeNull();
+    expect(detectComposerTrigger("@报告（最终）.md", "@报告（最终）.md".length)).toMatchObject({
+      kind: "path",
+      query: "报告（最终）.md",
+      rangeStart: 0,
+    });
   });
 
   it("starts a new path query at a second mention after full-width punctuation", () => {
@@ -194,6 +202,15 @@ describe("detectComposerTrigger", () => {
   });
 
   it.each([
+    "It costs $5",
+    "raise $10k",
+    "$5-10",
+    "$5-",
+    "$5–$10",
+    "$1,000+",
+    "$5-$10).",
+    "$3/1M",
+    "$8/user/month",
     "budget $9.99",
     "予算 ￥１００",
     "price $١٬٢٣٤٫٥٠",
@@ -222,6 +239,30 @@ describe("detectComposerTrigger", () => {
     expect(detectComposerTrigger(text, text.length)).toMatchObject({
       kind: "skill",
       query: text.slice(1),
+    });
+  });
+  it.each(["Use "])("detects inline slash skills after %j", (prefix) => {
+    const text = `${prefix}/skill:review later`;
+    const cursor = `${prefix}/skill:review`.length;
+    expect(detectComposerTrigger(text, cursor)).toEqual({
+      kind: "slash-command",
+      query: "skill:review",
+      rangeStart: prefix.length,
+      rangeEnd: cursor,
+    });
+  });
+
+  // regression: #936 @file autocomplete used the wrong cursor when typing mid-text
+  it("detects @path trigger in the middle of existing text", () => {
+    const text = "Please inspect @in this sentence";
+    const cursorAfterAt = "Please inspect @".length;
+
+    const trigger = detectComposerTrigger(text, cursorAfterAt);
+    expect(trigger).toEqual({
+      kind: "path",
+      query: "",
+      rangeStart: "Please inspect ".length,
+      rangeEnd: cursorAfterAt,
     });
   });
 });
