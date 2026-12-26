@@ -2,7 +2,7 @@ import type { UsageProviderKind } from "@t3tools/contracts/usage";
 import type { DailyTotals } from "@t3tools/shared/usageMerge";
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildChartBars, buildChartDays } from "./usageChartData.ts";
+import { buildChartDays } from "./usageChartData.ts";
 
 function day(
   date: string,
@@ -20,7 +20,7 @@ function day(
   } as DailyTotals;
 }
 
-describe("buildChartBars", () => {
+describe("buildChartDays", () => {
   const daily = [
     day("2026-11-01", {
       claude: { costUsd: 3, totalTokens: 100 },
@@ -30,13 +30,7 @@ describe("buildChartBars", () => {
   ];
   const days = ["2026-11-01", "2026-11-02", "2026-11-03"];
 
-  it("charts tokens independently of cost and leaves empty providers out", () => {
-    const bars = buildChartBars(days, daily, "tokens", 80);
-    expect(bars.map((bar) => bar.height)).toEqual([80, 0, 0]);
-    expect(bars[2]!.segments).toEqual([]);
-  });
-
-  it("preserves raw totals and provider breakdowns in buildChartDays for scrubbing", () => {
+  it("preserves raw totals and provider breakdowns for scrubbing", () => {
     const buckets = buildChartDays(days, daily, "cost");
     expect(buckets).toEqual([
       {
@@ -53,6 +47,21 @@ describe("buildChartBars", () => {
         total: 2,
         values: [{ provider: "claude", value: 2 }],
       },
+    ]);
+  });
+
+  it("charts tokens independently of cost and leaves empty providers out", () => {
+    expect(buildChartDays(days, daily, "tokens")).toEqual([
+      {
+        day: "2026-11-01",
+        total: 400,
+        values: [
+          { provider: "codex", value: 300 },
+          { provider: "claude", value: 100 },
+        ],
+      },
+      { day: "2026-11-02", total: 0, values: [] },
+      { day: "2026-11-03", total: 0, values: [] },
     ]);
   });
 });

@@ -486,39 +486,6 @@ describe("fork subscription routing", () => {
     }
   });
 
-  it.each([
-    ["the Build pool that chose it", { taskType: "build" as const }, null],
-    ["the user who chose it", { taskType: null }, sol],
-  ])("rechecks a later turn on a now pay-per-token account by %s", (_, recheck, expected) => {
-    const apiKey: ServerProvider = {
-      ...provider(sol),
-      auth: { status: "authenticated", type: "apiKey" },
-    };
-    const turn = recommendForkRoute({
-      settings: withPool("quick", [["codex", "*"]], { allowPayPerToken: true }),
-      projectId,
-      now,
-      providers: [apiKey],
-      recheck,
-      target: { providerInstanceId: codex, model: sol.model },
-    });
-    expect(turn.selection).toEqual(expected);
-    if (expected === null) expect(turn.reason).toContain("bills per use");
-  });
-
-  it("stops an unrecorded later turn even when one pool allows pay-per-token", () => {
-    const turn = recommendForkRoute({
-      settings: withPool("quick", [["codex", "*"]], { allowPayPerToken: true }),
-      projectId,
-      now,
-      providers: [{ ...provider(sol), auth: { status: "authenticated", type: "apiKey" } }],
-      recheck: "unrecorded",
-      target: { providerInstanceId: codex, model: sol.model },
-    });
-    expect(turn.selection).toBeNull();
-    expect(turn.reason).toContain("no record of which pool chose it");
-  });
-
   it("limits a Grok Build account by its overall figure when it reports one bucket or none", () => {
     const grok = (total: number, ...buckets: ServerProviderUsageWindow[]) =>
       otherProvider(grokBuild, "cursor", "grok-5", {

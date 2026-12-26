@@ -1,8 +1,6 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
-import { type M, msg, T, useGT, useMessages, type Msg } from "gt-react";
+import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { useId, useRef, useState } from "react";
-import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { DeviceEasAccount, EasDeviceHostConfig } from "@t3tools/contracts/device";
@@ -29,6 +27,7 @@ import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../
 import { Spinner } from "../ui/spinner";
 import { parseEasDeviceHostDraft } from "./easDeviceHostsSettings.logic";
 import { SecretSourceInput, useSecretSources } from "./SecretSourceInput";
+import { failureMessage } from "./failureMessage";
 
 const FROM_THREAD_PROJECT = "thread-project";
 
@@ -42,11 +41,6 @@ const SIGNED_IN_MESSAGES: Record<
     msg`Signed in as ${{ account }} with EXPO_TOKEN on the server.`,
   "eas-login": ({ account }: { account: string }) =>
     msg`Signed in as ${{ account }} with the server's eas login.`,
-};
-
-const failureMessage = (cause: Cause.Cause<unknown>, m: M) => {
-  const error = Cause.squash(cause);
-  return error instanceof Error ? (thrownErrorMessage(error, m) ?? error.message) : String(error);
 };
 
 type AccountCheck =

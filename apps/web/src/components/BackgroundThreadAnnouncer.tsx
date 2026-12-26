@@ -21,7 +21,8 @@ import {
 const backgroundThreadLiveRegion = createLiveRegion();
 const attachBackgroundThreadRegion = backgroundThreadLiveRegion.attach;
 
-function readOpenThreadKey(router: AnyRouter): string | null {
+/** Continuations that outlive a render read the open thread from the router. */
+export function readOpenThreadKey(router: AnyRouter): string | null {
   const target = resolveThreadRouteTarget(router.state.matches.at(-1)?.params ?? {});
   const draft =
     target?.kind === "draft"

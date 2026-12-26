@@ -238,7 +238,6 @@ vi.mock("./use-composer-drafts", async () => {
     ensureComposerDraftsLoaded: () => {},
     scheduleUnusedComposerAttachmentCleanup: () => {},
     appendComposerDraftAttachments: state.appendAttachments,
-    appendComposerDraftText: vi.fn(),
     mergeComposerDraftContent: state.mergeDraft,
     removeComposerDraftAttachment: vi.fn(),
     useComposerDraft: () => state.draft,
@@ -271,7 +270,7 @@ import {
   questionAttachmentDraftKey,
   questionAttachmentPreparationAtom,
 } from "./question-attachments";
-import { appendComposerDraftText, composerDraftsAtom } from "./use-composer-drafts";
+import { composerDraftsAtom } from "./use-composer-drafts";
 import { makeThreadRequestsResolvedAnnouncer } from "@t3tools/client-runtime/state/thread-requests";
 
 const NO_SIDE_CHATS = { startSideChat: async () => false };
@@ -800,11 +799,9 @@ describe("mobile task permissions", () => {
       announce([{ id: requestId, status: "pending" }]);
       announce([{ id: requestId, status }]);
 
-      const threadDraftWrites = [
-        state.draft.text,
-        ...vi.mocked(appendComposerDraftText).mock.calls,
-        ...state.mergeDraft.mock.calls,
-      ].filter((write) => JSON.stringify(write).includes(typed));
+      const threadDraftWrites = [state.draft.text, ...state.mergeDraft.mock.calls].filter((write) =>
+        JSON.stringify(write).includes(typed),
+      );
       expect(threadDraftWrites).not.toEqual([]);
     },
   );

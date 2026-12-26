@@ -105,10 +105,10 @@ import {
   toggleWeekday,
 } from "./scheduledTaskForm.ts";
 import {
-  useScheduledTaskBranches,
   useScheduledTaskDestinationLabel,
   useScheduledTaskThread,
 } from "./ScheduledTaskPickers.tsx";
+import { useBranchPages } from "../forge/branchPages.tsx";
 
 type Navigation = StackNavigationProp<SettingsRoutes>;
 
@@ -550,7 +550,7 @@ function ScheduledTaskEditor(props: {
 
   const automaticBaseRef = draft.workspace === "worktree" && !trimAsciiWhitespace(draft.baseRef);
   const automaticBaseRefCwd = automaticBaseRef ? (selectedProject?.workspaceRoot ?? null) : null;
-  const automaticBaseRefs = useScheduledTaskBranches(environmentId, automaticBaseRefCwd, "");
+  const automaticBaseRefs = useBranchPages(environmentId, automaticBaseRefCwd, "");
   const worktreeBaseRef = scheduledTaskWorktreeBaseRef(draft.baseRef, automaticBaseRefs.branches);
   const automaticBaseRefLoading =
     automaticBaseRefCwd !== null && !automaticBaseRefs.loaded && automaticBaseRefs.error === null;

@@ -13,7 +13,6 @@ import {
   changeDraftProject,
   createDraft,
   editDraft,
-  hasScheduledTaskDraftChanges,
   rebaseScheduledTaskEditorSession,
   unbindDraftFromThread,
 } from "./scheduledTaskDraft.ts";
@@ -103,14 +102,6 @@ describe("scheduledTaskDraft", () => {
       threadId: null,
       checkoutPath: "/repo/wt",
     });
-  });
-
-  it("detects draft changes accurately", () => {
-    const initial = createDraft(projectA, selection);
-    expect(hasScheduledTaskDraftChanges(initial, { ...initial })).toBe(false);
-    expect(
-      hasScheduledTaskDraftChanges(initial, { ...initial, runtimeMode: "approval-required" }),
-    ).toBe(true);
   });
 
   it("keeps what the user changed when the task is updated elsewhere", () => {

@@ -62,7 +62,7 @@ import {
   toneColor,
 } from "./pullRequestPresentation.ts";
 import { pullRequestStackMerge, type PullRequestStackState } from "./pullRequestStack.ts";
-import { PullRequestReactionPills } from "./PullRequestTimeline.tsx";
+import { hasMoreLines, PullRequestReactionPills } from "./PullRequestTimeline.tsx";
 import {
   Avatar,
   CardGroup,
@@ -1078,16 +1078,6 @@ export function PullRequestLabels(props: { readonly pr: PullRequestDetail }) {
       ) : null}
     </View>
   );
-}
-
-function hasMoreLines(text: string, limit: number): boolean {
-  let count = 0;
-  let idx = -1;
-  while ((idx = text.indexOf("\n", idx + 1)) !== -1) {
-    count += 1;
-    if (count > limit) return true;
-  }
-  return false;
 }
 
 /** apps/mobile's PullRequestDescription: long ones clip behind "Show more"; reactions below. */

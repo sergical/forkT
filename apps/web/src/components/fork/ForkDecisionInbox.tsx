@@ -661,7 +661,6 @@ function InboxApproval({
   const answer = useOrchestrationCommand(threadEnvironment.respondToApproval, {
     reportFailure: false,
   });
-  const live = approval.responseCapability === "live";
   const m = useMessages();
   const gt = useGT();
   const detail = approval.mcpTool ?? approval.appName;
@@ -679,11 +678,11 @@ function InboxApproval({
               environmentId={threadRef.environmentId}
               requestId={approval.requestId}
               isResponding={false}
-              canRespond={live}
+              canRespond
               disabled={!canRespond}
               options={approval.options}
               onRespondToApproval={async (requestId, decision, label) => {
-                if (!canRespond || !live) return;
+                if (!canRespond) return;
                 state.submit(label, gt`Failed to submit approval decision.`, () =>
                   answer({
                     environmentId: threadRef.environmentId,
@@ -701,11 +700,6 @@ function InboxApproval({
           workspace={workspace}
           environmentId={threadRef.environmentId}
         />
-        {!live && (
-          <p className="text-xs text-muted-foreground">
-            <T>This request can no longer be answered here.</T>
-          </p>
-        )}
       </section>
     </InboxDecisionCard>
   );
@@ -735,7 +729,6 @@ function InboxQuestion({
   const m = useMessages();
   const answers = buildPendingUserInputAnswers(prompt.questions, drafts);
   const audience = sharedAnswerNotice(prompt, m);
-  const live = prompt.responseCapability !== "not_resumable";
   const question = prompt.questions[0]?.question.trim().replace(/\s+/g, " ").slice(0, 120);
   const state = useInboxDecision(threadRef, `question:${prompt.requestId}`, threadTitle, question);
   return (
@@ -744,7 +737,7 @@ function InboxQuestion({
         className={inboxRequestClass}
         onSubmit={(event) => {
           event.preventDefault();
-          if (!canRespond || !live || answers === null) return;
+          if (!canRespond || answers === null) return;
           state.submit(gt`Send answer`, gt`Failed to submit user input.`, () =>
             reply({
               environmentId: threadRef.environmentId,
@@ -758,11 +751,7 @@ function InboxQuestion({
         {prompt.questions.map((question) => {
           const draft = drafts[question.id];
           return (
-            <fieldset
-              key={question.id}
-              disabled={!canRespond || !live}
-              className="min-w-0 space-y-2"
-            >
+            <fieldset key={question.id} disabled={!canRespond} className="min-w-0 space-y-2">
               <legend className="mb-2 w-full whitespace-pre-wrap text-base leading-snug font-semibold">
                 {question.question}
               </legend>
@@ -823,20 +812,14 @@ function InboxQuestion({
             </fieldset>
           );
         })}
-        {live ? (
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-border pt-4">
-            {audience && <p className="text-xs text-muted-foreground">{audience}</p>}
-            <div className="ms-auto">
-              <Button type="submit" size="xl" disabled={!canRespond || answers === null}>
-                <T>Send answer</T>
-              </Button>
-            </div>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-t border-border pt-4">
+          {audience && <p className="text-xs text-muted-foreground">{audience}</p>}
+          <div className="ms-auto">
+            <Button type="submit" size="xl" disabled={!canRespond || answers === null}>
+              <T>Send answer</T>
+            </Button>
           </div>
-        ) : (
-          <p className="text-xs text-muted-foreground">
-            <T>This request can no longer be answered here.</T>
-          </p>
-        )}
+        </div>
       </form>
     </InboxDecisionCard>
   );

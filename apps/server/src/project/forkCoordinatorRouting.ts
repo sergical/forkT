@@ -73,11 +73,6 @@ const metered = (provider: ServerProvider) =>
     provider.usageLimits.unavailable === undefined &&
     provider.usageLimits.windows.length > 0);
 
-export type ForkTaskTypeClassifier = (input: {
-  readonly role?: OrchestratorMcpTaskRole | undefined;
-  readonly task?: string | undefined;
-}) => ForkTaskType;
-
 const roleTaskType: Partial<Record<OrchestratorMcpTaskRole, ForkTaskType>> = {
   implementation: "build",
   test: "build",
@@ -87,7 +82,10 @@ const roleTaskType: Partial<Record<OrchestratorMcpTaskRole, ForkTaskType>> = {
 };
 
 /** Cheap default classifier: the stated role, else keywords, else build. */
-const classifyForkTaskType: ForkTaskTypeClassifier = ({ role, task }) => {
+const classifyForkTaskType = ({
+  role,
+  task,
+}: Pick<RoutingRequest, "role" | "task">): ForkTaskType => {
   const fromRole = role === undefined ? undefined : roleTaskType[role];
   if (fromRole !== undefined) return fromRole;
   const text = task?.slice(0, 2_000).toLowerCase() ?? "";
@@ -111,8 +109,8 @@ const poolLabel: Record<ForkTaskType, string> = {
   explore: "Explore",
 };
 
-function resolveTaskType(input: RoutingRequest, classify: ForkTaskTypeClassifier) {
-  const requested = input.taskType ?? classify(input);
+function resolveTaskType(input: RoutingRequest) {
+  const requested = input.taskType ?? classifyForkTaskType(input);
   const escalated = input.escalationReason === undefined ? undefined : stronger[requested];
   const taskType = escalated ?? requested;
   const basis = input.taskType === undefined ? "classified from the task" : "stated";
@@ -449,7 +447,6 @@ type ForkRoutingInput = RoutingRequest & {
   readonly now: number;
   readonly defaultSelection?: ModelSelection | null;
   readonly fallbackSelection?: ModelSelection | null;
-  readonly classify?: ForkTaskTypeClassifier;
 };
 
 function matchesRoutingTarget(provider: ServerProvider, target: OrchestratorMcpTarget | undefined) {
@@ -469,7 +466,7 @@ function routingPlan(input: Omit<ForkRoutingInput, "now">) {
     target?.providerInstanceId === undefined &&
     target?.driverKind === undefined &&
     target?.options === undefined;
-  const { taskType, basis } = resolveTaskType(input, input.classify ?? classifyForkTaskType);
+  const { taskType, basis } = resolveTaskType(input);
   const pool = forkRoutingPool(input.settings.forkCoordinatorRouting?.pools, taskType);
   return { automatic, taskType, basis, pool };
 }

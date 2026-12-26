@@ -100,46 +100,6 @@ export function resolveWorktreeBranchLabel(
   return input.startFromOrigin ? resolve(msg`${{ branch }} · from origin`) : branch;
 }
 
-function draftSignature(draft: ScheduledTaskDraft): string {
-  return JSON.stringify([
-    draft.title,
-    draft.prompt,
-    draft.projectId,
-    draft.threadId,
-    draft.modelSelection?.instanceId,
-    draft.modelSelection?.model,
-    [...(draft.modelSelection?.options ?? [])]
-      .sort((a, b) => a.id.localeCompare(b.id))
-      .map((option) => [option.id, option.value]),
-    draft.schedule.mode,
-    draft.schedule.timeOfDay,
-    draft.schedule.runAt,
-    [...draft.schedule.weekdays].sort((a, b) => a - b),
-    draft.schedule.intervalMinutes,
-    draft.schedule.maxDeliveryAgeMinutes,
-    draft.schedule.replayKey,
-    draft.schedule.coalesceKey,
-    draft.schedule.coalesceWindowSeconds,
-    draft.schedule.filters.map(({ path, op, value }) => [path, op, value]),
-    draft.threadMode,
-    draft.sendMode,
-    draft.workspace,
-    draft.baseRef,
-    draft.checkoutPath,
-    draft.enabled,
-    draft.startFromOrigin,
-    draft.runtimeMode,
-    draft.gateScript,
-  ]);
-}
-
-export function hasScheduledTaskDraftChanges(
-  initial: ScheduledTaskDraft,
-  current: ScheduledTaskDraft,
-): boolean {
-  return draftSignature(initial) !== draftSignature(current);
-}
-
 /** Leaves the thread but keeps the mode. Matches MCP: new threads stay out of the shared checkout. */
 export function unbindDraftFromThread(draft: ScheduledTaskDraft): ScheduledTaskDraft {
   if (draft.threadId === null) return draft;
