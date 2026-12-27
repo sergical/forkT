@@ -21,6 +21,8 @@ test(
     await screen.getByRole("menuitem", "Regenerate title").tap();
     await expect(screen.getByText("Failed to regenerate thread title")).toBeVisible();
     await app.screenshot("regenerate-result");
-    await expect(screen.getByText("Codex CLI command", { exact: false })).toBeVisible();
+    await expect(
+      screen.getByText("Codex could not list its MCP servers", { exact: false }),
+    ).toBeVisible();
   },
 );
