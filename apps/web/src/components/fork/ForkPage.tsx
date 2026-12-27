@@ -52,8 +52,6 @@ function MemoriesPage() {
   const navigate = useNavigate();
   const selected = memoryRefFromSearch(search);
   const [query, setQuery] = useState("");
-  const debouncedQuery = useDebouncedValue(query.trim(), 200);
-  const settledQuery = query.trim() === "" ? "" : debouncedQuery;
   const [creating, setCreating] = useState(false);
   const draft = useRef<HTMLDivElement>(null);
   const { environments } = useEnvironments();
@@ -61,6 +59,12 @@ function MemoriesPage() {
   const projects = useProjects();
   const primary = usePrimaryEnvironmentId();
   const environmentId = search.environmentId ?? primary ?? environments[0]?.environmentId;
+  // The delayed search names its machine, so it never runs on the next one.
+  const searchPrefix = `${environmentId}:`;
+  const delayedSearch = useDebouncedValue(searchPrefix + query.trim(), 200);
+  const settledQuery = delayedSearch.startsWith(searchPrefix)
+    ? delayedSearch.slice(searchPrefix.length)
+    : "";
   const environment = environments.find((e) => e.environmentId === environmentId);
   const connected = environment?.connection.phase === "connected";
   const inbox = environment?.serverConfig?.environment.capabilities.forkDreamInbox === true;
