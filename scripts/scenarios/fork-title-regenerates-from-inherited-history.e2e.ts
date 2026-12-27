@@ -2,8 +2,9 @@ import { expect } from "e2e";
 
 import { test, WEB } from "./t3.ts";
 
-// Scenarios title with a Codex command that always fails, so reaching it is the fixed behavior;
-// the bug refused first with "This thread has no messages to title yet."
+// Scenarios have no working title model, so failing at the model is the fixed behavior; the bug
+// refused first with "This thread has no messages to title yet." The error names Codex until the
+// server has loaded which providers are off.
 test(
   "Regenerate title on a fresh fork reaches the title model with the inherited history",
   WEB,
@@ -21,6 +22,6 @@ test(
     await screen.getByRole("menuitem", "Regenerate title").tap();
     await expect(screen.getByText("Failed to regenerate thread title")).toBeVisible();
     await app.screenshot("regenerate-result");
-    await expect(screen.getByText("Codex CLI command", { exact: false })).toBeVisible();
+    await expect(screen.getByText(/No text generation provider|Codex/)).toBeVisible();
   },
 );
