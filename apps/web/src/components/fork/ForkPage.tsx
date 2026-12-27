@@ -52,7 +52,8 @@ function MemoriesPage() {
   const navigate = useNavigate();
   const selected = memoryRefFromSearch(search);
   const [query, setQuery] = useState("");
-  const settledQuery = useDebouncedValue(query.trim(), 200);
+  const debouncedQuery = useDebouncedValue(query.trim(), 200);
+  const settledQuery = query.trim() === "" ? "" : debouncedQuery;
   const [creating, setCreating] = useState(false);
   const draft = useRef<HTMLDivElement>(null);
   const { environments } = useEnvironments();
@@ -72,6 +73,13 @@ function MemoriesPage() {
   // The draft waits, hidden, while a saved memory or another tab is open.
   const writing = creating && selected === null && page === "saved";
   const [filter, setFilter] = useState<string>("all");
+  // A search and a project filter belong to one machine; a draft names its own.
+  const [browsedId, setBrowsedId] = useState(environmentId);
+  if (browsedId !== environmentId) {
+    setBrowsedId(environmentId);
+    setQuery("");
+    setFilter("all");
+  }
   const canRead = useAtomValue(forkMemory.dreamResults.permissionAtom(environmentId ?? null));
   const results = useEnvironmentQuery(
     inbox && environmentId && connected && canRead
@@ -206,10 +214,7 @@ function MemoriesPage() {
                 <Select
                   value={environmentId}
                   onValueChange={(value) => {
-                    if (value) {
-                      setFilter("all");
-                      go(page, value);
-                    }
+                    if (value) go(page, value);
                   }}
                 >
                   <SelectTrigger aria-label={gt`Environment`}>
