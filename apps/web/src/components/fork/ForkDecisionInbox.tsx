@@ -12,7 +12,6 @@ import {
   type PendingUserInputDraftAnswer,
 } from "@t3tools/client-runtime/state/pending-user-input";
 import {
-  derivePendingThreadRequests,
   PUSH_HOOKS_APPROVAL_LABEL,
   sharedAnswerNotice,
   seedRecommendedSelections,
@@ -21,7 +20,6 @@ import {
   type ThreadPendingUserInput,
 } from "@t3tools/client-runtime/state/thread-requests";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
-import { findListedAncestorThreadRef } from "@t3tools/client-runtime/state/threads";
 import { resolveThreadCurrentPullRequestLink } from "@t3tools/client-runtime/thread-pull-requests";
 import { useOpenPrLink } from "~/lib/openPullRequestLink";
 import { filesystemEnvironment } from "~/state/filesystem";
@@ -29,7 +27,6 @@ import { useEnvironmentQuery } from "~/state/query";
 import { newMessageId } from "~/lib/utils";
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRightIcon } from "lucide-react";
-import * as Atom from "effect/reactivity/Atom";
 import { useAtomValue } from "@effect/atom-react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -38,11 +35,7 @@ import { useEnvironment } from "../../state/environments";
 import { forkMemory } from "../../state/forkMemory";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { useEnvironmentScope } from "../../state/session";
-import {
-  environmentThreadDetails,
-  environmentThreadShells,
-  threadEnvironment,
-} from "../../state/threads";
+import { threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { ApprovalRequestDetails } from "../chat/ApprovalRequestDetails";
 import { ComposerPendingApprovalActions } from "../chat/ComposerPendingApprovalActions";
@@ -58,6 +51,7 @@ import {
   queueInboxDecision,
   useInboxDecisions,
 } from "./inboxDecisionQueue";
+import { conversationGroupsAtom, inboxDecisions, inboxRequestKeysAtom } from "./inboxRequests";
 
 const inboxRequestClass =
   "min-w-0 space-y-3 rounded-xl border border-border bg-card p-4 wrap-anywhere sm:p-5";
@@ -69,120 +63,6 @@ const approvalLabels = {
   permission: msg("App permission approval"),
   "mcp-elicitation": msg("App access approval"),
 };
-
-function isInboxThread(thread: EnvironmentThreadShell) {
-  return (
-    thread.archivedAt == null &&
-    thread.deletedAt == null &&
-    (thread.hasPendingApprovals ||
-      thread.hasPendingUserInput ||
-      thread.hasActionableProposedPlan ||
-      thread.source.pendingRuntimeRequest?.userOnly === true)
-  );
-}
-
-type InboxProjection = NonNullable<ReturnType<typeof useQuietThreadProjection>>["projection"];
-
-function inboxPlans(thread: EnvironmentThreadShell, projection: InboxProjection) {
-  // A plan-mode provider can format the original Dream journal as a plan.
-  const dreamRun = thread.id.startsWith("fork:dream:")
-    ? projection.runs.find((run) => run.ordinal === 1)?.id
-    : undefined;
-  return projection.plans.filter(
-    (plan): plan is Extract<OrchestrationV2PlanArtifact, { kind: "proposed_plan" }> =>
-      plan.kind === "proposed_plan" && plan.status === "active" && plan.runId !== dreamRun,
-  );
-}
-
-function inboxDecisions(thread: EnvironmentThreadShell, projection: InboxProjection) {
-  const pending = derivePendingThreadRequests(projection);
-  const approvals = pending.approvals.filter((approval) => approval.responseCapability === "live");
-  const userInputs = pending.userInputs.filter(
-    (prompt) => prompt.responseCapability !== "not_resumable",
-  );
-  const plans = inboxPlans(thread, projection);
-  const sourceRequest = thread.source.pendingRuntimeRequest;
-  const sourceOnly =
-    sourceRequest?.userOnly === true &&
-    !approvals.some((item) => item.requestId === sourceRequest.id) &&
-    !userInputs.some((item) => item.requestId === sourceRequest.id);
-  return { approvals, userInputs, plans, sourceOnly };
-}
-
-const inboxThreadsAtom = Atom.family((environmentId: EnvironmentId) =>
-  Atom.make((get) =>
-    get(environmentThreadShells.threadRefsAtom).flatMap((ref) => {
-      if (ref.environmentId !== environmentId) return [];
-      const thread = get(environmentThreadShells.quietThreadShellAtom(ref));
-      if (thread === null || !isInboxThread(thread)) return [];
-      if (
-        thread.id.startsWith("fork:dream:") &&
-        !thread.hasPendingApprovals &&
-        !thread.hasPendingUserInput &&
-        !thread.source.pendingRuntimeRequest?.userOnly
-      ) {
-        const projection = get(environmentThreadDetails.quietThreadAtom(ref))?.projection;
-        if (!projection || inboxPlans(thread, projection).length === 0) return [];
-      }
-      return [thread];
-    }),
-  ),
-);
-
-const conversationGroupsAtom = Atom.family((environmentId: EnvironmentId) =>
-  Atom.make((get) => {
-    const groups = new Map<
-      ThreadId,
-      { owner: EnvironmentThreadShell; threads: EnvironmentThreadShell[] }
-    >();
-    const shell = (ref: ScopedThreadRef) => get(environmentThreadShells.quietThreadShellAtom(ref));
-    for (const thread of get(inboxThreadsAtom(environmentId))) {
-      const ancestorRef = findListedAncestorThreadRef(
-        scopeThreadRef(environmentId, thread.id),
-        shell,
-      );
-      const ancestor = ancestorRef.environmentId === environmentId ? shell(ancestorRef) : null;
-      const owner = ancestor?.projectId === thread.projectId ? ancestor : thread;
-      const group = groups.get(owner.id);
-      if (group) group.threads.push(thread);
-      else groups.set(owner.id, { owner, threads: [thread] });
-    }
-    return Array.from(groups.values());
-  }),
-);
-
-const inboxRequestKeysAtom = Atom.family((environmentId: EnvironmentId) =>
-  Atom.make((get) => {
-    const byThread = new Map<ThreadId, string[]>();
-    for (const thread of get(inboxThreadsAtom(environmentId))) {
-      const ref = scopeThreadRef(environmentId, thread.id);
-      const projection = get(environmentThreadDetails.quietThreadAtom(ref))?.projection;
-      if (!projection) continue;
-      const items = inboxDecisions(thread, projection);
-      byThread.set(
-        thread.id,
-        [
-          ...items.approvals.map(({ requestId }) => `approval:${requestId}`),
-          ...items.userInputs.map(({ requestId }) => `question:${requestId}`),
-          ...items.plans.map(({ id }) => `plan:${id}`),
-          ...(items.sourceOnly ? ["source"] : []),
-        ].map((key) => inboxDecisionKey(ref, key)),
-      );
-    }
-    return byThread;
-  }),
-);
-
-/** Counts visible requests, including hidden worker threads. */
-export function useInboxDecisionCount(environmentId: EnvironmentId) {
-  const byThread = useAtomValue(inboxRequestKeysAtom(environmentId));
-  const queued = useInboxDecisions();
-  let count = 0;
-  for (const keys of byThread.values()) {
-    count += keys.filter((key) => !queued.has(key)).length;
-  }
-  return count;
-}
 
 export function ForkDecisionInbox({
   environmentId,
