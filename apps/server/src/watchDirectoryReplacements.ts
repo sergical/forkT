@@ -14,6 +14,8 @@ import * as PlatformError from "effect/PlatformError";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 
+import * as WatchWorker from "./WatchWorker.ts";
+
 interface DirectoryWatchHandle {
   on(event: "error", listener: (error: unknown) => void): unknown;
   on(event: "close", listener: () => void): unknown;
@@ -50,7 +52,7 @@ export const DirectoryWatchBackend = Context.Reference<DirectoryWatchBackendServ
   "t3/watchDirectoryReplacements/DirectoryWatchBackend",
   {
     defaultValue: () => ({
-      watch: (directory, listener) => NodeFS.watch(directory, listener),
+      watch: WatchWorker.watchDirectory,
       statIdentity: defaultStatIdentity,
       realPath: defaultRealPath,
     }),
