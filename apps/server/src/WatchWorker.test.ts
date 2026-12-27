@@ -28,7 +28,7 @@ it.live("macOS folder watches report changes without a native watch on the serve
     // The watch arms some time after it opens, so write until it reports.
     yield* fs
       .writeFileString(path.join(directory, "HEAD"), "main")
-      .pipe(Effect.forever, Effect.forkChild);
+      .pipe(Effect.repeat({ while: () => seen.pollUnsafe() === undefined }));
     expect(yield* Fiber.join(seen)).toMatchObject({ value: { path: "HEAD" } });
     expect(process.getActiveResourcesInfo()).not.toContain("FSEventWrap");
   }).pipe(Effect.scoped, Effect.provide(layer)),
