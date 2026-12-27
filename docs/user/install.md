@@ -2,6 +2,17 @@
 
 T3 Code runs coding agents on your computer (or server) and lets you control them from the desktop app, web app, or mobile app. Install T3 Code on the machine where your agents will run first.
 
+## T3 Code or forkT
+
+The commands on this page install the original T3 Code. [forkT](./t3-fork.md) is a separate Mac app with its own [download](https://getforkt.com/download). You can install both, and each keeps its own data:
+
+| Installation | Default data directory (T3 home)                                |
+| ------------ | --------------------------------------------------------------- |
+| T3 Code      | `~/.t3`                                                         |
+| forkT        | `~/.forkt`, or `~/.t3-fork-lab` for an older forkT installation |
+
+Where these guides show `~/.forkt`, use `~/.t3` if you installed T3 Code from this page. `T3CODE_HOME` or `--base-dir` overrides either default.
+
 ## Requirements
 
 You need at least one installed, authenticated coding agent (provider) before starting a thread. You can launch T3 Code first and set up providers from the [Welcome page](./welcome-page.md) or **Settings → Providers**.
