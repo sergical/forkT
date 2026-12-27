@@ -11,7 +11,7 @@ The commands on this page install the original T3 Code. [forkT](./t3-fork.md) is
 | T3 Code      | `~/.t3`                                                         |
 | forkT        | `~/.forkt`, or `~/.t3-fork-lab` for an older forkT installation |
 
-Where these guides show `~/.forkt`, use `~/.t3` if you installed T3 Code from this page. `T3CODE_HOME` or `--base-dir` overrides either default.
+Where these guides show `<T3 home>`, use the directory for your installation. `T3CODE_HOME` or `--base-dir` overrides either default, and a background service keeps using [the one it was installed with](./updating.md#manual-update-on-the-server).
 
 ## Requirements
 
