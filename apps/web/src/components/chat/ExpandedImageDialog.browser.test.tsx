@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
+import { watchPendingRequests } from "../../../test/pendingRequests";
 import { act, render } from "../../../test/render";
 import { OwnerWindowContext } from "../../lib/ownerWindow";
 import { isMacPlatform } from "~/lib/utils";
@@ -13,56 +14,28 @@ import { ZoomableImage } from "./ZoomableImage";
 
 describe("ExpandedImageDialog", () => {
   it("cancels unfinished images when advancing and closing the gallery", async () => {
-    const session = cdp();
-    // Await the CDP events themselves: on a busy runner they arrive later than waitFor's 1s.
-    const requests = [Promise.withResolvers<string>(), Promise.withResolvers<string>()];
-    let requestCount = 0;
-    const sent = (event: { requestId: string; request: { url: string } }) => {
-      if (event.request.url.includes("/__test-pending/")) {
-        requests[requestCount++]?.resolve(event.requestId);
-      }
-    };
-    const cancellations = new Map<string, PromiseWithResolvers<void>>();
-    const cancellation = (requestId: string) => {
-      const pending = cancellations.get(requestId) ?? Promise.withResolvers<void>();
-      cancellations.set(requestId, pending);
-      return pending;
-    };
-    const failed = (event: { requestId: string; canceled?: boolean }) => {
-      if (event.canceled) cancellation(event.requestId).resolve();
-    };
-    session.on("Network.requestWillBeSent", sent);
-    session.on("Network.loadingFailed", failed);
-    await session.send("Network.enable");
-    try {
-      const first = { src: "/__test-pending/gallery-one.png", name: "one.png" };
-      const images = [first, { src: "/__test-pending/gallery-two.png", name: "two.png" }];
-      // A discarded render must not keep the first slide's request alive.
-      const Pending = lazy(() => Promise.withResolvers<never>().promise);
-      await using screen = await render(
-        <Suspense fallback={null}>
-          <ZoomableImage {...first} onError={vi.fn()} />
-          <Pending />
-        </Suspense>,
-        // The gallery handles slide navigation without reading or changing the route.
-        { router: false },
-      );
-      await screen.rerender(
-        <ExpandedImageDialog preview={{ images, index: 0 }} onClose={vi.fn()} />,
-      );
-      const firstRequest = await requests[0]!.promise;
-      expect(requestCount).toBe(1);
-      await userEvent.click(page.getByRole("button", { name: "Next media" }));
-      await cancellation(firstRequest).promise;
-      const secondRequest = await requests[1]!.promise;
-      await screen.unmount();
-      await cancellation(secondRequest).promise;
-      expect(requestCount).toBe(2);
-    } finally {
-      session.off("Network.requestWillBeSent", sent);
-      session.off("Network.loadingFailed", failed);
-      await session.send("Network.disable");
-    }
+    await using requests = await watchPendingRequests();
+    const first = { src: "/__test-pending/gallery-one.png", name: "one.png" };
+    const images = [first, { src: "/__test-pending/gallery-two.png", name: "two.png" }];
+    // A discarded render must not keep the first slide's request alive.
+    const Pending = lazy(() => Promise.withResolvers<never>().promise);
+    await using screen = await render(
+      <Suspense fallback={null}>
+        <ZoomableImage {...first} onError={vi.fn()} />
+        <Pending />
+      </Suspense>,
+      // The gallery handles slide navigation without reading or changing the route.
+      { router: false },
+    );
+    await screen.rerender(<ExpandedImageDialog preview={{ images, index: 0 }} onClose={vi.fn()} />);
+    const firstRequest = await requests.request(0);
+    expect(requests.sent).toHaveLength(1);
+    await userEvent.click(page.getByRole("button", { name: "Next media" }));
+    await requests.canceled(firstRequest);
+    const secondRequest = await requests.request(1);
+    await screen.unmount();
+    await requests.canceled(secondRequest);
+    expect(requests.sent).toHaveLength(2);
   });
 
   it("disables Draw on image when the image fails to load", async () => {
