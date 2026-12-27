@@ -21,8 +21,6 @@ test(
     await screen.getByRole("menuitem", "Regenerate title").tap();
     await expect(screen.getByText("Failed to regenerate thread title")).toBeVisible();
     await app.screenshot("regenerate-result");
-    await expect(
-      screen.getByText("This thread has no messages to title yet", { exact: false }),
-    ).toHaveCount(0);
+    await expect(screen.getByText("Codex CLI command", { exact: false })).toBeVisible();
   },
 );

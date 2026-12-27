@@ -74,7 +74,12 @@ export const prepareHome = Effect.fn("startApp.prepareHome")(function* (home: st
   const noModel = writeFakeCli({
     directory: path.join(home, "bin"),
     name: "no-model",
-    source: 'process.stderr.write("scenarios run no model\\n");\nprocess.exit(1);',
+    // Codex text generation lists MCP servers before it runs the model.
+    source: [
+      'if (process.argv.includes("mcp")) { process.stdout.write("[]"); process.exit(0); }',
+      'process.stderr.write("scenarios run no model\\n");',
+      "process.exit(1);",
+    ].join("\n"),
   });
   yield* fs.writeFileString(
     path.join(home, "userdata/settings.json"),
