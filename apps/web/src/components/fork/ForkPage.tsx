@@ -54,6 +54,7 @@ function MemoriesPage() {
   const [query, setQuery] = useState("");
   const settledQuery = useDebouncedValue(query.trim(), 200);
   const [creating, setCreating] = useState(false);
+  const draft = useRef<HTMLDivElement>(null);
   const { environments } = useEnvironments();
   const { projectEnvironmentLocationById } = useEnvironmentLookups();
   const projects = useProjects();
@@ -165,13 +166,15 @@ function MemoriesPage() {
             )}
           </div>
           {creating && (
-            <div hidden={!writing}>
+            <div ref={draft} hidden={!writing}>
               <NewMemory
                 targets={targets}
                 initial={scope ?? scopes[0]}
                 scopeLabel={scopeLabel}
                 onSaved={(ref) => {
                   setCreating(false);
+                  // A slow save can finish after the user moved on to another memory.
+                  if (draft.current?.hidden) return;
                   setFilter("all");
                   open(ref);
                 }}
