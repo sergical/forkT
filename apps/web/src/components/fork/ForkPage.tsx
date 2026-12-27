@@ -151,68 +151,13 @@ function MemoriesPage() {
     <ScrollArea className="min-h-0 flex-1" observeContent>
       <div className="mx-auto w-full max-w-4xl p-4 sm:p-6">
         <section id="memories" className="space-y-5" aria-label={gt`Memories`}>
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="me-1 text-lg font-semibold">{gt`Memories`}</h2>
-            {!creating && several && (
-              <Select
-                value={environmentId}
-                onValueChange={(value) => {
-                  if (value) {
-                    setFilter("all");
-                    go(page, value);
-                  }
-                }}
-              >
-                <SelectTrigger aria-label={gt`Environment`}>
-                  <SelectValue>
-                    {environmentId && (environmentLabel(environmentId) ?? environmentId)}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectPopup>
-                  {environments.map((e) => (
-                    <SelectItem value={e.environmentId} key={e.environmentId}>
-                      {environmentLabel(e.environmentId) ?? e.environmentId}
-                    </SelectItem>
-                  ))}
-                </SelectPopup>
-              </Select>
-            )}
-            {!creating && connected && page !== "settings" && (
-              <Select
-                value={filter}
-                onValueChange={(value) => {
-                  if (value) {
-                    setFilter(value);
-                    if (selected || (value === "personal" && page === "review")) go("saved");
-                  }
-                }}
-              >
-                <SelectTrigger aria-label={gt`Memory scope`}>
-                  <SelectValue>
-                    {filter === "all"
-                      ? gt`All memories`
-                      : scope
-                        ? scopeLabel(scope)
-                        : gt`Unavailable`}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectPopup>
-                  <SelectItem value="all">{gt`All memories`}</SelectItem>
-                  {scopes.map((t) => (
-                    <SelectItem value={t.projectId ?? "personal"} key={t.projectId ?? "personal"}>
-                      {scopeLabel(t)}
-                    </SelectItem>
-                  ))}
-                </SelectPopup>
-              </Select>
-            )}
+          <div className="flex min-h-9 items-center justify-between gap-2 sm:min-h-8">
+            <h2 className="text-lg font-semibold">{gt`Memories`}</h2>
             {page === "saved" && !creating && (
-              <div className="ms-auto">
-                <Button
-                  disabled={!scopes.length}
-                  onClick={() => setCreating(true)}
-                >{gt`New note`}</Button>
-              </div>
+              <Button
+                disabled={!scopes.length}
+                onClick={() => setCreating(true)}
+              >{gt`New note`}</Button>
             )}
           </div>
           {creating ? (
@@ -246,11 +191,65 @@ function MemoriesPage() {
                   </button>
                 ))}
               </nav>
+              {several && (
+                <Select
+                  value={environmentId}
+                  onValueChange={(value) => {
+                    if (value) {
+                      setFilter("all");
+                      go(page, value);
+                    }
+                  }}
+                >
+                  <SelectTrigger aria-label={gt`Environment`}>
+                    <SelectValue>
+                      {environmentId && (environmentLabel(environmentId) ?? environmentId)}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectPopup>
+                    {environments.map((e) => (
+                      <SelectItem value={e.environmentId} key={e.environmentId}>
+                        {environmentLabel(e.environmentId) ?? e.environmentId}
+                      </SelectItem>
+                    ))}
+                  </SelectPopup>
+                </Select>
+              )}
+              {connected && page !== "settings" && (
+                <Select
+                  value={filter}
+                  onValueChange={(value) => {
+                    if (value) {
+                      setFilter(value);
+                      if (selected || (value === "personal" && page === "review")) go("saved");
+                    }
+                  }}
+                >
+                  <SelectTrigger aria-label={gt`Memory scope`}>
+                    <SelectValue>
+                      {filter === "all"
+                        ? gt`All memories`
+                        : scope
+                          ? scopeLabel(scope)
+                          : gt`Unavailable`}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectPopup>
+                    <SelectItem value="all">{gt`All memories`}</SelectItem>
+                    {scopes.map((t) => (
+                      <SelectItem value={t.projectId ?? "personal"} key={t.projectId ?? "personal"}>
+                        {scopeLabel(t)}
+                      </SelectItem>
+                    ))}
+                  </SelectPopup>
+                </Select>
+              )}
               {!connected || !environmentId ? (
-                <p
-                  role="status"
-                  className="text-sm text-muted-foreground"
-                >{gt`Connect an environment to see its memories.`}</p>
+                <p role="status" className="text-sm text-muted-foreground">
+                  {environment?.connection.phase === "connecting"
+                    ? gt`Connecting…`
+                    : gt`Connect an environment to see its memories.`}
+                </p>
               ) : page === "settings" ? (
                 <ForkMemorySettings
                   environmentId={environmentId}
@@ -818,6 +817,7 @@ function MemoryEditor({
         <label className="block space-y-2 text-sm">
           <span>{gt`Title`}</span>
           <Input
+            autoFocus={memory === null}
             value={title}
             onChange={(event) => setTitle(event.target.value)}
             required
