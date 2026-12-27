@@ -25,9 +25,7 @@ export async function watchPendingRequests() {
   session.on("Network.loadingFailed", onFailed);
   await session.send("Network.enable");
   return {
-    /** Every request sent so far. */
     sent,
-    /** Resolves once the request with this index, in sending order, is sent. */
     request: (index: number) => event(`sent:${index}`).promise.then(() => sent[index]!),
     canceled: (requestId: string) => event(`canceled:${requestId}`).promise,
     [Symbol.asyncDispose]: async () => {

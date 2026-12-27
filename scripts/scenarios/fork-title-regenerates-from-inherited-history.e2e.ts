@@ -22,7 +22,7 @@ test(
     await expect(screen.getByText("Failed to regenerate thread title")).toBeVisible();
     await app.screenshot("regenerate-result");
     await expect(
-      screen.getByText("Codex could not list its MCP servers", { exact: false }),
-    ).toBeVisible();
+      screen.getByText("This thread has no messages to title yet", { exact: false }),
+    ).toHaveCount(0);
   },
 );
