@@ -8,7 +8,7 @@ import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { randomUUID } from "../../lib/utils";
 import { Link, useLocation, useNavigate, useSearch } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { dreamChangeActions } from "@t3tools/client-runtime/state/fork-memory";
 import { forkMemory } from "../../state/forkMemory";
@@ -68,6 +68,8 @@ function MemoriesPage() {
     : hash === "review" || hash === "activity"
       ? hash
       : "saved";
+  // The draft waits, hidden, while a saved memory or another tab is open.
+  const writing = creating && selected === null && page === "saved";
   const [filter, setFilter] = useState<string>("all");
   const canRead = useAtomValue(forkMemory.dreamResults.permissionAtom(environmentId ?? null));
   const results = useEnvironmentQuery(
@@ -105,7 +107,6 @@ function MemoriesPage() {
         .map((project) => ({ environmentId: environment.environmentId, projectId: project.id })),
     ]);
   const open = (ref: MemoryRef | null) => {
-    setCreating(false);
     void navigate({
       to: "/settings/memories",
       search: ref ? memoryDetailSearch(ref) : environmentId ? { environmentId } : {},
@@ -153,25 +154,32 @@ function MemoriesPage() {
         <section id="memories" className="space-y-5" aria-label={gt`Memories`}>
           <div className="flex min-h-9 items-center justify-between gap-2 sm:min-h-8">
             <h2 className="text-lg font-semibold">{gt`Memories`}</h2>
-            {page === "saved" && !creating && (
+            {page === "saved" && !writing && (
               <Button
                 disabled={!scopes.length}
-                onClick={() => setCreating(true)}
+                onClick={() => {
+                  setCreating(true);
+                  if (selected) go("saved");
+                }}
               >{gt`New note`}</Button>
             )}
           </div>
-          {creating ? (
-            <NewMemory
-              targets={targets}
-              initial={scope ?? scopes[0]}
-              scopeLabel={scopeLabel}
-              onSaved={(ref) => {
-                setFilter("all");
-                open(ref);
-              }}
-              onClose={() => setCreating(false)}
-            />
-          ) : (
+          {creating && (
+            <div hidden={!writing}>
+              <NewMemory
+                targets={targets}
+                initial={scope ?? scopes[0]}
+                scopeLabel={scopeLabel}
+                onSaved={(ref) => {
+                  setCreating(false);
+                  setFilter("all");
+                  open(ref);
+                }}
+                onClose={() => setCreating(false)}
+              />
+            </div>
+          )}
+          {!writing && (
             <>
               <nav className="flex flex-wrap gap-x-4 border-b sm:gap-x-6" aria-label={gt`Memories`}>
                 {pages.map((item) => (
@@ -723,6 +731,7 @@ function MemoryEditor({
   onClose: () => void;
 }) {
   const gt = useGT();
+  const kindId = useId();
   const [id] = useState(() => memory?.id ?? randomUUID());
   const [title, setTitle] = useState(memory?.title ?? "");
   const [body, setBody] = useState(memory?.body ?? "");
@@ -826,7 +835,7 @@ function MemoryEditor({
           />
         </label>
         <div className="space-y-2 text-sm">
-          <label htmlFor="memory-kind">{gt`Kind`}</label>
+          <label htmlFor={kindId}>{gt`Kind`}</label>
           <Select
             value={kind}
             disabled={busy}
@@ -834,7 +843,7 @@ function MemoryEditor({
               if (value) setKind(value);
             }}
           >
-            <SelectTrigger id="memory-kind">
+            <SelectTrigger id={kindId}>
               <SelectValue />
             </SelectTrigger>
             <SelectPopup>

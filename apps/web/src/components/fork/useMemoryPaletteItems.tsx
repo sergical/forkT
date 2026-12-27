@@ -85,12 +85,7 @@ export function useMemoryPaletteItems(query: string): CommandPaletteActionItem[]
     description: entry.scopeLabel,
     icon: <BookMarkedIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
-      await navigate({
-        to: "/settings/memories",
-        search: entry.search,
-        // Leaves an open New note form, which would hide the memory.
-        state: (previous) => ({ ...previous, memoriesReset: (previous.memoriesReset ?? 0) + 1 }),
-      });
+      await navigate({ to: "/settings/memories", search: entry.search, state: true });
     },
   }));
 }

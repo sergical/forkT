@@ -3,7 +3,7 @@ import { expect } from "e2e";
 import { test, WEB } from "./t3.ts";
 
 test(
-  "A saved memory opens from the command palette, even over a half-written note",
+  "A saved memory opens from the command palette over a half-written note, which stays",
   WEB,
   async ({ t3, app, browser, screen }) => {
     await t3.project("demo");
@@ -23,5 +23,7 @@ test(
     await screen.getByRole("option", /Ship on Fridays/).tap();
     await app.screenshot("memory-from-palette");
     await expect(screen.getByRole("textbox", "Title")).toHaveValue("Ship on Fridays");
+    await screen.getByRole("button", "New note").tap();
+    await expect(screen.getByRole("textbox", "Title")).toHaveValue("Unfinished");
   },
 );
