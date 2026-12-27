@@ -22,9 +22,11 @@ import { rawAsset } from "./rawAsset.ts";
 interface Watch {
   readonly onEvent: (event: string, filename: string | null) => void;
   readonly onError: (error: unknown) => void;
+  readonly onReady?: (() => void) | undefined;
 }
 
 type FromWorker =
+  | { readonly type: "ready"; readonly id: number }
   | {
       readonly type: "event";
       readonly id: number;
@@ -43,6 +45,7 @@ const startWorker = () => {
   worker.on("message", (message: FromWorker) => {
     const watch = watches.get(message.id);
     if (message.type === "event") watch?.onEvent(message.event, message.filename);
+    else if (message.type === "ready") watch?.onReady?.();
     else watch?.onError(message.error);
   });
   // The next watch starts a new worker; the ones this worker held have to be opened again.
@@ -114,12 +117,12 @@ const register: FileSystem.WatchBackend["Service"]["register"] = (path, info, op
                   }),
                 ),
               ),
+            // Callers trust cached state from here on, so this waits for the watch to exist.
+            onReady: options?.onReady,
           });
         }),
         (close) => Effect.sync(close),
-        // Node's own macOS watch also returns before fseventsd has armed it. Waiting for the worker
-        // would hold a newly opened project behind another project's slow close.
-      ).pipe(Effect.tap(() => Effect.sync(() => options?.onReady?.()))),
+      ),
     ),
   );
 

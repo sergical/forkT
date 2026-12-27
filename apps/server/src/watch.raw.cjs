@@ -16,6 +16,7 @@ parentPort.on("message", ({ id, path, recursive }) => {
     );
     watcher.on("error", fail);
     watchers.set(id, watcher);
+    parentPort.postMessage({ type: "ready", id }, []);
   } catch (error) {
     fail(error);
   }
