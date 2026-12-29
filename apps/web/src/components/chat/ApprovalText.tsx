@@ -109,6 +109,7 @@ function ApprovalTextBox({
         className,
       )}
       data-approval-detail={detail}
+      aria-keyshortcuts="Space Shift+Space"
       tabIndex={0}
     >
       {parts.map((part, index) =>

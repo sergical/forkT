@@ -8,7 +8,7 @@ import {
 } from "@t3tools/contracts/orchestratorMcp";
 import type { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { ACP_SESSION_MODE_OPTION_ID } from "@t3tools/provider-acp/server/sessionConfig";
-import { SLASH_COMMAND_PATTERN } from "@t3tools/shared/model";
+import { serviceTierSpeed, SLASH_COMMAND_PATTERN } from "@t3tools/shared/model";
 import * as Effect from "effect/Effect";
 
 /** How much a runtime mode allows, narrowest first. */
@@ -146,6 +146,45 @@ export const providerOptionDescriptors = (
     | undefined,
 ): ReadonlyArray<ProviderOptionDescriptor> =>
   provider?.models.flatMap((model) => model.capabilities?.optionDescriptors ?? []) ?? [];
+
+export const STANDARD_SERVICE_TIER = { id: "serviceTier", value: "default" } as const;
+
+/** The id this catalog lists for a tier. Codex takes `fast` and `priority` for the same one. */
+export function listedServiceTier(
+  descriptor: ProviderOptionDescriptor | undefined,
+  tier: ProviderOptionSelection["value"] | undefined,
+): string | undefined {
+  if (descriptor?.id !== STANDARD_SERVICE_TIER.id || descriptor.type !== "select") return undefined;
+  const listed =
+    descriptor.options.find(({ id }) => id === tier) ??
+    (tier === "fast" || tier === "priority"
+      ? descriptor.options.find((choice) => serviceTierSpeed(choice) === "fast")
+      : undefined);
+  return listed?.id;
+}
+
+/**
+ * Saved options with Fast under the id this catalog lists. Older selections hold it under Codex's
+ * other name, or as the `fastMode` toggle from before Codex listed service tiers.
+ */
+export function withListedFastTier(
+  options: ReadonlyArray<ProviderOptionSelection> | undefined,
+  descriptors: ReadonlyArray<ProviderOptionDescriptor> | undefined,
+): ReadonlyArray<ProviderOptionSelection> | undefined {
+  const saved =
+    options?.find(({ id }) => id === STANDARD_SERVICE_TIER.id) ??
+    options?.find(({ id, value }) => id === "fastMode" && value === true);
+  if (saved === undefined) return options;
+  const listed = listedServiceTier(
+    descriptors?.find(({ id }) => id === STANDARD_SERVICE_TIER.id),
+    saved.id === "fastMode" ? "fast" : saved.value,
+  );
+  return listed === undefined || listed === saved.value
+    ? options
+    : options?.map((option) =>
+        option === saved ? { id: STANDARD_SERVICE_TIER.id, value: listed } : option,
+      );
+}
 
 /** The task as its child receives it, with the role the caller asked for. */
 export function taskPrompt(input: OrchestratorMcpDelegateTaskInput): string {

@@ -12,7 +12,7 @@ The app remembers your choices on this device. New environments appear by defaul
 
 - **Web and desktop**: **New thread** opens the project picker when you have multiple open projects (unless the sidebar is filtered to one project). `Shift`-click to start in the current project. To reuse an existing worktree, choose **New thread in this worktree** from the branch toolbar.
 - **Mobile**: **New thread** uses the current, filtered, or last-opened project. Disable **Settings → General → Use last project** to pick every time.
-- **Defaults**: New threads inherit your last model and mode unless the project sets its own model default.
+- **Defaults**: New threads inherit your last mode. See [how T3 Code chooses the model](composer.md#custom-models-and-defaults).
 
 ### Start without a project
 
@@ -76,7 +76,7 @@ Mobile cannot drag threads or add several selected threads to a group; use web o
 
 ### Group threads by project (beta)
 
-Enable **Settings → Labs → Boring sidebar (group by project)** on each device to group threads into collapsible project folders. In this mode, the Working section and active thread reordering are disabled. On web and desktop you can still drag a thread onto the composer, or drop it on another project's folder to open **Move to project…** with that project chosen.
+Enable **Settings → Labs → Boring sidebar (group by project)** on each device to group threads into collapsible project folders. In this mode, the Working section and active thread reordering are disabled. On web and desktop you can still drag a thread onto the composer, or drop it on another project's folder to open **Move to project…** with that project first.
 
 On forkT web and desktop, choose **Coordinator** to talk to a project, or **All threads** for its pinned, active, snoozed and settled threads. You can [hide a project and bring it back](t3-fork.md#work-across-projects). The headings for Main’s requests reflect which workers the coordinator started. You don’t need to enable Thread groups to see them.
 
