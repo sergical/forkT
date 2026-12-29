@@ -952,10 +952,8 @@ describe("sidebar thread click", () => {
 
 describe("sidebar rename", () => {
   it("keeps the row while it is renamed, and ends the rename when the row leaves", async () => {
+    using _flatSidebar = useFlatSidebarForTest();
     using stack = new DisposableStack();
-    const previousSettings = getClientSettings();
-    stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
     const proj = project("t3code");
     const idle = threadShell(proj.id, 0);
     const other = threadShell(proj.id, 1);
