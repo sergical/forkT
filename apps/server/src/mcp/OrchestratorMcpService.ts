@@ -2737,8 +2737,11 @@ const make = Effect.gen(function* () {
     // own mode, and none at all while the catalog cannot say which options are modes.
     if (input.main !== undefined && input.main.thread.runtimeMode !== "full-access")
       options = descriptors === undefined ? undefined : withoutAgentModePicks(options, descriptors);
-    // A parent on this model without a saved tier runs on the configured one, and its child matches it.
-    if (!selectsModel(inheritedSelection, provider, model) || requestedOptions?.length === 0) {
+    // A caller on this model without a saved tier runs on the configured one, and its child matches it.
+    if (
+      !selectsModel(caller.thread.modelSelection, provider, model) ||
+      requestedOptions?.length === 0
+    ) {
       options = withoutUnrequestedFastTier(options, descriptors);
     }
     return {

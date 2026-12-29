@@ -6035,6 +6035,7 @@ describe("OrchestratorMcpService thread stop", () => {
         ),
         Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
         Layer.provideMerge(threads),
+        Layer.provideMerge(settings),
         Layer.provideMerge(ForkCoordinatorStore.layer.pipe(Layer.provide(db))),
         Layer.provide(db),
         Layer.provide(
@@ -6203,6 +6204,46 @@ describe("OrchestratorMcpService thread stop", () => {
             [projectId, models[0], "approval-required"],
           );
         }
+        // With routing off, the task takes the project's default, which Main isn't running on.
+        const { updateSettings } = yield* ServerSettings.ServerSettingsService;
+        const unroutedSelection = Effect.fn(function* (task: string) {
+          const { childThreadId } = yield* mcp.delegateTask(asCaller(received[0]!), {
+            task,
+            target: { projectId },
+          });
+          return (yield* orchestrator.getThreadProjection(childThreadId!)).thread.modelSelection;
+        });
+        catalog = {
+          ...provider,
+          models: provider.models.map((model) => ({
+            ...model,
+            capabilities: {
+              optionDescriptors: [
+                ...model.capabilities!.optionDescriptors!,
+                {
+                  type: "select",
+                  id: "serviceTier",
+                  label: "Service Tier",
+                  options: [
+                    { id: "default", label: "Standard" },
+                    { id: "priority", label: "Fast", isDefault: true },
+                  ],
+                  currentValue: "priority",
+                },
+              ],
+            },
+          })),
+        };
+        yield* updateSettings({
+          forkCoordinatorRoutingEnabled: false,
+          defaultModelSelection: { instanceId, model: models[1], options: [effort] },
+        });
+        // Nobody asked for the costlier Fast tier in the user's Codex config.
+        assert.deepEqual(yield* unroutedSelection("Check the profile page"), {
+          instanceId,
+          model: models[1],
+          options: [effort, { id: "serviceTier", value: "default" }],
+        });
         const refusal = yield* mcp
           .delegateTask(asCaller(childTurn), {
             task: "Elsewhere",
