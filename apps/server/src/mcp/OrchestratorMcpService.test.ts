@@ -6266,14 +6266,35 @@ describe("OrchestratorMcpService thread stop", () => {
             { instanceId, model: models[1], options: [standard] },
           ],
         );
+        // A speed the project saved with the task's model beats the Fast that Main runs on.
+        yield* orchestrator.dispatch({
+          type: "thread.model-selection.set",
+          commandId: CommandId.make("main-fast"),
+          threadId: mainId,
+          modelSelection: {
+            instanceId,
+            model: models[1],
+            options: [{ id: "serviceTier", value: "priority" }],
+          },
+        });
+        const savedStandard = { instanceId, model: models[1], options: [standard] };
         yield* updateSettings({
           forkCoordinatorRoutingEnabled: false,
+          fallbackModelSelection: savedStandard,
           providerModelPreferences: { [instanceId]: { hiddenModels: [models[0]], modelOrder: [] } },
         });
-        assert.strictEqual(
-          (yield* taskSelection("Check the billing page")).model,
-          models[1],
-          "a hidden default is passed over",
+        const hiddenDefault = yield* taskSelection("Check the billing page");
+        yield* updateSettings({ defaultModelSelection: null });
+        const noDefault = yield* taskSelection("Check the invoice page");
+        yield* updateSettings({ defaultModelSelection: savedStandard });
+        catalog = {
+          ...provider,
+          models: provider.models.map((model) => ({ ...model, capabilities: null })),
+        };
+        const unknownOptions = yield* taskSelection("Check the receipt page");
+        assert.deepEqual(
+          { hiddenDefault, noDefault, unknownOptions },
+          { hiddenDefault: savedStandard, noDefault: savedStandard, unknownOptions: savedStandard },
         );
         const refusal = yield* mcp
           .delegateTask(asCaller(childTurn), {

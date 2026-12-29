@@ -552,6 +552,7 @@ function advertisedModelsHint(models: ReadonlyArray<ServerProviderModel>, reques
 }
 
 const STANDARD_SERVICE_TIER = { id: "serviceTier", value: "default" } as const;
+const isServiceTier = ({ id }: ProviderOptionSelection) => id === STANDARD_SERVICE_TIER.id;
 
 function defaultsToFastTier(descriptor: ProviderOptionDescriptor): boolean {
   if (descriptor.id !== STANDARD_SERVICE_TIER.id || descriptor.type !== "select") return false;
@@ -2354,11 +2355,14 @@ const make = Effect.gen(function* () {
       Effect.mapError(() => failure("orchestration_error", "Unable to read server settings.")),
     );
     const defaults = resolveProjectSettings(settings, project.id, project).settings;
-    const defaultSelection = replaceHiddenModel(
-      { settings, providers: yield* loadProviders },
-      project.id,
-      defaults.defaultModelSelection,
-    );
+    const providers = yield* loadProviders;
+    const selection =
+      replaceHiddenModel({ settings, providers }, project.id, defaults.defaultModelSelection) ??
+      main.thread.modelSelection;
+    // A replaced default names only a model, and Main's own selection holds Main's options, so
+    // what the project saved with that model is laid over either.
+    const provider = providers.find(({ instanceId }) => instanceId === selection.instanceId);
+    const saved = provider && savedModelOptions(defaults, provider, selection.model);
     return {
       ...main,
       thread: {
@@ -2366,7 +2370,16 @@ const make = Effect.gen(function* () {
         projectId: project.id,
         branch: null,
         worktreePath: null,
-        modelSelection: defaultSelection ?? main.thread.modelSelection,
+        modelSelection:
+          saved === undefined
+            ? selection
+            : {
+                ...selection,
+                options: [
+                  ...(selection.options ?? []).filter(({ id }) => !saved.some((o) => o.id === id)),
+                  ...saved,
+                ],
+              },
         runtimeMode:
           runtimeModeRank(defaults.defaultRuntimeMode) < runtimeModeRank(main.thread.runtimeMode)
             ? defaults.defaultRuntimeMode
@@ -2739,9 +2752,12 @@ const make = Effect.gen(function* () {
       options = [...selections.values()];
     }
     // Main holds none of the project's default options, so a supervised Main hands on no agent's
-    // own mode, and none at all while the catalog cannot say which options are modes.
+    // own mode, and only the tier while the catalog cannot say which options are modes.
     if (input.main !== undefined && input.main.thread.runtimeMode !== "full-access")
-      options = descriptors === undefined ? undefined : withoutAgentModePicks(options, descriptors);
+      options =
+        descriptors === undefined
+          ? options?.filter(isServiceTier)
+          : withoutAgentModePicks(options, descriptors);
     // A child on its caller's model matches the caller's tier unless the project or request set one:
     // the caller's saved tier, or else the configured one it runs on.
     if (
@@ -2749,9 +2765,9 @@ const make = Effect.gen(function* () {
       requestedOptions?.length === 0
     ) {
       options = withoutUnrequestedFastTier(options, descriptors);
-    } else if (!options?.some(({ id }) => id === STANDARD_SERVICE_TIER.id)) {
+    } else if (!options?.some(isServiceTier)) {
       const callerTier = knownOptions(
-        caller.thread.modelSelection.options?.filter(({ id }) => id === STANDARD_SERVICE_TIER.id),
+        caller.thread.modelSelection.options?.filter(isServiceTier),
         descriptors,
       );
       if (callerTier?.length) options = [...(options ?? []), ...callerTier];
