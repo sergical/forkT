@@ -746,7 +746,8 @@ function knownOptions(
   return options.filter((option) => descriptors.some((descriptor) => descriptor.id === option.id));
 }
 
-/** Options a thread already runs with, as this catalog lists them. Nobody asked for them, so none is refused. */
+// Fits a thread's own options to this catalog: renames old aliases and drops unlisted options.
+// Validation can still refuse a value the catalog does not list for an option it does.
 export const inheritedModelOptions = (
   options: ReadonlyArray<ProviderOptionSelection> | undefined,
   descriptors: ReadonlyArray<ProviderOptionDescriptor> | undefined,
