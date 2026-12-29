@@ -817,7 +817,7 @@ const boxToolkitLayer = (thread: BoxThread, options?: BoxOptions) => {
         ),
       ),
     ),
-    Layer.provide(ProviderRegistryMock.layer([boxClaude, codex])),
+    Layer.provide(ProviderRegistryMock.layer([boxClaude, boxCodex])),
     Layer.provide(ProviderAdapterRegistry.layerFromAdapters([boxClaudeAdapter])),
     Layer.provide(
       Layer.effect(
@@ -873,8 +873,8 @@ const boxClaude: ServerProvider = {
   skills: [],
 };
 
-/** Codex on both machines, which list its Fast tier as `priority`. */
-const codex: ServerProvider = {
+/** Codex, whose versions list its Fast tier as `fast` or `priority` and differ in options. */
+const codexListing = (fastTier: string, ...more: ReadonlyArray<string>): ServerProvider => ({
   ...boxClaude,
   instanceId,
   driver,
@@ -888,7 +888,8 @@ const codex: ServerProvider = {
           ["reasoningEffort", "high"],
           ["cyberAccessProgram", "standard"],
           ["_t3/session-mode", "yolo"],
-          ["serviceTier", "default", "priority"],
+          ["serviceTier", "default", fastTier],
+          ...more.map((id) => [id, "on"]),
         ].map(([id, ...values]) => ({
           id: id!,
           label: id!,
@@ -898,7 +899,9 @@ const codex: ServerProvider = {
       },
     },
   ],
-};
+});
+const laptopCodex = codexListing("fast", "laptopOnly");
+const boxCodex = codexListing("priority");
 
 const adapter = {
   instanceId,
@@ -974,7 +977,7 @@ const makeLaptop = (
       Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
       Layer.provideMerge(
         RemoteDelegation.layer.pipe(
-          Layer.provide(ProviderRegistryMock.layer([codex])),
+          Layer.provide(ProviderRegistryMock.layer([laptopCodex])),
           Layer.provide(
             Layer.effect(
               ThreadManagement.ThreadManagementService,
@@ -1477,10 +1480,14 @@ it.effect("a task named only by environment inherits the parent's model, within 
       // The parent runs with full access; the link allows less.
       const { thread, a } = yield* setupDelegation({
         access: "auto-accept-edits",
-        // An older saved name for the Fast tier, which the box would refuse as a request.
+        // The box lists Fast under another name and has no such option as the last.
         parentModelSelection: {
           ...modelSelection,
-          options: [...options, { id: "serviceTier", value: "fast" }],
+          options: [
+            ...options,
+            { id: "serviceTier", value: "fast" },
+            { id: "laptopOnly", value: "on" },
+          ],
         },
       });
 

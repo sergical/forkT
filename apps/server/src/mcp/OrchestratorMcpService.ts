@@ -601,7 +601,7 @@ function capabilityModelOption(
 
 const ACP_DRIVER_KIND = ProviderDriverKind.make("acpRegistry");
 
-const advertisedModel = (provider: ServerProvider, model: string) =>
+export const advertisedModel = (provider: ServerProvider, model: string) =>
   provider.models.find((candidate) => candidate.slug === model) ??
   provider.models.find((candidate) =>
     candidate.aliases?.some((alias) => alias.toLowerCase() === model.toLowerCase()),
@@ -746,6 +746,16 @@ function knownOptions(
   return options.filter((option) => descriptors.some((descriptor) => descriptor.id === option.id));
 }
 
+/** Options a thread already runs with, as this catalog lists them. Nobody asked for them, so none is refused. */
+export const inheritedModelOptions = (
+  options: ReadonlyArray<ProviderOptionSelection> | undefined,
+  descriptors: ReadonlyArray<ProviderOptionDescriptor> | undefined,
+) =>
+  knownOptions(
+    withListedFastTier(withLegacyUltracodeEffort(descriptors, options), descriptors),
+    descriptors,
+  );
+
 const selectsModel = (selection: ModelSelection, provider: ServerProvider, model: string) =>
   selection.instanceId === provider.instanceId &&
   (advertisedModel(provider, selection.model)?.slug ?? selection.model) ===
@@ -765,10 +775,7 @@ export function savedModelOptions(
   );
   const descriptors = advertisedModel(provider, model)?.capabilities?.optionDescriptors;
   return withoutAgentModePicks(
-    knownOptions(
-      withListedFastTier(withLegacyUltracodeEffort(descriptors, saved?.options), descriptors),
-      descriptors,
-    ),
+    inheritedModelOptions(saved?.options, descriptors),
     descriptors ?? [],
   );
 }
@@ -2688,13 +2695,7 @@ const make = Effect.gen(function* () {
 
     let options: ReadonlyArray<ProviderOptionSelection> | undefined;
     if (selectsModel(inheritedSelection, provider, model)) {
-      options = knownOptions(
-        withListedFastTier(
-          withLegacyUltracodeEffort(descriptors, inheritedSelection.options),
-          descriptors,
-        ),
-        descriptors,
-      );
+      options = inheritedModelOptions(inheritedSelection.options, descriptors);
     } else if (input.skipProjectEnablementFilter !== true) {
       const settings = yield* serverSettings.getSettings.pipe(
         Effect.mapError(() => failure("orchestration_error", "Unable to read server settings.")),
@@ -4033,11 +4034,7 @@ const make = Effect.gen(function* () {
         parentThreadId: parent?.thread.id ?? null,
         inheritedProviderInstanceId: inherited?.instanceId ?? null,
         inheritedModel: inherited?.model ?? null,
-        inheritedOptions:
-          knownOptions(
-            withListedFastTier(inherited?.options, inheritedDescriptors),
-            inheritedDescriptors,
-          ) ?? [],
+        inheritedOptions: inheritedModelOptions(inherited?.options, inheritedDescriptors) ?? [],
         runtimeMode: limits.runtimeMode,
         interactionMode: limits.interactionMode,
         providers: providers.map((provider) => {

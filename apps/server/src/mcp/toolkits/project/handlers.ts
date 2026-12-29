@@ -473,8 +473,8 @@ const launchesThread = McpToolAccess.startsThreads(
           : project?.workspaceRoot;
       let validatedModelSelection = input.modelSelection;
       if (!replaying && input.modelSelection !== undefined) {
-        const requestedSelection = input.modelSelection;
-        const { instanceId, model } = requestedSelection;
+        const sentSelection = input.modelSelection;
+        const { instanceId, model } = sentSelection;
         const registry = yield* ProviderRegistry.ProviderRegistry;
         const validateSelection = Effect.fn("mcp.validateLaunchModelSelection")(function* (
           providers: ReadonlyArray<ServerProvider>,
@@ -482,6 +482,19 @@ const launchesThread = McpToolAccess.startsThreads(
           const provider = OrchestrationMcp.withWorkspaceModels(providers, cwd).find(
             (candidate) => candidate.instanceId === instanceId,
           );
+          // The other side's catalog can name an option differently, or list one this one lacks.
+          const inheritedOptions =
+            scope.inheritedOptions === true && provider !== undefined
+              ? OrchestrationMcp.inheritedModelOptions(
+                  sentSelection.options,
+                  OrchestrationMcp.advertisedModel(provider, model)?.capabilities
+                    ?.optionDescriptors,
+                )
+              : undefined;
+          const requestedSelection =
+            inheritedOptions === undefined
+              ? sentSelection
+              : { ...sentSelection, options: inheritedOptions };
           // Checked with the same provider snapshot that validates the options below.
           yield* refuseAgentModePick({
             callerRuntimeMode: context.limits.runtimeMode,

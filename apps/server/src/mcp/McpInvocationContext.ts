@@ -85,6 +85,9 @@ export const SENDER_THREAD_HEADER = "t3-sender-thread";
 /** A header because older peers reject unknown tool arguments. */
 export const QUESTION_CURSOR_HEADER = "t3-question-cursor";
 
+/** Marks a launch whose model options are its parent thread's own, not asked for. Older peers ignore it. */
+export const INHERITED_OPTIONS_HEADER = "t3-inherited-options";
+
 /**
  * `T3-Link-Label: <URI-encoded name>`: a linked environment's current name. The
  * session keeps the name it had when it paired, so a rename reaches here this way.
@@ -161,6 +164,8 @@ export const withRuntimeModeCeiling = (
 /** Thread callers default to their own thread; client callers need thread for tools that act as the caller. */
 export interface McpInvocationScope {
   readonly questionCursor?: string | undefined;
+  /** A linked environment launches with the model options its parent thread runs with. */
+  readonly inheritedOptions?: boolean;
   readonly environmentId: EnvironmentId;
   readonly capabilities: ReadonlySet<McpCapability>;
   readonly issuedAt: number;

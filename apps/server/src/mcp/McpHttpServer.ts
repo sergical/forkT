@@ -518,6 +518,9 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
         limited.client?.linked === true
           ? request.headers[McpInvocationContext.QUESTION_CURSOR_HEADER]
           : undefined,
+      inheritedOptions:
+        limited.client?.linked === true &&
+        request.headers[McpInvocationContext.INHERITED_OPTIONS_HEADER] === "true",
       linkedEnvironments: linksDisabled === undefined,
       agentFeedback,
       workflows,

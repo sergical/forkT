@@ -46,6 +46,8 @@ export class PeerMcpClient extends Context.Service<
       readonly arguments: Record<string, unknown>;
       readonly limits: PeerCallLimits;
       readonly questionCursor?: string | undefined;
+      /** The launch's model options are the parent thread's own, so the peer fits them to its catalog. */
+      readonly inheritedOptions?: boolean | undefined;
       /** The thread here the call is made for, sent as `T3-Sender-Thread`. */
       readonly sender?: OrchestrationV2LinkedSender;
       readonly success: S;
@@ -326,6 +328,9 @@ const make = Effect.gen(function* () {
             ...(input.questionCursor === undefined
               ? {}
               : { [McpInvocationContext.QUESTION_CURSOR_HEADER]: input.questionCursor }),
+            ...(input.inheritedOptions === true
+              ? { [McpInvocationContext.INHERITED_OPTIONS_HEADER]: "true" }
+              : {}),
             ...labelHeader,
             "mcp-session-id": sessionId,
             "mcp-protocol-version": PROTOCOL_VERSION,
