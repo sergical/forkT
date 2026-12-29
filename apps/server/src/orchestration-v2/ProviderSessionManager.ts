@@ -63,6 +63,7 @@ import { ProviderWorkspaceMissingError } from "../provider/Errors.ts";
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
 import * as PortScanner from "../preview/PortScanner.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import { isUnreachableFolder } from "../workspace/WorkspacePaths.ts";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import {
   EMPTY_MCP_PROVIDER_SESSION_TOOLS,
@@ -70,6 +71,7 @@ import {
   type McpProviderSessionTools,
 } from "@t3tools/provider-core/server/mcpSession";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { isNetworkPath } from "@t3tools/shared/path";
 import * as CommandRelay from "../mcp/CommandRelay.ts";
 import * as McpGateway from "../mcp/McpGateway.ts";
 import { agentTools, resolveAgentTools } from "../mcp/resolveAgentTools.ts";
@@ -650,6 +652,7 @@ export const layerWithOptions = (
             settings.projectSettingsOverrides[thread.projectId]?.mcpServers ?? {},
           ).flatMap(([name, config]) => (config.transport ? [name] : [])),
         ),
+        toolOverrides: thread.toolOverrides,
       });
       const agentAccessSettings = Effect.fn("ProviderSessionManagerV2.agentAccessSettings")(
         function* (threadId: ThreadId) {
@@ -821,6 +824,21 @@ export const layerWithOptions = (
           if (ready === "update") update = undefined;
         } while ((yield* check) === "retry");
       });
+      const readDelegatedTaskWait = Effect.fn("ProviderSessionManager.readDelegatedTaskWait")(
+        function* (threadId: ThreadId) {
+          const { thread, subagents } = yield* projectionStore.getThreadRecords(
+            threadId,
+            ["subagents"],
+            { subagentStatuses: ACTIVE_SUBAGENT_STATUSES },
+          );
+          const runIds = subagents.flatMap((task) =>
+            task.origin === "app_owned" && task.runId !== null ? [task.runId] : [],
+          );
+          if (runIds.length === 0) return { thread, waiting: false };
+          const { runs } = yield* projectionStore.getThreadRecords(threadId, ["runs"], { runIds });
+          return { thread, waiting: delegatedTaskWillWake({ thread, runs, subagents }) };
+        },
+      );
       const maxIdlePinMs = Math.max(0, options.maxIdlePinMs ?? DEFAULT_MAX_IDLE_PIN_MS);
       interface PreparedMcpCredential {
         readonly mcpCredentialId: string | undefined;
@@ -1015,20 +1033,8 @@ export const layerWithOptions = (
                 const agentEnds = [
                   ...(agentPullRequestEnds.byThread.get(threadId)?.values() ?? []),
                 ];
-                const { thread, subagents } = yield* projectionStore.getThreadRecords(
-                  threadId,
-                  ["subagents"],
-                  { subagentStatuses: ACTIVE_SUBAGENT_STATUSES },
-                );
-                const runIds = subagents.flatMap((task) =>
-                  task.origin === "app_owned" && task.runId !== null ? [task.runId] : [],
-                );
-                if (runIds.length > 0) {
-                  const { runs } = yield* projectionStore.getThreadRecords(threadId, ["runs"], {
-                    runIds,
-                  });
-                  if (delegatedTaskWillWake({ thread, runs, subagents })) return true;
-                }
+                const { thread, waiting } = yield* readDelegatedTaskWait(threadId);
+                if (waiting) return true;
                 if (thread.archivedAt !== null || thread.deletedAt !== null) return false;
                 const watches = threadPullRequestsOf(thread).flatMap((link) =>
                   link.watch !== undefined &&
@@ -1630,7 +1636,17 @@ export const layerWithOptions = (
       // to a replacement session.
       const writeReleasedSubagentEvents = Effect.fn(
         "ProviderSessionManager.writeReleasedSubagentEvents",
-      )(function* (released: ReleasedProviderThread, releasedAt: DateTime.Utc) {
+      )(function* (
+        released: Pick<
+          ReleasedProviderThread,
+          "threadId" | "providerSessionId" | "providerThreadId" | "driver"
+        >,
+        releasedAt: DateTime.Utc,
+        ended?: {
+          readonly subagentId: string;
+          readonly outcome: ProviderAdapter.ProviderAdapterSubagentOutcome;
+        },
+      ) {
         const { threadId, providerSessionId, providerThreadId, driver } = released;
         const readCutOff = Effect.gen(function* () {
           const { subagents, turnItems } = yield* projectionStore.getThreadRecords(
@@ -1644,6 +1660,7 @@ export const layerWithOptions = (
           );
           const cutOff = subagents.filter((subagent) => {
             if (
+              (ended !== undefined && subagent.id !== ended.subagentId) ||
               subagent.origin !== "provider_native" ||
               subagent.driver !== driver ||
               (subagent.parked !== true && !isOrchestrationV2WorkActive(subagent.status)) ||
@@ -1684,6 +1701,7 @@ export const layerWithOptions = (
               projection: pending,
               subagentId: subagent.id,
               status: "interrupted",
+              ...ended?.outcome,
               now,
               emitted: [],
               allocateEventId,
@@ -1704,8 +1722,20 @@ export const layerWithOptions = (
                   ...(yield* endRunlessRootTurns({
                     threadId: subagent.childThreadId,
                     providerInstanceId: subagent.providerInstanceId,
-                    projection: child,
-                    status: "interrupted",
+                    // A root started later belongs to the subagent's next run.
+                    projection:
+                      ended === undefined
+                        ? child
+                        : {
+                            ...child,
+                            nodes: child.nodes.filter(
+                              ({ startedAt }) =>
+                                startedAt === null ||
+                                DateTime.isLessThanOrEqualTo(startedAt, ended.outcome.completedAt),
+                            ),
+                          },
+                    status: ended?.outcome.status ?? "interrupted",
+                    ...(ended === undefined ? {} : { completedAt: ended.outcome.completedAt }),
                     now,
                     emitted: events,
                     allocateEventId,
@@ -1725,6 +1755,65 @@ export const layerWithOptions = (
           openSubagents: pending.subagents.length,
         });
       });
+
+      // A subagent can outlive the session that watched it. Its end is asked for once its thread
+      // is loaded again.
+      const settleLeftoverSubagents = Effect.fn("ProviderSessionManager.settleLeftoverSubagents")(
+        function* (
+          runtime: ProviderAdapter.ProviderAdapterSessionRuntime,
+          threadId: ThreadId,
+          providerThread: OrchestrationV2ProviderThread,
+          loadedAt: DateTime.Utc,
+        ) {
+          const { subagentOutcome, driver, providerSessionId } = runtime;
+          if (subagentOutcome === undefined) return;
+          const { subagents } = yield* projectionStore.getThreadRecords(threadId, ["subagents"], {
+            subagentStatuses: ACTIVE_SUBAGENT_STATUSES,
+          });
+          const settle = Effect.fnUntraced(function* (subagent: OrchestrationV2Subagent) {
+            const { childThreadId, startedAt } = subagent;
+            if (
+              subagent.origin !== "provider_native" ||
+              subagent.providerInstanceId !== runtime.instanceId ||
+              childThreadId === null ||
+              startedAt === null ||
+              DateTime.isGreaterThan(startedAt, loadedAt)
+            )
+              return;
+            const child = (yield* projectionStore.getThreadRecords(childThreadId, [
+              "providerThreads",
+            ])).providerThreads.find((thread) => thread.id === subagent.providerThreadId);
+            const nativeThreadId = child?.nativeThreadRef?.nativeId;
+            if (nativeThreadId == null) return;
+            const outcome = yield* subagentOutcome({
+              providerThread,
+              subagentId: subagent.id,
+              nativeThreadId,
+              startedAt,
+            });
+            if (outcome === undefined) return;
+            yield* writeReleasedSubagentEvents(
+              { threadId, providerSessionId, providerThreadId: providerThread.id, driver },
+              loadedAt,
+              { subagentId: subagent.id, outcome },
+            );
+          });
+          yield* Effect.forEach(
+            subagents,
+            (subagent) =>
+              settle(subagent).pipe(
+                Effect.catchCause((cause) =>
+                  Effect.logWarning("orchestration-v2.leftover-subagent-settle-failed", {
+                    threadId,
+                    subagentId: subagent.id,
+                    cause,
+                  }),
+                ),
+              ),
+            { concurrency: "unbounded", discard: true },
+          );
+        },
+      );
 
       // Like restart recovery: an unexpected exit records the work it cancelled on the run that
       // started it and wakes that run, so the agent restarts awaited work instead of waiting on it.
@@ -2105,6 +2194,8 @@ export const layerWithOptions = (
               }),
             ),
           ),
+          // The session has left the live map, so nothing else would finish an interrupted release.
+          Effect.uninterruptible,
         );
 
       const releaseIfStillIdle = Effect.fn("ProviderSessionManager.releaseIfStillIdle")(
@@ -2137,9 +2228,12 @@ export const layerWithOptions = (
           const hasListeningAgentServer = runtimeProcessBound
             ? false
             : yield* hasListeningAgentServerFor(entry.attachedThreadIds);
+          const holdsSkillHooks =
+            probedRuntime.holdsSkillHooks !== undefined && (yield* probedRuntime.holdsSkillHooks);
           const hasPendingWork =
             hasPendingRuntimeWork ||
             hasListeningAgentServer ||
+            holdsSkillHooks ||
             // Releasing the session drops its background copies, while preparing and once ready.
             (yield* Ref.get(entry.preparingCompactions)) > 0 ||
             (yield* Ref.get(entry.readyCompactions)).size > 0 ||
@@ -2150,12 +2244,23 @@ export const layerWithOptions = (
                   Effect.map((child) => child === "awaiting_delivery"),
                 ),
               ),
-            );
+            ) ||
+            // agy resumed in a new process tells the agent that a restart stopped its subagents.
+            // Runtimes without their own idle time still close, so waiting parents free memory.
+            (probedRuntime.idleTimeoutMs !== undefined &&
+              Option.isSome(
+                yield* Effect.findFirst(entry.attachedThreadIds, (threadId) =>
+                  readDelegatedTaskWait(threadId).pipe(
+                    Effect.map(({ waiting }) => waiting),
+                    Effect.orElseSucceed(() => false),
+                  ),
+                ),
+              ));
           if (hasPendingWork) {
             const now = yield* Clock.currentTimeMillis;
             const pinnedSinceMs = entry.pinnedSinceMs ?? now;
             // Closing the process would kill work that ends with it, so only cap pins it would survive.
-            const processBound = runtimeProcessBound || hasListeningAgentServer;
+            const processBound = runtimeProcessBound || hasListeningAgentServer || holdsSkillHooks;
             if (processBound || now - pinnedSinceMs < maxIdlePinMs) {
               const shouldContinuePin = yield* Ref.modify(sessions, (latest) => {
                 const latestEntry = latest.get(key);
@@ -2178,6 +2283,7 @@ export const layerWithOptions = (
                 providerSessionId: input.providerSessionId,
                 pinnedForMs: now - pinnedSinceMs,
                 ...(hasListeningAgentServer ? { listeningAgentServer: true } : {}),
+                ...(holdsSkillHooks ? { skillHooks: true } : {}),
               });
               return "retry";
             }
@@ -2212,8 +2318,6 @@ export const layerWithOptions = (
                 cause,
               }),
             ),
-            // The session has left the live map, so a Stop here would leave its process running.
-            Effect.uninterruptible,
           );
         },
       );
@@ -2695,6 +2799,15 @@ export const layerWithOptions = (
             runStatuses: [],
             includeLatestRun: true,
           });
+          // The task record of a child from a linked environment is there, and its result is read
+          // from the projection here, so only its own work decides.
+          if (thread.delegatedFrom != null) {
+            const status = runs.at(-1)?.status;
+            return status === undefined ||
+              (status !== "queued" && !WORKING_RUN_STATUSES.includes(status))
+              ? "ready"
+              : undefined;
+          }
           // Follow-up tasks name their run; the initial task is the node the child forked from.
           const taskId =
             runs.at(-1)?.delegatedTaskId ??
@@ -3198,7 +3311,20 @@ export const layerWithOptions = (
                 isProviderThreadLoaded({ providerSessionId, threadId, providerThreadKey }),
               ),
               Effect.flatMap((loaded) =>
-                loaded ? Effect.succeed(input.providerThread) : runtime.resumeThread(input),
+                loaded
+                  ? Effect.succeed(input.providerThread)
+                  : Effect.gen(function* () {
+                      const loadedAt = yield* DateTime.now;
+                      const resumed = yield* runtime.resumeThread(input);
+                      const entry = (yield* Ref.get(sessions)).get(sessionKey(providerSessionId));
+                      if (entry?.runtime === runtime) {
+                        yield* settleLeftoverSubagents(runtime, threadId, resumed, loadedAt).pipe(
+                          Effect.ignore({ log: true }),
+                          Effect.forkIn(entry.scope),
+                        );
+                      }
+                      return resumed;
+                    }),
               ),
               Effect.tap((providerThread) =>
                 markProviderThreadLoaded({
@@ -3989,7 +4115,14 @@ export const layerWithOptions = (
               if (cwd !== null) {
                 const workspaceIsDirectory = yield* fileSystem.stat(cwd).pipe(
                   Effect.map((stat) => stat.type === "Directory"),
-                  Effect.catch((error) => Effect.succeed(error.reason._tag !== "NotFound")),
+                  // The recovery's "Check again" never stats a UNC path, so an outage there must not pause sending.
+                  Effect.catch((error) =>
+                    Effect.succeed(
+                      isNetworkPath(cwd)
+                        ? error.reason._tag !== "NotFound"
+                        : !isUnreachableFolder(error),
+                    ),
+                  ),
                 );
                 if (!workspaceIsDirectory) {
                   return yield* new ProviderWorkspaceMissingError({
@@ -4452,10 +4585,11 @@ export const layerWithOptions = (
             let detachedProviderThreads: ReadonlyArray<OrchestrationV2ProviderThread> = [];
             if (currentEntry?.supportsMultipleProviderThreads === true) {
               const projection = yield* Effect.option(
-                projectionStore.getThreadRecords(input.threadId, [
-                  "providerThreads",
-                  "providerTurns",
-                ]),
+                projectionStore.getThreadRecords(
+                  input.threadId,
+                  ["providerThreads", "providerTurns"],
+                  { runningProviderTurnsOnly: true },
+                ),
               );
               if (Option.isSome(projection)) {
                 const providerThreads = new Map(

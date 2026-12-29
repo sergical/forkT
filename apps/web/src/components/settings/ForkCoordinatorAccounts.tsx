@@ -217,7 +217,7 @@ export function EnvironmentModel({
             )}
             disabled={!canEdit}
             triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
-            triggerAriaLabel={title}
+            settingLabel={title}
             {...(chosen === null ? { triggerLabel: automatic } : {})}
             onInstanceModelChange={(instanceId, model) =>
               updateSettings({

@@ -21,9 +21,13 @@
   "2a1bb6d6e945a5e9": "Copiar detalles",
   "36376190a4b2e0fa": "Salir",
   "8ac85f6f6b935f15": "El servidor no escribió ninguna salida.",
+  "7ac6c5e098aabe51": "Se agotó el tiempo de espera de wslpath mientras esperaba una respuesta de WSL.",
   "4b99117c06a10209": ["Versión ", ["version"], ". Registros: ", ["logDir"]],
   "4f12f349194f1c68": "El backend de WSL sigue sin estar disponible",
   "1d2cdba7f33a334f": "No se pudo iniciar el backend de WSL",
+  "98f22d2462790e6b": "¿Desactivar el entorno local?",
+  "d477df43f982cd14": "El servicio en segundo plano ya está en ejecución, así que T3 Code no puede iniciar su propio servidor. El servicio seguirá en ejecución y puedes conectarte a él en Ajustes → Entornos.",
+  "ef38662af2745542": "Desactivar y abrir",
   "8d0e24a49eef1cd1": "Comprueba el servidor de desarrollo y vuelve a intentarlo.",
   "84da4a267b180590": "Compila la app web en esta carpeta. La ventana se recarga cuando aparece index.html.",
   "248cca9d2ff58753": "Frontend personalizado no disponible",
@@ -90,6 +94,7 @@
   "ed6261c81e85b1be": "Ocultar otros",
   "683ee862a8f20cb3": "Mostrar todo",
   "3b81d07d6c446645": ["Salir de ", ["appName"]],
+  "e7526290d42a763c": ["Abrir ", ["appName"]],
   "0d91c5bf1f88e860": "Archivo",
   "3d4f5cfdfbc1ee83": "Cerrar las herramientas de desarrollo",
   "2fc9e196cf9b50a6": "Cerrar ventana",
@@ -189,10 +194,5 @@
   "e5e278a1a3754a3f": ["forkT ", ["version"], " está disponible."],
   "d8b9220fcd539931": ["Estás usando forkT ", ["version"], "."],
   "4ab9563a547caca1": "Ya se está descargando una nueva versión de forkT.",
-  "d3edba385b252ff6": ["Ya se está descargando forkT ", ["version"], "."],
-  "7ac6c5e098aabe51": "Se agotó el tiempo de espera de wslpath mientras esperaba una respuesta de WSL.",
-  "98f22d2462790e6b": "¿Desactivar el entorno local?",
-  "d477df43f982cd14": "El servicio en segundo plano ya está en ejecución, así que T3 Code no puede iniciar su propio servidor. El servicio seguirá en ejecución y puedes conectarte a él en Ajustes → Entornos.",
-  "ef38662af2745542": "Desactivar y abrir",
-  "e7526290d42a763c": ["Abrir ", ["appName"]]
+  "d3edba385b252ff6": ["Ya se está descargando forkT ", ["version"], "."]
 }
