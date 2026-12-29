@@ -223,12 +223,14 @@ import * as Metrics from "../observability/Metrics.ts";
 import * as HistoryReads from "../diagnostics/HistoryReads.ts";
 import {
   interactionModeRank,
-  providerOptionDescriptors,
+  listedServiceTier,
   refuseAgentModePick,
   resolveInteractionMode,
   resolveRuntimeMode,
   runtimeModeRank,
   taskPrompt,
+  STANDARD_SERVICE_TIER,
+  withListedFastTier,
   withoutAgentModePicks,
 } from "./delegatedTaskModes.ts";
 import {
@@ -551,7 +553,6 @@ function advertisedModelsHint(models: ReadonlyArray<ServerProviderModel>, reques
   }.`;
 }
 
-const STANDARD_SERVICE_TIER = { id: "serviceTier", value: "default" } as const;
 const isServiceTier = ({ id }: ProviderOptionSelection) => id === STANDARD_SERVICE_TIER.id;
 
 function defaultsToFastTier(descriptor: ProviderOptionDescriptor): boolean {
@@ -566,41 +567,6 @@ function defaultsToFastTier(descriptor: ProviderOptionDescriptor): boolean {
 /** The CLI and outside apps act for the user directly, so the user's configured tier applies there. */
 export const isAgentCaller = (scope: McpInvocationScope) =>
   scope.thread !== undefined || scope.client?.linked === true;
-
-/** The id this catalog lists for a tier. Codex takes `fast` and `priority` for the same one. */
-function listedServiceTier(
-  descriptor: ProviderOptionDescriptor | undefined,
-  tier: ProviderOptionSelection["value"] | undefined,
-): string | undefined {
-  if (descriptor?.id !== STANDARD_SERVICE_TIER.id || descriptor.type !== "select") return undefined;
-  const listed =
-    descriptor.options.find(({ id }) => id === tier) ??
-    (tier === "fast" || tier === "priority"
-      ? descriptor.options.find((choice) => serviceTierSpeed(choice) === "fast")
-      : undefined);
-  return listed?.id;
-}
-
-/** Fast was a `fastMode` toggle before Codex listed service tiers; older saved selections still hold it. */
-function withLegacyFastMode(
-  options: ReadonlyArray<ProviderOptionSelection> | undefined,
-  descriptors: ReadonlyArray<ProviderOptionDescriptor> | undefined,
-): ReadonlyArray<ProviderOptionSelection> | undefined {
-  if (
-    !options?.some(({ id, value }) => id === "fastMode" && value === true) ||
-    options.some(({ id }) => id === STANDARD_SERVICE_TIER.id)
-  )
-    return options;
-  const fast = listedServiceTier(
-    descriptors?.find(({ id }) => id === STANDARD_SERVICE_TIER.id),
-    "fast",
-  );
-  return fast === undefined
-    ? options
-    : options.map((option) =>
-        option.id === "fastMode" ? { id: STANDARD_SERVICE_TIER.id, value: fast } : option,
-      );
-}
 
 /**
  * Codex fills an unset tier from the user's `config.toml`, so delegated work that nobody asked to
@@ -684,7 +650,7 @@ export function agentStartedSelection(
   const descriptors =
     provider && advertisedModel(provider, selection.model)?.capabilities?.optionDescriptors;
   const options = withoutUnrequestedFastTier(
-    withLegacyFastMode(selection.options, descriptors),
+    withListedFastTier(selection.options, descriptors),
     descriptors,
   );
   return options === undefined ? selection : { ...selection, options };
@@ -800,7 +766,7 @@ export function savedModelOptions(
   const descriptors = advertisedModel(provider, model)?.capabilities?.optionDescriptors;
   return withoutAgentModePicks(
     knownOptions(
-      withLegacyFastMode(withLegacyUltracodeEffort(descriptors, saved?.options), descriptors),
+      withListedFastTier(withLegacyUltracodeEffort(descriptors, saved?.options), descriptors),
       descriptors,
     ),
     descriptors ?? [],
@@ -2723,7 +2689,10 @@ const make = Effect.gen(function* () {
     let options: ReadonlyArray<ProviderOptionSelection> | undefined;
     if (selectsModel(inheritedSelection, provider, model)) {
       options = knownOptions(
-        withLegacyUltracodeEffort(descriptors, inheritedSelection.options),
+        withListedFastTier(
+          withLegacyUltracodeEffort(descriptors, inheritedSelection.options),
+          descriptors,
+        ),
         descriptors,
       );
     } else if (input.skipProjectEnablementFilter !== true) {
@@ -2767,9 +2736,9 @@ const make = Effect.gen(function* () {
       options = withoutUnrequestedFastTier(options, descriptors);
     } else if (!options?.some(isServiceTier)) {
       const callerTier = knownOptions(
-        caller.thread.modelSelection.options?.filter(isServiceTier),
+        withListedFastTier(caller.thread.modelSelection.options, descriptors),
         descriptors,
-      );
+      )?.filter(isServiceTier);
       if (callerTier?.length) options = [...(options ?? []), ...callerTier];
     }
     return {
@@ -2841,19 +2810,8 @@ const make = Effect.gen(function* () {
       return yield* failure("provider_unavailable", recommendation.reason);
     const { driverKind: _driverKind, ...pinnedTarget } = target ?? {};
     const { selection } = recommendation;
-    const routedProvider = providers.find(
-      (provider) => provider.instanceId === selection.instanceId,
-    );
-    // The recommendation carries a saved default's options. They are inherited, not asked for, so
-    // keep those the routed model knows, and for Main's project task no agent mode Main lacks.
-    const recommended = knownOptions(
-      input.main === undefined || input.main.thread.runtimeMode === "full-access"
-        ? selection.options
-        : withoutAgentModePicks(selection.options, providerOptionDescriptors(routedProvider)),
-      routedProvider === undefined
-        ? undefined
-        : advertisedModel(routedProvider, selection.model)?.capabilities?.optionDescriptors,
-    );
+    // Only the model: resolveTarget finds the options saved with it, and would check any passed
+    // here as the task's own request, refusing one the catalog has since renamed or dropped.
     const resolved = yield* resolveTarget({
       ...input,
       providers,
@@ -2861,9 +2819,6 @@ const make = Effect.gen(function* () {
         ...pinnedTarget,
         providerInstanceId: selection.instanceId,
         model: selection.model,
-        ...(target?.options === undefined && recommended !== undefined
-          ? { options: recommended }
-          : {}),
       },
     });
     return {
@@ -4067,6 +4022,9 @@ const make = Effect.gen(function* () {
               ),
               now,
             });
+      const inheritedDescriptors = providers
+        .find((provider) => provider.instanceId === inherited?.instanceId)
+        ?.models.find((model) => model.slug === inherited?.model)?.capabilities?.optionDescriptors;
       const searchTerms = foldSearchText(input.search ?? "")
         .split(/\s+/)
         .filter(Boolean);
@@ -4077,11 +4035,8 @@ const make = Effect.gen(function* () {
         inheritedModel: inherited?.model ?? null,
         inheritedOptions:
           knownOptions(
-            inherited?.options,
-            providers
-              .find((provider) => provider.instanceId === inherited?.instanceId)
-              ?.models.find((model) => model.slug === inherited?.model)?.capabilities
-              ?.optionDescriptors,
+            withListedFastTier(inherited?.options, inheritedDescriptors),
+            inheritedDescriptors,
           ) ?? [],
         runtimeMode: limits.runtimeMode,
         interactionMode: limits.interactionMode,

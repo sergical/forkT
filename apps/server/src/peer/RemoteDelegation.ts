@@ -49,6 +49,7 @@ import {
   resolveInteractionMode,
   resolveRuntimeMode,
   taskPrompt,
+  withListedFastTier,
   withoutAgentModePicks,
 } from "../mcp/delegatedTaskModes.ts";
 import { followUpOwnerRun } from "../orchestration-v2/CommandPolicy.ts";
@@ -339,10 +340,17 @@ const make = Effect.gen(function* () {
           message: "Pass target.model from orchestrator_capabilities with this environmentId.",
         });
       }
+      const provider = (yield* providerRegistry.getProviders).find(
+        (candidate) => candidate.instanceId === instanceId,
+      );
       const inheritedOptions =
         instanceId === inherited.instanceId && model === inherited.model
-          ? // Unset here stays unset there, where omitted options mean the ones saved there.
-            (inherited.options ?? [])
+          ? // Unset here stays unset there, where omitted options mean the ones saved there. The
+            // other side checks these as a request, so an older name for Fast would be refused.
+            (withListedFastTier(
+              inherited.options,
+              provider?.models.find(({ slug }) => slug === model)?.capabilities?.optionDescriptors,
+            ) ?? [])
           : undefined;
       // Only full access may pick an agent's own mode there, and the other side cannot see
       // that this thread already runs in one. Below that the task starts in the agent's default.
@@ -355,14 +363,7 @@ const make = Effect.gen(function* () {
             Effect.orElseSucceed(() => false),
           )))
           ? inheritedOptions
-          : withoutAgentModePicks(
-              inheritedOptions,
-              providerOptionDescriptors(
-                (yield* providerRegistry.getProviders).find(
-                  (provider) => provider.instanceId === instanceId,
-                ),
-              ),
-            ));
+          : withoutAgentModePicks(inheritedOptions, providerOptionDescriptors(provider)));
       // Modes asked for are checked against this thread. Omitted ones are left
       // to the other side, which inherits this thread's modes capped by the
       // link's access, so a narrower link still takes the task.

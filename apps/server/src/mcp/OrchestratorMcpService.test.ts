@@ -6286,7 +6286,30 @@ describe("OrchestratorMcpService thread stop", () => {
         const hiddenDefault = yield* taskSelection("Check the billing page");
         yield* updateSettings({ defaultModelSelection: null });
         const noDefault = yield* taskSelection("Check the invoice page");
-        yield* updateSettings({ defaultModelSelection: savedStandard });
+        // Older saved selections name Fast `fast`, which this catalog lists as `priority`.
+        const fast = { id: "serviceTier", value: "priority" };
+        yield* updateSettings({
+          forkCoordinatorRoutingEnabled: true,
+          defaultModelSelection: { instanceId, model: models[0] },
+          fallbackModelSelection: {
+            ...savedStandard,
+            options: [{ id: "serviceTier", value: "fast" }],
+          },
+        });
+        const routedAlias = yield* taskSelection("Check the refund page", "plan");
+        assert.deepEqual(routedAlias, { ...savedStandard, options: [fast] });
+        const invalid = yield* mcp
+          .delegateTask(asCaller(received[0]!), {
+            task: "Check the tax page",
+            taskType: "plan",
+            target: { projectId, options: [{ id: "serviceTier", value: "fast" }] },
+          })
+          .pipe(Effect.flip);
+        assert.include(invalid.message, "Option serviceTier must be one of: default, priority.");
+        yield* updateSettings({
+          forkCoordinatorRoutingEnabled: false,
+          defaultModelSelection: savedStandard,
+        });
         catalog = {
           ...provider,
           models: provider.models.map((model) => ({ ...model, capabilities: null })),
