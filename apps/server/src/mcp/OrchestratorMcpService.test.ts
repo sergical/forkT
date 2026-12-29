@@ -6244,6 +6244,15 @@ describe("OrchestratorMcpService thread stop", () => {
           model: models[1],
           options: [effort, { id: "serviceTier", value: "default" }],
         });
+        yield* updateSettings({
+          defaultModelSelection: { instanceId, model: models[0] },
+          providerModelPreferences: { [instanceId]: { hiddenModels: [models[0]], modelOrder: [] } },
+        });
+        assert.strictEqual(
+          (yield* unroutedSelection("Check the billing page")).model,
+          models[1],
+          "a hidden default is passed over",
+        );
         const refusal = yield* mcp
           .delegateTask(asCaller(childTurn), {
             task: "Elsewhere",

@@ -2354,6 +2354,11 @@ const make = Effect.gen(function* () {
       Effect.mapError(() => failure("orchestration_error", "Unable to read server settings.")),
     );
     const defaults = resolveProjectSettings(settings, project.id, project).settings;
+    const defaultSelection = replaceHiddenModel(
+      { settings, providers: yield* loadProviders },
+      project.id,
+      defaults.defaultModelSelection,
+    );
     return {
       ...main,
       thread: {
@@ -2361,7 +2366,7 @@ const make = Effect.gen(function* () {
         projectId: project.id,
         branch: null,
         worktreePath: null,
-        modelSelection: defaults.defaultModelSelection ?? main.thread.modelSelection,
+        modelSelection: defaultSelection ?? main.thread.modelSelection,
         runtimeMode:
           runtimeModeRank(defaults.defaultRuntimeMode) < runtimeModeRank(main.thread.runtimeMode)
             ? defaults.defaultRuntimeMode
