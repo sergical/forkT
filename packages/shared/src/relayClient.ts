@@ -31,6 +31,7 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { isWindowsRenameLock } from "./atomicWrite.ts";
 import * as HostProcess from "./HostProcess.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 export const CLOUDFLARED_VERSION = "2026.12.2";
 // Minimum for --output support and the eMudhra fix, which 2026.10.2 macOS builds lack.
@@ -631,7 +632,7 @@ export const makeCloudflaredRelayClient = Effect.fn("cloudflared.make")(function
     if (!releaseAsset) {
       return yield* new RelayClientInstallError({
         reason: "unsupported_platform",
-        message: `T3 Code does not provide a managed relay client binary for ${platform}-${arch}.`,
+        message: `${PRODUCT_NAME} does not provide a managed relay client binary for ${platform}-${arch}.`,
       });
     }
 

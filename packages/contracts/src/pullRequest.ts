@@ -14,6 +14,7 @@ import {
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
 import { SourceControlFailureReason, SourceControlProviderKind } from "./sourceControl.ts";
+import { PRODUCT_NAME } from "./productName.ts";
 
 export const PullRequestInvolvement = Schema.Literals(["all", "reviewing", "authored"]);
 export type PullRequestInvolvement = typeof PullRequestInvolvement.Type;
@@ -1158,9 +1159,9 @@ export class PullRequestUnavailableError extends Schema.TaggedError<PullRequestU
         return "Change requests cannot be browsed for this project's host yet.";
       case "repository-without-project":
         if (this.host !== undefined) {
-          return `No project in T3 Code is on ${this.host}. Add any ${this.host} project to read its change requests.`;
+          return `No project in ${PRODUCT_NAME} is on ${this.host}. Add any ${this.host} project to read its change requests.`;
         }
-        return `${this.repository ?? "This repository"} is not a project in T3 Code. Add it as a project to read its change requests.`;
+        return `${this.repository ?? "This repository"} is not a project in ${PRODUCT_NAME}. Add it as a project to read its change requests.`;
     }
   }
 }

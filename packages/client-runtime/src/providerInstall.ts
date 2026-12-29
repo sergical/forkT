@@ -6,6 +6,7 @@ import { providerClients } from "./providerClients.ts";
 import { readCodexSetupMode } from "./providerInstanceSettings.ts";
 import { readProviderConfigString } from "./providerSettingsForm.ts";
 import { isProviderCheckPending } from "./state/providerInstanceDisplay.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 export const isProviderInstallActive = (
   installation: Pick<ProviderInstallState, "phase"> | null | undefined,
@@ -366,7 +367,7 @@ export function providerProgram(
       : installerNote !== null && !signInInstalls
         ? [resolve(installerNote)]
         : !runtime.installed && provider.setup?.canInstall !== true
-          ? [resolve(msg("T3 Code can't install it here."))]
+          ? [resolve(msg`${{ app: PRODUCT_NAME }} can't install it here.`)]
           : [],
     action:
       runtime.install === null || signInInstalls || (runtime.install.isUpdate && updateOffered)

@@ -29,6 +29,7 @@ import {
   makeUnavailableUsageLimits,
   makeUsageLimits,
 } from "@t3tools/provider-core/server/usageLimits";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 /** A hub with its management key already read from wherever the setting keeps it. */
 export interface CliproxyHub {
@@ -514,7 +515,7 @@ export const makeCliproxyApi = Effect.gen(function* () {
         account,
         provider.header(account),
         url,
-        "The provider is rate-limiting usage checks for this account. T3 Code retries on the next refresh.",
+        `The provider is rate-limiting usage checks for this account. ${PRODUCT_NAME} retries on the next refresh.`,
         data,
       );
     const reading = yield* provider.read({ account, call, checkedAt }).pipe(

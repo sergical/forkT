@@ -26,6 +26,7 @@ import {
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
+import { APP_BASE_NAME } from "~/branding";
 
 const formatGiB = (bytes: number) => `${formatFixed(bytes / 1024 ** 3, 1)} GiB`;
 
@@ -117,7 +118,7 @@ function ReclaimRow({
       toastManager.add({
         type: "success",
         title: gt`Reclaiming ${{ amount }} on ${{ environment: label }}`,
-        description: gt`T3 Code there restarts and is back in about ${{ minutes }} min.`,
+        description: gt`${{ app: APP_BASE_NAME }} there restarts and is back in about ${{ minutes }} min.`,
       });
       return;
     }
@@ -140,8 +141,8 @@ function ReclaimRow({
         status.reclaimFailure !== undefined
           ? gt`The last attempt failed: ${{ reason: status.reclaimFailure }}`
           : status.incrementalVacuumEnabled
-            ? gt`Shrinks on its own over time. Reclaiming it now restarts T3 Code there. It will be offline for about ${{ minutes }} min.`
-            : gt`Restarts T3 Code there. It will be offline for about ${{ minutes }} min.`
+            ? gt`Shrinks on its own over time. Reclaiming it now restarts ${{ app: APP_BASE_NAME }} there. It will be offline for about ${{ minutes }} min.`
+            : gt`Restarts ${{ app: APP_BASE_NAME }} there. It will be offline for about ${{ minutes }} min.`
       }
       control={
         <>
@@ -163,9 +164,9 @@ function ReclaimRow({
                 </AlertDialogTitle>
                 <AlertDialogDescription>
                   <T>
-                    T3 Code on <Var>{label}</Var> stops, rebuilds its database, and starts again. It
-                    will be offline for about <Var>{minutes}</Var> min. Running agents stop when it
-                    restarts.
+                    <Var name="app">{APP_BASE_NAME}</Var> on <Var>{label}</Var> stops, rebuilds its
+                    database, and starts again. It will be offline for about <Var>{minutes}</Var>{" "}
+                    min. Running agents stop when it restarts.
                   </T>
                 </AlertDialogDescription>
               </AlertDialogHeader>

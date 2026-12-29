@@ -58,6 +58,7 @@ import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { useMentionedModels } from "./mentionLinks.ts";
 import { useMissingWorkspace } from "./useThreadWorkspace.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 type QueueTarget = { readonly environmentId: EnvironmentId; readonly threadId: ThreadId };
 
@@ -289,7 +290,7 @@ function ThreadQueue(props: { readonly target: QueueTarget }) {
                     />
                   ) : attribution === "t3code" ? (
                     <Text fontSize={11} fontWeight="medium" color={theme.muted}>
-                      {m(msg("Sent by T3 Code"))}
+                      {m(msg`Sent by ${{ app: PRODUCT_NAME }}`)}
                     </Text>
                   ) : null}
                   <Text

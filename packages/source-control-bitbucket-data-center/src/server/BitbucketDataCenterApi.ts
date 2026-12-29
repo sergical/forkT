@@ -32,6 +32,7 @@ import {
   type RepositoryAddress,
 } from "../shared/repositoryAddress.ts";
 import { decodeProblem, page, Repository } from "./bitbucketDataCenterJson.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 const NO_REDIRECT: RequestInit = { redirect: "manual" };
 const MAX_REDIRECTS = 3;
@@ -431,8 +432,7 @@ export const make = Effect.gen(function* () {
           new BitbucketDataCenterError({
             operation,
             reason: "failed",
-            detail:
-              "Bitbucket sent a response T3 Code could not read. Check that the server URL in Settings is the address of Bitbucket itself.",
+            detail: `Bitbucket sent a response ${PRODUCT_NAME} could not read. Check that the server URL in Settings is the address of Bitbucket itself.`,
             cause,
           }),
       ),

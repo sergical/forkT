@@ -7,6 +7,7 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import type { Browser, BrowserContext, BrowserType, CDPSession, Page } from "playwright-core";
 
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 import { rawAsset } from "../rawAsset.ts";
 import { sandboxDisabled } from "./PreviewBrowserHost.ts";
 
@@ -16,7 +17,7 @@ const loadPlaywright = () =>
   requirePlaywright("playwright-core") as typeof import("playwright-core");
 
 const BADGE_STUB = `if (typeof WorkerNavigator === "function") for (const name of ["setAppBadge", "clearAppBadge"]) WorkerNavigator.prototype[name] = () => Promise.resolve();`;
-const PASSKEYS_SCRIPT = rawAsset("preview/passkeys.raw.js");
+const PASSKEYS_SCRIPT = rawAsset("preview/passkeys.raw.js").replace("__product__", PRODUCT_NAME);
 
 interface CdpSession {
   send(method: string, params?: object): Promise<unknown>;

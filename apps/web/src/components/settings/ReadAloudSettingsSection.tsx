@@ -79,6 +79,7 @@ import { preferredSpeechLanguages } from "../../speech/preferredSpeechLanguages"
 import { ReadAloudKeyDialog } from "./ReadAloudKeyDialog";
 import { SpeechProviderIcon } from "./SpeechProviderIcon";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { APP_BASE_NAME } from "~/branding";
 
 function LocalSpeechModel({
   prepared,
@@ -1023,7 +1024,7 @@ export function ReadAloudSettingsSection() {
                     ? readAloudController.stop()
                     : void readAloudController.start(
                         "read-aloud-preview",
-                        gt`This is T3 Code. Your agent’s response is ready to read aloud.`,
+                        gt`This is ${{ app: APP_BASE_NAME }}. Your agent’s response is ready to read aloud.`,
                         settings,
                       )
                 }

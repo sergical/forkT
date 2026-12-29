@@ -102,6 +102,7 @@ import { isMuseCommand, museItemStatus, museToolPresentation } from "./itemPrese
 
 const MUSE_PROVIDER = ProviderDriverKind.make("muse");
 import { MuseProviderCapabilities } from "./capabilities.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 const isOpenSessionError = Schema.is(ProviderAdapter.ProviderAdapterOpenSessionError);
 const isProtocolError = Schema.is(ProviderAdapter.ProviderAdapterProtocolError);
@@ -2503,7 +2504,7 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
               driver: MUSE_PROVIDER,
               providerThreadId: args.providerThread.id,
               checkpointId: args.target.checkpointId,
-              cause: "Muse Code does not support conversation rollback in T3 Code.",
+              cause: `Muse Code does not support conversation rollback in ${PRODUCT_NAME}.`,
             }),
           ),
         forkThread: (args) =>
@@ -2511,7 +2512,7 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
             new ProviderAdapter.ProviderAdapterForkThreadError({
               driver: MUSE_PROVIDER,
               providerThreadId: args.sourceProviderThread.id,
-              cause: "Muse Code does not support native forks in T3 Code.",
+              cause: `Muse Code does not support native forks in ${PRODUCT_NAME}.`,
             }),
           ),
       };

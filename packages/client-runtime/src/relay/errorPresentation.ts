@@ -8,6 +8,7 @@ import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import { type MarkedText, resolveMarkedText } from "../errors/translatable.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 const DPOP_CLOCK_HINT = msg(
   "Hint: Check that automatic date and time is enabled on both devices, then try again.",
@@ -150,9 +151,7 @@ export function relayOfflineReasonMessage(
   switch (status.offlineReason) {
     case "tunnel_released":
       return resolve(
-        msg(
-          "Offline for a while, so its T3 Connect tunnel was removed. Start T3 Code on that computer and update it to the latest version to reconnect.",
-        ),
+        msg`Offline for a while, so its T3 Connect tunnel was removed. Start ${{ app: PRODUCT_NAME }} on that computer and update it to the latest version to reconnect.`,
       );
     case undefined:
       return null;

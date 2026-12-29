@@ -11,6 +11,7 @@ import { msg, T, useMessages, Var } from "gt-react";
 import { useState, type ReactNode } from "react";
 import { ApprovalText } from "./ApprovalText";
 import { PushHooksApprovalDetails } from "./PushHooksApprovalDetails";
+import { APP_BASE_NAME } from "~/branding";
 
 export function ApprovalRequestDetails({
   approval,
@@ -55,8 +56,9 @@ export function ApprovalRequestDetails({
       {isThreadRead ? (
         <p>
           <T>
-            Lets Codex ask T3 Code to read a conversation. T3 Code still checks access. The
-            permission prompt does not name the target conversation.
+            Lets Codex ask <Var name="app">{APP_BASE_NAME}</Var> to read a conversation.{" "}
+            <Var name="app">{APP_BASE_NAME}</Var> still checks access. The permission prompt does
+            not name the target conversation.
           </T>
         </p>
       ) : isAppAccess ? (

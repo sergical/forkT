@@ -65,6 +65,7 @@ import { footerOf, providerConfigSections } from "./ProviderFields.tsx";
 import { acpAgentSearchAtom, useProviderAccounts } from "./providers.ts";
 import { providerVariableSections, secretValueSections } from "./ProviderSecretScreens.tsx";
 import { ProviderAccount } from "./ProvidersScreen.tsx";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 // Lets the sheet slide away before the new account's page is pushed under it.
 const SHEET_CLOSE_MS = 600;
@@ -376,7 +377,7 @@ function ProviderDetails(
         draft.driver === "claudeAgent" && !fixed
           ? m(msg("To use an account that is already signed in, enter its config folder below."))
           : undefined,
-        chatGpt ? m(msg("T3 Code downloads and manages Codex for you.")) : undefined,
+        chatGpt ? m(msg`${{ app: PRODUCT_NAME }} downloads and manages Codex for you.`) : undefined,
         !view.downloads || fixed
           ? undefined
           : view.picked.length === 1
@@ -425,7 +426,9 @@ function ProviderDetails(
       <GroupedSection key="accounts">
         <TextBlock
           lines={[
-            m(msg`We do not recommend managing multiple ${{ provider }} accounts in T3 Code.`),
+            m(
+              msg`We do not recommend managing multiple ${{ provider }} accounts in ${{ app: PRODUCT_NAME }}.`,
+            ),
           ]}
         />
         <ActionRow

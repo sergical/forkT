@@ -11,6 +11,7 @@ import { McpServerIcon } from "../McpServerIcon";
 import { Button } from "../ui/button";
 import { useMcpSignInDialog } from "./McpSignInDialog";
 import { WorkLogRow } from "./WorkLog";
+import { APP_BASE_NAME } from "~/branding";
 
 /**
  * The sign-in that finishes a server an agent just added for the user: a card with the server's
@@ -74,7 +75,7 @@ export function McpSignInCard({
             <span className="truncate">
               {signedIn
                 ? gt`Signed in to ${{ server }}`
-                : gt`${{ server }} needs a sign-in in T3 Code`}
+                : gt`${{ server }} needs a sign-in in ${{ app: APP_BASE_NAME }}`}
             </span>
             {signedIn ? (
               <CheckIcon aria-hidden className="size-3.5 shrink-0 text-success-foreground" />

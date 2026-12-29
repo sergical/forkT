@@ -38,6 +38,7 @@ import type { ProbedOpenCode } from "./versionProbe.ts";
 import type { Agent, ProviderListResponse } from "@opencode-ai/sdk/v2";
 import * as Predicate from "effect/Predicate";
 import * as OpenCodeServerOwner from "./OpenCodeServerOwner.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 const OPENCODE_PRESENTATION = {
   displayName: "OpenCode",
@@ -505,8 +506,8 @@ export const makePendingOpenCodeProvider = Effect.fn(
         auth: { status: "unknown" },
         message:
           openCodeSettings.serverUrl.trim().length > 0
-            ? "OpenCode is disabled in T3 Code settings. A server URL is configured."
-            : "OpenCode is disabled in T3 Code settings.",
+            ? `OpenCode is disabled in ${PRODUCT_NAME} settings. A server URL is configured.`
+            : `OpenCode is disabled in ${PRODUCT_NAME} settings.`,
       },
     });
   }
@@ -1064,8 +1065,8 @@ export const checkOpenCodeProviderStatus = Effect.fn("checkOpenCodeProviderStatu
         status: "warning",
         auth: { status: "unknown" },
         message: isExternalServer
-          ? "OpenCode is disabled in T3 Code settings. A server URL is configured."
-          : "OpenCode is disabled in T3 Code settings.",
+          ? `OpenCode is disabled in ${PRODUCT_NAME} settings. A server URL is configured.`
+          : `OpenCode is disabled in ${PRODUCT_NAME} settings.`,
       },
     });
   }

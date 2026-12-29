@@ -15,6 +15,7 @@ import type { CursorAuth } from "./auth.ts";
 import * as CursorAgentSdk from "./CursorAgentSdk.ts";
 import * as CursorSdk from "./CursorSdk.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 const CURSOR_TIMEOUT_MS = 180_000;
 
@@ -192,7 +193,7 @@ export const makeCursorTextGeneration = Effect.fn("makeCursorTextGeneration")(fu
     if (!cursorSettings.enabled) {
       return yield* new TextGenerationError({
         operation,
-        detail: "Grok Build is disabled in T3 Code settings.",
+        detail: `Grok Build is disabled in ${PRODUCT_NAME} settings.`,
       });
     }
 

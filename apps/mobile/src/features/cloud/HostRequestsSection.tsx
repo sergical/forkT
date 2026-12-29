@@ -22,6 +22,7 @@ import {
   decideManagedRelayHostRequestCommand,
   useManagedRelayHostRequests,
 } from "./managedRelayState";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 /** Machines asking to join this account through `t3 connect --for`. Hidden when there are none. */
 export function HostRequestsSection() {
@@ -83,7 +84,7 @@ export function HostRequestsSection() {
               {hostName}
             </Text>
             <Text className="text-sm text-clerk-foreground-muted">
-              {gt`Reported: ${{ platform }} ${{ arch }}, ${{ product: "T3 Code" }} ${{ version }}`}
+              {gt`Reported: ${{ platform }} ${{ arch }}, ${{ product: PRODUCT_NAME }} ${{ version }}`}
             </Text>
             {observed ? (
               <Text className="text-sm text-clerk-foreground-muted">

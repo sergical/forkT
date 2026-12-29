@@ -57,6 +57,7 @@ import { pushSettingsPage } from "./settings-navigation";
 import { useAddedServerSignIn } from "./SettingsToolsRouteScreen";
 import { runToolWrite, toolCommands, useTools } from "./tools";
 import { UnreadToolsSection } from "./UnreadToolsSection";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 /** One MCP server: how each environment runs it, and what can be done with it there. */
 export function SettingsToolsServerRouteScreen({
@@ -393,7 +394,10 @@ function ServerSections(props: {
               title={agent.label}
               note={
                 agent.unsupported
-                  ? { tone: "muted", text: gt`Uses SSE, which T3 Code doesn't support.` }
+                  ? {
+                      tone: "muted",
+                      text: gt`Uses SSE, which ${{ app: PRODUCT_NAME }} doesn't support.`,
+                    }
                   : null
               }
               {...(single ? {} : { value: m(toolAgentWhere(agent)) })}

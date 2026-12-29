@@ -38,6 +38,7 @@ import {
   routeHttpBaseUrl,
   usableRoutes,
 } from "./routes.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 // A v1 host restarting into v2 runs migrations before its descriptor answers again.
 const OUTDATED_HOST_RESTART_TIMEOUT = Duration.minutes(4);
@@ -114,7 +115,7 @@ export const updateOutdatedHost = Effect.fn("clientRuntime.connection.updateOutd
       return yield* new OutdatedHostUpdateError({
         environmentId,
         ...translatableMessage(
-          msg`Update T3 Code on ${{ host: descriptor.label }} manually; it cannot update itself.`,
+          msg`Update ${{ app: PRODUCT_NAME }} on ${{ host: descriptor.label }} manually; it cannot update itself.`,
         ),
       });
     }
@@ -236,7 +237,7 @@ export const updateOutdatedHost = Effect.fn("clientRuntime.connection.updateOutd
       return yield* new OutdatedHostUpdateError({
         environmentId,
         ...translatableMessage(
-          msg`${{ host: descriptor.label }} did not come back on a compatible T3 Code version.`,
+          msg`${{ host: descriptor.label }} did not come back on a compatible ${{ app: PRODUCT_NAME }} version.`,
         ),
       });
     }

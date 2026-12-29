@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
 import {
   DEFAULT_WEBHOOK_PROMPT,
@@ -664,7 +665,7 @@ function ScheduledTaskEditor(props: {
       void showAlert(
         m(msg("Once is not available here")),
         m(
-          msg`This environment runs an older ${{ product: "T3 Code" }}. Update it to schedule a one-time task, or pick another schedule.`,
+          msg`This environment runs an older ${{ product: PRODUCT_NAME }}. Update it to schedule a one-time task, or pick another schedule.`,
         ),
       );
       return;

@@ -1,6 +1,7 @@
 import type { ServerEventLoopStall } from "@t3tools/contracts/server";
 import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 export interface HostFreezeNotice {
   readonly title: string;
@@ -33,6 +34,6 @@ export function hostFreezeNotice(
               },
             )}).`,
           )
-        : resolve(msg`T3 Code on ${{ host: hostLabel }} was too busy to answer.`),
+        : resolve(msg`${{ app: PRODUCT_NAME }} on ${{ host: hostLabel }} was too busy to answer.`),
   };
 }

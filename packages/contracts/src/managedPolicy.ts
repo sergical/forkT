@@ -4,6 +4,7 @@ import * as Struct from "effect/Struct";
 import { CliArgsString, isNonBlank, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { ProviderDriverKind, ProviderInstanceEnvironmentVariableName } from "./providerInstance.ts";
 import { isRuntimeModeAbove, RuntimeMode } from "./providerPolicy.ts";
+import { PRODUCT_NAME } from "./productName.ts";
 
 /**
  * One server setting an administrator manages, keyed in the policy by its dot path in the
@@ -180,7 +181,7 @@ export type ManagedPolicySummary = typeof ManagedPolicySummary.Type;
 
 /** The message every surface shows when the policy stops an update. */
 export function managedUpdatesMessage(organization: string): string {
-  return `${organization} manages T3 Code updates.`;
+  return `${organization} manages ${PRODUCT_NAME} updates.`;
 }
 
 /** The message when the policy allows only stable releases. */

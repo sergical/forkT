@@ -30,6 +30,7 @@ import { type M, mSource, getMessages, msg } from "gt-react";
 
 import { resolveVersionMismatch } from "../../versionSkew";
 import type { ResolvedSettingsScope } from "./settingsScope";
+import { APP_BASE_NAME } from "~/branding";
 
 export type ScopedSettingsPatch = ServerSettingsPatch & ClientSettingsPatch;
 
@@ -798,11 +799,11 @@ async function persistScopedSettingsPlan(
             environment.serverVersion !== undefined &&
             resolveVersionMismatch(environment.serverVersion) === null
               ? m(
-                  msg(
-                    "This setting no longer exists in the T3 Code version this environment runs.",
-                  ),
+                  msg`This setting no longer exists in the ${{ app: APP_BASE_NAME }} version this environment runs.`,
                 )
-              : m(msg("This environment does not support this setting. Update T3 Code on it.")),
+              : m(
+                  msg`This environment does not support this setting. Update ${{ app: APP_BASE_NAME }} on it.`,
+                ),
         },
       ];
     }

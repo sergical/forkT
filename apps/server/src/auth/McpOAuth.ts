@@ -50,6 +50,7 @@ import {
   timingSafeEqualBase64Url,
 } from "./utils.ts";
 import { requestUrl } from "../requestUrl.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 // Request-derived origins support loopback, Tailscale and tunnels.
 // Signed client metadata keeps unauthenticated registration stateless.
@@ -90,7 +91,7 @@ export const protectedResourceMetadata = (
   authorization_servers: [urls.issuer],
   scopes_supported: MCP_OAUTH_SCOPES,
   bearer_methods_supported: ["header"],
-  resource_name: "T3 Code",
+  resource_name: PRODUCT_NAME,
 });
 
 export const authorizationServerMetadata = (
@@ -383,7 +384,7 @@ const make = Effect.gen(function* () {
       return yield* new McpOAuthPageError({
         // A local link opened on another computer reaches that computer's own server.
         description: LOOPBACK_HOSTNAMES.has(new URL(urls.issuer).hostname)
-          ? "This T3 Code server doesn't recognize the app. If your agent runs on another computer, open this link on that computer."
+          ? `This ${PRODUCT_NAME} server doesn't recognize the app. If your agent runs on another computer, open this link on that computer.`
           : "This sign-in link names an unknown app. Start the sign-in again from it.",
       });
     }

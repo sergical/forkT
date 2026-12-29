@@ -1,5 +1,6 @@
 /* oxlint-disable shadcn/no-unknown-classes -- The chapters own their palette */
 
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 import type { WrappedFamily } from "@t3tools/contracts/wrapped";
 import type { WrappedMachine } from "@t3tools/shared/wrappedMachines";
 import { startedCurve, type WrappedReport, type WrappedTrend } from "@t3tools/shared/wrappedReport";
@@ -1560,7 +1561,7 @@ export function SpendSlide({ report, vp }: SlideProps) {
           <Key>
             <Count to={Math.round(spend.totalUsd)} fmt={(n) => format.dollars(n, locale)} />
           </Key>{" "}
-          worth of agents in T3 Code.
+          worth of agents in <Var name="app">{PRODUCT_NAME}</Var>.
         </T>
       }
       line={
@@ -1873,7 +1874,7 @@ export function MachinesSlide({ report, vp }: SlideProps) {
             <Key>
               <Var>{format.percent(share, locale)}</Var>
             </Key>{" "}
-            was in T3 Code.
+            was in <Var name="app">{PRODUCT_NAME}</Var>.
           </T>
         ) : story === "atLeast" ? (
           <T>
@@ -1907,7 +1908,8 @@ export function MachinesSlide({ report, vp }: SlideProps) {
             <b>
               <Var>{format.dollars(list[0]!.usd, locale)}</Var>
             </b>{" "}
-            of your <Var>{format.dollars(machines.usd, locale)}</Var> in T3 Code.
+            of your <Var>{format.dollars(machines.usd, locale)}</Var> in{" "}
+            <Var name="app">{PRODUCT_NAME}</Var>.
           </T>
         ) : (
           <T>
@@ -1915,7 +1917,7 @@ export function MachinesSlide({ report, vp }: SlideProps) {
             <b>
               <Var>{format.dollars(spend.recentUsd, locale)}</Var>
             </b>{" "}
-            in T3 Code in the last 30 days.
+            in <Var name="app">{PRODUCT_NAME}</Var> in the last 30 days.
           </T>
         )
       }
@@ -2003,10 +2005,13 @@ export function MachinesSlide({ report, vp }: SlideProps) {
                   <div style={{ color: "var(--hg-accent)" }}>
                     {machine.countsOtherTools ? (
                       <T>
-                        <Var>{format.percent(machine.t3Usd / machine.usd, locale)}</Var> in T3 Code
+                        <Var>{format.percent(machine.t3Usd / machine.usd, locale)}</Var> in{" "}
+                        <Var name="app">{PRODUCT_NAME}</Var>
                       </T>
                     ) : (
-                      <T>T3 Code only</T>
+                      <T>
+                        <Var name="app">{PRODUCT_NAME}</Var> only
+                      </T>
                     )}
                   </div>
                 )}

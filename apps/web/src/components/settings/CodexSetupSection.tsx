@@ -1,3 +1,4 @@
+import { APP_BASE_NAME } from "../../branding";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
 import { useAtomValue } from "@effect/atom-react";
@@ -664,7 +665,7 @@ function ManagedCodexSetup({
         </form>
         {handoffUrl ? (
           <Button size="sm" variant="outline" render={<a href={handoffUrl} />}>
-            <T>Use T3 desktop for automatic return</T>
+            {gt`Use ${{ app: APP_BASE_NAME }} desktop for automatic return`}
           </Button>
         ) : null}
       </div>

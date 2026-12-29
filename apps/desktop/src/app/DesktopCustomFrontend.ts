@@ -15,6 +15,7 @@ import { openDevFrontend, type ProxySource } from "../electron/FrontendServer.ts
 import { m } from "../i18n/messages.ts";
 import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
 import * as DesktopWindow from "../window/DesktopWindow.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 type Selection = DesktopAppSettings.CustomFrontend;
 type FrontendInput = { readonly server: string } | { readonly directory: string };
@@ -169,9 +170,7 @@ const make = Effect.gen(function* () {
       if (!next) {
         return "server" in input
           ? m(
-              msg(
-                "Enter the root URL of a running T3 Code development server on this device, your LAN or your tailnet.",
-              ),
+              msg`Enter the root URL of a running ${{ app: PRODUCT_NAME }} development server on this device, your LAN or your tailnet.`,
             )
           : m(msg("Enter the full path to a build folder containing index.html."));
       }

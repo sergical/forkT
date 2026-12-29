@@ -35,6 +35,7 @@ import {
   ThreadToolFailedError,
   withThreadTools,
 } from "./thread.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 /** The server hides the feedback tools from every session while the setting is off. */
 const feedbackOff = ({ tool }: { readonly tool: string }) =>
@@ -152,7 +153,7 @@ export const feedbackCommand = Command.make("feedback", {
   ),
 }).pipe(
   Command.withDescription(
-    "Send feedback about T3 Code to the T3 team. Set Agent feedback to Automatic in Settings > Maintenance to send from the CLI. To review a report first, ask your agent in a thread.",
+    `Send feedback about ${PRODUCT_NAME} to the T3 team. Set Agent feedback to Automatic in Settings > Maintenance to send from the CLI. To review a report first, ask your agent in a thread.`,
   ),
   Command.withHandler(({ baseDir, kind, subject, expected, actual, workaround }) =>
     withThreadTools(

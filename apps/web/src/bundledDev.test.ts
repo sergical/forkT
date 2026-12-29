@@ -54,6 +54,9 @@ export const startup = Promise.resolve().then(() => globalThis.onStarted(Shared(
       resolve: {
         alias: {
           react: NodePath.dirname(NodeURL.fileURLToPath(import.meta.resolve("react"))),
+          "@t3tools/contracts/productName": NodeURL.fileURLToPath(
+            import.meta.resolve("@t3tools/contracts/productName"),
+          ),
           "@t3tools/shared/forkSentry": NodeURL.fileURLToPath(
             import.meta.resolve("@t3tools/shared/forkSentry"),
           ),

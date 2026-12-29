@@ -1,5 +1,6 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Unbundled Node loads the extension as text in dev and tests.
 import * as NodeFS from "node:fs";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 import {
   T3_CODE_BROWSER_TOOL_INSTRUCTIONS,
   T3_CODE_ORCHESTRATION_INSTRUCTIONS,
@@ -102,6 +103,7 @@ export default function t3Compaction(pi: Pi.ExtensionAPI) {
 `;
 
 export const piMcpConfig = {
+  APP_NAME: PRODUCT_NAME,
   URL_ENV: T3_MCP_URL_ENV,
   TOKEN_ENV: T3_MCP_BEARER_ENV,
   RUNTIME_MODE_ENV: T3_PI_RUNTIME_MODE_ENV,

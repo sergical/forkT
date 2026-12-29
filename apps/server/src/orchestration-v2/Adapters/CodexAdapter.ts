@@ -252,6 +252,7 @@ import {
   type CodexAppServerClientOpenInput,
   enabledSkillNames,
 } from "./CodexAdapterSupport.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 const CODEX_PROVIDER = CODEX_DRIVER_KIND;
 
@@ -7946,7 +7947,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                         context,
                         `mcp-approval-save-failed:${artifacts.request.id}`,
                         "Tool approval not saved",
-                        `Approved ${projectApproval.tool} for this call only. T3 Code couldn't save the project approval and will ask again next time.`,
+                        `Approved ${projectApproval.tool} for this call only. ${PRODUCT_NAME} couldn't save the project approval and will ask again next time.`,
                         "warning",
                       ),
                   }),
@@ -9303,7 +9304,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               yield* emitSystemNotice(
                 context,
                 `codex-program-replaced:${payload.turn.id}`,
-                "Codex was updated outside T3 Code",
+                `Codex was updated outside ${PRODUCT_NAME}`,
                 "Send another message if a tool failed. Codex was updated.",
                 "warning",
               );
@@ -11615,7 +11616,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                   catch: () =>
                     new ProviderMcpSignInError({
                       server,
-                      detail: `Codex returned a sign-in page for ${server} that T3 Code can't open.`,
+                      detail: `Codex returned a sign-in page for ${server} that ${PRODUCT_NAME} can't open.`,
                     }),
                 });
                 const redirectUri = params.get("redirect_uri");

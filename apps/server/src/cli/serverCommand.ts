@@ -23,6 +23,7 @@ import {
   sharedServerCommandFlags,
 } from "./config.ts";
 import { markServerRunning } from "./serverStop.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 const encodeCommand = Schema.encodeEffect(Schema.fromJsonString(Schema.String));
 
@@ -64,8 +65,7 @@ const runServerCommand = Effect.fnUntraced(
     // Stored project roots are trimmed, so bootstrapping here could open a sibling instead.
     if (config.autoBootstrapProjectFromCwd && config.cwd !== config.cwd.trimEnd()) {
       return yield* new CliError.UserError({
-        cause:
-          "Project paths cannot end in whitespace. Rename the folder or start T3 Code from another directory.",
+        cause: `Project paths cannot end in whitespace. Rename the folder or start ${PRODUCT_NAME} from another directory.`,
       });
     }
     const run = Effect.raceFirst(

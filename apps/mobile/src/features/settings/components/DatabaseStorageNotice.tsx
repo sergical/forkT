@@ -17,6 +17,7 @@ import { useAtomCommand } from "../../../state/use-atom-command";
 import type { SettingsTarget } from "../settings-environment-filter";
 import { ListActionRow as SettingsActionRow } from "../../../components/ui/ListActionRow";
 import { SettingsSection } from "./SettingsSection";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 /** Offers to reclaim the space on every machine whose database still holds at least 1 GiB of freed pages. */
 export function DatabaseStorageNotice({
@@ -107,14 +108,14 @@ function ReclaimRow({
         status.reclaimFailure !== undefined
           ? gt`The last attempt failed: ${{ reason: status.reclaimFailure }}`
           : status.incrementalVacuumEnabled
-            ? gt`Shrinks on its own over time. Reclaiming it now restarts T3 Code there. It will be offline for about ${{ minutes }} min.`
-            : gt`Restarts T3 Code there. It will be offline for about ${{ minutes }} min.`
+            ? gt`Shrinks on its own over time. Reclaiming it now restarts ${{ app: PRODUCT_NAME }} there. It will be offline for about ${{ minutes }} min.`
+            : gt`Restarts ${{ app: PRODUCT_NAME }} there. It will be offline for about ${{ minutes }} min.`
       }
       {...(restarting ? { loading: true } : { detail: amount })}
       onPress={() =>
         Dialog.confirm({
           title: gt`Reclaim ${{ amount }} on ${{ environment: label }}?`,
-          message: gt`T3 Code on ${{ environment: label }} stops, rebuilds its database, and starts again. It will be offline for about ${{ minutes }} min. Running agents stop when it restarts.`,
+          message: gt`${{ app: PRODUCT_NAME }} on ${{ environment: label }} stops, rebuilds its database, and starts again. It will be offline for about ${{ minutes }} min. Running agents stop when it restarts.`,
           confirmText: gt`Restart and reclaim`,
           onConfirm: () => void start(),
         })

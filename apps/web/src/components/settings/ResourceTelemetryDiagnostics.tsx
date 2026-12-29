@@ -29,6 +29,7 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
 } from "lucide-react";
+import { APP_BASE_NAME } from "../../branding";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { RegistryContext } from "@effect/atom-react";
@@ -993,7 +994,7 @@ function ResourceTelemetryDiagnosticsBody({
           toastManager.add({
             type: "info",
             title: gt`Process already exited`,
-            description: gt`The process is not a child of the T3 Server. It might already have exited.`,
+            description: gt`The process is not a child of the ${{ app: APP_BASE_NAME }} server. It might already have exited.`,
           });
           return;
         }
@@ -1443,8 +1444,8 @@ function ResourceTelemetryDiagnosticsBody({
           <div className="bg-muted/15 px-4 py-3 text-2xs leading-relaxed text-muted-foreground sm:px-5">
             <T>
               Native counters identify which process is reading or writing. These application-level
-              counters identify known T3 operations so process spikes can be correlated with
-              specific persistence and logging paths.
+              counters identify known <Var name="app">{APP_BASE_NAME}</Var> operations so process
+              spikes can be correlated with specific persistence and logging paths.
             </T>
           </div>
           <AttributionTable entries={snapshot?.attribution.entries ?? null} />

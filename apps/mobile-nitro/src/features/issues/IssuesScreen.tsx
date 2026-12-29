@@ -70,6 +70,7 @@ import { issueStatus } from "./issuePresentation.ts";
 import { issueViewMatches, type IssueSavedViewScope } from "./issueSavedViews.ts";
 import { useListBottomPadding } from "../../ui/bottomInsets.ts";
 import { useSafeArea } from "../../ui/safeArea.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 type Rows = {
   filters: { readonly node: ReactNode };
@@ -256,7 +257,9 @@ function issueListModel(input: {
               ? {
                   icon: "git.issue",
                   title: m(msg("Issues unavailable")),
-                  detail: m(msg("Update the environment's T3 Code server to browse issues.")),
+                  detail: m(
+                    msg`Update the environment's ${{ app: PRODUCT_NAME }} server to browse issues.`,
+                  ),
                 }
               : {
                   icon: "git.issue",

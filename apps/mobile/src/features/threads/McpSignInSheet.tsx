@@ -28,6 +28,7 @@ import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 export type McpSignInTarget =
   | {
@@ -230,7 +231,7 @@ export function McpSignInSheet(props: {
         {canDismiss && settings != null && ownServer ? (
           <Button
             label={gt`Turn off`}
-            accessibilityLabel={gt`Turn off ${{ server }} for agents in T3 Code`}
+            accessibilityLabel={gt`Turn off ${{ server }} for agents in ${{ app: PRODUCT_NAME }}`}
             tone="secondary"
             disabled={busy}
             onPress={async () => {

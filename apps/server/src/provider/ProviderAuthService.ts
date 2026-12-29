@@ -20,6 +20,7 @@ import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProviderInstanceRegistry from "./ProviderInstanceRegistry.ts";
 import type { ProviderAuthController } from "@t3tools/provider-core/server/auth";
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 export type { ProviderAuthController } from "@t3tools/provider-core/server/auth";
 
@@ -94,7 +95,7 @@ export const makeWithRelease = Effect.fn("ProviderAuthService.makeWithRelease")(
         instanceId,
         operation,
         detail: instance
-          ? "This provider does not support sign-in in T3 Code."
+          ? `This provider does not support sign-in in ${PRODUCT_NAME}.`
           : "This provider instance is no longer available.",
       });
     }

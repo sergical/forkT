@@ -6,6 +6,7 @@ import {
 } from "@t3tools/contracts/resourceTelemetry";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-i18n";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 export function hostPressureSummary(strained: ReadonlyArray<ShownHostPressure>) {
   const count = strained.length;
@@ -54,7 +55,7 @@ export function hostPressureExplanation(
     case "disk":
       return pressure === null || pressure.diskFreeBytes === null
         ? msg("Agents fail once the disk is full. Remove worktrees you no longer need.")
-        : msg`${{ free: formatBytes(pressure.diskFreeBytes) }} left where T3 Code keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need.`;
+        : msg`${{ free: formatBytes(pressure.diskFreeBytes) }} left where ${{ app: PRODUCT_NAME }} keeps its data and worktrees. Agents fail once it is full. Remove worktrees you no longer need.`;
     case "cpu":
       return msg("Some tasks are waiting for a free CPU.");
     case "io":
@@ -67,8 +68,8 @@ export function macOSMemoryMessage(
   formatBytes: (bytes: number) => string,
 ) {
   return memory.agentBytes === null
-    ? msg("macOS can include local agents and their tools in T3 Code’s memory total.")
-    : msg`Local agents and their tools use about ${{ usage: formatBytes(memory.agentBytes) }}. macOS can include this in T3 Code’s memory total.`;
+    ? msg`macOS can include local agents and their tools in ${{ app: PRODUCT_NAME }}’s memory total.`
+    : msg`Local agents and their tools use about ${{ usage: formatBytes(memory.agentBytes) }}. macOS can include this in ${{ app: PRODUCT_NAME }}’s memory total.`;
 }
 
 /** One machine's warning of one kind, hidden on this device. */

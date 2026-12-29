@@ -1,5 +1,6 @@
 import { msg } from "gt-react";
 
+import { APP_BASE_NAME } from "../../branding";
 import type { MessageResolver } from "../../i18n/messages";
 
 export const CODEX_CLI_SWITCH = {
@@ -7,7 +8,7 @@ export const CODEX_CLI_SWITCH = {
   body: msg("Switch in a few clicks, use your same account."),
   action: msg({ context: "verb, changes how Codex signs in" })`Switch`,
   dismiss: msg("Dismiss Codex CLI notice"),
-  updateServer: msg("Update T3 Code on this environment to switch to the Codex CLI."),
+  updateServer: msg`Update ${{ app: APP_BASE_NAME }} on this environment to switch to the Codex CLI.`,
 } as const;
 
 export const CHATGPT_SWITCH_BACK = {

@@ -345,6 +345,7 @@ import { planThreadDeletion } from "./ThreadDeletion.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ServerSettings from "../serverSettings.ts";
 import { limitRecoveryCommand } from "./usageLimitRecovery.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 const sharedAnswerId = (requestId: string, participant: ThreadId) =>
   `shared-answer:${requestId.length}:${requestId}:${participant}`;
@@ -1114,8 +1115,7 @@ function delegatedTasksStopEffect(command: {
 const WORKSPACE_PREPARATION_INPUT = "Preparing workspace";
 /** How long automatic settlement waits for a queued turn to start. */
 export const QUEUED_TURN_START_GRACE_MS = 2 * 60 * 1_000;
-const RUNTIME_REQUEST_DELIVERY_FAILED_MESSAGE =
-  "T3 Code could not confirm that your answer reached the agent. If the run stays stuck, stop it and try again.";
+const RUNTIME_REQUEST_DELIVERY_FAILED_MESSAGE = `${PRODUCT_NAME} could not confirm that your answer reached the agent. If the run stays stuck, stop it and try again.`;
 
 function withoutPreparationResult(
   item: Extract<OrchestrationV2TurnItem, { readonly type: "command_execution" }>,

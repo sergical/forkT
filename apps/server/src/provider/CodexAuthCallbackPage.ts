@@ -1,5 +1,6 @@
 import { providerAuthReturnUrl } from "@t3tools/shared/providerAuthReturnUrl";
 import { rawAsset } from "../rawAsset.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 const template = rawAsset("provider/codexAuthCallback.raw.html");
 
@@ -21,10 +22,11 @@ export function codexAuthCallbackPage(
   const title = success ? "You're signed in" : "Sign-in couldn't finish";
   const description = success
     ? destination
-      ? "Returning to T3 Code. You're ready to continue."
-      : "Return to T3 Code to continue. You can close this tab."
-    : "Return to T3 Code and try signing in again.";
+      ? `Returning to ${PRODUCT_NAME}. You're ready to continue.`
+      : `Return to ${PRODUCT_NAME} to continue. You can close this tab.`
+    : `Return to ${PRODUCT_NAME} and try signing in again.`;
   const values: Record<string, string> = {
+    product: PRODUCT_NAME,
     title: escapeHtml(title),
     description,
     nonce: escapeHtml(nonce),
@@ -34,7 +36,7 @@ export function codexAuthCallbackPage(
       success && destination
         ? `<meta http-equiv="refresh" content="1;url=${escapeHtml(destination)}">`
         : "",
-    link: destination ? `<a href="${escapeHtml(destination)}">Return to T3 Code</a>` : "",
+    link: destination ? `<a href="${escapeHtml(destination)}">Return to ${PRODUCT_NAME}</a>` : "",
   };
   return template.replace(/__([a-z]+)__/g, (_, key: string) => values[key]!);
 }

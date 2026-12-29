@@ -5,6 +5,7 @@ import * as Schema from "effect/Schema";
 import * as Electron from "electron";
 
 import { isWaylandSession } from "../snapShot/snapShot.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 class ClipboardWriteError extends Schema.TaggedError<ClipboardWriteError>()("ClipboardWriteError", {
   cause: Schema.Defect(),
@@ -19,7 +20,7 @@ class ClipboardUnfocusedError extends Schema.TaggedError<ClipboardUnfocusedError
   {},
 ) {
   override get message(): string {
-    return "T3 Code lost focus before the image was copied. Copy it again.";
+    return `${PRODUCT_NAME} lost focus before the image was copied. Copy it again.`;
   }
 }
 

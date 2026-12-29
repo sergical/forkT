@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
   connectableWrappedEnvironments,
@@ -163,7 +164,7 @@ export function WrappedScreen() {
     ready: null,
     loading: m(msg("reading…")),
     offline: m(msg("offline")),
-    outdated: m(msg("update T3 Code there")),
+    outdated: m(msg`update ${{ app: PRODUCT_NAME }} there`),
     denied: m(msg("no access to its history")),
     failed: m(msg("could not be read")),
   };

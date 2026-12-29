@@ -20,6 +20,7 @@ import { projectLocationFlags } from "./config.ts";
 import { acquireRelayClientForLink, requireConnectAllowed, runCloudCommand } from "./connect.ts";
 import { resolveHostCliHint } from "./invocation.ts";
 import * as CliService from "./service.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 const ADDRESS_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
 const ALREADY_LINKED = "This machine is already linked to T3 Connect. Nothing changed.";
@@ -87,7 +88,7 @@ const ensureBackgroundServer = Effect.fn("cli.connect.request_service")(function
       readPersistedServerRuntimeState(serverRuntimeStatePath).pipe(
         Effect.map((record) =>
           Option.isSome(record) && isServerOwnershipHeld(serverRuntimeStatePath)
-            ? "T3 Code is running here. Keep it running so it can link after approval."
+            ? `${PRODUCT_NAME} is running here. Keep it running so it can link after approval.`
             : `Start \`${serveCommand}\` to finish linking.`,
         ),
         Effect.map((nextStep) => `Background service not ready: ${error.message} ${nextStep}`),

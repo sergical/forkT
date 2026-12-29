@@ -41,6 +41,7 @@ import * as SpeechService from "./SpeechService.ts";
 import * as MathSpeech from "./MathSpeech.ts";
 import * as SpeechSynthesisStreams from "./synthesisStreams.ts";
 import { rawAsset } from "../rawAsset.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 const parseAudio = Option.liftThrowable(decodeSpeechUpload);
 const isTextGenerationError = Schema.is(TextGenerationError);
@@ -143,8 +144,8 @@ const escapeHtml = (text: string) =>
 const signInTemplate = rawAsset("speech/signIn.raw.html");
 
 function signInPage(title: string, detail: string) {
-  return signInTemplate.replace(/__(title|detail)__/g, (_, key) =>
-    escapeHtml(key === "title" ? title : detail),
+  return signInTemplate.replace(/__(product|title|detail)__/g, (_, key) =>
+    key === "product" ? PRODUCT_NAME : escapeHtml(key === "title" ? title : detail),
   );
 }
 
@@ -373,10 +374,10 @@ export const speechHttpApiLayer = HttpApiBuilder.group(
             signInPage(
               signedIn ? "Signed in to OpenRouter" : "OpenRouter sign-in didn’t finish",
               signedIn
-                ? "Return to T3 Code. You can close this tab."
+                ? `Return to ${PRODUCT_NAME}. You can close this tab.`
                 : outcome?._tag === "Failure"
                   ? outcome.failure.message
-                  : "OpenRouter didn’t send a sign-in. Return to T3 Code and sign in again.",
+                  : `OpenRouter didn’t send a sign-in. Return to ${PRODUCT_NAME} and sign in again.`,
             ),
             {
               status: signedIn ? 200 : 400,

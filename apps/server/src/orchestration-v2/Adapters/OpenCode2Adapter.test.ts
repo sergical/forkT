@@ -12,6 +12,7 @@ import {
   RunId,
   ThreadId,
 } from "@t3tools/contracts/baseSchemas";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 import {
   ChatAttachmentId,
   ChatFileAttachment,
@@ -2319,7 +2320,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
       assert.equal(ended.status, "failed");
       assert.equal(
         ended.failure?.message,
-        "OpenCode is waiting on a request T3 Code couldn't answer.",
+        `OpenCode is waiting on a request ${PRODUCT_NAME} couldn't answer.`,
       );
       assert.equal(response._tag, s.outcome);
     }),

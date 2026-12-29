@@ -38,6 +38,7 @@ import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as ServerConfig from "../config.ts";
 import { readLiveServerRuntimeState } from "../serverRuntimeState.ts";
 import { baseDirFlag, resolveCliAuthConfig, type CliAuthLocationFlags } from "./config.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 class UsageCommandError extends Schema.TaggedError<UsageCommandError>()("UsageCommandError", {
   message: Schema.String,
@@ -168,7 +169,7 @@ const runUsage = Effect.fn("cli.usage")(
     const state = yield* readLiveServerRuntimeState(config.serverRuntimeStatePath);
     if (Option.isNone(state)) {
       return yield* new UsageCommandError({
-        message: "Usage requires a running T3 Code server. Start t3 or select its --base-dir.",
+        message: `Usage requires a running ${PRODUCT_NAME} server. Start t3 or select its --base-dir.`,
       });
     }
     const url = new URL("/ws", state.value.origin);
@@ -254,8 +255,7 @@ const runUsage = Effect.fn("cli.usage")(
                   ? cause
                   : new UsageCommandError({
                       cause,
-                      message:
-                        "Could not read usage from the running T3 Code server. Check that it is running and up to date.",
+                      message: `Could not read usage from the running ${PRODUCT_NAME} server. Check that it is running and up to date.`,
                     }),
               ),
             );

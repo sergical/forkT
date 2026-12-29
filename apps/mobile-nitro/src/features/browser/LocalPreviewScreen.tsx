@@ -20,6 +20,7 @@ import {
 import { alert } from "../../ui/uikit.ts";
 import { BrowserChrome, browserInk, RoundButton } from "./BrowserChrome.tsx";
 import { localPreviewUrlForDevice } from "./browserTabs.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 export interface LocalPreviewInspectorProps {
   readonly environmentId: EnvironmentId;
@@ -97,13 +98,13 @@ export function LocalPreviewScreen(props?: { readonly inspector?: LocalPreviewIn
       : failed
         ? {
             title: outdated
-              ? m(msg`Update T3 Code on ${{ environment: environmentLabel }}`)
+              ? m(msg`Update ${{ app: PRODUCT_NAME }} on ${{ environment: environmentLabel }}`)
               : disconnected
                 ? m(msg`Not connected to ${{ environment: environmentLabel }}`)
                 : m(msg`Can't reach ${{ host: hostOf(current) }}`),
             detail: outdated
               ? m(
-                  msg`${{ environment: environmentLabel }} runs a version of T3 Code that can't open its localhost pages on this device. Update it there, then try again.`,
+                  msg`${{ environment: environmentLabel }} runs a version of ${{ app: PRODUCT_NAME }} that can't open its localhost pages on this device. Update it there, then try again.`,
                 )
               : disconnected
                 ? m(

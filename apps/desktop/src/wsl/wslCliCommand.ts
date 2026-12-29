@@ -1,4 +1,5 @@
 import { MARKER } from "../app/DesktopCliShim.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 import { EXPAND_T3_HOME_LINE, WSL_RUNTIME_CURRENT_LINK } from "./DesktopWslEnvironment.ts";
 
 export type WslCliCommandAction = "state" | "install" | "uninstall";
@@ -27,7 +28,7 @@ const LAUNCHER = [
   `runtime_dir=$(cd -P "\${T3CODE_HOME:-$HOME/.t3}/wsl-runtime/${WSL_RUNTIME_CURRENT_LINK}" 2>/dev/null && pwd -P)`,
   'runtime="$runtime_dir/t3"',
   'if [ -z "$runtime_dir" ] || [ ! -x "$runtime" ]; then',
-  '  echo "T3 Code has not started its server in WSL yet. Open the app once to set up this command." >&2',
+  `  echo "${PRODUCT_NAME} has not started its server in WSL yet. Open the app once to set up this command." >&2`,
   "  exit 127",
   "fi",
   'exec "$runtime" "$@"',

@@ -17,6 +17,7 @@ import { ActivityIndicator } from "../../ui/ActivityIndicator.tsx";
 import { GroupedRow, GroupedSection } from "../../ui/Grouped.tsx";
 import { alert, confirmAlert, copyText } from "../../ui/uikit.ts";
 import type { SettingsTarget } from "./EnvironmentPicker.tsx";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 /** Offers to reclaim the space on every machine whose database still holds at least 1 GiB of freed pages. */
 export function DatabaseStorageNotice(props: { readonly targets: ReadonlyArray<SettingsTarget> }) {
@@ -87,7 +88,7 @@ function ReclaimRow(props: {
     const confirmed = await confirmAlert({
       title: m(msg`Reclaim ${{ amount }} on ${{ environment }}?`),
       message: m(
-        msg`T3 Code on ${{ environment }} stops, rebuilds its database, and starts again. It will be offline for about ${{ minutes }} min. Running agents stop when it restarts.`,
+        msg`${{ app: PRODUCT_NAME }} on ${{ environment }} stops, rebuilds its database, and starts again. It will be offline for about ${{ minutes }} min. Running agents stop when it restarts.`,
       ),
       confirmTitle: m(msg("Restart and reclaim")),
     });
@@ -115,8 +116,8 @@ function ReclaimRow(props: {
         status.reclaimFailure !== undefined
           ? msg`The last attempt failed: ${{ reason: status.reclaimFailure }}`
           : status.incrementalVacuumEnabled
-            ? msg`Shrinks on its own over time. Reclaiming it now restarts T3 Code there. It will be offline for about ${{ minutes }} min.`
-            : msg`Restarts T3 Code there. It will be offline for about ${{ minutes }} min.`,
+            ? msg`Shrinks on its own over time. Reclaiming it now restarts ${{ app: PRODUCT_NAME }} there. It will be offline for about ${{ minutes }} min.`
+            : msg`Restarts ${{ app: PRODUCT_NAME }} there. It will be offline for about ${{ minutes }} min.`,
       )}
       subtitleLines={0}
       disabled={restarting}

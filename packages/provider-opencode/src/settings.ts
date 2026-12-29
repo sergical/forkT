@@ -9,6 +9,7 @@ import {
 import { SettingsSecretValue } from "@t3tools/contracts/settingsSecretValue";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 export const OpenCodeSettings = makeProviderSettingsSchema(
   {
@@ -30,7 +31,7 @@ export const OpenCodeSettings = makeProviderSettingsSchema(
       Schema.withDecodingDefault(Effect.succeed("")),
       Schema.annotateKey({
         title: "Server URL",
-        description: "Leave empty and T3 Code starts one.",
+        description: `Leave empty and ${PRODUCT_NAME} starts one.`,
         providerSettingsForm: {
           placeholder: "http://127.0.0.1:4096",
           clearWhenEmpty: "omit",
