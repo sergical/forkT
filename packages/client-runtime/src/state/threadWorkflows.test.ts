@@ -244,21 +244,33 @@ describe("thread workflows", () => {
         { id: "plain", status: "queued", userMessageId: "a", ordinal: 1 },
         { id: "fresh", status: "queued", userMessageId: "b", ordinal: 2, freshContext: true },
         { id: "result", status: "queued", userMessageId: "c", ordinal: 3, outputSchema: {} },
+        {
+          id: "waiting",
+          status: "queued",
+          userMessageId: "d",
+          ordinal: 4,
+          outputSchema: {},
+          waitsForHandoffRunId: "result",
+        },
       ],
       messages: [
         { id: "a", text: "A" },
         { id: "b", text: "B" },
         { id: "c", text: "C" },
+        { id: "d", text: "D" },
       ],
       providerThreads: [],
       providerTurns: [],
       providerSessions: [],
     } as never);
 
-    expect(state.queuedRuns.map(({ run, startsOwnTurn }) => [run.id, startsOwnTurn])).toEqual([
-      ["plain", false],
-      ["fresh", true],
-      ["result", true],
+    expect(
+      state.queuedRuns.map(({ run, startsOwnTurn, canSend }) => [run.id, startsOwnTurn, canSend]),
+    ).toEqual([
+      ["plain", false, true],
+      ["fresh", true, true],
+      ["result", true, true],
+      ["waiting", true, false],
     ]);
   });
 

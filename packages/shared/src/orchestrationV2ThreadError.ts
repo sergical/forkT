@@ -80,7 +80,9 @@ export function latestExecutedRun(
   let latest: OrchestrationV2Run | null = null;
   for (const run of runs) {
     if (run.status === "queued") continue;
-    if (run.status === "cancelled" && run.startedAt === null) continue;
+    // A project handoff that started its worker directly is recorded as completed, with no turn.
+    if ((run.status === "cancelled" || run.status === "completed") && run.startedAt === null)
+      continue;
     if (latest === null || runRanAfter(run, latest)) latest = run;
   }
   return latest;

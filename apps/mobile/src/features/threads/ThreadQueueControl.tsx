@@ -323,15 +323,10 @@ export function ThreadQueueSheet({ route }: StaticScreenProps<QueueTarget>) {
           <T>No messages waiting in this queue.</T>
         </Text>
       ) : null}
-      {queuedRuns.map(({ run, text, attachments, context, message }, index) => {
+      {queuedRuns.map(({ run, text, attachments, context, message, canSend }, index) => {
         const controls = resolveThreadQueueRowControls({
           busy: busyRunId !== null,
-          canPromoteToSteer:
-            !workspaceMissing &&
-            (workflow?.canPromoteToSteer ?? false) &&
-            !queuedRuns[index]!.stopBlocksPromotion &&
-            (!queuedRuns[index]!.startsOwnTurn || workflow?.promoteSkipsCompaction === true),
-          canSendNow: !workspaceMissing && workflow?.canSendNow === true,
+          sendable: !workspaceMissing && canSend,
           editBlocked: editBlockedReason !== null,
           isEditing: editing?.runId === run.id,
           isSavingEdit,

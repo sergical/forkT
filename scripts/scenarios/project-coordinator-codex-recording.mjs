@@ -36,6 +36,7 @@ const requests = [
     project: "Dispatch Desk",
     text: "For Dispatch Desk, check the packing list and write one shipment summary.",
     title: "Packing list and shipment summary",
+    outcomes: ["Packing list check", "Shipment summary"],
     plan: "The packing list and summary are one deliverable.",
     workers: [
       [
@@ -49,6 +50,7 @@ const requests = [
     project: "Dispatch Desk",
     text: "For Dispatch Desk, keep a selected checkout, restore clipped results, and add Inbox Undo.",
     title: "Checkout, results, and Inbox",
+    outcomes: ["Checkout selection", "Result display", "Inbox Undo"],
     plan: "Checkout, result display, and Inbox Undo can ship independently.",
     workers: [
       [
@@ -68,6 +70,7 @@ const requests = [
     project: "Field Notes",
     text: "For Field Notes, turn this week's site visits into one digest.",
     title: "Site visit digest",
+    outcomes: ["Site visits covered", "Weekly digest"],
     plan: "One digest covers every site visit.",
     workers: [
       [
@@ -220,7 +223,7 @@ async function reply(params, turn) {
           projectId: project.id,
           task: `Original request: ${job.text}\nUse only the isolated sample. Verify each requested outcome.`,
           title: job.title,
-          outcomes: job.workers.map(([title]) => ({ title, proof: "answer" })),
+          outcomes: job.outcomes.map((title) => ({ title, proof: "answer" })),
           taskType: "build",
         };
         const receipt = await tool("t3_project_handoff", handoff);
@@ -312,11 +315,11 @@ async function reply(params, turn) {
       const files = owners.map(([title]) => NodePath.join(home, `outcome-${title}`));
       if (files.every((file) => NodeFS.existsSync(file))) {
         const results = files.map((file) => NodeFS.readFileSync(file, "utf8"));
-        const { project, title } = requests[finishedRequest];
+        const { project, title, outcomes } = requests[finishedRequest];
         const report = Object.fromEntries(
-          owners.map(([name, , evidence], index) => [
+          outcomes.map((result, index) => [
             "answer" + (index + 1),
-            { status: "done", result: name, evidence },
+            { status: "done", result, evidence: (owners[index] ?? owners[0])[2] },
           ]),
         );
         await tool("t3_submit_output", { json: JSON.stringify(report) });

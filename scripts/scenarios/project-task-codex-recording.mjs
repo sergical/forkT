@@ -29,22 +29,26 @@ const threads = new Map();
 const model = "gpt-6.2-sol";
 const verifyWeight = `node -e "require('node:fs').readFileSync('weight.txt')"`;
 
+/** Resolves once the scenario has put the file in place. */
+async function arrival(directory, name) {
+  const file = NodePath.join(directory, name);
+  if (NodeFS.existsSync(file)) return file;
+  await new Promise((resolve, reject) => {
+    const watcher = NodeFS.watch(directory, (_event, changed) => {
+      if (changed === name) received();
+    }).on("error", reject);
+    function received() {
+      watcher.close();
+      resolve();
+    }
+    if (NodeFS.existsSync(file)) received();
+  });
+  return file;
+}
+
 async function manifest(cwd) {
-  const name = "packing-list.json";
-  const file = NodePath.join(cwd, name);
   // The shipment arrives atomically after the scenario observes exhaustion in the server.
-  if (!NodeFS.existsSync(file)) {
-    await new Promise((resolve, reject) => {
-      const watcher = NodeFS.watch(cwd, (_event, changed) => {
-        if (changed === name) received();
-      }).on("error", reject);
-      function received() {
-        watcher.close();
-        resolve();
-      }
-      if (NodeFS.existsSync(file)) received();
-    });
-  }
+  const file = await arrival(cwd, "packing-list.json");
   const weights = JSON.parse(NodeFS.readFileSync(file, "utf8"));
   return weights.length + " parcels weigh " + weights.reduce((sum, kg) => sum + kg, 0) + " kg.";
 }
@@ -95,6 +99,9 @@ async function reply(params, turn) {
       NodePath.join(home, "turns.ndjson"),
       JSON.stringify({ threadId, turnId: turn.id, prompt }) + "\n",
     );
+    // A worker started with its handoff wakes the coordinator, which gets the request then.
+    const reviewing =
+      prompt.trimStart().startsWith("Delegated task ") && input.includes("Handoff message ID:");
     const handoff = prompt.trim() === "Hand off the packing list check to Warehouse.";
     const checks = prompt.trim() === "Check the dock and the seals in Warehouse.";
     if (
@@ -190,19 +197,19 @@ async function reply(params, turn) {
             : "Warehouse is checking the shipment.",
         );
       }
-    } else if (
-      prompt.includes("Handoff message ID:") &&
-      prompt.includes("Check the loading dock.")
-    ) {
+    } else if (prompt.trim() === "Count the open bays.") {
+      publish("Counting the bays.", "commentary");
+      await arrival(home, "bays-counted");
+      publish("Nine bays are open.");
+    } else if (prompt.includes("You own this request.")) {
+      publish("Checked in Warehouse.");
+    } else if (reviewing && prompt.includes("Check the loading dock.")) {
       await submit({
         check1: { status: "blocked", result: "Bay 4 is locked.", evidence: "" },
         check2: { status: "incomplete", result: "No dock log.", evidence: "" },
       });
       publish("Bay 4 is locked.");
-    } else if (
-      prompt.includes("Handoff message ID:") &&
-      prompt.includes("Check the crate seals.")
-    ) {
+    } else if (reviewing && prompt.includes("Check the crate seals.")) {
       await submit({
         check1: { status: "done", result: "Six seals verified.", evidence: "node count.mjs" },
         check2: { status: "done", result: "The log is signed.", evidence: "" },
@@ -233,7 +240,7 @@ async function reply(params, turn) {
         if (denied) NodeFS.writeFileSync(NodePath.join(home, "evidence-only"), "");
         throw Error("The verifier disconnected.");
       }
-    } else if (prompt.includes("Handoff message ID:") && prompt.includes("Record the seals.")) {
+    } else if (reviewing && prompt.includes("Record the seals.")) {
       await submit({
         edit1: { status: "done", result: "Recorded the seals.", file: "seals.txt", evidence: "" },
       });

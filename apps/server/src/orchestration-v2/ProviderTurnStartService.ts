@@ -1,5 +1,8 @@
 import { isProjectEvidenceCheck } from "../project/projectHandoffOutcomes.ts";
-import { readProjectHandoffModeBound } from "../project/projectHandoffReturn.ts";
+import {
+  projectHandoffMessagePrefix,
+  readProjectHandoffModeBound,
+} from "../project/projectHandoffReturn.ts";
 import { exceededDispatchModeLimit } from "./DispatchModeLimit.ts";
 import {
   CommandId,
@@ -3827,6 +3830,23 @@ export const layer: Layer.Layer<
                   .reportGroup(input.threadId, providerMessage.id)
                   .pipe(Effect.orElseSucceed(() => null))
               : null;
+          // A handoff that started its worker directly never had a turn, so the wake brings its request.
+          const wokenBy =
+            providerMessage.delegatedCompletion?.parentRunId ??
+            providerMessage.notification?.sourceRunId;
+          const handoff =
+            coordinator === null || coordinator.scope === "global" || wokenBy === undefined
+              ? undefined
+              : yield* projectionStore.getThreadRecords(input.threadId, ["runs", "messages"], {
+                  runIds: [wokenBy],
+                  messageRunIds: [wokenBy],
+                });
+          const handoffRequest =
+            handoff?.runs[0]?.providerThreadId === null
+              ? handoff.messages.find((message) =>
+                  message.id.startsWith(projectHandoffMessagePrefix),
+                )?.text
+              : undefined;
           const memoryContext = includeForkContext
             ? yield* memories
                 .brief({
@@ -3856,6 +3876,7 @@ export const layer: Layer.Layer<
             sideChatContext,
             turnContext,
             coordinatorContext,
+            handoffRequest ?? "",
             memoryContext,
             mainProjectHints(
               destinations.filter((project) => project.id !== projection.thread.projectId),

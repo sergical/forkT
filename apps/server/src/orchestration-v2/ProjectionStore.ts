@@ -5576,6 +5576,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           WHERE thread_id = ${threadId}
             AND status <> 'queued'
             AND NOT (status = 'cancelled' AND json_extract(payload_json, '$.startedAt') IS NULL)
+            AND NOT (status = 'completed' AND json_extract(payload_json, '$.startedAt') IS NULL)
           ORDER BY completed_at IS NULL DESC, completed_at DESC, ordinal DESC, run_id DESC
           LIMIT 1
         )
@@ -5935,6 +5936,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 status = 'cancelled'
                 AND json_extract(payload_json, '$.startedAt') IS NULL
               )
+              AND NOT (status = 'completed' AND json_extract(payload_json, '$.startedAt') IS NULL)
             -- latestExecutedRun: the run that ended last (runRanAfter).
             ORDER BY completed_at IS NULL DESC, completed_at DESC, ordinal DESC,
               run_id DESC
@@ -7720,6 +7722,10 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
               AND latest.status <> 'queued'
               AND NOT (
                 latest.status = 'cancelled'
+                AND json_extract(latest.payload_json, '$.startedAt') IS NULL
+              )
+              AND NOT (
+                latest.status = 'completed'
                 AND json_extract(latest.payload_json, '$.startedAt') IS NULL
               )
             -- latestExecutedRun: the run that ended last (runRanAfter).
@@ -13332,6 +13338,10 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         AND candidate.status <> 'queued'
         AND NOT (
           candidate.status = 'cancelled'
+          AND json_extract(candidate.payload_json, '$.startedAt') IS NULL
+        )
+        AND NOT (
+          candidate.status = 'completed'
           AND json_extract(candidate.payload_json, '$.startedAt') IS NULL
         )
       ORDER BY candidate.completed_at IS NULL DESC, candidate.completed_at DESC,

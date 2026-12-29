@@ -50,6 +50,7 @@ import {
   ThreadId,
 } from "@t3tools/contracts/baseSchemas";
 import { ComposerContextId } from "@t3tools/contracts/composerContext";
+import { forkProjectReturnMessageId } from "@t3tools/contracts/forkCoordinator";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type {
   OrchestrationV2Run,
@@ -5372,6 +5373,126 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         resends.filter((effect) => effect.status === "pending"),
         [],
       );
+    }),
+  );
+
+  it.effect("a restart brings back a project result Main had not received yet", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const recovery = yield* ProviderRuntimeRecoveryService.ProviderRuntimeRecoveryService;
+      const outbox = yield* EffectOutbox.EffectOutboxV2;
+      const threadId = ThreadId.make("fork:global:7001");
+      yield* queueTestThread(threadId);
+      yield* (yield* ServerSettings.ServerSettingsService).updateSettings({
+        projectSettingsOverrides: {
+          [`${threadId}:project`]: { continueThreadsAfterServerUpdate: false },
+        },
+      });
+      const messageId = forkProjectReturnMessageId(RunId.make("restart-project-result"));
+      yield* orchestrator.dispatch({
+        type: "message.dispatch",
+        createdBy: "agent",
+        creationSource: "server",
+        commandId: CommandId.make(`${threadId}:return`),
+        threadId,
+        messageId,
+        text: "Search scans every product.",
+        notification: {
+          source: { kind: "system" },
+          outcome: "completed",
+          summary: "Project finished",
+        },
+        attachments: [],
+        dispatchMode: { type: "queue_after_active" },
+      });
+      yield* recovery.recover;
+      const { runs } = yield* orchestrator.getThreadProjection(threadId);
+      assert.deepEqual(
+        runs.map((run) => [run.userMessageId, run.status]),
+        [[messageId, "starting"]],
+      );
+      const starts = yield* outbox.listByCommandId(
+        CommandId.make(`command:restart-resend:${runs[0]!.id}`),
+      );
+      assert.deepEqual(
+        starts.map((effect) => [effect.status, effect.request]),
+        [["pending", { type: "provider-turn.start", runId: runs[0]!.id }]],
+      );
+    }),
+  );
+
+  it.effect("a coordinator's turn cut by a restart continues before a handoff that got ready", () =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const outbox = yield* EffectOutbox.EffectOutboxV2;
+      const threadId = ThreadId.make("fork:project:restart-order:1");
+      const coordinator = yield* queueTestThread(threadId);
+      yield* coordinator.send("cut", "user", true);
+      yield* coordinator.send("handoff", "agent", false);
+      const cut = yield* coordinator.runFor("cut");
+      const handoff = yield* coordinator.runFor("handoff");
+      const now = yield* DateTime.now;
+      const commandId = CommandId.make(`${threadId}:recovered`);
+      yield* (yield* EventSink.EventSinkV2).commitCommand({
+        commandId,
+        threadId,
+        commandType: "provider-runtime.reconcile",
+        acceptedAt: now,
+        events: [
+          {
+            id: EventId.make(`${threadId}:handoff`),
+            type: "run.updated",
+            threadId,
+            runId: handoff.id,
+            occurredAt: now,
+            payload: { ...handoff, waitsForHandoffRunId: RunId.make("earlier-handoff") },
+          },
+          {
+            id: EventId.make(`${threadId}:cut`),
+            type: "run.updated",
+            threadId,
+            runId: cut.id,
+            occurredAt: now,
+            payload: { ...cut, status: "cancelled", startedAt: now, completedAt: now },
+          },
+        ],
+        effects: [
+          {
+            id: `effect:restart-continuation:${cut.id}`,
+            commandId,
+            threadId,
+            request: { type: "provider-runtime.continue", sourceRunId: cut.id },
+          },
+        ],
+      });
+      yield* orchestrator.recoverDelegatedTasks;
+      yield* orchestrator.dispatch({
+        type: "queued-run.edit",
+        commandId: CommandId.make(`${threadId}:edit`),
+        threadId,
+        runId: handoff.id,
+        text: "Only the cart page",
+        attachments: [],
+      });
+      yield* orchestrator.dispatch({
+        type: "queued-run.release-wait",
+        commandId: CommandId.make(`${threadId}:release`),
+        threadId,
+        runId: handoff.id,
+        note: "Workers of that handoff: Search",
+      });
+      const released = yield* orchestrator.getThreadProjection(threadId);
+      assert.equal(released.runs.find(({ id }) => id === handoff.id)?.status, "queued");
+      const request = released.messages.find(({ id }) => id === handoff.userMessageId)?.text;
+      assert.include(request, "Only the cart page");
+      assert.include(request, "Workers of that handoff: Search");
+      const declined = yield* outbox.cancelUnsettled({
+        threadId,
+        effectTypes: ["provider-runtime.continue"],
+        reason: "The turn needs no continuation.",
+      });
+      yield* outbox.signalCancellations(declined);
+      assert.equal(yield* Queue.take(coordinator.startedRunIds), handoff.id);
     }),
   );
 

@@ -393,6 +393,12 @@ export const OrchestratorMcpProjectHandoffInput = Schema.Struct({
   ),
   target: Schema.optional(OrchestratorMcpTarget),
   escalationReason: Schema.optionalKey(OrchestratorMcpEscalationReason),
+  dependsOn: Schema.optional(
+    Schema.NullOr(MessageId).annotate({
+      description:
+        "messageId of an earlier handoff here that this one needs or whose artifact it also changes. It then starts after that one reports. Pass null for edits independent of other running edits.",
+    }),
+  ),
   clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
 });
 export type OrchestratorMcpProjectHandoffInput = typeof OrchestratorMcpProjectHandoffInput.Type;

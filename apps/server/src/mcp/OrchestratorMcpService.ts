@@ -139,6 +139,7 @@ import {
   ProjectHandoffRunModeBound,
   readProjectHandoffModeBound,
   projectHandoffWorkerThreadId,
+  type ProjectHandoffCheckout,
 } from "../project/projectHandoffReturn.ts";
 import * as ProjectHandoffRequests from "../project/ProjectHandoffRequests.ts";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
@@ -181,6 +182,7 @@ import {
   DispatchModeLimit,
   restrictDispatchModes,
   type DispatchModeRefusal,
+  type DispatchModes,
 } from "../orchestration-v2/DispatchModeLimit.ts";
 import type {
   ActiveThreadListEntry,
@@ -224,6 +226,7 @@ import * as HistoryReads from "../diagnostics/HistoryReads.ts";
 import {
   interactionModeRank,
   listedServiceTier,
+  providerOptionDescriptors,
   refuseAgentModePick,
   resolveInteractionMode,
   resolveRuntimeMode,
@@ -779,6 +782,22 @@ export function savedModelOptions(
     inheritedModelOptions(saved?.options, descriptors),
     descriptors ?? [],
   );
+}
+
+/**
+ * `selection` with what the project saved for its model laid over. A replaced hidden model names no
+ * options, and a coordinator or Main can still hold older ones than the project's.
+ */
+function withProjectOptions(
+  selection: ModelSelection,
+  defaults: Parameters<typeof savedModelOptions>[0],
+  providers: ReadonlyArray<ServerProvider>,
+): ModelSelection {
+  const provider = providers.find(({ instanceId }) => instanceId === selection.instanceId);
+  const saved = provider && savedModelOptions(defaults, provider, selection.model);
+  if (saved === undefined) return selection;
+  const kept = (selection.options ?? []).filter(({ id }) => !saved.some((o) => o.id === id));
+  return { ...selection, options: [...kept, ...saved] };
 }
 
 /** Skip checks without descriptors; reject duplicate IDs because consumers disagree on precedence. */
@@ -2333,10 +2352,6 @@ const make = Effect.gen(function* () {
     const selection =
       replaceHiddenModel({ settings, providers }, project.id, defaults.defaultModelSelection) ??
       main.thread.modelSelection;
-    // A replaced default names only a model, and Main's own selection holds Main's options, so
-    // what the project saved with that model is laid over either.
-    const provider = providers.find(({ instanceId }) => instanceId === selection.instanceId);
-    const saved = provider && savedModelOptions(defaults, provider, selection.model);
     return {
       ...main,
       thread: {
@@ -2344,16 +2359,7 @@ const make = Effect.gen(function* () {
         projectId: project.id,
         branch: null,
         worktreePath: null,
-        modelSelection:
-          saved === undefined
-            ? selection
-            : {
-                ...selection,
-                options: [
-                  ...(selection.options ?? []).filter(({ id }) => !saved.some((o) => o.id === id)),
-                  ...saved,
-                ],
-              },
+        modelSelection: withProjectOptions(selection, defaults, providers),
         runtimeMode:
           runtimeModeRank(defaults.defaultRuntimeMode) < runtimeModeRank(main.thread.runtimeMode)
             ? defaults.defaultRuntimeMode
@@ -2832,6 +2838,284 @@ const make = Effect.gen(function* () {
         taskType: recommendation.taskType ?? null,
         reason: recommendation.reason,
       },
+    };
+  });
+
+  const recordRoute = Effect.fn("OrchestratorMcpService.recordRoute")(function* (
+    threadId: ThreadId,
+    route: Effect.Success<ReturnType<typeof resolveForkDispatch>>["route"],
+  ) {
+    if (route === undefined) return;
+    yield* routedThreads
+      .record(threadId, route)
+      .pipe(
+        Effect.mapError(() =>
+          failure(
+            "orchestration_error",
+            "Unable to save how routing chose this account, so nothing was started. Retry.",
+          ),
+        ),
+      );
+  });
+
+  /** Everything a local worker's launch needs beyond its prompt: model, modes and workspace. */
+  const resolveWorkerLaunch = Effect.fn("OrchestratorMcpService.resolveWorkerLaunch")(function* ({
+    parent,
+    modes,
+    main,
+    checkout,
+    commandId,
+    replayed,
+    input,
+  }: {
+    readonly parent: Parameters<typeof resolveForkDispatch>[0]["parent"] &
+      Parameters<typeof parentWorkspaceCwd>[0];
+    readonly modes: DispatchModes;
+    readonly main: Parameters<typeof resolveForkDispatch>[0]["main"];
+    readonly checkout: ProjectHandoffCheckout | null;
+    readonly commandId: CommandId;
+    readonly replayed: boolean;
+    readonly input: Pick<
+      OrchestratorMcpDelegateTaskInput,
+      | "target"
+      | "role"
+      | "taskType"
+      | "escalationReason"
+      | "task"
+      | "runtimeMode"
+      | "interactionMode"
+      | "isolation"
+      | "repositories"
+    >;
+  }) {
+    const fixedCheckout = checkout?.worktreePath != null;
+    const providers = yield* loadProviders;
+    const target = yield* resolveForkDispatch({
+      parent: { ...parent, thread: { ...parent.thread, ...modes } },
+      ...(main === undefined ? {} : { main }),
+      target: input.target,
+      role: input.role,
+      taskType: input.taskType,
+      escalationReason: input.escalationReason,
+      task: input.task,
+      providers,
+      cwd: checkout?.checkoutPath ?? (yield* parentWorkspaceCwd(parent)),
+      skipProjectEnablementFilter: replayed,
+      skipAgentModeRefusal: replayed,
+      skipAdvertisedModelCheck: replayed,
+    });
+    const runtimeMode = yield* resolveRuntimeMode(modes.runtimeMode, input.runtimeMode, target);
+    const interactionMode = yield* resolveInteractionMode(
+      modes.interactionMode,
+      input.interactionMode,
+    );
+    let workspaceStrategy:
+      | Extract<OrchestrationV2ThreadLaunchWorkspaceStrategy, { type: "worktree" }>
+      | undefined;
+    const useWorktree =
+      !fixedCheckout &&
+      !replayed &&
+      (input.isolation === undefined
+        ? (yield* ownsProjectWork(parent.thread)) &&
+          (yield* projectUsesWorktree(parent.thread.projectId))
+        : input.isolation === "worktree");
+    const parentWorktreePath =
+      checkout === null ? parent.thread.worktreePath : checkout.worktreePath;
+    const parentBranch = checkout === null ? parent.thread.branch : checkout.branch;
+    const childRepositories = Effect.fn("OrchestratorMcpService.childRepositories")(function* () {
+      const repositories = yield* threadLaunch
+        .childWorktreeRepositories({
+          projectId: parent.thread.projectId,
+          parentWorktreePath,
+        })
+        .pipe(
+          Effect.mapError((error) =>
+            failure(
+              "invalid_request",
+              `${error.detail} Use isolation "shared" to work in the parent's folder.`,
+            ),
+          ),
+        );
+      if (repositories === null) return null;
+      if (repositories === undefined) return {};
+      return parentWorktreePath === null && input.repositories === undefined
+        ? { repositories, discoveredOptional: true }
+        : { repositories };
+    });
+    if (useWorktree && (yield* threadLaunch.isNonGitProject(parent.thread.projectId))) {
+      const repositories = yield* childRepositories();
+      // A plain project folder has no commit of its own: each repository starts from the
+      // parent's branch where it has it, and `HEAD` leaves it on its default branch.
+      if (
+        repositories !== null ||
+        input.isolation === "worktree" ||
+        input.repositories !== undefined
+      ) {
+        workspaceStrategy = {
+          type: "worktree",
+          baseRef: parentBranch ?? "HEAD",
+          ...repositories,
+        };
+      }
+    } else if (useWorktree) {
+      const project = yield* requireProject(parent.thread.projectId);
+      const base = yield* gitDriver
+        .resolveCommit({
+          cwd: checkout?.checkoutPath ?? parentWorktreePath ?? project.workspaceRoot,
+          revision: "HEAD",
+        })
+        .pipe(
+          Effect.mapError(() =>
+            failure("invalid_request", "Unable to resolve the parent checkout commit."),
+          ),
+        );
+      // Launch preparation creates the worktree from the project root, so a
+      // parent checkout in another repository (such as a Git folder inside
+      // Scratch) would hand it a commit it cannot find.
+      if (parentWorktreePath !== null) {
+        yield* gitDriver
+          .resolveCommit({ cwd: project.workspaceRoot, revision: base.commitSha })
+          .pipe(
+            Effect.mapError(() =>
+              failure(
+                "invalid_request",
+                `Isolation "worktree" creates the child checkout in project "${project.title}" (${project.workspaceRoot}), which does not contain the parent checkout's commit. Use isolation "shared" to work in the parent's checkout.`,
+              ),
+            ),
+          );
+      }
+      // Other repositories in the project can only match a branch name, so name the
+      // parent's branch when it still points at the parent's commit.
+      const branch = parentBranch;
+      const branchAtBase =
+        branch !== null &&
+        (yield* gitDriver
+          .resolveCommit({ cwd: project.workspaceRoot, revision: `refs/heads/${branch}` })
+          .pipe(
+            Effect.map((resolved) => resolved.commitSha === base.commitSha),
+            Effect.orElseSucceed(() => false),
+          ));
+      workspaceStrategy = {
+        type: "worktree",
+        baseRef: branchAtBase ? branch : base.commitSha,
+        startFromOrigin: false,
+        // Past its cap the launch's default selection takes no nested repository. A parent in a
+        // worktree keeps the launch default: its saved selection may name untracked folders.
+        ...(parentWorktreePath === null ? yield* childRepositories() : {}),
+      };
+    }
+    if (input.repositories !== undefined && !replayed) {
+      if (workspaceStrategy === undefined) {
+        return yield* failure(
+          "invalid_request",
+          "Selecting repositories requires isolation 'worktree'.",
+        );
+      }
+      workspaceStrategy = { ...workspaceStrategy, repositories: input.repositories };
+      yield* threadLaunch
+        .checkWorktreeBase({
+          projectId: parent.thread.projectId,
+          commandId,
+          workspaceStrategy,
+          requireExactSelection: true,
+        })
+        .pipe(Effect.mapError((error) => failure("invalid_request", error.message)));
+    }
+    return { target, runtimeMode, interactionMode, workspaceStrategy };
+  });
+
+  /** The worker a project handoff starts in the commit that accepts it. */
+  const resolveHandoffWorker = Effect.fn("OrchestratorMcpService.resolveHandoffWorker")(function* (
+    main: Pick<OrchestrationV2ThreadProjection, "thread">,
+    input: OrchestratorMcpProjectHandoffInput,
+    handoff: {
+      readonly commandId: CommandId;
+      readonly coordinatorThreadId: ThreadId;
+      readonly checkout: ProjectHandoffCheckout;
+      readonly task: string;
+    },
+  ) {
+    const coordinator = yield* loadThreadRecords(handoff.coordinatorThreadId, []);
+    const settings = yield* serverSettings.getSettings.pipe(
+      Effect.mapError(() => failure("orchestration_error", "Unable to read server settings.")),
+    );
+    // Main picks this worker, so it gets the same automatic model choice as Main's project tasks.
+    const providers = yield* loadProviders;
+    // Its speed is Main's or the project's to pick, never what the coordinator itself runs at.
+    const { options: coordinatorOptions = [], ...coordinatorModel } =
+      coordinator.thread.modelSelection;
+    const selection = {
+      ...coordinatorModel,
+      options: coordinatorOptions.filter(
+        (option) => !isServiceTier(option) && option.id !== "fastMode",
+      ),
+    };
+    const inherited =
+      replaceHiddenModel({ settings, providers }, input.projectId, selection) ?? selection;
+    const parent = {
+      ...coordinator,
+      thread: {
+        ...coordinator.thread,
+        modelSelection: withProjectOptions(
+          inherited,
+          resolveProjectSettings(settings, input.projectId).settings,
+          providers,
+        ),
+      },
+    };
+    // The coordinator can be more limited than Main. Its worker keeps to the narrower mode, so an
+    // agent mode Main holds is no reason to hand it on.
+    const narrower =
+      runtimeModeRank(coordinator.thread.runtimeMode) < runtimeModeRank(main.thread.runtimeMode);
+    const { options: mainOptions, ...mainModel } = main.thread.modelSelection;
+    const caller = narrower
+      ? {
+          ...main,
+          thread: {
+            ...main.thread,
+            runtimeMode: coordinator.thread.runtimeMode,
+            modelSelection: {
+              ...mainModel,
+              options:
+                withoutAgentModePicks(
+                  mainOptions,
+                  providerOptionDescriptors(
+                    providers.find(({ instanceId }) => instanceId === mainModel.instanceId),
+                  ),
+                ) ?? [],
+            },
+          },
+        }
+      : main;
+    const { target, ...launch } = yield* resolveWorkerLaunch({
+      parent,
+      modes: parent.thread,
+      main: caller,
+      checkout: handoff.checkout,
+      commandId: handoff.commandId,
+      replayed: false,
+      input: {
+        task: input.task,
+        taskType: input.taskType,
+        target: input.target,
+        ...(input.escalationReason === undefined
+          ? {}
+          : { escalationReason: input.escalationReason }),
+        // A request that names its checkout needs what is in it, uncommitted edits included.
+        ...(input.checkoutPath === undefined ? {} : { isolation: "shared" as const }),
+      },
+    });
+    yield* assertTargetEnabledForProject(parent, handoff.commandId, target);
+    yield* recordRoute(projectHandoffWorkerThreadId(handoff.commandId), target.route);
+    const { workspaceStrategy, ...modes } = launch;
+    const title = firstLineTitle(input.title);
+    return {
+      ...modes,
+      task: handoff.task,
+      ...(title === undefined ? {} : { title }),
+      modelSelection: target.modelSelection,
+      ...(target.routingReason === undefined ? {} : { routingReason: target.routingReason }),
+      ...(workspaceStrategy === undefined ? {} : { workspaceStrategy }),
     };
   });
 
@@ -4208,6 +4492,13 @@ const make = Effect.gen(function* () {
               ),
               Effect.mapError((cause) => new ForkCoordinatorError({ message: cause.message })),
             ),
+            worker: {
+              resolve: (handoff) =>
+                resolveHandoffWorker(caller, input, handoff).pipe(
+                  Effect.mapError((cause) => new ForkCoordinatorError({ message: cause.message })),
+                ),
+              prepare: threadLaunch.prepareRun,
+            },
             environmentId: scope.environmentId,
             sourceThreadId: caller.thread.id,
             sourceMessageId: requestRun.userMessageId,
@@ -4370,138 +4661,16 @@ const make = Effect.gen(function* () {
           "This handoff already has a checkout. Use isolation 'shared' or omit isolation.",
         );
       }
-      const providers = yield* loadProviders;
-      const target = yield* resolveForkDispatch({
-        parent: { ...parent, thread: { ...parent.thread, ...modes } },
-        ...(taskProjectId === undefined ? {} : { main: caller }),
-        target: input.target,
-        role: input.role,
-        taskType: input.taskType,
-        escalationReason: input.escalationReason,
-        task: input.task,
-        providers,
-        cwd: handoffCheckout?.checkoutPath ?? (yield* parentWorkspaceCwd(parent)),
-        skipProjectEnablementFilter: isRetryOfAcceptedDelegation,
-        skipAgentModeRefusal: isRetryOfAcceptedDelegation,
-        skipAdvertisedModelCheck: isRetryOfAcceptedDelegation,
-      });
-      const runtimeMode = yield* resolveRuntimeMode(modes.runtimeMode, input.runtimeMode, target);
-      const interactionMode = yield* resolveInteractionMode(
-        modes.interactionMode,
-        input.interactionMode,
-      );
-      let workspaceStrategy:
-        | Extract<OrchestrationV2ThreadLaunchWorkspaceStrategy, { type: "worktree" }>
-        | undefined;
-      const useWorktree =
-        !fixedCheckout &&
-        !isRetryOfAcceptedDelegation &&
-        (input.isolation === undefined
-          ? (yield* ownsProjectWork(parent.thread)) &&
-            (yield* projectUsesWorktree(parent.thread.projectId))
-          : input.isolation === "worktree");
-      const parentWorktreePath =
-        handoffCheckout === null ? parent.thread.worktreePath : handoffCheckout.worktreePath;
-      const parentBranch = handoffCheckout === null ? parent.thread.branch : handoffCheckout.branch;
-      const childRepositories = Effect.fn("OrchestratorMcpService.childRepositories")(function* () {
-        const repositories = yield* threadLaunch
-          .childWorktreeRepositories({
-            projectId: parent.thread.projectId,
-            parentWorktreePath,
-          })
-          .pipe(
-            Effect.mapError((error) =>
-              failure(
-                "invalid_request",
-                `${error.detail} Use isolation "shared" to work in the parent's folder.`,
-              ),
-            ),
-          );
-        if (repositories === null) return null;
-        if (repositories === undefined) return {};
-        return parentWorktreePath === null && input.repositories === undefined
-          ? { repositories, discoveredOptional: true }
-          : { repositories };
-      });
-      if (useWorktree && (yield* threadLaunch.isNonGitProject(parent.thread.projectId))) {
-        const repositories = yield* childRepositories();
-        // A plain project folder has no commit of its own: each repository starts from the
-        // parent's branch where it has it, and `HEAD` leaves it on its default branch.
-        if (
-          repositories !== null ||
-          input.isolation === "worktree" ||
-          input.repositories !== undefined
-        ) {
-          workspaceStrategy = {
-            type: "worktree",
-            baseRef: parentBranch ?? "HEAD",
-            ...repositories,
-          };
-        }
-      } else if (useWorktree) {
-        const project = yield* requireProject(parent.thread.projectId);
-        const base = yield* gitDriver
-          .resolveCommit({
-            cwd: handoffCheckout?.checkoutPath ?? parentWorktreePath ?? project.workspaceRoot,
-            revision: "HEAD",
-          })
-          .pipe(
-            Effect.mapError(() =>
-              failure("invalid_request", "Unable to resolve the parent checkout commit."),
-            ),
-          );
-        // Launch preparation creates the worktree from the project root, so a
-        // parent checkout in another repository (such as a Git folder inside
-        // Scratch) would hand it a commit it cannot find.
-        if (parentWorktreePath !== null) {
-          yield* gitDriver
-            .resolveCommit({ cwd: project.workspaceRoot, revision: base.commitSha })
-            .pipe(
-              Effect.mapError(() =>
-                failure(
-                  "invalid_request",
-                  `Isolation "worktree" creates the child checkout in project "${project.title}" (${project.workspaceRoot}), which does not contain the parent checkout's commit. Use isolation "shared" to work in the parent's checkout.`,
-                ),
-              ),
-            );
-        }
-        // Other repositories in the project can only match a branch name, so name the
-        // parent's branch when it still points at the parent's commit.
-        const branch = parentBranch;
-        const branchAtBase =
-          branch !== null &&
-          (yield* gitDriver
-            .resolveCommit({ cwd: project.workspaceRoot, revision: `refs/heads/${branch}` })
-            .pipe(
-              Effect.map((resolved) => resolved.commitSha === base.commitSha),
-              Effect.orElseSucceed(() => false),
-            ));
-        workspaceStrategy = {
-          type: "worktree",
-          baseRef: branchAtBase ? branch : base.commitSha,
-          startFromOrigin: false,
-          // Past its cap the launch's default selection takes no nested repository. A parent in a
-          // worktree keeps the launch default: its saved selection may name untracked folders.
-          ...(parentWorktreePath === null ? yield* childRepositories() : {}),
-        };
-      }
-      if (input.repositories !== undefined && !isRetryOfAcceptedDelegation) {
-        if (workspaceStrategy === undefined) {
-          return yield* failure(
-            "invalid_request",
-            "Selecting repositories requires isolation 'worktree'.",
-          );
-        }
-        workspaceStrategy = { ...workspaceStrategy, repositories: input.repositories };
-        yield* threadLaunch
-          .checkWorktreeBase({
-            projectId: parent.thread.projectId,
-            commandId,
-            workspaceStrategy,
-            requireExactSelection: true,
-          })
-          .pipe(Effect.mapError((error) => failure("invalid_request", error.message)));
-      }
+      const { target, runtimeMode, interactionMode, workspaceStrategy } =
+        yield* resolveWorkerLaunch({
+          parent,
+          modes,
+          main: taskProjectId === undefined ? undefined : caller,
+          checkout: handoffCheckout,
+          commandId,
+          replayed: isRetryOfAcceptedDelegation,
+          input,
+        });
       const parentNodeId = parentRun.rootNodeId;
       // The command commits the child's preparing run, which only this call
       // prepares, so a caller that goes away must not stop it in between.
@@ -4518,22 +4687,12 @@ const make = Effect.gen(function* () {
           .pipe(Effect.ignore({ log: "Warn" }));
       return yield* Effect.uninterruptibleMask((restore) =>
         Effect.gen(function* () {
-          if (target.route !== undefined)
-            yield* routedThreads
-              .record(
-                handoffMessageId === undefined
-                  ? deriveId.delegatedTaskThread({ commandId })
-                  : projectHandoffWorkerThreadId(commandId),
-                target.route,
-              )
-              .pipe(
-                Effect.mapError(() =>
-                  failure(
-                    "orchestration_error",
-                    "Unable to save how routing chose this account, so nothing was started. Retry.",
-                  ),
-                ),
-              );
+          yield* recordRoute(
+            handoffMessageId === undefined
+              ? deriveId.delegatedTaskThread({ commandId })
+              : projectHandoffWorkerThreadId(commandId),
+            target.route,
+          );
           // ThreadManagementService.dispatch is the chokepoint for this command
           // type's own enablement check, using the same command id and its
           // receipt-replay exemption, so no separate assert runs here.

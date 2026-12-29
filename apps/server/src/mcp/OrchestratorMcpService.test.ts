@@ -19,10 +19,16 @@ import {
   RunId,
   RuntimeRequestId,
   ThreadId,
+  TurnItemId,
 } from "@t3tools/contracts/baseSchemas";
 import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
-import { ForkCoordinatorError, type ForkTaskType } from "@t3tools/contracts/forkCoordinator";
+import {
+  ForkCoordinatorError,
+  forkProjectReturnMessageId,
+  type ForkTaskType,
+} from "@t3tools/contracts/forkCoordinator";
 import { GitCommandError } from "@t3tools/contracts/git";
+import type { ProviderOptionSelection } from "@t3tools/contracts/model";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
   isLiveSubagentShell,
@@ -43,6 +49,7 @@ import {
   ORCHESTRATOR_MCP_RUNNING_TASK_NEXT,
   OrchestratorMcpTarget,
   type OrchestratorMcpCapabilitiesResult,
+  type OrchestratorMcpProjectHandoffInput,
   type OrchestratorMcpThreadListResult,
 } from "@t3tools/contracts/orchestratorMcp";
 import type { Project } from "@t3tools/contracts/project";
@@ -65,6 +72,8 @@ import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import * as Scope from "effect/Scope";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
@@ -77,9 +86,11 @@ import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import { CodexProviderCapabilities } from "../orchestration-v2/Adapters/CodexAdapterSupport.ts";
 import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts";
 import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
+import * as EffectOutbox from "../orchestration-v2/EffectOutbox.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as EventStore from "../orchestration-v2/EventStore.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
+import { limitRecoveryCommand } from "../orchestration-v2/usageLimitRecovery.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import type { ProjectionRecordFilter } from "../orchestration-v2/ProjectionStore.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -95,6 +106,7 @@ import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterReg
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import { derive as deriveId } from "@t3tools/provider-core/server/IdAllocator";
 import * as ForkRoutedThreads from "../project/ForkRoutedThreads.ts";
 import * as PeerLinks from "../peer/PeerLinks.ts";
@@ -110,6 +122,11 @@ import type { McpInvocationScope } from "./McpInvocationContext.ts";
 import { idleThreadProjection, liveThreadShell } from "./McpToolAccess.testkit.ts";
 import * as ForkCoordinatorService from "../project/ForkCoordinatorService.ts";
 import * as ForkCoordinatorStore from "../project/ForkCoordinatorStore.ts";
+import * as ProjectHandoffRequests from "../project/ProjectHandoffRequests.ts";
+import * as ProjectHandoffReturns from "../project/ProjectHandoffReturns.ts";
+import * as ProviderRuntimeRecoveryService from "../orchestration-v2/ProviderRuntimeRecoveryService.ts";
+import * as ProviderContinuationService from "../orchestration-v2/ProviderContinuationService.ts";
+import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
 import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
 import { resolveRuntimeMode, taskPrompt } from "./delegatedTaskModes.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
@@ -5781,11 +5798,20 @@ describe("OrchestratorMcpService thread stop", () => {
     issuedAt: 1,
   };
 
-  // A provider whose turns run until they are interrupted.
+  interface LiveTurn {
+    readonly input: ProviderAdapter.ProviderAdapterTurnInput;
+    readonly events: Queue.Queue<ProviderAdapter.ProviderAdapterEvent>;
+  }
+
+  // A provider whose turns run until they are interrupted or a test ends them.
   const liveAdapter = (
     cwd: string,
     received?: ProviderAdapter.ProviderAdapterTurnInput[],
     capabilities: OrchestrationV2ProviderCapabilities = CodexProviderCapabilities,
+    onTurn?: (
+      turn: ProviderAdapter.ProviderAdapterTurnInput,
+      events: Queue.Queue<ProviderAdapter.ProviderAdapterEvent>,
+    ) => Effect.Effect<unknown>,
   ): ProviderAdapter.ProviderAdapter["Service"] => ({
     instanceId,
     driver,
@@ -5847,7 +5873,7 @@ describe("OrchestratorMcpService thread stop", () => {
                 startedAt: now,
                 completedAt: null,
               },
-            }).pipe(Effect.asVoid);
+            }).pipe(Effect.andThen(onTurn?.(turn, events) ?? Effect.void), Effect.asVoid);
           },
           steerTurn: () => Effect.die("unused"),
           interruptTurn: () => Effect.void,
@@ -5997,6 +6023,944 @@ describe("OrchestratorMcpService thread stop", () => {
         assert.include(failure!.message, checkedAt);
         assert.include(failure!.message, window.resetsAt!);
       }).pipe(Effect.provide(engine));
+    }),
+  );
+
+  /** Main and the coordinator of a shop project, with a provider whose turns the test ends itself. */
+  const projectHandoffShop = Effect.fnUntraced(function* (options: {
+    readonly workspace: "local" | "worktree";
+    readonly catalog?: ServerProvider;
+    readonly continueAfterRestart?: boolean;
+  }) {
+    const mainId = ThreadId.make("fork:global:1");
+    const projectId = ProjectId.make("shop");
+    const cwd = yield* checkpointWorkspace("project-handoffs");
+    const started = new Map<ThreadId, Queue.Queue<LiveTurn>>();
+    const turnsOf = (threadId: ThreadId) =>
+      Effect.gen(function* () {
+        const turns = started.get(threadId) ?? (yield* Queue.unbounded<LiveTurn>());
+        started.set(threadId, turns);
+        return turns;
+      });
+    const nextTurn = (threadId: ThreadId) => turnsOf(threadId).pipe(Effect.flatMap(Queue.take));
+    const adapters = ProviderAdapterRegistry.layerSingle(
+      liveAdapter(cwd, undefined, undefined, (input, events) =>
+        turnsOf(input.threadId).pipe(
+          Effect.flatMap((turns) => Queue.offer(turns, { input, events })),
+        ),
+      ),
+    );
+    const providers = Layer.mock(ProviderRegistry.ProviderRegistry)({
+      getProviders: Effect.succeed([options.catalog ?? provider]),
+    });
+    const db = SqlitePersistence.layerMemory;
+    const settings = ServerSettings.layerTest({
+      defaultModelSelection: { instanceId, model: models[0]! },
+      defaultThreadEnvMode: options.workspace,
+    });
+    const store = ForkCoordinatorStore.layer.pipe(Layer.provide(db));
+    const receipts = CommandReceiptStore.layer.pipe(Layer.provide(db));
+    const projects = Layer.mock(ProjectService.ProjectService)({
+      getById: (id) => Effect.succeedSome({ id, workspaceRoot: cwd } as never),
+    });
+    const threads = ThreadManagementService.layer.pipe(
+      Layer.provideMerge(
+        ProviderReplayHarness.layerWithRegistry(
+          { name: "project-handoffs", runtimePolicyOverride: { cwd } },
+          adapters,
+          {
+            databaseLayer: db,
+            providerRegistry: providers,
+            // Without it, nothing else runs in the coordinator that would start its queue.
+            continueThreadsAfterServerUpdate: options.continueAfterRestart ?? false,
+          },
+        ),
+      ),
+      Layer.provide(Layer.merge(settings, receipts)),
+    );
+    const coordinators = Layer.effect(
+      ForkCoordinatorService.ForkCoordinatorService,
+      Effect.gen(function* () {
+        const coordinator = yield* (yield* ForkCoordinatorStore.ForkCoordinatorStore).claim({
+          projectId,
+          global: false,
+          modelSelection: { instanceId, model: models[0]! },
+          runtimeMode: "full-access",
+        });
+        const { threadId } = coordinator;
+        return { open: () => Effect.succeed({ projectId, global: false, threadId }) } as never;
+      }),
+    ).pipe(Layer.provide(store));
+    const services = Layer.mergeAll(
+      OrchestratorMcpService.layer.pipe(
+        Layer.provide(ProjectHandoffRequests.layer.pipe(Layer.provide(db))),
+      ),
+      ProviderContinuationService.layer.pipe(Layer.provide(IdAllocator.layer)),
+    ).pipe(
+      Layer.provide(coordinators),
+      Layer.provideMerge(threads),
+      Layer.provideMerge(store),
+      Layer.provideMerge(db),
+      Layer.provideMerge(settings),
+      Layer.provide(
+        Layer.mergeAll(
+          NodeServices.layer,
+          NodeCrypto.layer,
+          adapters,
+          providers,
+          projects,
+          Layer.mock(GitVcsDriver.GitVcsDriver)({
+            resolveCommit: () => Effect.succeed({ commitSha: "a1b2c3d" }) as never,
+          }),
+          Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+            isNonGitProject: () => Effect.succeed(false),
+            childWorktreeRepositories: () => Effect.succeed(null),
+            prepareRun: () => Effect.void,
+          }),
+          Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({ namedProjectsRoot: cwd }),
+          ServerConfig.layerTest(cwd, { prefix: "t3-project-handoffs-" }).pipe(
+            Layer.provide(NodeServices.layer),
+          ),
+          Layer.mock(SecretRequests.SecretRequests)({}),
+          Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+          Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
+        ),
+      ),
+    );
+    const open = Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const threadManagement = yield* ThreadManagementService.ThreadManagementService;
+      const mcp = yield* OrchestratorMcpService.OrchestratorMcpService;
+      const roles = yield* ForkCoordinatorStore.ForkCoordinatorStore;
+      const sql = yield* SqlClient.SqlClient;
+      let stopReturns: Effect.Effect<void> = Effect.void;
+      const outbox = yield* EffectOutbox.EffectOutboxV2;
+      const returnsAskedToWait = yield* Deferred.make<void>();
+      const pendingAfterWait = yield* Deferred.make<number>();
+      const startReturns = Effect.gen(function* () {
+        const scope = yield* Scope.fork(yield* Effect.scope);
+        yield* Layer.buildWithScope(
+          ProjectHandoffReturns.layer.pipe(
+            Layer.provide(ProviderInstanceRegistry.layerEmpty),
+            Layer.provide(
+              Layer.succeed(Orchestrator.OrchestratorV2, {
+                ...orchestrator,
+                awaitRestartContinuations: (threadId) =>
+                  Deferred.succeed(returnsAskedToWait, undefined).pipe(
+                    Effect.andThen(orchestrator.awaitRestartContinuations(threadId)),
+                    Effect.andThen(outbox.listByCommandId(CommandId.make("recovered-main"))),
+                    Effect.map(
+                      (effects) =>
+                        effects.filter(({ status }) => status === "pending" || status === "running")
+                          .length,
+                    ),
+                    Effect.flatMap((pending) => Deferred.succeed(pendingAfterWait, pending)),
+                    Effect.orDie,
+                  ),
+              }),
+            ),
+          ),
+          scope,
+        );
+        stopReturns = Scope.close(scope, Exit.void);
+      });
+      yield* startReturns;
+      const recovery = yield* ProviderRuntimeRecoveryService.ProviderRuntimeRecoveryService;
+      const stop = Effect.suspend(() => stopReturns);
+      const start = Effect.gen(function* () {
+        // Recovery keys what it saves by the time of the start.
+        yield* TestClock.adjust("1 second");
+        yield* recovery.recover;
+        yield* orchestrator.recoverDelegatedTasks;
+        yield* startReturns;
+      });
+      const main = yield* roles.claim({
+        projectId: ProjectId.make("main"),
+        global: true,
+        modelSelection: { instanceId, model: models[0]! },
+        runtimeMode: "full-access",
+      });
+      const coordinator = yield* roles.get({ projectId, global: false });
+      for (const thread of [main, coordinator!]) {
+        yield* orchestrator.dispatch({
+          type: "thread.create",
+          commandId: CommandId.make(`create:${thread.threadId}`),
+          threadId: thread.threadId,
+          projectId: thread.projectId,
+          title: thread.scope,
+          modelSelection: { instanceId, model: models[0]! },
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: null,
+          worktreePath: null,
+          createdBy: "user",
+          creationSource: "web",
+        });
+      }
+      const coordinatorId = coordinator!.threadId;
+      const finish = Effect.fnUntraced(function* (
+        { input, events }: LiveTurn,
+        reply: string,
+        failure: Extract<
+          ProviderAdapter.ProviderAdapterEvent,
+          { readonly type: "turn.terminal" }
+        >["failure"] = null,
+      ) {
+        const now = yield* DateTime.now;
+        const id = MessageId.make(`reply:${input.runId}`);
+        const item = { threadId: input.threadId, runId: input.runId, nodeId: input.rootNodeId };
+        const providerThreadId = input.providerThread.id;
+        const providerTurnId = ProviderTurnId.make(`provider-turn:${input.attemptId}`);
+        yield* Queue.offerAll(events, [
+          {
+            type: "turn_item.updated",
+            driver,
+            turnItem: {
+              ...item,
+              id: TurnItemId.make(`item:${id}`),
+              providerThreadId,
+              providerTurnId,
+              nativeItemRef: null,
+              parentItemId: null,
+              ordinal: input.runOrdinal * 100 + 1,
+              type: "assistant_message",
+              status: "completed",
+              title: null,
+              messageId: id,
+              text: reply,
+              streaming: false,
+              startedAt: now,
+              completedAt: now,
+              updatedAt: now,
+            },
+          },
+          {
+            type: "turn.terminal",
+            driver,
+            providerThreadId,
+            providerTurnId,
+            runOrdinal: input.runOrdinal,
+            ...(failure === null
+              ? { status: "completed", failure }
+              : { status: "failed", failure, failureItemOrdinal: input.runOrdinal * 100 + 2 }),
+            threadDisposition: "reusable",
+          },
+        ]);
+      });
+      const report = Effect.fnUntraced(function* (
+        turn: LiveTurn,
+        result: string,
+        status = "done",
+        file?: string,
+      ) {
+        yield* threadManagement.submitRunOutput({
+          threadId: coordinatorId,
+          commandId: CommandId.make(`report:${turn.input.runId}`),
+          json: JSON.stringify(
+            file === undefined
+              ? { answer1: { status, result, evidence: "shop.log" } }
+              : { edit1: { status, result, evidence: "", file } },
+          ),
+        });
+        yield* finish(turn, result);
+      });
+
+      const ask = (thread: { threadId: ThreadId; projectId: ProjectId }, text: string) =>
+        threadManagement.sendToThread({
+          ...thread,
+          commandId: CommandId.make(`ask:${text}`),
+          messageId: MessageId.make(`ask:${text}`),
+          text,
+          attachments: [],
+          mode: "queue",
+          createdBy: "user",
+          creationSource: "web",
+        });
+      const askMain = (text: string) =>
+        ask({ threadId: mainId, projectId: main.projectId }, text).pipe(
+          Effect.andThen(nextTurn(mainId)),
+        );
+      const askCoordinator = (text: string) => ask({ threadId: coordinatorId, projectId }, text);
+      const mainTurn = yield* askMain("Look into checkout errors and slow search in the shop");
+      const handoff = (title: string, options: Partial<OrchestratorMcpProjectHandoffInput>) =>
+        mcp.handoffProject(
+          {
+            ...client,
+            client: undefined,
+            thread: {
+              threadId: mainId,
+              providerSessionId: mainTurn.input.providerThread.providerSessionId!,
+              providerInstanceId: instanceId,
+            },
+          },
+          {
+            projectId,
+            title,
+            task: `${title}. Change nothing.`,
+            taskType: "explore",
+            ...options,
+          },
+        );
+      /** The coordinator's turn gives a request it already had worked on to another worker. */
+      const replaceWorker = Effect.fnUntraced(function* (
+        turn: LiveTurn,
+        request: { readonly messageId?: MessageId | undefined },
+        task: string,
+      ) {
+        const { childThreadId } = yield* mcp.delegateTask(
+          {
+            ...client,
+            client: undefined,
+            thread: {
+              threadId: coordinatorId,
+              providerSessionId: turn.input.providerThread.providerSessionId!,
+              providerInstanceId: instanceId,
+            },
+          },
+          {
+            task,
+            taskType: "build",
+            handoffMessageId: request.messageId!,
+            clientRequestId: "replacement",
+          },
+        );
+        yield* finish(turn, "Another worker is on it.");
+        return childThreadId!;
+      });
+      /** The coordinator got this worker result with the one request it answers. */
+      const assertCheckOf = (
+        { input: { message } }: LiveTurn,
+        request: { readonly messageId?: MessageId | undefined },
+        result: string,
+      ) => {
+        assert.include(message.text, result);
+        assert.deepEqual(
+          [...message.text.matchAll(/^Handoff message ID: (.+)$/gm)].map(([, id]) => id),
+          [request.messageId],
+        );
+      };
+      return {
+        askCoordinator,
+        askMain,
+        assertCheckOf,
+        coordinatorId,
+        finish,
+        handoff,
+        mainTurn,
+        orchestrator,
+        pendingAfterWait,
+        replaceWorker,
+        report,
+        returnsAskedToWait,
+        sql,
+        start,
+        startReturns,
+        stop,
+        threadManagement,
+      };
+    });
+    return { cwd, mainId, nextTurn, open, projectId, services };
+  });
+
+  it.effect("starts a worker per project handoff and returns each result to its request once", () =>
+    Effect.gen(function* () {
+      const { cwd, mainId, nextTurn, open, projectId, services } = yield* projectHandoffShop({
+        workspace: "local",
+      });
+      yield* Effect.gen(function* () {
+        const {
+          askCoordinator,
+          assertCheckOf,
+          coordinatorId,
+          finish,
+          handoff,
+          mainTurn,
+          orchestrator,
+          report,
+          sql,
+          start,
+          startReturns,
+          stop,
+          threadManagement,
+        } = yield* open;
+        const errors = yield* handoff("Find the checkout errors", { clientRequestId: "errors" });
+        const search = yield* handoff("Find why search is slow", {});
+        const summary = yield* handoff("Plan the search fix", { dependsOn: search.messageId! });
+        assert.deepEqual(
+          yield* handoff("Find the checkout errors", { clientRequestId: "errors" }),
+          errors,
+        );
+        // Builds before this one saved a request that names its checkout without it, as here.
+        assert.deepEqual(yield* handoff("Find why search is slow", { checkoutPath: cwd }), search);
+
+        const accepted = yield* orchestrator.getThreadProjection(coordinatorId);
+        const workersOf = (runId: RunId | undefined) =>
+          accepted.subagents.flatMap((task) => (task.runId === runId ? [task.childThreadId!] : []));
+        assert.lengthOf(accepted.subagents, 2);
+        const [errorsWorker] = workersOf(errors.runId);
+        const [searchWorker] = workersOf(search.runId);
+        // Both turns run at once: neither ends before the other has started.
+        const errorsTurn = yield* nextTurn(errorsWorker!);
+        const searchTurn = yield* nextTurn(searchWorker!);
+        assert.deepEqual(
+          accepted.runs.map((run) => [run.id, run.status]),
+          [
+            [errors.runId, "completed"],
+            [search.runId, "completed"],
+            [summary.runId, "queued"],
+          ],
+        );
+        yield* finish(mainTurn, "Both are with the shop.");
+        // "Send now" cannot start the plan before the search result it builds on.
+        yield* Effect.flip(
+          orchestrator.dispatch({
+            type: "queued-run.start",
+            commandId: CommandId.make("send-now"),
+            threadId: coordinatorId,
+            runId: summary.runId!,
+          }),
+        );
+
+        const limitedAt = yield* DateTime.now;
+        yield* finish(errorsTurn, "Reading the payment logs.", {
+          class: "usage_limit",
+          message: "Usage limit reached.",
+          code: null,
+          retryable: null,
+          resetAt: DateTime.formatIso(DateTime.add(limitedAt, { minutes: 1 })),
+        });
+        const errorsCheck = yield* nextTurn(coordinatorId);
+        assertCheckOf(errorsCheck, errors, "Usage limit reached.");
+        const limited = (yield* orchestrator.getShellSnapshot()).threads.find(
+          (thread) => thread.id === errorsWorker,
+        )!;
+        yield* orchestrator.dispatch(
+          limitRecoveryCommand(limited, true, DateTime.toEpochMillis(limitedAt))!,
+        );
+        yield* report(errorsCheck, "Stopped by the usage limit.", "blocked");
+        const errorsReturn = yield* nextTurn(mainId);
+        yield* finish(errorsReturn, "The checkout request waits for the usage limit.");
+
+        // The second result waits behind a busy coordinator when the server stops.
+        yield* askCoordinator("Which branch is live?");
+        yield* nextTurn(coordinatorId);
+        yield* finish(searchTurn, "Search scans every product.");
+        yield* orchestrator.streamDomainEventsFrom(0).pipe(
+          Stream.filter(
+            (event) =>
+              event.type === "run.created" &&
+              event.payload.threadId === coordinatorId &&
+              event.payload.status === "queued" &&
+              event.payload.id !== summary.runId,
+          ),
+          Stream.take(1),
+          Stream.runDrain,
+        );
+        yield* stop;
+        yield* start;
+        const searchCheck = yield* nextTurn(coordinatorId);
+        assertCheckOf(searchCheck, search, "Search scans every product.");
+
+        // The server is down when the second report is ready, and returns it once it is back.
+        yield* stop;
+        yield* report(searchCheck, "Search scans every product.");
+        yield* threadManagement.waitForThread({
+          projectId,
+          threadId: coordinatorId,
+          runId: searchCheck.input.runId,
+          timeoutMs: 60_000,
+        });
+        // The plan can start now, but the user is talking to the coordinator when the server stops.
+        yield* askCoordinator("Is it deployed?");
+        yield* nextTurn(coordinatorId);
+        yield* startReturns;
+        const searchReturn = yield* nextTurn(mainId);
+        yield* finish(searchReturn, "Search is slow because it scans every product.");
+        yield* orchestrator.streamDomainEventsFrom(0).pipe(
+          Stream.filter(
+            (event) =>
+              event.type === "run.updated" &&
+              event.payload.id === summary.runId &&
+              event.payload.waitsForHandoffRunId === undefined,
+          ),
+          Stream.take(1),
+          Stream.runDrain,
+        );
+        yield* stop;
+        yield* start;
+        const summaryTurn = yield* nextTurn(coordinatorId);
+        assert.strictEqual(summaryTurn.input.runId, summary.runId);
+
+        // The limited worker resumes and finishes while the coordinator plans.
+        yield* TestClock.adjust("1 minute");
+        const reset = (yield* orchestrator.getShellSnapshot()).threads.find(
+          (thread) => thread.id === errorsWorker,
+        )!;
+        yield* orchestrator.dispatch(
+          limitRecoveryCommand(reset, true, DateTime.toEpochMillis(yield* DateTime.now))!,
+        );
+        yield* finish(yield* nextTurn(errorsWorker!), "Checkout times out at the bank.");
+
+        // It stops again before it saved that those returns arrived, so it replays them first.
+        yield* stop;
+        yield* sql`UPDATE fork_project_thread_returns SET delivered = 0`;
+        yield* report(summaryTurn, "Add an index on product names.");
+        yield* startReturns;
+        const summaryReturn = yield* nextTurn(mainId);
+        const resumedCheck = yield* nextTurn(coordinatorId);
+        assertCheckOf(resumedCheck, errors, "Checkout times out at the bank.");
+        const { subagents } = yield* orchestrator.getThreadProjection(coordinatorId);
+        assert.deepEqual(
+          subagents.flatMap((task) => (task.childThreadId === errorsWorker ? [task.runId] : [])),
+          [errors.runId!, errors.runId!],
+        );
+
+        const { messages } = yield* orchestrator.getThreadProjection(mainId);
+        assert.deepEqual(
+          messages
+            .flatMap((message) =>
+              message.notification === undefined ? [] : [[message.id, message.runId]],
+            )
+            .toSorted(),
+          [
+            [forkProjectReturnMessageId(errors.runId!), errorsReturn.input.runId],
+            [forkProjectReturnMessageId(search.runId!), searchReturn.input.runId],
+            [forkProjectReturnMessageId(summary.runId!), summaryReturn.input.runId],
+          ],
+        );
+        assert.include(searchReturn.input.message.text, "Search scans every product.");
+        assert.include(errorsReturn.input.message.text, "Stopped by the usage limit.");
+        assert.include(summaryReturn.input.message.text, "Add an index on product names.");
+      }).pipe(Effect.provide(services));
+    }),
+  );
+
+  it.effect("reviews in the project's Workspace unless the request names a checkout", () =>
+    Effect.gen(function* () {
+      const { cwd, open, services } = yield* projectHandoffShop({ workspace: "worktree" });
+      yield* Effect.gen(function* () {
+        const { coordinatorId, handoff, orchestrator } = yield* open;
+        const review = yield* handoff("Review the checkout", { taskType: "review" });
+        // The edit to review is not committed yet, so only that checkout has it.
+        const uncommitted = yield* handoff("Review the checkout", {
+          taskType: "review",
+          checkoutPath: cwd,
+        });
+        const { subagents } = yield* orchestrator.getThreadProjection(coordinatorId);
+        const workspaceOf = Effect.fnUntraced(function* (runId: RunId | undefined) {
+          const worker = subagents.find((task) => task.runId === runId)!.childThreadId!;
+          const { runs } = yield* orchestrator.getThreadProjection(worker);
+          return runs[0]!.workspacePreparation?.type;
+        });
+        assert.strictEqual(yield* workspaceOf(review.runId), "worktree");
+        assert.notStrictEqual(yield* workspaceOf(uncommitted.runId), "worktree");
+      }).pipe(Effect.provide(services));
+    }),
+  );
+
+  it.effect("starts a handoff worker at the speed and in the mode its project allows", () =>
+    Effect.gen(function* () {
+      const effort = { id: "reasoningEffort", value: "low" };
+      const standard = { id: "serviceTier", value: "default" };
+      const fast = { id: "serviceTier", value: "priority" };
+      const never = { id: "approvals", value: "never" };
+      const { mainId, open, services } = yield* projectHandoffShop({
+        workspace: "local",
+        catalog: {
+          ...provider,
+          models: provider.models.map((model) => ({
+            ...model,
+            capabilities: {
+              optionDescriptors: [
+                ...model.capabilities!.optionDescriptors!,
+                {
+                  type: "select",
+                  id: "serviceTier",
+                  label: "Service Tier",
+                  options: [
+                    { id: "default", label: "Standard" },
+                    { id: "priority", label: "Fast", isDefault: true },
+                  ],
+                  currentValue: "priority",
+                },
+              ],
+            },
+          })),
+        },
+      });
+      yield* Effect.gen(function* () {
+        const { coordinatorId, handoff, orchestrator } = yield* open;
+        const { updateSettings } = yield* ServerSettings.ServerSettingsService;
+        const select = (
+          threadId: ThreadId,
+          model: (typeof models)[number],
+          options: ReadonlyArray<ProviderOptionSelection>,
+        ) =>
+          orchestrator.dispatch({
+            type: "thread.model-selection.set",
+            commandId: CommandId.make(`select:${threadId}:${JSON.stringify([model, options])}`),
+            threadId,
+            modelSelection: { instanceId, model, options },
+          });
+        const workerSelection = Effect.fnUntraced(function* (title: string) {
+          const { runId } = yield* handoff(title, {});
+          const { subagents } = yield* orchestrator.getThreadProjection(coordinatorId);
+          const worker = subagents.find((task) => task.runId === runId)!.childThreadId!;
+          return (yield* orchestrator.getThreadProjection(worker)).thread.modelSelection;
+        });
+        // The user's Codex config runs Fast, and only Main says Standard.
+        yield* select(coordinatorId, models[0], [effort]);
+        yield* select(mainId, models[0], [standard]);
+        assert.deepEqual(yield* workerSelection("Check the profile page"), {
+          instanceId,
+          model: models[0],
+          options: [effort, standard],
+        });
+        // The coordinator's own Fast is no reason to skip what Main says.
+        yield* select(coordinatorId, models[0], [effort, fast]);
+        assert.deepEqual(yield* workerSelection("Check the cart page"), {
+          instanceId,
+          model: models[0],
+          options: [effort, standard],
+        });
+        // The coordinator's model is hidden, and the project saved Standard with the one shown.
+        yield* select(mainId, models[1], [fast, never]);
+        yield* updateSettings({
+          fallbackModelSelection: { instanceId, model: models[1], options: [effort, standard] },
+          providerModelPreferences: { [instanceId]: { hiddenModels: [models[0]], modelOrder: [] } },
+        });
+        assert.deepEqual(yield* workerSelection("Check the search page"), {
+          instanceId,
+          model: models[1],
+          options: [effort, standard],
+        });
+        // The coordinator still has the Fast it was opened with, and the project now saves Standard.
+        yield* select(coordinatorId, models[1], [fast]);
+        assert.deepEqual(yield* workerSelection("Check the billing page"), {
+          instanceId,
+          model: models[1],
+          options: [effort, standard],
+        });
+        // Older saved selections name Fast `fast`, which this catalog lists as `priority`.
+        yield* select(coordinatorId, models[1], [standard]);
+        yield* updateSettings({
+          fallbackModelSelection: {
+            instanceId,
+            model: models[1],
+            options: [{ id: "serviceTier", value: "fast" }],
+          },
+        });
+        assert.deepEqual(yield* workerSelection("Check the refund page"), {
+          instanceId,
+          model: models[1],
+          options: [fast],
+        });
+        // Main may run without approvals, but this project's coordinator may not.
+        yield* orchestrator.dispatch({
+          type: "thread.runtime-mode.set",
+          commandId: CommandId.make("supervise-coordinator"),
+          threadId: coordinatorId,
+          runtimeMode: "approval-required",
+        });
+        const refused = yield* handoff("Check the export page", {
+          target: { options: [never] },
+        }).pipe(Effect.flip);
+        assert.include(refused.message, "Option approvals sets the agent's own mode");
+      }).pipe(Effect.provide(services));
+    }),
+  );
+
+  const edits = {
+    taskType: "build",
+    outcomes: [{ title: "Edited log", proof: "edit" }],
+  } satisfies Partial<OrchestratorMcpProjectHandoffInput>;
+
+  it.effect("asks how a new edit relates to one that resumes after its usage limit", () =>
+    Effect.gen(function* () {
+      const { mainId, nextTurn, open, services } = yield* projectHandoffShop({
+        workspace: "local",
+      });
+      yield* Effect.gen(function* () {
+        const {
+          askMain,
+          coordinatorId,
+          finish,
+          handoff,
+          mainTurn,
+          orchestrator,
+          replaceWorker,
+          report,
+        } = yield* open;
+        const rotate = yield* handoff("Rotate the log", edits);
+        const { subagents } = yield* orchestrator.getThreadProjection(coordinatorId);
+        yield* finish(yield* nextTurn(subagents[0]!.childThreadId!), "I could not find the log.");
+        const worker = yield* replaceWorker(
+          yield* nextTurn(coordinatorId),
+          rotate,
+          "Rotate the log in log.txt",
+        );
+        const limitedAt = yield* DateTime.now;
+        yield* finish(yield* nextTurn(worker), "Rotating.", {
+          class: "usage_limit",
+          message: "Usage limit reached.",
+          code: null,
+          retryable: null,
+          resetAt: DateTime.formatIso(DateTime.add(limitedAt, { minutes: 1 })),
+        });
+        const check = yield* nextTurn(coordinatorId);
+        const limited = (yield* orchestrator.getShellSnapshot()).threads.find(
+          (thread) => thread.id === worker,
+        )!;
+        yield* orchestrator.dispatch(
+          limitRecoveryCommand(limited, true, DateTime.toEpochMillis(limitedAt))!,
+        );
+        yield* report(check, "Stopped by the usage limit.", "blocked", "log.txt");
+        yield* finish(mainTurn, "The shop is on it.");
+        yield* finish(yield* nextTurn(mainId), "The log waits for the usage limit.");
+        yield* askMain("Trim the log too");
+        const refused = yield* Effect.flip(handoff("Trim the log", edits));
+        assert.include(refused.message, rotate.messageId!);
+      }).pipe(Effect.provide(services));
+    }),
+  );
+
+  it.effect("names the replacement worker to an edit that builds on its result", () =>
+    Effect.gen(function* () {
+      const { mainId, nextTurn, open, services } = yield* projectHandoffShop({
+        workspace: "local",
+      });
+      yield* Effect.gen(function* () {
+        const {
+          askMain,
+          coordinatorId,
+          finish,
+          handoff,
+          mainTurn,
+          orchestrator,
+          replaceWorker,
+          report,
+        } = yield* open;
+        const rotate = yield* handoff("Rotate the log", edits);
+        // One edit waits for the result, and another one asks for it later.
+        const waiting = yield* handoff("Trim the log", { ...edits, dependsOn: rotate.messageId! });
+        yield* finish(mainTurn, "The shop is on it.");
+        const { subagents } = yield* orchestrator.getThreadProjection(coordinatorId);
+        yield* finish(yield* nextTurn(subagents[0]!.childThreadId!), "I could not find the log.");
+        const replacement = yield* replaceWorker(
+          yield* nextTurn(coordinatorId),
+          rotate,
+          "Rotate the log in log.txt",
+        );
+        yield* finish(yield* nextTurn(replacement), "Rotated log.txt.");
+        yield* report(yield* nextTurn(coordinatorId), "Rotated the log.", "done", "log.txt");
+        const waitingTurn = yield* nextTurn(coordinatorId);
+        assert.strictEqual(waitingTurn.input.runId, waiting.runId);
+        assert.include(waitingTurn.input.message.text, replacement);
+        yield* finish(yield* nextTurn(mainId), "The log is rotated.");
+        yield* askMain("Compress the log");
+        const later = yield* handoff("Compress the log", {
+          ...edits,
+          dependsOn: rotate.messageId!,
+        });
+        const { messages } = yield* orchestrator.getThreadProjection(coordinatorId);
+        assert.include(messages.find(({ id }) => id === later.messageId)!.text, replacement);
+      }).pipe(Effect.provide(services));
+    }),
+  );
+
+  it.effect("a report found after a restart waits for Main's interrupted turn", () =>
+    Effect.gen(function* () {
+      const { mainId, nextTurn, open, projectId, services } = yield* projectHandoffShop({
+        workspace: "local",
+        continueAfterRestart: true,
+      });
+      yield* Effect.gen(function* () {
+        const {
+          askMain,
+          coordinatorId,
+          finish,
+          handoff,
+          mainTurn,
+          orchestrator,
+          pendingAfterWait,
+          report,
+          returnsAskedToWait,
+          startReturns,
+          stop,
+          threadManagement,
+        } = yield* open;
+        const search = yield* handoff("Find why search is slow", {});
+        yield* finish(mainTurn, "The shop is on it.");
+        const { subagents } = yield* orchestrator.getThreadProjection(coordinatorId);
+        yield* finish(yield* nextTurn(subagents[0]!.childThreadId!), "It scans every product.");
+        const check = yield* nextTurn(coordinatorId);
+        yield* stop;
+        yield* report(check, "It scans every product.");
+        yield* threadManagement.waitForThread({
+          projectId,
+          threadId: coordinatorId,
+          runId: check.input.runId,
+          timeoutMs: 60_000,
+        });
+        // The restart cut this turn, and its continuation has not started yet.
+        const cut = yield* askMain("What else is slow?");
+        const now = yield* DateTime.now;
+        const { runs } = yield* orchestrator.getThreadProjection(mainId);
+        const commandId = CommandId.make("recovered-main");
+        yield* (yield* EventSink.EventSinkV2).commitCommand({
+          commandId,
+          threadId: mainId,
+          commandType: "provider-runtime.reconcile",
+          acceptedAt: now,
+          events: [
+            {
+              id: EventId.make("cut-main-turn"),
+              type: "run.updated",
+              threadId: mainId,
+              runId: cut.input.runId,
+              occurredAt: now,
+              payload: {
+                ...runs.find((run) => run.id === cut.input.runId)!,
+                status: "cancelled",
+                completedAt: now,
+              },
+            },
+          ],
+          effects: [
+            {
+              id: `effect:restart-continuation:${cut.input.runId}`,
+              commandId,
+              threadId: mainId,
+              request: { type: "provider-runtime.continue", sourceRunId: cut.input.runId },
+              availableAt: DateTime.add(now, { seconds: 30 }),
+            },
+          ],
+        });
+        yield* startReturns;
+        const returnId = forkProjectReturnMessageId(search.runId!);
+        const returned = orchestrator.streamDomainEventsFrom(0).pipe(
+          Stream.filter(
+            (event) => event.type === "message.updated" && event.payload.id === returnId,
+          ),
+          Stream.take(1),
+          Stream.runDrain,
+        );
+        assert.strictEqual(
+          yield* Effect.raceFirst(
+            returned.pipe(Effect.as("returned")),
+            Deferred.await(returnsAskedToWait).pipe(Effect.as("waits")),
+          ),
+          "waits",
+        );
+        yield* TestClock.adjust("20 seconds");
+        assert.notInclude(
+          (yield* orchestrator.getThreadProjection(mainId)).messages.map(({ id }) => id),
+          returnId,
+        );
+        yield* TestClock.adjust("10 seconds");
+        assert.strictEqual(yield* Deferred.await(pendingAfterWait), 0);
+        const continued = yield* nextTurn(mainId);
+        const main = yield* orchestrator.getThreadProjection(mainId);
+        assert.strictEqual(
+          main.runs.find((run) => run.id === continued.input.runId)?.restartContinuationOfRunId,
+          cut.input.runId,
+        );
+        yield* finish(continued, "The export is slow too.");
+        assert.strictEqual((yield* nextTurn(mainId)).input.message.messageId, returnId);
+      }).pipe(Effect.provide(services));
+    }),
+  );
+
+  it.effect("does not back one request's report with another worker's edit", () =>
+    Effect.gen(function* () {
+      const { cwd, mainId, nextTurn, open, projectId, services } = yield* projectHandoffShop({
+        workspace: "local",
+      });
+      yield* Effect.gen(function* () {
+        const { askMain, coordinatorId, finish, handoff, mainTurn, orchestrator, report, sql } =
+          yield* open;
+        yield* sql`INSERT INTO projection_projects
+          (project_id, title, workspace_root, scripts_json, created_at, updated_at)
+          VALUES (${projectId}, 'Shop', ${cwd}, '[]', '2026-01-01', '2026-01-01')`;
+        const save = yield* handoff("Save the log", edits);
+        const rotate = yield* handoff("Rotate the log", { ...edits, dependsOn: null });
+        yield* finish(mainTurn, "The shop is on it.");
+        const turnFor = (runId: RunId | undefined) =>
+          orchestrator
+            .getThreadProjection(coordinatorId)
+            .pipe(
+              Effect.flatMap(({ subagents }) =>
+                nextTurn(subagents.find((task) => task.runId === runId)!.childThreadId!),
+              ),
+            );
+        const write = (file: string) =>
+          FileSystem.FileSystem.pipe(
+            Effect.flatMap((files) => files.writeFileString(`${cwd}/${file}`, "saved")),
+            Effect.provide(NodeServices.layer),
+          );
+        const saveTurn = yield* turnFor(save.runId);
+        const rotateTurn = yield* turnFor(rotate.runId);
+        yield* TestClock.adjust("1 second");
+        yield* write("log.txt");
+        const { input, events } = saveTurn;
+        const now = yield* DateTime.now;
+        yield* Queue.offer(events, {
+          type: "turn_item.updated",
+          driver,
+          turnItem: {
+            id: TurnItemId.make("item:save-log"),
+            threadId: input.threadId,
+            runId: input.runId,
+            nodeId: input.rootNodeId,
+            providerThreadId: input.providerThread.id,
+            providerTurnId: ProviderTurnId.make(`provider-turn:${input.attemptId}`),
+            nativeItemRef: null,
+            parentItemId: null,
+            ordinal: input.runOrdinal * 100,
+            type: "file_change",
+            fileName: "log.txt",
+            changes: [{ path: "log.txt", operation: "create" }],
+            status: "completed",
+            title: null,
+            startedAt: now,
+            completedAt: now,
+            updatedAt: now,
+          },
+        });
+        const returned: string[] = [];
+        for (const turn of [saveTurn, rotateTurn]) {
+          yield* finish(turn, "Updated log.txt.");
+          yield* report(yield* nextTurn(coordinatorId), "Updated the log.", "done", "log.txt");
+          const main = yield* nextTurn(mainId);
+          returned.push(main.input.message.text);
+          yield* finish(main, "Noted.");
+        }
+        assert.notInclude(returned[0]!, "No matching file change");
+        assert.include(returned[1]!, "No matching file change");
+
+        // An edit that ran alone keeps its evidence when another one starts during its review.
+        yield* askMain("Archive the log");
+        const archive = yield* handoff("Archive the log", edits);
+        const archiveTurn = yield* turnFor(archive.runId);
+        yield* write("archive.txt");
+        yield* finish(archiveTurn, "Wrote archive.txt.");
+        const review = yield* nextTurn(coordinatorId);
+        yield* TestClock.adjust("1 second");
+        const index = yield* handoff("Index the log", { ...edits, dependsOn: null });
+        yield* turnFor(index.runId);
+        yield* TestClock.adjust("1 second");
+        yield* report(review, "Archived the log.", "done", "archive.txt");
+        const archived = yield* orchestrator.streamDomainEventsFrom(0).pipe(
+          Stream.filterMap((event) =>
+            event.type === "message.updated" &&
+            event.payload.id === forkProjectReturnMessageId(archive.runId!)
+              ? Result.succeed(event.payload.text)
+              : Result.failVoid,
+          ),
+          Stream.runHead,
+        );
+        assert.notInclude(Option.getOrThrow(archived), "No matching file change");
+      }).pipe(Effect.provide(services));
     }),
   );
 

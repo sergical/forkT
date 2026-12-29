@@ -22,6 +22,10 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import {
+  isForkCoordinatorThreadId,
+  isForkProjectHandoffReturnMessageId,
+} from "@t3tools/contracts/forkCoordinator";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlError from "effect/sql/SqlError";
@@ -502,6 +506,15 @@ export const make = Effect.gen(function* () {
       const bufferedMessageIds = new Set(
         queuedMessages.filter(isBufferedProviderNotification).map((message) => message.id),
       );
+      const coordinatorWorkMessageIds = new Set(
+        isForkCoordinatorThreadId(projection.thread.id)
+          ? queuedMessages
+              .filter(
+                (message) => message.createdBy === "agent" && message.scheduledTaskId === undefined,
+              )
+              .map((message) => message.id)
+          : [],
+      );
       // The CLI and agents launch threads for the user too. A delegated task or a workflow step
       // reports its cancelled run to whoever waits for it instead.
       const launchedForUser =
@@ -533,33 +546,38 @@ export const make = Effect.gen(function* () {
           )
           .map((message) => message.id),
       );
-      const resendCandidates = continueAfterRestart
-        ? unstartedRuns.filter((run) => {
-            if (run.status === "preparing") return false;
-            if (retryableMessageIds.has(run.userMessageId)) {
-              // Only the first send, before even a speculative start that recovery rewound.
-              return (
-                run.ordinal === 1 &&
-                stored.runs.length === 1 &&
-                stored.runs[0]?.status === "starting" &&
-                stored.runs[0].startedAt === null &&
-                run.queueHeld !== true &&
-                pendingRequests.length === 0
-              );
-            }
-            // Nobody reviews a delegated, agent-sent, scheduled or workflow prompt. Of the system's,
-            // only one a workflow step claims below is sent again.
-            return queuedMessages.some(
-              (message) =>
-                message.id === run.userMessageId &&
-                message.notification === undefined &&
-                message.delegatedCompletion === undefined &&
-                (message.scheduledTaskId !== undefined ||
-                  message.creationSource === "mcp" ||
-                  systemMessageIds.has(message.id)),
-            );
-          })
-        : [];
+      const resendCandidates = unstartedRuns.filter((run) => {
+        if (run.status === "preparing") return false;
+        // Its handoff already counts as returned, so nothing else would bring this result to Main.
+        if (
+          coordinatorWorkMessageIds.has(run.userMessageId) &&
+          isForkProjectHandoffReturnMessageId(run.userMessageId)
+        )
+          return true;
+        if (!continueAfterRestart) return false;
+        if (retryableMessageIds.has(run.userMessageId)) {
+          // Only the first send, before even a speculative start that recovery rewound.
+          return (
+            run.ordinal === 1 &&
+            stored.runs.length === 1 &&
+            stored.runs[0]?.status === "starting" &&
+            stored.runs[0].startedAt === null &&
+            run.queueHeld !== true &&
+            pendingRequests.length === 0
+          );
+        }
+        // Nobody reviews a delegated, agent-sent, scheduled or workflow prompt. Of the system's,
+        // only one a workflow step claims below is sent again.
+        return queuedMessages.some(
+          (message) =>
+            message.id === run.userMessageId &&
+            message.notification === undefined &&
+            message.delegatedCompletion === undefined &&
+            (message.scheduledTaskId !== undefined ||
+              message.creationSource === "mcp" ||
+              systemMessageIds.has(message.id)),
+        );
+      });
       const resentRuns: Array<OrchestrationV2ThreadProjection["runs"][number]> = [];
       const resends: Array<EffectOutbox.PendingOrchestrationEffectV2> = [];
       for (const run of resendCandidates) {
@@ -746,6 +764,13 @@ export const make = Effect.gen(function* () {
           runs.push(run);
           continue;
         }
+        // Nobody reviews the requests and worker results a coordinator queued, so a hold strands them.
+        if (
+          run.status === "queued" &&
+          run.queueHeld !== true &&
+          coordinatorWorkMessageIds.has(run.userMessageId)
+        )
+          continue;
         if (run.queueHeld === true && retryableRuns.length === 0) continue;
         events.push({
           id: yield* allocateEventId(),

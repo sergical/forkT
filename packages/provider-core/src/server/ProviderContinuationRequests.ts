@@ -12,8 +12,9 @@ import * as Queue from "effect/Queue";
 
 export interface ProviderContinuationRequest {
   readonly threadId: ThreadId;
-  readonly providerThreadId: ProviderThreadId;
-  readonly driver: ProviderDriverKind;
+  /** Null when the woken thread's own agent has not run yet. */
+  readonly providerThreadId: ProviderThreadId | null;
+  readonly driver: ProviderDriverKind | null;
   readonly detail: string | null;
   readonly notification?: OrchestrationV2Notification;
   readonly delegatedCompletion?: {
