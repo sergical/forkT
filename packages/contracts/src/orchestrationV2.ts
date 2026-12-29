@@ -1012,6 +1012,8 @@ export const OrchestrationV2Run = Schema.Struct({
   /** The sender asked for a separate turn; it holds back later auto sends only once it has waited a while. */
   explicitQueue: Schema.optional(Schema.Literal(true)),
   steerWhenReadyRunId: Schema.optional(RunId),
+  /** A queued project handoff that starts only after this earlier handoff has reported. */
+  waitsForHandoffRunId: Schema.optional(RunId),
   requestedAt: Schema.DateTimeUtc,
   startedAt: Schema.NullOr(Schema.DateTimeUtc),
   completedAt: Schema.NullOr(Schema.DateTimeUtc),
@@ -4318,6 +4320,15 @@ const OrchestrationV2InternalCommand = Schema.Union([
     threadId: ThreadId,
     runId: RunId,
     value: Schema.Json,
+  }),
+  // The earlier project handoff this queued run waits for has reported.
+  Schema.Struct({
+    type: Schema.Literal("queued-run.release-wait"),
+    commandId: CommandId,
+    threadId: ThreadId,
+    runId: RunId,
+    /** The workers that earlier handoff ended up with, added to the request as it reads now. */
+    note: Schema.String,
   }),
   // Guest share commands the server issues after checking T3 Connect and the guest token.
   Schema.Struct({

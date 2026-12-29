@@ -245,15 +245,10 @@ function ThreadQueue(props: { readonly target: QueueTarget }) {
           {m(msg("No messages waiting in this queue."))}
         </Text>
       ) : null}
-      {queuedRuns.map(({ run, text, attachments, context, message, startsOwnTurn }, index) => {
+      {queuedRuns.map(({ run, text, attachments, context, message, canSend: sendable }, index) => {
         const isEditing = editing?.runId === run.id;
         const busy = resuming || busyRunId !== null;
-        const canSteer =
-          !workspaceMissing &&
-          (workflow?.canPromoteToSteer ?? false) &&
-          (!startsOwnTurn || workflow?.promoteSkipsCompaction === true);
-        const canSend =
-          !busy && !workspaceMissing && (canSteer || (workflow?.canSendNow ?? false)) && !isEditing;
+        const canSend = !busy && !workspaceMissing && sendable && !isEditing;
         const canEdit =
           !busy &&
           !savingEdit &&

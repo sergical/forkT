@@ -122,8 +122,8 @@ test(
           await setMode(before.thread.runtimeMode, "warehouse-restore-mode");
         });
       }
-      const send = async (text: string) => {
-        const composer = screen.getByRole("textbox", /^Message .*Main coordinator$/);
+      const send = async (text: string, to = /^Message .*Main coordinator$/) => {
+        const composer = screen.getByRole("textbox", to);
         await composer.fill(text);
         await expect(
           screen.getByRole("button", { name: "Submit message", exact: true }),
@@ -210,8 +210,36 @@ test(
       await screen.getByRole("link", "Thread, Packing list", { exact: true }).last().click();
       await expect(browser).toHaveURL(/project-handoff/);
       await expect(screen.getByText("3 parcels weigh 17 kg.", { exact: true })).toBeVisible();
+      // Main's requests get answers from their workers while the coordinator is busy with a person.
+      await t3.open({ threadId: ownerId });
+      await send("Count the open bays.", /^Message /);
+      await expect(screen.getByText("Counting the bays.", { exact: true })).toBeVisible();
       await t3.open(main);
       await send("Check the dock and the seals in Warehouse.");
+      const checkTitles = [
+        "Check the crate seals.",
+        "Check the loading dock.",
+        "Record the seals.",
+      ];
+      await expect
+        .poll(
+          async () => {
+            const workers = (await read(ownerId)).subagents.flatMap(({ title, childThreadId }) =>
+              title && childThreadId && checkTitles.includes(title) ? [childThreadId] : [],
+            );
+            const threads = await Promise.all(workers.map(read));
+            return threads
+              .filter(({ runs }) => runs[0]?.status === "completed")
+              .map(({ thread }) => thread.title)
+              .sort();
+          },
+          { timeout: 30_000 },
+        )
+        .toEqual(checkTitles);
+      const busy = await read(ownerId);
+      const chat = busy.messages.find((message) => message.text === "Count the open bays.");
+      expect(busy.runs.find((run) => run.id === chat?.runId)?.status).toBe("running");
+      await NodeFSP.writeFile(NodePath.join(home, "bays-counted"), "");
       await expect(
         screen.getByText(
           "Warehouse is blocked at bay 4. The seals are counted and the seal record is unverified.",
@@ -245,7 +273,11 @@ test(
       expect(dock.detail).toContain("Dock log [incomplete] No dock log.");
       expect(dock.detail).not.toContain("Evidence check");
       expect(dock.detail).not.toContain("Unverified project reply");
-      // A check the coordinator did itself, without a worker, counts as done.
+      // Each request got its own worker without a coordinator turn to wait for.
+      for (const runId of checks) {
+        expect(coordinator.runs.find((run) => run.id === runId)?.startedAt).toBeNull();
+        expect(coordinator.subagents.filter((worker) => worker.runId === runId)).toHaveLength(1);
+      }
       expect(seals.outcome).toBe("completed");
       expect(seals.detail).toContain("Seal count [reported] Six seals verified.");
       // An edit that changed no file is reopened once, and a failed recheck keeps the reply.

@@ -47,6 +47,8 @@ export interface QueuedThreadRun {
   readonly stopBlocksPromotion: boolean;
   /** A fresh session or a requested result needs its own turn: it may skip compaction, not steer. */
   readonly startsOwnTurn: boolean;
+  /** Whether "Send now" can act on this message, by starting a turn or joining the current one. */
+  readonly canSend: boolean;
   /** Carries the attribution a sent message shows: automation, agent sender, or guest. */
   readonly message?: Message;
 }
@@ -267,6 +269,15 @@ export function deriveThreadQueueWorkflowState(
       (turn) => turn.runAttemptId === activeRun.activeAttemptId && turn.status === "running",
     );
   const stopRequested = runStopRequested(projection, activeRun?.id) && !promoteSkipsCompaction;
+  const canSendNow =
+    activeRun === null &&
+    projection.thread.archivedAt == null &&
+    projection.thread.deletedAt == null;
+  const canPromoteToSteer =
+    promoteSkipsCompaction ||
+    ((activeRun?.status === "preparing" || activeRun?.status === "starting") &&
+      (capabilities === undefined || canSteer)) ||
+    (hasSteerableProviderTurn && canSteer);
   const queuedRuns = copySorted(
     getUserQueuedThreadRuns(projection),
     (left, right) =>
@@ -274,14 +285,24 @@ export function deriveThreadQueueWorkflowState(
       left.ordinal - right.ordinal,
   ).map((run) => {
     const message = projection.messages.find((candidate) => candidate.id === run.userMessageId);
+    const stopBlocksPromotion =
+      stopRequested && !(message !== undefined && isSlashCommand(message));
+    const startsOwnTurn = run.freshContext === true || run.outputSchema !== undefined;
     return {
       run,
       // A queued guest message shows the guest's words; the agent still gets the attributed text.
       text: message?.context?.guest?.text ?? message?.text ?? resolve(msg("Queued message")),
       attachments: message?.attachments ?? [],
       messageId: run.userMessageId,
-      stopBlocksPromotion: stopRequested && !(message !== undefined && isSlashCommand(message)),
-      startsOwnTurn: run.freshContext === true || run.outputSchema !== undefined,
+      stopBlocksPromotion,
+      startsOwnTurn,
+      // A project request that waits for an earlier one starts when that one reports.
+      canSend:
+        run.waitsForHandoffRunId === undefined &&
+        (canSendNow ||
+          (canPromoteToSteer &&
+            !stopBlocksPromotion &&
+            (!startsOwnTurn || promoteSkipsCompaction))),
       ...(message?.context ? { context: message.context } : {}),
       ...(message ? { message } : {}),
     };
@@ -291,15 +312,8 @@ export function deriveThreadQueueWorkflowState(
     activeRun,
     queuedRuns,
     isHeld: projection.runs.some((run) => run.status === "queued" && run.queueHeld === true),
-    canSendNow:
-      activeRun === null &&
-      projection.thread.archivedAt == null &&
-      projection.thread.deletedAt == null,
-    canPromoteToSteer:
-      promoteSkipsCompaction ||
-      ((activeRun?.status === "preparing" || activeRun?.status === "starting") &&
-        (capabilities === undefined || canSteer)) ||
-      (hasSteerableProviderTurn && canSteer),
+    canSendNow,
+    canPromoteToSteer,
     promoteSkipsCompaction,
   };
 }

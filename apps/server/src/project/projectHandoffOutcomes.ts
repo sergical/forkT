@@ -13,7 +13,12 @@ export function projectReportSchema(input: OrchestratorMcpProjectHandoffInput) {
   const outcomes = input.outcomes ?? [
     {
       title: input.title,
-      proof: input.taskType === "build" ? "edit" : input.taskType === "review" ? "check" : "answer",
+      proof:
+        input.taskType === "build" || input.taskType === "quick"
+          ? "edit"
+          : input.taskType === "review"
+            ? "check"
+            : "answer",
     },
   ];
   const properties: Record<string, Schema.Json> = {};
@@ -43,6 +48,18 @@ export function projectReportSchema(input: OrchestratorMcpProjectHandoffInput) {
   };
 }
 
+const isRequirements = Schema.is(
+  Schema.Record(Schema.String, Schema.Struct({ description: Schema.String })),
+);
+
+/** Whether a handoff asked for file changes, from the report its run owes. */
+export const expectsProjectEdits = (schema: OrchestrationV2Run["outputSchema"]) => {
+  const requirements: unknown = schema?.properties;
+  return (
+    isRequirements(requirements) && Object.keys(requirements).some((key) => key.startsWith("edit"))
+  );
+};
+
 const isReport = Schema.is(
   Schema.Record(
     Schema.String,
@@ -53,9 +70,6 @@ const isReport = Schema.is(
       file: Schema.optional(Schema.String),
     }),
   ),
-);
-const isRequirements = Schema.is(
-  Schema.Record(Schema.String, Schema.Struct({ description: Schema.String })),
 );
 
 /**

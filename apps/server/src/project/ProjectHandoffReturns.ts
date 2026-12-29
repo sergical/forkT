@@ -47,6 +47,7 @@ import { OrchestratorV2 } from "../orchestration-v2/Orchestrator.ts";
 import {
   delegatedTaskAwaitsWork,
   delegatedTaskResultRun,
+  delegatedTaskRuns,
   runOutcome,
 } from "../orchestration-v2/RestartBackgroundNote.ts";
 import {
@@ -56,8 +57,13 @@ import {
 } from "../orchestration-v2/ThreadManagementService.ts";
 import { ProviderInstanceRegistry } from "../provider/ProviderInstanceRegistry.ts";
 import { forkParked } from "../serverActivation.ts";
-import { assessProjectReport, correctionTitle, isProjectReport } from "./projectHandoffOutcomes.ts";
-import { projectHandoffWakeParent } from "./projectHandoffReturn.ts";
+import {
+  assessProjectReport,
+  correctionTitle,
+  expectsProjectEdits,
+  isProjectReport,
+} from "./projectHandoffOutcomes.ts";
+import { earlierHandoffWorkersNote, projectHandoffWakeParent } from "./projectHandoffReturn.ts";
 
 interface Handoff {
   readonly run_id: RunId;
@@ -322,13 +328,80 @@ export const projectProgress = Effect.fn("ProjectHandoffReturns.progress")(
     ),
 );
 
+/** A worker can take a later handoff too, so only the runs of this handoff's tasks count for it. */
+const workerRunIds = Effect.fn("ProjectHandoffReturns.workerRunIds")(function* (
+  workers: ReadonlyArray<OrchestrationV2ThreadProjection["subagents"][number]>,
+) {
+  const engine = yield* OrchestratorV2;
+  const runIds: RunId[] = [];
+  for (const threadId of new Set(workers.flatMap((task) => task.childThreadId ?? []))) {
+    const child = yield* engine.getThreadRecords(threadId, ["runs", "messages"], {
+      messageRoles: ["user"],
+    });
+    const followUps = new Map(
+      child.runs.flatMap(({ delegatedTaskId: id }) =>
+        id === undefined ? [] : [[id, new Set(delegatedTaskRuns(child, id))] as const],
+      ),
+    );
+    // The task that created the worker leaves its runs untagged.
+    const original = child.runs.filter((run) =>
+      [...followUps.values()].every((followUp) => !followUp.has(run)),
+    );
+    for (const task of workers) {
+      if (task.childThreadId !== threadId) continue;
+      runIds.push(...[...(followUps.get(task.id) ?? original)].map((run) => run.id));
+    }
+  }
+  return runIds;
+});
+
+/**
+ * The runs that shared their checkout with another request's edit. A checkpoint compares the whole
+ * checkout, so theirs can hold that edit.
+ */
+const runsBesideOtherEdits = Effect.fn("ProjectHandoffReturns.runsBesideOtherEdits")(function* (
+  threadId: ThreadId,
+  ownedRunIds: RunId[],
+  evidenceRunIds: RunId[],
+) {
+  const sql = yield* SqlClient.SqlClient;
+  const engine = yield* OrchestratorV2;
+  const root = (thread: string) =>
+    sql.literal(`coalesce(json_extract(${thread}.payload_json, '$.worktreePath'), '')`);
+  const others = yield* sql<{ run_id: RunId; own_run_id: RunId }>`
+    SELECT DISTINCT task.run_id, own.run_id AS own_run_id
+    FROM orchestration_v2_projection_subagents AS task
+    JOIN orchestration_v2_projection_threads AS worker
+      ON worker.thread_id = task.child_thread_id
+    JOIN orchestration_v2_projection_runs AS other ON other.thread_id = worker.thread_id
+    JOIN orchestration_v2_projection_runs AS own ON ${sql.in("own.run_id", evidenceRunIds)}
+    JOIN orchestration_v2_projection_threads AS mine ON mine.thread_id = own.thread_id
+    WHERE task.thread_id = ${threadId} AND NOT (${sql.in("task.run_id", ownedRunIds)})
+      AND other.thread_id <> own.thread_id AND ${root("worker")} = ${root("mine")}
+      AND json_extract(other.payload_json, '$.startedAt')
+        < coalesce(json_extract(own.payload_json, '$.completedAt'), '9999')
+      AND json_extract(own.payload_json, '$.startedAt')
+        < coalesce(json_extract(other.payload_json, '$.completedAt'), '9999')`;
+  if (others.length === 0) return [];
+  const { runs } = yield* engine.getThreadRecords(threadId, ["runs"], {
+    runIds: others.map((other) => other.run_id),
+  });
+  const edits = new Set(
+    runs.flatMap((run) => (expectsProjectEdits(run.outputSchema) ? [run.id] : [])),
+  );
+  return others.flatMap((other) => (edits.has(other.run_id) ? [other.own_run_id] : []));
+});
+
 // Paths only: never load diffs or whole transcripts.
 const changedFilesFor = Effect.fn("ProjectHandoffReturns.changedFilesFor")(function* (
   threadId: ThreadId,
   runIds: RunId[],
-  workerIds: ThreadId[],
+  workers: Parameters<typeof workerRunIds>[0],
 ) {
   const sql = yield* SqlClient.SqlClient;
+  const workerIds = workers.flatMap((task) => task.childThreadId ?? []);
+  const evidenceRunIds = [...runIds, ...(yield* workerRunIds(workers))];
+  const shared = yield* runsBesideOtherEdits(threadId, runIds, evidenceRunIds);
   const items = yield* sql<{ file: string | null; root: string | null }>`
     SELECT coalesce(json_extract(th.payload_json, '$.worktreePath'), p.workspace_root) AS root,
       coalesce(json_extract(change.value, '$.path'), json_extract(t.payload_json, '$.fileName')) AS file
@@ -338,8 +411,9 @@ const changedFilesFor = Effect.fn("ProjectHandoffReturns.changedFilesFor")(funct
     LEFT JOIN json_each(t.payload_json, CASE WHEN t.type = 'checkpoint' THEN '$.files' ELSE '$.changes' END) AS change
       ON true
     WHERE ${sql.in("t.thread_id", [threadId, ...workerIds])}
-      AND (t.thread_id <> ${threadId} OR ${sql.in("t.run_id", runIds)})
+      AND ${sql.in("t.run_id", evidenceRunIds)}
       AND t.status = 'completed' AND t.type IN ('file_change', 'checkpoint')
+      AND NOT (t.type = 'checkpoint' AND ${sql.in("t.run_id", shared)})
       AND json_extract(t.payload_json, '$.toolNonExecutionKind') IS NULL`;
   const files = new Set<string>();
   for (const { file, root } of items) {
@@ -403,7 +477,7 @@ const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handof
       schema,
       status === "completed" ? run.output : undefined,
       // A worker that failed after saving a file still changed it.
-      yield* changedFilesFor(threadId, [...owned], workerIds),
+      yield* changedFilesFor(threadId, [...owned], workers),
       originalRun.output,
     );
     if (report) {
@@ -665,6 +739,7 @@ const postReturn = Effect.fn("ProjectHandoffReturns.postReturn")(function* (
     createdBy: "agent",
     creationSource: "server",
   } as const;
+  yield* (yield* OrchestratorV2).awaitRestartContinuations(row.source_thread_id);
   return yield* threads.dispatch(command).pipe(
     Effect.as(true),
     Effect.catchTags({
@@ -696,6 +771,7 @@ const deliver = Effect.fn("ProjectHandoffReturns.deliver")(function* (row: Hando
   }
   if ("followUp" in result && result.followUp) {
     const { messageId, schema, text } = result.followUp;
+    yield* (yield* OrchestratorV2).awaitRestartContinuations(row.project_thread_id);
     const sent = yield* threads
       .dispatch({
         type: "message.dispatch",
@@ -732,6 +808,48 @@ const deliver = Effect.fn("ProjectHandoffReturns.deliver")(function* (row: Hando
   }
 });
 
+// Derived from saved state, so a handoff whose dependency reported just before a restart still starts.
+const releaseWaiting = Effect.fn("ProjectHandoffReturns.releaseWaiting")(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const threads = yield* ThreadManagementService;
+  const ready = yield* sql<{
+    run_id: RunId;
+    thread_id: ThreadId;
+    environment_id: EnvironmentId;
+    earlier_run_id: RunId;
+    earlier_thread_id: ThreadId;
+  }>`
+    SELECT run.run_id, run.thread_id, waiting.environment_id,
+      earlier.run_id AS earlier_run_id, earlier.project_thread_id AS earlier_thread_id
+    FROM fork_project_thread_returns AS waiting
+    JOIN orchestration_v2_projection_runs AS run ON run.run_id = waiting.run_id
+    JOIN fork_project_thread_returns AS earlier
+      ON earlier.run_id = json_extract(run.payload_json, '$.waitsForHandoffRunId')
+    WHERE waiting.delivered = 0 AND run.status = 'queued' AND earlier.delivered = 1`;
+  for (const row of ready) {
+    yield* earlierHandoffWorkersNote(
+      { runId: row.earlier_run_id, threadId: row.earlier_thread_id },
+      row.environment_id,
+    ).pipe(
+      Effect.flatMap((note) =>
+        threads.dispatch({
+          type: "queued-run.release-wait",
+          commandId: CommandId.make(`project-handoff-release:${row.run_id}`),
+          threadId: row.thread_id,
+          runId: row.run_id,
+          note,
+        }),
+      ),
+      Effect.catch((cause) =>
+        Effect.logWarning("Could not start a waiting project handoff", {
+          runId: row.run_id,
+          cause,
+        }),
+      ),
+    );
+  }
+});
+
 const reconcile = Effect.fn("ProjectHandoffReturns.reconcile")(function* (threadId?: ThreadId) {
   const sql = yield* SqlClient.SqlClient;
   const pending = yield* sql<Handoff>`SELECT * FROM fork_project_thread_returns WHERE delivered = 0
@@ -743,6 +861,7 @@ const reconcile = Effect.fn("ProjectHandoffReturns.reconcile")(function* (thread
       ),
     );
   }
+  yield* releaseWaiting();
 });
 
 export const layer = Layer.effectDiscard(

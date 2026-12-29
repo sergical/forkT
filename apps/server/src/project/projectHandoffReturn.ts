@@ -1,5 +1,6 @@
 import {
   type OrchestrationV2AppThreadLineage,
+  type OrchestrationV2Command,
   type OrchestrationV2Run,
   type OrchestrationV2ConversationMessage,
 } from "@t3tools/contracts/orchestrationV2";
@@ -16,8 +17,10 @@ import {
   type ThreadId,
 } from "@t3tools/contracts/baseSchemas";
 import { hashTelemetryId } from "@t3tools/shared/telemetryId";
+import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as SqlClient from "effect/sql/SqlClient";
 import type {
   ProjectionRecordFilter,
   ProjectionRecords,
@@ -120,6 +123,17 @@ export interface ProjectHandoffCheckout {
   readonly branch: string | null;
 }
 
+export type ProjectHandoffWorkerLaunch = Pick<
+  Extract<OrchestrationV2Command, { readonly type: "delegated_task.request" }>,
+  | "task"
+  | "title"
+  | "modelSelection"
+  | "routingReason"
+  | "runtimeMode"
+  | "interactionMode"
+  | "workspaceStrategy"
+>;
+
 // Only the authorized handoff installs this value. A client-chosen message or command ID cannot register a return.
 export class ProjectHandoffRegistration extends Context.Reference<
   | {
@@ -131,6 +145,10 @@ export class ProjectHandoffRegistration extends Context.Reference<
       readonly coordinatorThreadId: ThreadId;
       readonly title: string;
       readonly checkout?: ProjectHandoffCheckout;
+      /** Started with the handoff itself, so the request never waits for a coordinator turn. */
+      readonly worker?: ProjectHandoffWorkerLaunch;
+      /** The coordinator plans this handoff only after that earlier handoff has reported. */
+      readonly waitsForRunId?: RunId;
     }
   | undefined
 >("fork/ProjectHandoffRegistration", { defaultValue: () => undefined }) {}
@@ -148,3 +166,39 @@ export const ProjectHandoffWorker = Context.Reference<
 
 export const projectHandoffWorkerThreadId = (commandId: CommandId) =>
   forkProjectHandoffThreadId(`worker:${hashTelemetryId(commandId)}`);
+
+const taskTypeHeader = "\nRequested task type: ";
+
+/** The task as Main wrote it, after the coordinator's instructions. */
+export function projectHandoffTask(text: string): string | undefined {
+  const boundary = text.indexOf("\n\n", text.indexOf(taskTypeHeader));
+  return boundary === -1 ? undefined : text.slice(boundary + 2).trim();
+}
+
+/** Puts a note above the task, or on top when the user's edit replaced the whole request. */
+export const withHandoffNote = (text: string, note: string) =>
+  text.includes(taskTypeHeader)
+    ? text.replace(taskTypeHeader, () => `\n${note}${taskTypeHeader}`)
+    : `${note}\n\n${text}`;
+
+/** Tells a request which workers did the earlier handoff it builds on, once that one has reported. */
+export const earlierHandoffWorkersNote = Effect.fn("earlierHandoffWorkersNote")(function* (
+  earlier: { readonly runId: RunId; readonly threadId: ThreadId },
+  environmentId: EnvironmentId,
+) {
+  const sql = yield* SqlClient.SqlClient;
+  // A replacement worker belongs to the turn that reviewed the first result.
+  const workers = yield* sql<{ id: ThreadId; title: string }>`
+    SELECT worker.thread_id AS id, worker.title
+    FROM orchestration_v2_projection_subagents AS task
+    JOIN orchestration_v2_projection_threads AS worker ON worker.thread_id = task.child_thread_id
+    WHERE task.thread_id = ${earlier.threadId} AND ${earlier.runId} IN
+      (task.run_id, json_extract(worker.payload_json, '$.lineage.projectHandoff.id'))
+    GROUP BY worker.thread_id ORDER BY worker.created_at, worker.rowid`;
+  const links = workers.map(({ id, title }) =>
+    formatThreadLink({ environmentId, threadId: id }, title),
+  );
+  return links.length === 0
+    ? "That handoff was done in this thread."
+    : `Workers of that handoff, oldest first: ${links.join(", ")}.${links.length > 1 ? " A later one may have replaced an earlier one, so continue in the one whose result you accepted." : ""}`;
+});

@@ -618,13 +618,7 @@ export function useQueuedRunEdit(input: {
     if (!projection) return;
     const workflow = deriveThreadQueueWorkflowState(projection);
     const queued = workflow.queuedRuns.find(({ run }) => run.id === edited.runId);
-    if (
-      queued === undefined ||
-      workflow.activeRun === null ||
-      !workflow.canPromoteToSteer ||
-      queued.stopBlocksPromotion ||
-      (queued.startsOwnTurn && !workflow.promoteSkipsCompaction)
-    ) {
+    if (queued === undefined || workflow.activeRun === null || !queued.canSend) {
       return;
     }
     await promoteQueuedRun({

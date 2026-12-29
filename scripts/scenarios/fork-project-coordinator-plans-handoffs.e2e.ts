@@ -13,7 +13,6 @@ import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 import { expect } from "e2e";
 import * as Clock from "effect/Clock";
-import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";
@@ -57,6 +56,8 @@ const dispatchJourneys = journeys.slice(0, 2);
 
 // The Inbox row's count is read as "1 pending decision".
 const oneDecision = /^Inbox\s*1 pending decision$/;
+const isOpen = ({ status }: { readonly status: string }) =>
+  ["queued", "preparing", "starting", "running", "waiting"].includes(status);
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 test(
@@ -318,39 +319,19 @@ test(
           expect(dispatch.runs.find((run) => run.id === shipmentCoordinatorRun)?.status).toBe(
             "running",
           );
-          await send([journeys[1].request, journeys[2].request].join("\n\n"));
-          const queued = await waitForReceipt(1);
-          expect(queued.threadId).toBe(destination);
-          expect(queued.messageId).not.toBe(receipt.messageId);
-          const pending = await read(destination);
-          expect(pending.runs.find((run) => run.userMessageId === queued.messageId)?.status).toBe(
-            "queued",
-          );
-          expect(pending.runs.find((run) => run.id === shipmentCoordinatorRun)?.status).toBe(
-            "running",
-          );
           await NodeFSP.writeFile(NodePath.join(home, "idle-0"), "");
+          // The yield frees the coordinator, which then splits the next request itself.
+          await expect
+            .poll(async () => (await read(destination)).runs.filter(isOpen).length, {
+              timeout: 40_000,
+            })
+            .toBe(0);
+          expect(
+            (await read(destination)).runs.find((run) => run.id === shipmentCoordinatorRun)?.status,
+          ).toBe("interrupted");
+          await send([journeys[1].request, journeys[2].request].join("\n\n"));
           continue;
         } else {
-          const afterYield = await read(destination);
-          const yielded = afterYield.runs.find((run) => run.id === shipmentCoordinatorRun);
-          expect(yielded?.status).toBe("interrupted");
-          const signal = afterYield.turnItems.find(
-            (item) =>
-              item.runId === shipmentCoordinatorRun && item.type === "run_interrupt_request",
-          );
-          if (planningRun.startedAt === null || signal?.startedAt == null)
-            throw Error("The second handoff did not start after an explicit yield.");
-          await runPromise(
-            Effect.log("Second handoff start timing (ms)", {
-              queuedToStart:
-                DateTime.toEpochMillis(planningRun.startedAt) -
-                DateTime.toEpochMillis(planningRun.requestedAt),
-              yieldRequestedToStart:
-                DateTime.toEpochMillis(planningRun.startedAt) -
-                DateTime.toEpochMillis(signal.startedAt),
-            }),
-          );
           await send("How is the Dispatch Desk work going?");
           await expect(
             screen.getByText("Dispatch Desk is still working on the open request.", {
