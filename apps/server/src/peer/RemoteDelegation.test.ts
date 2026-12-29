@@ -817,7 +817,7 @@ const boxToolkitLayer = (thread: BoxThread, options?: BoxOptions) => {
         ),
       ),
     ),
-    Layer.provide(ProviderRegistryMock.layer([boxClaude])),
+    Layer.provide(ProviderRegistryMock.layer([boxClaude, codex])),
     Layer.provide(ProviderAdapterRegistry.layerFromAdapters([boxClaudeAdapter])),
     Layer.provide(
       Layer.effect(
@@ -856,7 +856,7 @@ const mcpClient = McpSchema.McpServerClient.of({
   getClient: Effect.die("unused"),
 });
 
-/** The box's only provider: a Claude instance, under its own id. */
+/** The provider only the box has: a Claude instance, under its own id. */
 const boxClaude: ServerProvider = {
   instanceId: ProviderInstanceId.make("claude-box"),
   driver: ProviderDriverKind.make("claudeAgent"),
@@ -871,6 +871,33 @@ const boxClaude: ServerProvider = {
   ],
   slashCommands: [],
   skills: [],
+};
+
+/** Codex on both machines, which list its Fast tier as `priority`. */
+const codex: ServerProvider = {
+  ...boxClaude,
+  instanceId,
+  driver,
+  models: [
+    {
+      slug: modelSelection.model,
+      name: "GPT",
+      isCustom: false,
+      capabilities: {
+        optionDescriptors: [
+          ["reasoningEffort", "high"],
+          ["cyberAccessProgram", "standard"],
+          ["_t3/session-mode", "yolo"],
+          ["serviceTier", "default", "priority"],
+        ].map(([id, ...values]) => ({
+          id: id!,
+          label: id!,
+          type: "select" as const,
+          options: values.map((value) => ({ id: value, label: value })),
+        })),
+      },
+    },
+  ],
 };
 
 const adapter = {
@@ -947,6 +974,7 @@ const makeLaptop = (
       Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
       Layer.provideMerge(
         RemoteDelegation.layer.pipe(
+          Layer.provide(ProviderRegistryMock.layer([codex])),
           Layer.provide(
             Layer.effect(
               ThreadManagement.ThreadManagementService,
@@ -1442,17 +1470,18 @@ it.effect("a task named only by environment inherits the parent's model, within 
   Effect.scoped(
     Effect.gen(function* () {
       // An explicit Standard must survive, or a Daybreak default there would replace it.
-      const parentModelSelection = {
-        ...modelSelection,
-        options: [
-          { id: "reasoningEffort", value: "high" },
-          { id: "cyberAccessProgram", value: "standard" },
-        ],
-      };
+      const options = [
+        { id: "reasoningEffort", value: "high" },
+        { id: "cyberAccessProgram", value: "standard" },
+      ];
       // The parent runs with full access; the link allows less.
       const { thread, a } = yield* setupDelegation({
         access: "auto-accept-edits",
-        parentModelSelection,
+        // An older saved name for the Fast tier, which the box would refuse as a request.
+        parentModelSelection: {
+          ...modelSelection,
+          options: [...options, { id: "serviceTier", value: "fast" }],
+        },
       });
 
       const result = yield* a.call("delegate_task", {
@@ -1462,7 +1491,10 @@ it.effect("a task named only by environment inherits the parent's model, within 
       expect(result.isError, JSON.stringify(result.content)).toBe(false);
       // The parent's model and options, and the link's modes rather than the parent's.
       expect(yield* Ref.get(thread.launchedWith)).toEqual({
-        modelSelection: parentModelSelection,
+        modelSelection: {
+          ...modelSelection,
+          options: [...options, { id: "serviceTier", value: "priority" }],
+        },
         runtimeMode: "auto-accept-edits",
         interactionMode: "default",
         workspaceStrategy: { type: "root" },
@@ -1476,6 +1508,13 @@ it.effect("a task named only by environment inherits the parent's model, within 
         clientRequestId: "broader",
       });
       expect(broader.isError).toBe(true);
+      // So is a tier the task itself names that the box does not list.
+      const unlisted = yield* a.call("delegate_task", {
+        task: "Run the suite on the box.",
+        target: { environmentId: box.environmentId, options: { serviceTier: "fast" } },
+        clientRequestId: "unlisted",
+      });
+      expect(JSON.stringify(unlisted.content)).toContain("serviceTier must be one of");
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

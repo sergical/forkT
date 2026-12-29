@@ -4883,6 +4883,22 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
             },
           },
           {
+            name: "a parent's tier saved as `fast` passes on under its listed id",
+            parent: {
+              instanceId: codexInstanceId,
+              model: "config-fast",
+              options: [{ id: "serviceTier", value: "fast" }],
+            },
+            inheritedOptions: [{ id: "serviceTier", value: "priority" }],
+            target: {},
+            advertisedTier: "priority",
+            expected: {
+              instanceId: codexInstanceId,
+              model: "config-fast",
+              options: [{ id: "serviceTier", value: "priority" }],
+            },
+          },
+          {
             name: "clearing options does not fall back to a configured Fast tier",
             parent: {
               instanceId: codexInstanceId,
@@ -5027,7 +5043,10 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           yield* Effect.gen(function* () {
             const service = yield* OrchestratorMcpService.OrchestratorMcpService;
             const capabilities = yield* service.capabilities(scope);
-            assert.deepEqual(capabilities.inheritedOptions, parent.options ?? []);
+            assert.deepEqual(
+              capabilities.inheritedOptions,
+              "inheritedOptions" in testCase ? testCase.inheritedOptions : (parent.options ?? []),
+            );
             const advertised = capabilities.providers[0]?.models.find(
               ({ id }) => id === "config-fast",
             )?.options;
