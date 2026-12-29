@@ -142,12 +142,18 @@ test(
       expect(ownerId).toMatch(/^fork:project:/);
       expect((await read(main.threadId)).subagents).toHaveLength(0);
       await expect(screen.getByText(/Waiting on .*subagent/)).toHaveCount(0);
-      const progress = screen.getByRole("link", /^Packing list\s+Running$/);
-      await expect(progress).toBeVisible({ timeout: 15_000 });
-      await app.screenshot("main-live-progress");
+      // The running worker lists in its project folder without opening All threads.
       const sidebarRow = screen.getByRole("button", /^Packing list, .*Warehouse$/);
-      await expect(sidebarRow).toHaveCount(0);
-      await screen.getByRole("button", "All threads", { exact: true }).tap();
+      await expect(sidebarRow).toBeVisible({ timeout: 15_000 });
+      await app.screenshot("main-live-progress");
+      // Main lists the worker only while the sidebar that already shows it is closed.
+      const progress = screen.getByRole("link", /^Packing list\s+Running$/);
+      await expect(progress).toHaveCount(0);
+      const toggle = screen.getByRole("button", "Toggle main sidebar", { exact: true });
+      await toggle.tap();
+      await expect(progress).toBeVisible();
+      await toggle.tap();
+      await expect(progress).toHaveCount(0);
       await sidebarRow.press("Enter");
       await expect(browser).toHaveURL(/project-handoff/);
       const owner = await read(ownerId);
@@ -172,7 +178,7 @@ test(
       const report = screen.getByText("3 parcels weigh 17 kg.", { exact: true });
       await expect(report).toBeVisible();
       await expect(report).toHaveCount(1);
-      await expect(progress).toHaveCount(0);
+      await expect(sidebarRow).toHaveCount(0);
       const final = await read(main.threadId);
       const returns = final.turnItems.filter(
         (item) => item.type === "notification" && item.detail?.includes(receipt.link),

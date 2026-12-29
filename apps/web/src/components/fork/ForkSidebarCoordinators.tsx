@@ -2,7 +2,10 @@ import { isForkMainCoordinatorThreadId } from "@t3tools/contracts/forkCoordinato
 import { type ScopedThreadRef } from "@t3tools/contracts/environment";
 import { type EnvironmentId, type ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import { needsProjectThreadDecision } from "@t3tools/client-runtime/state/thread-status";
+import {
+  needsProjectThreadDecision,
+  resolveOwnThreadDecision,
+} from "@t3tools/client-runtime/state/thread-status";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { GitForkIcon, InboxIcon } from "lucide-react";
 import { msg, part, plural, useGT, useMessages } from "gt-react";
@@ -175,12 +178,17 @@ export function ForkFolderCoordinatorRow(props: {
       props.onOpenThread(scopeThreadRef(props.environmentId, result.value.threadId));
   };
   const thread = props.thread;
+  const decision = resolveOwnThreadDecision(thread);
   const status =
-    thread && needsProjectThreadDecision(thread)
-      ? gt`Needs you`
-      : thread?.runtime?.status === "running"
-        ? gt`Working`
-        : null;
+    decision === "approval"
+      ? gt`Needs approval`
+      : decision === "input"
+        ? gt`Needs input`
+        : thread && needsProjectThreadDecision(thread)
+          ? gt`Needs you`
+          : thread?.runtime?.status === "running"
+            ? gt`Working`
+            : null;
   return (
     <li className="list-none">
       <button

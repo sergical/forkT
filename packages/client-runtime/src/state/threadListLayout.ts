@@ -65,7 +65,7 @@ import {
 import { resolveSettledThreadTimestamp, resolveThreadActivityTimestamp } from "./threadSort.ts";
 import {
   hasUnseenCompletion,
-  needsProjectThreadDecision,
+  partitionProjectFolderWorkers,
   resolveThreadListRowStatus,
   resolveThreadListStatus,
   type ThreadListRowStatusInput,
@@ -559,11 +559,12 @@ function buildProjectFolderSections(input: {
     const showAll = !collapsed && showAllKeys.has(group.key);
     const coordinator = threads.find((thread) => forkCoordinatorProjectId(thread.id) !== null);
     const workers = coordinator ? threads.filter((thread) => thread !== coordinator) : threads;
+    const listed = coordinator ? new Set(partitionProjectFolderWorkers(workers).listed) : null;
     const preview: EnvironmentThreadShell[] = [];
     const tail: EnvironmentThreadShell[] = [];
     for (const [workerIndex, thread] of workers.entries()) {
-      const visibleInPreview = coordinator
-        ? needsProjectThreadDecision(thread)
+      const visibleInPreview = listed
+        ? listed.has(thread)
         : workerIndex < PROJECT_FOLDER_PREVIEW_COUNT ||
           `${thread.environmentId}:${thread.id}` === input.selectedThreadKey;
       (visibleInPreview ? preview : tail).push(thread);

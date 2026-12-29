@@ -335,6 +335,7 @@ import {
   SidebarSectionHeader,
   SidebarSectionPlaceholder,
 } from "./sidebar/SidebarListMarkers";
+import { usePublishSidebarListedThreads } from "./fork/sidebarListedThreads";
 import { readOpenThreadKey } from "./BackgroundThreadAnnouncer";
 
 declare module "@tanstack/react-router" {
@@ -731,12 +732,10 @@ function useSidebarThreads(input: {
           );
           const drilled = folder.group === drilledFolder;
           const rows = resolveSidebarFolderThreads(folder.threads, { collapsed, drilled });
-          const list = drilled
-            ? resolveSidebarFolderEntries(rows.threads, {
-                collapsedRequests,
-                routeThreadKey: routeRowThreadKey,
-              })
-            : null;
+          const list = resolveSidebarFolderEntries(rows.threads, {
+            collapsedRequests,
+            routeThreadKey: routeRowThreadKey,
+          });
           return {
             group: folder.group,
             collapsed,
@@ -747,9 +746,8 @@ function useSidebarThreads(input: {
               : hasOlderProjectThreads(folder.group.memberProjectRefs, folder.threads),
             folderThreads: folder.threads,
             ...rows,
-            threads: list?.threads ?? rows.threads,
-            // Set while the folder lists all its threads.
-            entries: list?.entries ?? null,
+            threads: list.threads,
+            entries: list.entries,
           };
         });
   const hiddenFolders = allProjectFolders?.filter((folder) => folder.hidden) ?? [];
@@ -1710,6 +1708,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     hiddenProjectKeys: scopedProjectGroups.length > 0 ? NO_HIDDEN_PROJECTS : hiddenProjects,
     hiddenProjectsExpanded,
   });
+
+  // Main lists only the work these folders do not. A search shows no folders.
+  usePublishSidebarListedThreads(
+    // `threads` is what renders: a closed request's workers are not among them.
+    showThreadList
+      ? (projectFolders ?? []).flatMap((folder) => folder.threads.map(threadShellKey))
+      : [],
+  );
 
   const setThreadGroups = useSetThreadGroups();
   const { outlines, groupOutlines, groupOutlinesByGroup, toggleGroup, orderedThreadKeys } =
@@ -4679,12 +4685,42 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           }
                           const sectionOf = (thread: EnvironmentThreadShell) =>
                             sectionByThreadKey.get(threadShellKey(thread))!;
-                          if (folder.entries === null) {
-                            for (const thread of folder.threads) {
-                              items.push(renderThreadRow(thread, sectionOf(thread), folderRow));
-                            }
-                          }
                           const workerRow = `${folderRow}:threads`;
+                          const pushEntries = (parentRow: string) => {
+                            for (const entry of folder.entries) {
+                              if (entry.kind === "thread") {
+                                items.push(
+                                  renderThreadRow(entry.thread, sectionOf(entry.thread), parentRow),
+                                );
+                                continue;
+                              }
+                              items.push(
+                                <SidebarRequestHeading
+                                  key={entry.key}
+                                  rowId={entry.key}
+                                  parentRow={parentRow}
+                                  title={entry.title}
+                                  collapsed={entry.collapsed}
+                                  members={entry.members}
+                                  inInboxEnvironment={
+                                    entry.members[0]?.environmentId === primaryEnvironmentId
+                                  }
+                                  onToggle={toggleRequest}
+                                />,
+                              );
+                              for (const thread of entry.shown) {
+                                items.push(
+                                  renderThreadRow(
+                                    thread,
+                                    sectionOf(thread),
+                                    entry.key,
+                                    thread === entry.shown.at(-1) ? "last" : "middle",
+                                  ),
+                                );
+                              }
+                            }
+                          };
+                          if (!folder.drilled) pushEntries(folderRow);
                           // Every folder offers its list, even at 0: older settled threads load in it.
                           items.push(
                             <li className="list-none ps-7" key={workerRow}>
@@ -4712,7 +4748,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               </CollapsibleSectionHeader>
                             </li>,
                           );
-                          if (folder.entries !== null) {
+                          if (folder.drilled) {
                             if (folder.threadCount === 0 && !folder.hasOlder) {
                               items.push(
                                 <li
@@ -4723,38 +4759,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 </li>,
                               );
                             }
-                            for (const entry of folder.entries) {
-                              if (entry.kind === "thread") {
-                                items.push(
-                                  renderThreadRow(entry.thread, sectionOf(entry.thread), workerRow),
-                                );
-                                continue;
-                              }
-                              items.push(
-                                <SidebarRequestHeading
-                                  key={entry.key}
-                                  rowId={entry.key}
-                                  parentRow={workerRow}
-                                  title={entry.title}
-                                  collapsed={entry.collapsed}
-                                  members={entry.members}
-                                  inInboxEnvironment={
-                                    entry.members[0]?.environmentId === primaryEnvironmentId
-                                  }
-                                  onToggle={toggleRequest}
-                                />,
-                              );
-                              for (const thread of entry.shown) {
-                                items.push(
-                                  renderThreadRow(
-                                    thread,
-                                    sectionOf(thread),
-                                    entry.key,
-                                    thread === entry.shown.at(-1) ? "last" : "middle",
-                                  ),
-                                );
-                              }
-                            }
+                            pushEntries(workerRow);
                           }
                           if (folder.drilled && hasMoreDrilledSettled) {
                             items.push(
