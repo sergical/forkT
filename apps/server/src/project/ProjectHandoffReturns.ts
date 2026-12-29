@@ -26,9 +26,11 @@ import {
   type ThreadId,
   type TurnItemId,
 } from "@t3tools/contracts/baseSchemas";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import {
   createAssistantTextSelector,
+  findAssistantCitationText,
   formatAssistantCitationHref,
 } from "@t3tools/shared/assistantCitations";
 import { graphemePrefix } from "@t3tools/shared/graphemes";
@@ -459,26 +461,45 @@ interface ReportReply {
  * Opens one assistant reply, which is the project's prose and not its submitted outcomes. The label
  * says which reply it is, outside the link because web shows the quote in place of the link text.
  */
-function replyLink(
+const replyLink = Effect.fn("ProjectHandoffReturns.replyLink")(function* (
   ref: { readonly environmentId: EnvironmentId; readonly threadId: ThreadId },
+  cwd: string | undefined,
   reply: ReportReply,
 ) {
-  const start = reply.text.length - reply.text.trimStart().length;
-  const head = reply.text.slice(start, start + 41).trimEnd();
-  const words = head.length > 40 ? head.search(/\s+\S*$/) : head.length;
-  const length = words > 0 ? words : graphemePrefix(reply.text.slice(start), 40).length;
-  const opening = createAssistantTextSelector(reply.text, start, start + length);
+  // The Markdown pipeline is a large import graph, so it loads with the first report.
+  const { searchableMessageSegments } = yield* Effect.promise(
+    () => import("@t3tools/shared/threadFindText"),
+  );
+  const homeDirectory = yield* HostProcess.HomeDirectory;
+  // The page looks for the quote in the reply as shown, not in its Markdown. The folders decide
+  // which paths show as file names.
+  const shown =
+    searchableMessageSegments(
+      { role: "assistant", text: reply.text, streaming: false },
+      cwd,
+      [],
+      undefined,
+      undefined,
+      homeDirectory,
+    )?.join("\n") || reply.text;
+  const start = shown.length - shown.trimStart().length;
+  const line = (/^.*/.exec(shown.slice(start))?.[0] ?? "").trimEnd();
+  const head = line.slice(0, 41);
+  const sentence = /^.{0,39}(?:[.!?](?=\s)|[。！？])/.exec(head)?.[0].length;
+  const cut = head.length > 40 ? (sentence ?? head.search(/\s+\S*$/)) : head.length;
+  const length = cut > 0 ? cut : graphemePrefix(line, 40).length;
+  const opening = createAssistantTextSelector(shown, start, start + length);
   if (reply.messageId === null || opening === null) return "";
+  // Web prints the words after a quote beside it, so they come along only when it needs them.
+  const quote = { ...opening, prefix: "", suffix: "" };
   const href = formatAssistantCitationHref({
     version: 1,
     ...ref,
     messageId: reply.messageId,
-    ...opening,
-    // Web prints this context beside the quote.
-    suffix: "",
+    ...(findAssistantCitationText(shown, quote) === null ? opening : quote),
   });
   return `\n\n${reply.label}: [Open](${href})`;
-}
+});
 
 const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handoff: Handoff) {
   const work = yield* handoffWork(handoff);
@@ -833,12 +854,17 @@ const postReturn = Effect.fn("ProjectHandoffReturns.postReturn")(function* (
       ? `\n\nFull report on demand, with threadId "${threadId}": ${pointers.join(" ")}`
       : "";
   const text = heading + read + digest;
-  const detail =
-    heading +
-    digest +
-    (result.replies ?? [])
-      .map((reply) => replyLink({ environmentId: row.environment_id, threadId }, reply))
-      .join("");
+  const sql = yield* SqlClient.SqlClient;
+  const [root] = yield* sql<{ path: string }>`
+    SELECT workspace_root AS path FROM projection_projects WHERE project_id = ${project.projectId}`;
+  const replies = yield* Effect.forEach(result.replies ?? [], (reply) =>
+    replyLink(
+      { environmentId: row.environment_id, threadId },
+      project.worktreePath ?? root?.path,
+      reply,
+    ),
+  );
+  const detail = heading + digest + replies.join("");
   const command = {
     type: "message.dispatch",
     commandId,

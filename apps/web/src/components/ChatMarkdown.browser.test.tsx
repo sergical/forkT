@@ -250,6 +250,7 @@ import {
   serializeTableElementToCsv,
   serializeTableElementToHtml,
 } from "@t3tools/shared/markdownClipboard";
+import { resolveAssistantCitationRange } from "../lib/assistantTextSelection";
 import { readAloudController } from "../speech/readAloud";
 import {
   jumpReadAloudOnClick,
@@ -1801,6 +1802,21 @@ describe("ChatMarkdown copy", () => {
 
     expect([copied(cells[1]!), copied(cells[3]!)]).toEqual(["[ ]", "[x]"]);
   });
+});
+
+it("finds a quoted file name where it shows as a button", async () => {
+  setup();
+  await using screen = await renderText(
+    "## `src/export.ts`\n\nRun `git diff -- src/export.ts` to review.",
+  );
+  const range = resolveAssistantCitationRange(screen.container, {
+    text: "export.ts",
+    start: 0,
+    end: 9,
+    prefix: "",
+    suffix: " Run git diff",
+  });
+  expect(range?.startContainer.parentElement?.closest("h2, p")?.tagName).toBe("H2");
 });
 
 describe("ChatMarkdown editor deep links", () => {
