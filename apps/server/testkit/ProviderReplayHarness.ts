@@ -1,4 +1,4 @@
-import type * as ProviderRegistry from "../src/provider/ProviderRegistry.ts";
+import * as ProviderRegistry from "../src/provider/ProviderRegistry.ts";
 import * as ProviderRegistryMock from "../src/provider/testUtils/providerRegistryMock.ts";
 import * as OtelEnvironment from "@t3tools/shared/otelEnvironment";
 import { DEFAULT_SIGNAL_EXPORT } from "@t3tools/shared/observability";
@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import type * as Scope from "effect/Scope";
@@ -65,6 +66,17 @@ import {
   makeProviderReplayGate,
   type ProviderReplayGate,
 } from "@t3tools/provider-testing/replayGate";
+
+// Upstream stories provide a registry around the whole story instead of through the options.
+const layerCallerProviderRegistry = Layer.unwrap(
+  Effect.map(
+    Effect.serviceOption(ProviderRegistry.ProviderRegistry),
+    Option.match({
+      onNone: () => ProviderRegistryMock.layer([]),
+      onSome: (registry) => Layer.succeed(ProviderRegistry.ProviderRegistry, registry),
+    }),
+  ),
+);
 
 export function makeReplayServerConfig(
   scenario: string,
@@ -435,7 +447,7 @@ export function layerWithRegistry<Error>(
         }),
       ),
     ),
-    Layer.provide(options.providerRegistry ?? ProviderRegistryMock.layer([])),
+    Layer.provide(options.providerRegistry ?? layerCallerProviderRegistry),
     Layer.provide(ProviderTurnStartServiceTestkit.layer),
     Layer.provide(
       Layer.mergeAll(
