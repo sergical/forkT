@@ -1583,8 +1583,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         const clicked = await settlePromise(() =>
           api.contextMenu.show(
             [
-              { id: "new-thread", label: gt`New thread` },
-              { id: "copy-path", label: gt`Copy path` },
+              { id: "new-thread", label: gt`New thread`, icon: "message-square-plus" },
+              { id: "copy-path", label: gt`Copy path`, icon: "copy" },
               ...(canPinProject(group)
                 ? [
                     group.pinned
@@ -1596,8 +1596,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 ? []
                 : [
                     hiddenProjects.has(group.projectKey)
-                      ? { id: "show-project", label: gt`Show in sidebar` }
-                      : { id: "hide-project", label: gt`Hide from sidebar` },
+                      ? { id: "show-project", label: gt`Show in sidebar`, icon: "eye" }
+                      : { id: "hide-project", label: gt`Hide from sidebar`, icon: "eye-off" },
                   ]),
               { id: "project-settings", label: gt`Project settings`, icon: "settings" },
             ],
