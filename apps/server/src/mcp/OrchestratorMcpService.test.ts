@@ -6206,9 +6206,10 @@ describe("OrchestratorMcpService thread stop", () => {
         }
         // With routing off, the task takes the project's default, which Main isn't running on.
         const { updateSettings } = yield* ServerSettings.ServerSettingsService;
-        const unroutedSelection = Effect.fn(function* (task: string) {
+        const taskSelection = Effect.fn(function* (task: string, taskType?: "plan") {
           const { childThreadId } = yield* mcp.delegateTask(asCaller(received[0]!), {
             task,
+            ...(taskType === undefined ? {} : { taskType }),
             target: { projectId },
           });
           return (yield* orchestrator.getThreadProjection(childThreadId!)).thread.modelSelection;
@@ -6239,17 +6240,38 @@ describe("OrchestratorMcpService thread stop", () => {
           defaultModelSelection: { instanceId, model: models[1], options: [effort] },
         });
         // Nobody asked for the costlier Fast tier in the user's Codex config.
-        assert.deepEqual(yield* unroutedSelection("Check the profile page"), {
+        assert.deepEqual(yield* taskSelection("Check the profile page"), {
           instanceId,
           model: models[1],
           options: [effort, { id: "serviceTier", value: "default" }],
         });
+        // Main's own Standard holds on its model, whether the project or routing chose that model.
+        const standard = { id: "serviceTier", value: "default" };
+        yield* orchestrator.dispatch({
+          type: "thread.model-selection.set",
+          commandId: CommandId.make("main-standard"),
+          threadId: mainId,
+          modelSelection: { instanceId, model: models[1], options: [standard] },
+        });
+        const sameModel = yield* taskSelection("Check the search page");
         yield* updateSettings({
+          forkCoordinatorRoutingEnabled: true,
           defaultModelSelection: { instanceId, model: models[0] },
+        });
+        const routed = yield* taskSelection("Check the export page", "plan");
+        assert.deepEqual(
+          [sameModel, routed],
+          [
+            { instanceId, model: models[1], options: [effort, standard] },
+            { instanceId, model: models[1], options: [standard] },
+          ],
+        );
+        yield* updateSettings({
+          forkCoordinatorRoutingEnabled: false,
           providerModelPreferences: { [instanceId]: { hiddenModels: [models[0]], modelOrder: [] } },
         });
         assert.strictEqual(
-          (yield* unroutedSelection("Check the billing page")).model,
+          (yield* taskSelection("Check the billing page")).model,
           models[1],
           "a hidden default is passed over",
         );
