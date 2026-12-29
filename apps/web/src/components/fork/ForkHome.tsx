@@ -17,13 +17,13 @@ export function ForkHome() {
   const navigate = useNavigate();
   const router = useRouter();
   const open = useAtomCommand(forkMemory.openCoordinator, { reportFailure: false });
-  const [failed, setFailed] = useState(false);
+  const [failedEnvironmentId, setFailedEnvironmentId] = useState<EnvironmentId | null>(null);
 
   const openMain = useEffectEvent((target: EnvironmentId, isLive: () => boolean) => {
     void open({ environmentId: target, input: { global: true } }).then((result) => {
       if (!isLive() || router.latestLocation.pathname !== "/") return;
       if (result._tag !== "Success") {
-        setFailed(true);
+        setFailedEnvironmentId(target);
         return;
       }
       void navigate({
@@ -53,7 +53,9 @@ export function ForkHome() {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden bg-background">
         {/* The desktop window only moves where CSS opts in, so keep a titlebar strip. */}
         {isElectron ? <WorkspacePageHeader electron /> : null}
-        {failed && environmentId !== null ? <ForkOnboarding environmentId={environmentId} /> : null}
+        {environmentId !== null && failedEnvironmentId === environmentId ? (
+          <ForkOnboarding environmentId={environmentId} />
+        ) : null}
       </div>
     </SidebarInset>
   );

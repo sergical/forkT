@@ -25,15 +25,7 @@ import {
   type MergedUsage,
 } from "@t3tools/shared/usageMerge";
 import { msg, part, plural, type Msg } from "gt-i18n";
-import {
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigation } from "nitro-ui-navigation";
 import type { StackNavigationProp } from "nitro-ui-navigation";
 import { ListDataSource, List, type ListRenderers, Text, View } from "nitro-ui-renderer";
@@ -63,6 +55,7 @@ import { toggleUsageEnvironment } from "./usageEnvironmentSelection.ts";
 import { PROVIDER_LABEL, PROVIDER_ORDER } from "./usageProviders.ts";
 import { useListBottomPadding } from "../../ui/bottomInsets.ts";
 import { useSafeArea } from "../../ui/safeArea.ts";
+import { useIsNavigationFocused } from "../../lib/screenState.ts";
 
 type UsageView = UsageChartMetric | "limits";
 const TOKENS_LABEL = msg({ context: "usage view tab" })`Tokens`;
@@ -89,21 +82,6 @@ const sameBlock = (left: BlockItem, right: BlockItem) =>
   left.signature !== undefined && right.signature !== undefined
     ? left.signature === right.signature
     : left.node === right.node;
-
-function useIsFocused(): boolean {
-  const navigation = useNavigation();
-  return useSyncExternalStore(
-    (onChange) => {
-      const offFocus = navigation.addListener("focus", onChange);
-      const offBlur = navigation.addListener("blur", onChange);
-      return () => {
-        offFocus();
-        offBlur();
-      };
-    },
-    () => navigation.isFocused(),
-  );
-}
 
 export function UsageScreen() {
   const theme = useTheme();
@@ -145,7 +123,7 @@ export function UsageScreen() {
       driver,
     })),
   );
-  const isFocused = useIsFocused();
+  const isFocused = useIsNavigationFocused();
   const limits = useRefreshLimits(selectedEnvironmentIds, isFocused && showingLimits);
   const sourceMessages = showingLimits
     ? []

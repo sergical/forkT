@@ -93,4 +93,4 @@ Open an issue on [GitHub](https://github.com/pingdotgg/t3code/issues) with:
 - **Copy diagnostics** from the environment's **Details**
 - Output of `t3 connect status` on the host
 - Trace ID (if shown)
-- `~/.t3/userdata/logs/relay-client.ndjson` (tunnel tokens are already stripped)
+- `<T3 home>/userdata/logs/relay-client.ndjson` ([T3 home](./install.md#t3-code-or-forkt); tunnel tokens are already stripped)

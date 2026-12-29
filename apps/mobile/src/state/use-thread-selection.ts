@@ -31,15 +31,11 @@ import {
   useSavedRemoteConnection,
 } from "./use-remote-environment-registry";
 import { useThreadOutboxMessages } from "./use-thread-outbox";
+import { firstRouteParam } from "../lib/firstRouteParam";
 type ThreadSelectionRouteParams = {
   readonly environmentId?: string | string[];
   readonly threadId?: string | string[];
 };
-
-function firstRouteParam(value: string | string[] | undefined): string | null {
-  const first = Array.isArray(value) ? value[0] : value;
-  return first === undefined || first.trim().length === 0 ? null : first;
-}
 
 const EMPTY_THREAD_OUTLINE_ATOM = Atom.make<EnvironmentThreadOutline | null>(null).pipe(
   Atom.withLabel("mobile-thread-selection-outline:empty"),

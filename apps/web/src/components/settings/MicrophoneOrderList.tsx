@@ -27,6 +27,8 @@ import { Button } from "../ui/button";
 export function MicrophoneOrderList(props: {
   readonly order: ReadonlyArray<MicrophoneEntry>;
   readonly devices: ReadonlyArray<BrowserMicrophone>;
+  /** The user's edit put another microphone in use; plugging or unplugging one does not count. */
+  readonly onChooseMicrophone: () => void;
 }) {
   const gt = useGT();
   const { order, devices } = props;
@@ -35,8 +37,15 @@ export function MicrophoneOrderList(props: {
   // Device ids stay hidden until microphone permission, so connection is unknown before it.
   const devicesKnown = devices.some((device) => device.deviceId);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+  const edit = (
+    change: (current: ReadonlyArray<MicrophoneEntry>) => ReadonlyArray<MicrophoneEntry>,
+  ) => {
+    updateMicrophoneOrder(change);
+    if (microphoneEntryKey(preferredMicrophone(change(order), devices)) !== inUse)
+      props.onChooseMicrophone();
+  };
   const move = (key: string, steps: number) =>
-    updateMicrophoneOrder((current) => moveMicrophone(current, key, steps));
+    edit((current) => moveMicrophone(current, key, steps));
   const handleDragEnd = (event: DragEndEvent) => {
     if (event.over === null || event.active.id === event.over.id) return;
     const from = keys.indexOf(String(event.active.id));
@@ -78,7 +87,7 @@ export function MicrophoneOrderList(props: {
                 onMove={(steps) => move(key, steps)}
                 onForget={
                   entry.kind === "device"
-                    ? () => updateMicrophoneOrder((current) => forgetMicrophone(current, key))
+                    ? () => edit((current) => forgetMicrophone(current, key))
                     : undefined
                 }
               />

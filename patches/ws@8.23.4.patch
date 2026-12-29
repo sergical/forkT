@@ -1,10 +1,10 @@
 diff --git a/lib/permessage-deflate.js b/lib/permessage-deflate.js
-index c51d8f5..525c44d 100644
+index cb56144..1b42d8d 100644
 --- a/lib/permessage-deflate.js
 +++ b/lib/permessage-deflate.js
 @@ -14,6 +14,13 @@ const kCallback = Symbol('callback');
  const kBuffers = Symbol('buffers');
- const kError = Symbol('error');
+ const windowBitsRegex = /^(?:[89]|1[0-5])$/;
  
 +//
 +// Async zlib runs on the libuv thread pool, so it waits whenever file system
@@ -16,7 +16,7 @@ index c51d8f5..525c44d 100644
  //
  // We limit zlib concurrency, which prevents severe memory fragmentation
  // as documented in https://github.com/nodejs/node/issues/8871#issuecomment-250915913
-@@ -305,6 +312,11 @@ class PerMessageDeflate {
+@@ -323,6 +330,11 @@ class PerMessageDeflate {
     * @public
     */
    decompress(data, fin, callback) {
@@ -28,7 +28,7 @@ index c51d8f5..525c44d 100644
      zlibLimiter.add((done) => {
        this._decompress(data, fin, (err, result) => {
          done();
-@@ -322,6 +334,11 @@ class PerMessageDeflate {
+@@ -340,6 +352,11 @@ class PerMessageDeflate {
     * @public
     */
    compress(data, fin, callback) {
@@ -40,7 +40,7 @@ index c51d8f5..525c44d 100644
      zlibLimiter.add((done) => {
        this._compress(data, fin, (err, result) => {
          done();
-@@ -361,6 +378,26 @@ class PerMessageDeflate {
+@@ -379,6 +396,26 @@ class PerMessageDeflate {
  
      this._inflate[kCallback] = callback;
  
@@ -67,7 +67,7 @@ index c51d8f5..525c44d 100644
      this._inflate.write(data);
      if (fin) this._inflate.write(TRAILER);
  
-@@ -424,6 +461,19 @@ class PerMessageDeflate {
+@@ -451,6 +488,19 @@ class PerMessageDeflate {
        this._deflate.on('data', deflateOnData);
      }
  
@@ -87,7 +87,7 @@ index c51d8f5..525c44d 100644
      this._deflate[kCallback] = callback;
  
      this._deflate.write(data);
-@@ -464,6 +514,60 @@ class PerMessageDeflate {
+@@ -491,6 +541,60 @@ class PerMessageDeflate {
  
  module.exports = PerMessageDeflate;
  

@@ -270,6 +270,12 @@ const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
     scroll-behavior: smooth;
   }
 
+  /* Keeps focused links and anchor targets below the 61px sticky .nav. scroll-padding on html
+     would also scroll the page whenever a link inside the nav itself gets focus. */
+  :where(main, footer) :where(a, button, [tabindex], [id]) {
+    scroll-margin-top: 76px;
+  }
+
   body {
     background: var(--bg);
     color: var(--fg);

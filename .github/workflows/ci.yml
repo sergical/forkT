@@ -15,8 +15,8 @@ concurrency:
 
 jobs:
   # Skips jobs a pull request cannot affect: a web change does not run the
-  # server shards, a server change does not run the mobile tests, and the macOS
-  # lint runs only for native mobile sources.
+  # server shards, a server change does not run the mobile tests, and the
+  # native lint runs only for native mobile sources.
   # .github/scripts/ci-changes.cjs maps changed files to workspace packages and
   # their dependents. Pushes to main still run every Linux job. Detection fails
   # open: if the diff cannot be resolved, everything runs.
@@ -221,9 +221,8 @@ jobs:
         uses: ./.github/actions/setup-ci-deps
         with:
           task-cache-read-token: ${{ secrets.T3_TASK_CACHE_READ_TOKEN }}
+          cache-pnpm-store: "false"
           install-args: --filter=@t3tools/desktop... --filter=@t3tools/web... --filter=t3... --filter=@t3tools/scripts --filter=@t3tools/monorepo
-          # Lint saves the full store, and this install restores that one.
-          save-pnpm-store: false
 
       # electron's install.js (run by ensure:electron) reads this cache before it
       # downloads from GitHub. The key changes only with the Electron version.
@@ -358,29 +357,74 @@ jobs:
           path: ${{ runner.temp }}/desktop-launch-check
           if-no-files-found: ignore
 
-  # Each package runs its own test workers. Give one suite at a time the four hosted CPUs.
+  # Each package runs its own test workers. Give one suite at a time the four hosted CPUs,
+  # and spread the suites over several runners. Packages no group names run in `Other`, so a
+  # new package is always tested. Groups are balanced by duration.
   test:
     permissions:
       contents: read
       id-token: write
-    name: ${{ matrix.suite == 'mobile' && 'Test Mobile' || 'Test' }}
+    name: Test ${{ matrix.group }}
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.test != 'false' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
-    # Mobile's compiler and React transforms compete with the desktop build.
-    # Split only when both packages are selected. Match the whole name so
-    # @t3tools/mobile-nitro alone never schedules @t3tools/mobile.
     strategy:
       fail-fast: false
       matrix:
-        suite: >-
-          ${{ fromJSON((needs.changes.outputs.test_packages == '' ||
-            (contains(needs.changes.outputs.test_packages, '@t3tools/desktop') &&
-             contains(format(' {0} ', needs.changes.outputs.test_packages), ' @t3tools/mobile ')))
-            && '["packages","mobile"]' || '["packages"]') }}
+        include:
+          - group: Mobile 1
+            packages: "@t3tools/mobile"
+            shard: 1/2
+          - group: Mobile 2
+            packages: "@t3tools/mobile"
+            shard: 2/2
+          - group: Runtime
+            packages: "@t3tools/client-runtime @t3tools/oxlint-plugin-t3code"
+          - group: Desktop
+            packages: "@t3tools/desktop @t3tools/scripts @t3tools/ssh @t3tools/evals"
+          - group: Shared
+            packages: "@t3tools/shared @t3tools/mobile-nitro t3code-relay"
+          - group: Other
+    env:
+      # Every package a group above names. `Other` runs the rest.
+      GROUPED_PACKAGES: >-
+        @t3tools/mobile @t3tools/client-runtime @t3tools/oxlint-plugin-t3code
+        @t3tools/desktop @t3tools/scripts @t3tools/ssh @t3tools/evals
+        @t3tools/shared @t3tools/mobile-nitro t3code-relay
     steps:
+      # `changes` lists the affected packages, or nothing when all of them are.
+      - name: Select packages
+        id: select
+        env:
+          GROUP: ${{ matrix.group }}
+          GROUP_PACKAGES: ${{ matrix.packages }}
+          TEST_PACKAGES: ${{ needs.changes.outputs.test_packages }}
+        run: |
+          has() { [[ " $1 " == *" $2 "* ]]; }
+          selected=()
+          if [[ -n "$TEST_PACKAGES" ]]; then
+            for package in $TEST_PACKAGES; do
+              if [[ "$GROUP" == Other ]]; then
+                has "$GROUPED_PACKAGES" "$package" || selected+=("$package")
+              elif has "$GROUP_PACKAGES" "$package"; then
+                selected+=("$package")
+              fi
+            done
+          elif [[ "$GROUP" == Other ]]; then
+            for package in t3 @t3tools/monorepo @t3tools/web $GROUPED_PACKAGES; do
+              selected+=("!$package")
+            done
+          else
+            selected=($GROUP_PACKAGES)
+          fi
+          echo "Selected: ${selected[*]:-none}"
+          echo "packages=${selected[*]}" >> "$GITHUB_OUTPUT"
+
+      # The preview and release checks below cover no package, so `Desktop` runs them even
+      # when it has no package to test. They need Node.js but no installed dependencies.
       - name: Checkout
+        if: matrix.group == 'Desktop' || steps.select.outputs.packages != ''
         env:
           SPARSE_PATTERNS: |
             /*
@@ -388,13 +432,10 @@ jobs:
             !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
         run: *shallow_checkout
 
-      # The desktop tests compile the browser secret helper. The install runs in
+      # Only the desktop tests compile the browser secret helper. The install runs in
       # the background while Vite+ installs; the step before the tests waits for it.
       - name: Start installing browser secret helper build libraries
-        if: &test_desktop >-
-          matrix.suite == 'packages' &&
-          (needs.changes.outputs.test_packages == '' ||
-          contains(needs.changes.outputs.test_packages, '@t3tools/desktop'))
+        if: matrix.group == 'Desktop' && contains(steps.select.outputs.packages, '@t3tools/desktop')
         run: |
           (
             set +e
@@ -411,33 +452,35 @@ jobs:
           ) > "$RUNNER_TEMP/apt.log" 2>&1 < /dev/null &
 
       - name: Setup Vite+
+        if: matrix.group == 'Desktop' || steps.select.outputs.packages != ''
         uses: ./.github/actions/setup-ci-deps
         with:
+          install: ${{ steps.select.outputs.packages != '' }}
           task-cache-read-token: ${{ secrets.T3_TASK_CACHE_READ_TOKEN }}
 
       # electron's install.js (run by ensure:electron) reads this cache before it
       # downloads from GitHub. The key changes only with the Electron version.
       - name: Restore Electron download
-        if: *test_desktop
+        if: matrix.group == 'Desktop' && contains(steps.select.outputs.packages, '@t3tools/desktop')
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/electron
           key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('node_modules/.pnpm/electron@*/node_modules/electron/package.json') }}
 
       - name: Ensure Electron runtime is installed
-        if: *test_desktop
+        if: matrix.group == 'Desktop' && contains(steps.select.outputs.packages, '@t3tools/desktop')
         run: vp run --filter @t3tools/desktop ensure:electron
 
       - name: Test preview artifact validation
-        if: matrix.suite == 'packages'
+        if: matrix.group == 'Desktop'
         run: python3 -B .github/scripts/stage-preview-bundle.test.py
 
       - name: Test release checks
-        if: matrix.suite == 'packages'
+        if: matrix.group == 'Desktop'
         run: node --test .github/scripts/*.test.mjs .github/scripts/*.test.cjs
 
       - name: Finish installing browser secret helper build libraries
-        if: *test_desktop
+        if: matrix.group == 'Desktop' && contains(steps.select.outputs.packages, '@t3tools/desktop')
         timeout-minutes: 5
         run: |
           # Give up before the step timeout so a stuck install still prints its log.
@@ -446,54 +489,43 @@ jobs:
           test -s "$RUNNER_TEMP/apt-status" || { echo "::error::apt did not finish in 280s"; exit 1; }
           exit "$(cat "$RUNNER_TEMP/apt-status")"
 
-      # Main saves mobile separately. On a single runner prefer its compiler
-      # results; restoring both archives would overwrite the same Vite+ database.
       - name: Restore fork test results
+        if: steps.select.outputs.packages != ''
         uses: ./.github/actions/fork-test-results
         with:
           mode: restore
-          suite: >-
-            ${{ strategy.job-total == 1 &&
-              contains(format(' {0} ', needs.changes.outputs.test_packages), ' @t3tools/mobile ')
-              && 'mobile' || matrix.suite }}
+          suite: ${{ matrix.group }}
 
-      # `changes` lists the affected packages, or nothing when all of them are.
       - name: Test
+        if: steps.select.outputs.packages != ''
         env:
-          TEST_PACKAGES: ${{ needs.changes.outputs.test_packages }}
+          SELECTED_PACKAGES: ${{ steps.select.outputs.packages }}
+          SHARD: ${{ matrix.shard }}
         run: |
           set -o pipefail
-          filters=(--filter '!t3' --filter '!@t3tools/monorepo' --filter '!@t3tools/web')
-          if [[ -n "$TEST_PACKAGES" ]]; then
-            filters=()
-            for package in $TEST_PACKAGES; do filters+=(--filter "$package"); done
-          fi
-          if [[ "${{ matrix.suite }}" == mobile ]]; then
-            filters=(--filter @t3tools/mobile)
-          elif [[ "${{ strategy.job-total }}" == 2 ]]; then
-            filters+=(--filter '!@t3tools/mobile')
-          fi
+          filters=()
+          for package in $SELECTED_PACKAGES; do filters+=(--filter "$package"); done
           # The runner's trace writer can crash on surrogate pairs in test output.
-          vp run --parallel --concurrency-limit 1 "${filters[@]}" test 2>&1 | python3 -u -c '
+          vp run --parallel --concurrency-limit 1 "${filters[@]}" test ${SHARD:+--shard "$SHARD"} 2>&1 | python3 -u -c '
           import sys
           for line in sys.stdin:
               sys.stdout.write(line.encode("ascii", "backslashreplace").decode("ascii"))
           '
 
       - name: Save fork test results
+        if: steps.select.outputs.packages != ''
         uses: ./.github/actions/fork-test-results
         with:
           mode: save
-          suite: ${{ matrix.suite }}
+          suite: ${{ matrix.group }}
 
       # `@t3tools/client-runtime#test` is remotely cached, so run the wire benchmark
       # uncached whenever client-runtime is in scope so `Check` always gets its artifact.
       # It also runs after a failed suite: a budget regression must still publish its numbers.
       - name: Measure client wire benchmark
         if: >-
-          !cancelled() && matrix.suite == 'packages' &&
-          (needs.changes.outputs.test_packages == '' ||
-          contains(needs.changes.outputs.test_packages, '@t3tools/client-runtime'))
+          !cancelled() && matrix.group == 'Runtime' &&
+          contains(steps.select.outputs.packages, '@t3tools/client-runtime')
         working-directory: packages/client-runtime
         env:
           T3CODE_CLIENT_WIRE_BENCHMARK_REPORT_PATH: ${{ runner.temp }}/t3code-client-wire-benchmark.md
@@ -502,7 +534,7 @@ jobs:
 
       - name: Detect client wire benchmark report
         id: client_wire_benchmark
-        if: always() && matrix.suite == 'packages'
+        if: always() && matrix.group == 'Runtime'
         run: |
           if test -f "${{ runner.temp }}/client-wire-benchmark.json"; then
             echo "present=true" >> "$GITHUB_OUTPUT"
@@ -560,6 +592,8 @@ jobs:
         uses: ./.github/actions/setup-ci-deps
         with:
           task-cache-read-token: ${{ secrets.T3_TASK_CACHE_READ_TOKEN }}
+          cache-pnpm-store: "false"
+          install-args: --filter=@t3tools/web... --filter=@t3tools/monorepo
 
       # The browser project runs React tests in headless Chromium. Same cache key as
       # test_server, so both jobs share one downloaded browser.
@@ -666,8 +700,8 @@ jobs:
         uses: ./.github/actions/setup-ci-deps
         with:
           task-cache-read-token: ${{ secrets.T3_TASK_CACHE_READ_TOKEN }}
+          cache-pnpm-store: "false"
           install-args: --filter=t3... --filter=@t3tools/monorepo --filter=@t3tools/scripts --filter=!@t3tools/web
-          save-pnpm-store: ${{ matrix.shard == 1 }}
 
       # No Electron setup here: `t3` (apps/server) has no Electron dependency
       # and none of its tests touch the runtime. Only the non-server `test`
@@ -858,8 +892,8 @@ jobs:
     name: Mobile Native Static Analysis
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.mobile_native != 'false' }}
-    runs-on: macos-26-intel
-    timeout-minutes: 25
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       # The excluded paths hold no Swift or Kotlin that lint:mobile checks. Manifests and
       # vendored deps stay: the lockfile check needs every workspace package.
@@ -900,30 +934,45 @@ jobs:
             /infra/relay/package.json
           sparse-checkout-cone-mode: false
 
-      # Runs in the background while Vite+ installs; the step before linting waits for it.
-      - name: Start installing mobile native static analysis tools
-        run: |
-          (
-            set +e
-            brew bundle install --file apps/mobile/Brewfile
-            echo "$?" > "$RUNNER_TEMP/brew-status"
-          ) > "$RUNNER_TEMP/brew.log" 2>&1 < /dev/null &
-
       - name: Setup Vite+
         uses: ./.github/actions/setup-ci-deps
         with:
-          install-args: --filter=@t3tools/scripts...
-          # The uncached install finishes while brew runs, so a save adds ~9s for nothing.
-          save-pnpm-store: false
+          install: "false"
 
-      - name: Finish installing mobile native static analysis tools
-        timeout-minutes: 5
+      # The check imports only these two packages. Downloading them beats unpacking the full store.
+      - name: Install the check's dependencies
+        run: vp install --filter=@t3tools/scripts --filter=@t3tools/shared
+
+      # The linters only read source text, so they do not need macOS. Homebrew has no Intel
+      # macOS builds of their Java dependency, and building it there ran past the job limit.
+      # Keep these versions close to Homebrew's, which apps/mobile/Brewfile installs locally.
+      - name: Install mobile native static analysis tools
         run: |
-          # Give up before the step timeout so a stuck install still prints its log.
-          for _ in $(seq 280); do test -s "$RUNNER_TEMP/brew-status" && break; sleep 1; done
-          cat "$RUNNER_TEMP/brew.log"
-          test -s "$RUNNER_TEMP/brew-status" || { echo "::error::brew bundle install did not finish in 280s"; exit 1; }
-          exit "$(cat "$RUNNER_TEMP/brew-status")"
+          bin="$RUNNER_TEMP/native-lint"
+          mkdir -p "$bin"
+          cd "$bin"
+          fetch() {
+            curl -fsSL --retry 3 --max-time 120 -o "$1" "$2"
+            echo "$3  $1" | sha256sum --check --quiet
+          }
+          fetch swiftlint.zip \
+            https://github.com/realm/SwiftLint/releases/download/0.65.1/swiftlint_linux_amd64.zip \
+            caeed6f4a679c35539ffaf124f6c4ab4a8416917f7d8796279dc52b74026059d
+          fetch ktlint \
+            https://github.com/ktlint/ktlint/releases/download/2.0.0/ktlint \
+            863fb449dff3d682a28eef9d00efec86e7da80228a413a11d235eda7472478e5
+          fetch detekt.zip \
+            https://github.com/detekt/detekt/releases/download/v1.23.8/detekt-cli-1.23.8.zip \
+            ff9f9258879ff2ec4349114740221498afec46a85cf6302c9f80b06eb4429501
+          unzip -q swiftlint.zip swiftlint
+          unzip -q detekt.zip
+          ln -s detekt-cli-1.23.8/bin/detekt-cli detekt
+          chmod +x swiftlint ktlint detekt-cli-1.23.8/bin/detekt-cli
+          echo "$bin" >> "$GITHUB_PATH"
+          # The statement_position rule needs SourceKit. The runner image's Swift toolchain has it.
+          sourcekit="$(dirname "$(dirname "$(readlink -f "$(command -v swift)")")")/lib"
+          test -f "$sourcekit/libsourcekitdInProc.so"
+          echo "LINUX_SOURCEKIT_LIB_PATH=$sourcekit" >> "$GITHUB_ENV"
 
       - name: Lint mobile native sources
         run: vp run lint:mobile
@@ -991,7 +1040,7 @@ jobs:
           echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
           # A job may skip only when `changes` said every gate it represents was
           # not needed. Gates are keyed by job name, except merged Build and the
-          # macOS lint.
+          # native lint.
           echo "$RESULTS" | jq -e '.changes.outputs as $gates
             | {build: ["build", "desktop_launch"], mobile_native_static_analysis: ["mobile_native"]} as $renamed
             | all(to_entries[];

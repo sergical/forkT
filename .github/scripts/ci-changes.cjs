@@ -97,6 +97,7 @@ const VITE_TASK_TEST_PACKAGES = new Set([
   "@t3tools/issue-tracker-linear",
   "@t3tools/marketing",
   "@t3tools/mobile",
+  "@t3tools/mobile-nitro",
   "@t3tools/oxlint-plugin-t3code",
   "@t3tools/provider-acp",
   "@t3tools/provider-acp-registry",

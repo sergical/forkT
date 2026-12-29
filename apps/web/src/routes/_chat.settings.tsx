@@ -165,7 +165,10 @@ function SettingsContentLayout() {
     pathname === "/settings/providers" ||
     pathname === "/settings/tools"
       ? environment?.environmentId
-      : JSON.stringify(search);
+      : // Opening a memory changes the scope, and a remount would drop a half-written note.
+        pathname === "/settings/memories"
+        ? pathname
+        : JSON.stringify(search);
   const [restoreSignal, setRestoreSignal] = useState(0);
 
   return (

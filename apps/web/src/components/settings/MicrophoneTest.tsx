@@ -3,7 +3,7 @@ import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { MICROPHONE_PERMISSION_ERROR } from "@t3tools/client-runtime/voice-input";
 import { MicIcon, PauseIcon, PlayIcon, RotateCcwIcon, SquareIcon, XIcon } from "lucide-react";
 import { T, useGT, useMessages } from "gt-react";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { requestMicrophone } from "../../speech/requestMicrophone";
@@ -17,6 +17,17 @@ import { useSearchableSetting } from "./settingsSearch";
 const LOOPBACK_SECONDS = 10;
 const formatTime = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+
+type MicrophoneTestState =
+  | { readonly phase: "idle"; readonly error: string | null }
+  | { readonly phase: "starting" }
+  | { readonly phase: "recording" }
+  | {
+      readonly phase: "ready";
+      readonly url: string;
+      readonly duration: number;
+      readonly disconnected: string | null;
+    };
 
 type Capture = {
   stream?: MediaStream;
@@ -45,9 +56,8 @@ export function MicrophoneTest({
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
   const messages = useMessages();
-  const [phase, setPhase] = useState<"idle" | "starting" | "recording" | "ready">("idle");
-  const [recording, setRecording] = useState<{ url: string; duration: number } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [state, setState] = useState<MicrophoneTestState>({ phase: "idle", error: null });
+  const { phase } = state;
   const [level, setLevel] = useState(0);
   const [elapsed, setElapsed] = useState(0);
   const capture = useRef<Capture | null>(null);
@@ -68,9 +78,8 @@ export function MicrophoneTest({
   const discard = () => {
     if (recordingUrl.current) URL.revokeObjectURL(recordingUrl.current);
     recordingUrl.current = null;
-    setRecording(null);
-    setPhase("idle");
   };
+  const fail = (error: string) => setState({ phase: "idle", error });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- releases the microphone and the recording's object URL on unmount
   useEffect(
     () => () => {
@@ -83,19 +92,15 @@ export function MicrophoneTest({
   const start = async () => {
     releaseCapture();
     discard();
-    setError(null);
     setLevel(0);
     setElapsed(0);
-    setPhase("starting");
+    setState({ phase: "starting" });
     if (
       !navigator.mediaDevices?.getUserMedia ||
       typeof MediaRecorder === "undefined" ||
       typeof AudioWorkletNode === "undefined"
     ) {
-      setError(
-        gt`Microphone testing is unavailable in this browser. Use HTTPS or the desktop app.`,
-      );
-      setPhase("idle");
+      fail(gt`Microphone testing is unavailable in this browser. Use HTTPS or the desktop app.`);
       return;
     }
     const current: Capture = {};
@@ -121,23 +126,19 @@ export function MicrophoneTest({
           current.startedAt === undefined ? 0 : (performance.now() - current.startedAt) / 1_000;
         releaseCapture();
         setLevel(0);
+        const disconnected = current.disconnected ? gt`The microphone disconnected.` : null;
         if (!blob.size) {
-          if (!current.disconnected) {
-            setError(gt`No audio was recorded. Try again.`);
-          }
-          setPhase("idle");
+          fail(disconnected ?? gt`No audio was recorded. Try again.`);
           return;
         }
         recordingUrl.current = URL.createObjectURL(blob);
-        setRecording({ url: recordingUrl.current, duration });
-        setPhase("ready");
+        setState({ phase: "ready", url: recordingUrl.current, duration, disconnected });
       });
       const onRecordingError = () => {
         if (capture.current !== current) return;
         releaseCapture();
         setLevel(0);
-        setError(gt`Could not record microphone audio. Try again.`);
-        setPhase("idle");
+        fail(gt`Could not record microphone audio. Try again.`);
       };
       recorder.addEventListener("error", onRecordingError);
       for (const track of stream.getAudioTracks()) {
@@ -146,8 +147,12 @@ export function MicrophoneTest({
           () => {
             if (capture.current !== current) return;
             current.disconnected = true;
-            setError(gt`The microphone disconnected.`);
-            if (recorder.state !== "inactive") recorder.stop();
+            if (recorder.state !== "inactive") {
+              recorder.stop();
+              return;
+            }
+            releaseCapture();
+            fail(gt`The microphone disconnected.`);
           },
           { once: true },
         );
@@ -176,16 +181,15 @@ export function MicrophoneTest({
       }, 100);
       recorder.start();
       worklet.port.postMessage("start", []);
-      setPhase("recording");
+      setState({ phase: "recording" });
       current.timer = setTimeout(() => {
         if (recorder.state !== "inactive") recorder.stop();
       }, LOOPBACK_SECONDS * 1_000);
     } catch (cause) {
       if (capture.current !== current) return;
       releaseCapture();
-      setPhase("idle");
       const name = typeof cause === "object" && cause !== null && "name" in cause && cause.name;
-      setError(
+      fail(
         name === "NotAllowedError"
           ? messages(MICROPHONE_PERMISSION_ERROR)
           : name === "NotFoundError"
@@ -199,7 +203,7 @@ export function MicrophoneTest({
   const cancel = () => {
     releaseCapture();
     discard();
-    setError(null);
+    setState({ phase: "idle", error: null });
   };
 
   const control =
@@ -223,37 +227,58 @@ export function MicrophoneTest({
         {phase === "ready" ? gt`Record again` : gt`Record`}
       </Button>
     );
-  const panel = error ? (
-    <p role="alert" className="min-w-0 flex-1 text-xs text-destructive">
-      {error}
-    </p>
-  ) : phase === "starting" ? (
-    <span role="status" className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-      <T>Opening microphone…</T>
-    </span>
-  ) : phase === "recording" ? (
-    <>
-      <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-destructive" />
-      <div className="flex w-24 min-w-0">
-        <VoiceWaveform level={level} />
-      </div>
-      <span
-        className="ms-auto shrink-0 text-xs tabular-nums text-muted-foreground"
-        aria-label={gt`Recording time`}
-      >
-        {formatTime(elapsed)} / {formatTime(LOOPBACK_SECONDS)}
-      </span>
-      <meter
-        aria-label={gt`Microphone input level`}
-        min={0}
-        max={1}
-        value={level}
-        className="sr-only"
-      />
-    </>
-  ) : phase === "ready" && recording ? (
-    <MicrophonePlayback key={recording.url} src={recording.url} duration={recording.duration} />
-  ) : null;
+  const panel = microphoneTestPanel();
+  function microphoneTestPanel(): ReactNode {
+    switch (state.phase) {
+      case "idle":
+        return state.error === null ? null : (
+          <p role="alert" className="min-w-0 flex-1 text-xs text-destructive">
+            {state.error}
+          </p>
+        );
+      case "starting":
+        return (
+          <span role="status" className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+            <T>Opening microphone…</T>
+          </span>
+        );
+      case "recording":
+        return (
+          <>
+            <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-destructive" />
+            <div className="flex w-24 min-w-0">
+              <VoiceWaveform level={level} />
+            </div>
+            <span
+              className="ms-auto shrink-0 text-xs tabular-nums text-muted-foreground"
+              aria-label={gt`Recording time`}
+            >
+              {formatTime(elapsed)} / {formatTime(LOOPBACK_SECONDS)}
+            </span>
+            <meter
+              aria-label={gt`Microphone input level`}
+              min={0}
+              max={1}
+              value={level}
+              className="sr-only"
+            />
+          </>
+        );
+      case "ready":
+        return (
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-3">
+              <MicrophonePlayback key={state.url} src={state.url} duration={state.duration} />
+            </div>
+            {state.disconnected === null ? null : (
+              <p role="alert" className="px-2 pb-1 text-xs text-destructive">
+                {state.disconnected}
+              </p>
+            )}
+          </div>
+        );
+    }
+  }
 
   return (
     <SettingsRow
@@ -266,7 +291,7 @@ export function MicrophoneTest({
         <div
           className={cn(
             "mt-3 mb-2 flex min-h-10 items-center gap-3 rounded-lg border border-border/60 bg-muted/30 py-1 pe-1",
-            phase === "ready" && !error ? "ps-1" : "ps-3",
+            phase === "ready" ? "ps-1" : "ps-3",
           )}
         >
           {panel}

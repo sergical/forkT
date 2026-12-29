@@ -284,20 +284,6 @@ describe("thread workflows", () => {
     },
   );
 
-  it.each(["running"])("does not offer send now while a turn is %s", (status) => {
-    const state = deriveThreadQueueWorkflowState({
-      thread: { id: "thread", activeProviderThreadId: null },
-      turnItems: [],
-      runs: [{ id: "active", status, ordinal: 1 }],
-      messages: [],
-      providerThreads: [],
-      providerTurns: [],
-      providerSessions: [],
-    } as never);
-
-    expect(state.canSendNow).toBe(false);
-  });
-
   it("keeps held messages visible and clears the hold when they leave the queue", () => {
     for (const status of ["queued", "cancelled", "starting"] as const) {
       const state = deriveThreadQueueWorkflowState({

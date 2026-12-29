@@ -221,13 +221,18 @@ function DreamChanges({
   );
 }
 
-function DreamEdit({ thread, edit }: { thread: ScopedThreadRef; edit: ForkDreamEdit }) {
+function DreamEdit({ thread, edit: fetched }: { thread: ScopedThreadRef; edit: ForkDreamEdit }) {
   const gt = useGT();
   const m = useMessages();
   const navigation = useNavigation();
   const decide = useAtomCommand(forkMemory.decideDream);
   const canDecide = useAtomValue(forkMemory.decideDream.permissionAtom(thread.environmentId));
-  const { busy, error } = useAtomValue(forkMemory.dreamDecisionState(thread, edit.editId));
+  const request = useAtomValue(forkMemory.dreamDecisionState(thread, fetched.editId));
+  const edit =
+    (request.status === "decided"
+      ? request.review.edits.find((item) => item.editId === fetched.editId)
+      : undefined) ?? fetched;
+  const busy = request.status === "deciding" || request.status === "decided";
   const branchThreadId = edit.branchThreadId;
   const choose = (decision: "branch" | "keep") =>
     decide({
@@ -257,7 +262,7 @@ function DreamEdit({ thread, edit }: { thread: ScopedThreadRef; edit: ForkDreamE
         />
       )}
       <AppText numberOfLines={2}>{edit.replace}</AppText>
-      {error && <AppText accessibilityRole="alert">{error}</AppText>}
+      {request.status === "failed" && <AppText accessibilityRole="alert">{request.error}</AppText>}
       {edit.status === "pending" && (
         <View className="flex-row flex-wrap gap-2">
           <Button
@@ -315,7 +320,7 @@ function MemoryWording({
 
 function DreamSuggestion({
   thread,
-  suggestion,
+  suggestion: fetched,
 }: {
   thread: ScopedThreadRef;
   suggestion: ForkDreamSuggestion;
@@ -324,13 +329,13 @@ function DreamSuggestion({
   const m = useMessages();
   const decide = useAtomCommand(forkMemory.decideDream);
   const canDecide = useAtomValue(forkMemory.decideDream.permissionAtom(thread.environmentId));
-  const { busy, confirmed, error } = useAtomValue(
-    forkMemory.dreamDecisionState(thread, suggestion.suggestionId),
-  );
-  const status =
-    suggestion.status === "saved" || suggestion.status === "kept"
-      ? suggestion.status
-      : (confirmed ?? suggestion.status);
+  const request = useAtomValue(forkMemory.dreamDecisionState(thread, fetched.suggestionId));
+  const suggestion =
+    (request.status === "decided"
+      ? request.review.suggestions.find((item) => item.memoryId === fetched.memoryId)
+      : undefined) ?? fetched;
+  const busy = request.status === "deciding" || request.status === "decided";
+  const { status } = suggestion;
   const canUndo = useEnvironmentServerConfig(thread.environmentId)?.environment.capabilities
     .forkDreamInbox;
   const choose = (decision: "save" | "keep" | "undo") =>
@@ -359,7 +364,7 @@ function DreamSuggestion({
         />
       )}
       {status === "stale" && <AppText>{gt`This note changed since Dream reviewed it.`}</AppText>}
-      {error && <AppText accessibilityRole="alert">{error}</AppText>}
+      {request.status === "failed" && <AppText accessibilityRole="alert">{request.error}</AppText>}
       {(status === "pending" || status === "stale") && (
         <View className="flex-row flex-wrap gap-2">
           {status === "pending" && (

@@ -1,4 +1,3 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import { useId, useState, type ReactNode } from "react";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
@@ -7,12 +6,11 @@ import {
   isSecretReference,
   type SettingsSecretValue,
 } from "@t3tools/contracts/settingsSecretValue";
-import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { XIcon } from "lucide-react";
-import { type M, T, useGT, useMessages } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 
 import { deviceSimlockIdentityCheck } from "../../state/device";
 import { environmentAtomList, environmentIdsKey } from "../../state/environmentAtomList";
@@ -36,11 +34,7 @@ import {
   type SimlockHostEnvironment,
   type SimlockTokenEntry,
 } from "./simlockDeviceHostsSettings.logic";
-
-const failureMessage = (cause: Cause.Cause<unknown>, m: M) => {
-  const error = Cause.squash(cause);
-  return error instanceof Error ? (thrownErrorMessage(error, m) ?? error.message) : String(error);
-};
+import { failureMessage } from "./failureMessage";
 
 /** The gateway each environment's own agent-device points at, if any. */
 const machineGatewaysAtom = environmentAtomList("web-simlock-machine-gateways", (environmentId) =>

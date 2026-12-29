@@ -1,4 +1,3 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { SourceControlSignInPrompt } from "@t3tools/contracts/sourceControl";
 import {
@@ -7,8 +6,7 @@ import {
   type SourceControlDefinition,
 } from "@t3tools/client-runtime/source-control-clients";
 import { useAtomValue } from "@effect/atom-react";
-import * as Cause from "effect/Cause";
-import { type M, msg, T, useGT, Var, useMessages } from "gt-react";
+import { msg, T, useGT, Var, useMessages } from "gt-react";
 import { CheckIcon, ExternalLinkIcon, CopyIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
@@ -23,17 +21,13 @@ import { formatShortTimestamp } from "../../timestampFormat";
 import { Button, InlineButton } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
+import { failureMessage } from "./failureMessage";
 
 type SignInState =
   | { readonly status: "idle" }
   | { readonly status: "starting" }
   | { readonly status: "waiting"; readonly prompt: SourceControlSignInPrompt }
   | { readonly status: "failed"; readonly message: string };
-
-const failureMessage = (cause: Cause.Cause<unknown>, m: M) => {
-  const error = Cause.squash(cause);
-  return error instanceof Error ? (thrownErrorMessage(error, m) ?? error.message) : String(error);
-};
 
 function ExternalLink(props: { readonly href: string; readonly children: ReactNode }) {
   return (

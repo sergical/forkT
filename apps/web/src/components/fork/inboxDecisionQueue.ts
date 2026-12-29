@@ -64,7 +64,6 @@ function setDecision(key: string, decision?: Decision) {
 
 const readDecisions = () => decisions;
 
-/** Shares pending decisions across views in this browser tab. */
 export function useInboxDecisions() {
   return useSyncExternalStore(subscribeToDecisions, readDecisions);
 }

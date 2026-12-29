@@ -92,7 +92,7 @@ function blobKey(blob: Blob) {
   return key;
 }
 
-function renderedToggleLabel(
+export function renderedToggleLabel(
   mode: "markdown" | "mermaid" | "html" | "table",
   rendered: boolean,
   resolve: MessageResolver,

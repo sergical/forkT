@@ -128,7 +128,7 @@ describe("detectComposerTrigger", () => {
     },
   );
 
-  it.each(["# Heading", "https://example.com/#123"])(
+  it.each(["# Heading", "issue#123", "https://example.com/#123"])(
     "does not detect a pull request in %j",
     (text) => {
       expect(detectComposerTrigger(text, text.length)).toBeNull();
@@ -232,12 +232,12 @@ describe("detectComposerTrigger", () => {
     "It costs $5",
     "raise $10k",
     "$20/month",
-    "$20/",
     "$5-10",
     "$5-",
     "$5–$10",
     "$1,000+",
     "$5-$10).",
+    "$20/",
     "$3/1M",
     "$8/user/month",
     "budget $9.99",
@@ -273,6 +273,30 @@ describe("detectComposerTrigger", () => {
     expect(detectComposerTrigger(text, text.length)).toMatchObject({
       kind: "skill",
       query: text.slice(1),
+    });
+  });
+  it.each(["Use "])("detects inline slash skills after %j", (prefix) => {
+    const text = `${prefix}/skill:review later`;
+    const cursor = `${prefix}/skill:review`.length;
+    expect(detectComposerTrigger(text, cursor)).toEqual({
+      kind: "slash-command",
+      query: "skill:review",
+      rangeStart: prefix.length,
+      rangeEnd: cursor,
+    });
+  });
+
+  // regression: #936 @file autocomplete used the wrong cursor when typing mid-text
+  it("detects @path trigger in the middle of existing text", () => {
+    const text = "Please inspect @in this sentence";
+    const cursorAfterAt = "Please inspect @".length;
+
+    const trigger = detectComposerTrigger(text, cursorAfterAt);
+    expect(trigger).toEqual({
+      kind: "path",
+      query: "",
+      rangeStart: "Please inspect ".length,
+      rangeEnd: cursorAfterAt,
     });
   });
 });

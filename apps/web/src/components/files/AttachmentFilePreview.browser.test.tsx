@@ -1,4 +1,5 @@
 import DocumentPages, { sanitizeDocumentHtml } from "./DocumentPages";
+import { watchPendingRequests } from "../../../test/pendingRequests";
 import { act, fakeTimers, render, stubGlobal, type Screen } from "../../../test/render";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -153,6 +154,33 @@ describe("bounded binary previews", () => {
       await act(() => parent().click());
       expect(parent().disabled).toBe(true);
       expect(rows()).toEqual(["a"]);
+    } finally {
+      URL.revokeObjectURL(src);
+    }
+  });
+
+  it("says why at once when more files are opened after an archive file took too long", async () => {
+    const src = URL.createObjectURL(
+      await new JSZip().file("a.txt", "a").file("b.txt", "b").generateAsync({ type: "blob" }),
+    );
+    try {
+      await using screen = await render(<BinaryViewer src={src} name="slow.zip" kind="archive" />);
+      const entries = () => [
+        ...screen.container.querySelectorAll<HTMLButtonElement>("tbody button"),
+      ];
+      const back = () =>
+        screen.container.querySelector<HTMLButtonElement>('[aria-label="Back to archive"]')!;
+      await vi.waitFor(() => expect(entries()).toHaveLength(2), 10_000);
+      using _worker = vi.spyOn(Worker.prototype, "postMessage").mockImplementation(() => undefined);
+      using _timers = fakeTimers();
+      await act(() => entries()[0]!.click());
+      await act(() => vi.advanceTimersByTime(15_000));
+      expect(screen.container.querySelector('[role="alert"]')).not.toBeNull();
+      for (const index of [1, 0]) {
+        await act(() => back().click());
+        await act(() => entries()[index]!.click());
+        expect(screen.container.querySelector('[role="alert"]')).not.toBeNull();
+      }
     } finally {
       URL.revokeObjectURL(src);
     }
@@ -827,36 +855,20 @@ it("grows a wide output by the horizontal scrollbar its frame paints", async () 
 });
 
 it("cancels a sent video's pending download when its preview closes", async () => {
-  const session = cdp();
-  const paused = vi.fn<(event: { networkId?: string }) => void>();
-  const failed = vi.fn();
-  session.on("Fetch.requestPaused", paused);
-  session.on("Network.loadingFailed", failed);
-  await session.send("Network.enable");
-  refresh.mockReset().mockResolvedValue("/pending-attachment.mp4");
-  try {
-    await session.send("Fetch.enable", { patterns: [{ urlPattern: "*/pending-attachment.mp4" }] });
-    await using screen = await render(
-      <AttachmentFilePreview
-        name="clip.mp4"
-        mimeType="video/mp4"
-        sizeBytes={1_000_000}
-        asset={{ environmentId: EnvironmentId.make("test"), attachmentId: "clip" }}
-      />,
-    );
-    await vi.waitFor(() => expect(paused).toHaveBeenCalledTimes(1), 10_000);
-    const requestId = paused.mock.calls[0]![0].networkId;
-    expect(requestId).toBeDefined();
-    await screen.unmount();
-    await vi.waitFor(() =>
-      expect(failed).toHaveBeenCalledWith(expect.objectContaining({ requestId, canceled: true })),
-    );
-  } finally {
-    session.off("Fetch.requestPaused", paused);
-    session.off("Network.loadingFailed", failed);
-    await session.send("Fetch.disable");
-    await session.send("Network.disable");
-  }
+  refresh.mockReset().mockResolvedValue("/__test-pending/attachment.mp4");
+  await using requests = await watchPendingRequests();
+  await using screen = await render(
+    <AttachmentFilePreview
+      name="clip.mp4"
+      mimeType="video/mp4"
+      sizeBytes={1_000_000}
+      asset={{ environmentId: EnvironmentId.make("test"), attachmentId: "clip" }}
+    />,
+  );
+  const request = await requests.request(0);
+  await screen.unmount();
+  await requests.canceled(request);
+  expect(requests.sent).toHaveLength(1);
 });
 
 it("keeps an open attachment through fresh asset objects and a dropped connection", async () => {

@@ -731,6 +731,10 @@ export function IssueScreen() {
   return <IssueRoute params={params} />;
 }
 
+type StateMove =
+  | { readonly status: "idle" | "running" }
+  | { readonly status: "failed"; readonly error: string };
+
 function IssueRoute(props: { readonly params: IssueParams }) {
   const m = useMessages();
   const theme = useTheme();
@@ -747,15 +751,15 @@ function IssueRoute(props: { readonly params: IssueParams }) {
   const access = useIssueAccess(params, detail);
   const [pager] = useState(() => createIssueCommentPager(detailAtom));
   const { comments, nextCursor, loadingOlder, canLoadOlder } = useAtomValue(pager.view);
-  const [busy, setBusy] = useState<"comment" | "state" | null>(null);
-  const [mutationError, setMutationError] = useState<string | null>(null);
+  const [commenting, setCommenting] = useState(false);
+  const [stateMove, setStateMove] = useState<StateMove>({ status: "idle" });
+  const busy = commenting || stateMove.status === "running";
   const [olderCommentsError, setOlderCommentsError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const moveTo = (state: string) => {
-    if (busy !== null) return;
-    setBusy("state");
-    setMutationError(null);
+    if (busy) return;
+    setStateMove({ status: "running" });
     void runAtomCommand(
       appAtomRegistry,
       issues.setState,
@@ -763,13 +767,12 @@ function IssueRoute(props: { readonly params: IssueParams }) {
       { reportFailure: false },
     ).then((result) => {
       const failure = commandError(result);
-      setBusy(null);
-      setMutationError(failure);
+      setStateMove(failure === null ? { status: "idle" } : { status: "failed", error: failure });
       if (failure === null) refreshIssueLists(target.environmentId);
     });
   };
   const loadOlder = () => {
-    if (busy !== null) return;
+    if (busy) return;
     void pager
       .loadOlder(appAtomRegistry, (cursor) => {
         setOlderCommentsError(null);
@@ -787,7 +790,10 @@ function IssueRoute(props: { readonly params: IssueParams }) {
 
   const [rows] = useState(() => new ListDataSource<Rows>());
   const canReact = access?.react === true;
-  const shownError = mutationError ?? olderCommentsError ?? (detail ? detailError : null);
+  const shownError =
+    (stateMove.status === "failed" ? stateMove.error : null) ??
+    olderCommentsError ??
+    (detail ? detailError : null);
 
   // The native List owns its rows outside React.
   useEffect(() => {
@@ -812,7 +818,7 @@ function IssueRoute(props: { readonly params: IssueParams }) {
       {
         type: "identity",
         key: "identity",
-        data: { detail, access, busy: busy === "state" },
+        data: { detail, access, busy },
       },
       ...(shownError === null
         ? []
@@ -841,7 +847,7 @@ function IssueRoute(props: { readonly params: IssueParams }) {
             {
               type: "older" as const,
               key: "older",
-              data: { loading: loadingOlder, disabled: busy !== null || !canLoadOlder },
+              data: { loading: loadingOlder, disabled: busy || !canLoadOlder },
             },
           ]),
       ...(timeline.length === 0 ? [{ type: "empty" as const, key: "empty", data: NO_DATA }] : []),
@@ -892,7 +898,8 @@ function IssueRoute(props: { readonly params: IssueParams }) {
 
   const sendComment = async (body: string) => {
     if (access?.comment !== true) return access?.blocked ?? mNow(msg("You cannot comment here."));
-    setBusy("comment");
+    setCommenting(true);
+    setStateMove((move) => (move.status === "failed" ? { status: "idle" } : move));
     const failure = commandError(
       await runAtomCommand(
         appAtomRegistry,
@@ -901,7 +908,7 @@ function IssueRoute(props: { readonly params: IssueParams }) {
         { reportFailure: false },
       ),
     );
-    setBusy(null);
+    setCommenting(false);
     if (failure === null) refreshIssueLists(target.environmentId);
     return failure;
   };
@@ -955,7 +962,7 @@ function IssueRoute(props: { readonly params: IssueParams }) {
       ? null
       : {
           active: "details",
-          revision: `${detail.displayKey}:${detail.state.name}:${detail.labels.length}:${detail.assignees.length}:${detail.linkedPullRequests.length}:${busy === "state" ? 1 : 0}`,
+          revision: `${detail.displayKey}:${detail.state.name}:${detail.labels.length}:${detail.assignees.length}:${detail.linkedPullRequests.length}:${busy ? 1 : 0}`,
           panes: [
             {
               key: "details",
@@ -964,7 +971,7 @@ function IssueRoute(props: { readonly params: IssueParams }) {
                 <IssueDetailsInspectorPane
                   detail={detail}
                   access={access}
-                  busy={busy === "state"}
+                  busy={busy}
                   params={params}
                   moveTo={moveTo}
                   loadOlder={loadOlder}

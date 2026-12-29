@@ -10,7 +10,7 @@ import { useState } from "react";
 import { Badge } from "../ui/badge";
 import { JumpHintBadge } from "../sidebar/SidebarThreadRow";
 import { Link } from "@tanstack/react-router";
-import { useInboxDecisionCount } from "./ForkDecisionInbox";
+import { useInboxDecisionCount } from "./inboxRequests";
 
 import { cn } from "../../lib/utils";
 import { forkMemory } from "../../state/forkMemory";

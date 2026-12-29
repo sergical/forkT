@@ -566,22 +566,6 @@ layer("AzureDevOpsPullRequestCli.layer", (it) => {
     }),
   );
 
-  it.effect("completes a rebase merge with a rebase strategy", () =>
-    Effect.gen(function* () {
-      mockedExecute.mockReturnValue(Effect.succeed(output(json(pullRequestRow))));
-      const cli = yield* AzureDevOpsPullRequestCli.AzureDevOpsPullRequestCli;
-
-      yield* cli.runPullRequestAction({
-        cwd: "/w",
-        number: 42,
-        action: "merge",
-        mergeMethod: "rebase",
-      });
-
-      expect(JSON.stringify(mockedExecute.mock.calls)).toContain("rebase");
-    }),
-  );
-
   it.effect.each([
     { action: "merge", allowed: { allowRebase: true, allowRebaseMerge: true }, strategy: "rebase" },
     { action: "merge", allowed: { allowRebaseMerge: true }, strategy: "rebaseMerge" },

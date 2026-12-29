@@ -24,7 +24,7 @@ import { mcpAppFromToolItem } from "@t3tools/shared/toolOutput";
 import * as Predicate from "effect/Predicate";
 import { msg } from "gt-i18n";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { type StackNavigationProp, useNavigation, useRoute } from "nitro-ui-navigation";
 import { type EdgeInsets, Text, View } from "nitro-ui-renderer";
 
@@ -51,6 +51,7 @@ import { openThreadLink } from "./MessageMarkdown.tsx";
 import { useThreadInspectorPreviewOpener } from "./threadInspectorContext.ts";
 import { useBottomInset } from "../../ui/bottomInsets.ts";
 import { useSafeArea } from "../../ui/safeArea.ts";
+import { useIsNavigationFocused } from "../../lib/screenState.ts";
 
 const ROW_BOTTOM_MARGIN = 8;
 const PRODUCT_NAME = "T3 Code";
@@ -679,21 +680,6 @@ export function TimelineMcpApp(props: {
   return <McpAppFrame {...props} width={width} />;
 }
 
-function useIsFocused(): boolean {
-  const navigation = useNavigation();
-  return useSyncExternalStore(
-    (onChange) => {
-      const offFocus = navigation.addListener("focus", onChange);
-      const offBlur = navigation.addListener("blur", onChange);
-      return () => {
-        offFocus();
-        offBlur();
-      };
-    },
-    () => navigation.isFocused(),
-  );
-}
-
 function descendsFrom(
   environmentId: EnvironmentId,
   threadId: string,
@@ -723,7 +709,7 @@ export function McpAppScreen() {
   const insets = useSafeArea("left", "right", "top");
   const bottomInset = useBottomInset();
   const screen = useScreenSize();
-  const focused = useIsFocused();
+  const focused = useIsNavigationFocused();
   const conversationThreadId =
     params.conversationThreadId !== undefined &&
     descendsFrom(params.environmentId, params.conversationThreadId, params.threadId)

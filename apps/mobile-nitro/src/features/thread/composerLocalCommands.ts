@@ -38,7 +38,7 @@ import { useNavigation } from "nitro-ui-navigation";
 import { msg } from "gt-i18n";
 
 import { confirm, showAlert } from "../../ui/uikit.ts";
-import { useForkFromRun } from "./ForkButton.tsx";
+import { useForkFromRun, waitForThreadShell } from "./ForkButton.tsx";
 import { useThreadPicks } from "../modelPicker/ModelPicker.tsx";
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import { randomUUID, t3Platform } from "../../platform/native.ts";
@@ -56,8 +56,6 @@ import {
 } from "../../state/threads.ts";
 
 const NO_SHELL = Atom.make(null);
-const SHELL_WAIT_MS = 2_000;
-
 /**
  * The composer's own commands for a thread, as apps/mobile's composer state offers them: `/side`,
  * `/fork`, `/clear`, `/usage`, Codex's `/feedback` and whether `/compact` has anything to compact.
@@ -153,22 +151,6 @@ export function useComposerLocalCommands(
     codexFeedback: hasThread && provider?.driver === "codex",
     activeProviderThreadId: shell?.activeProviderThreadId ?? null,
   };
-}
-
-function waitForThreadShell(ref: ScopedThreadRef): Promise<boolean> {
-  const atom = environmentThreadShells.threadShellAtom(ref);
-  if (appAtomRegistry.get(atom) !== null) return Promise.resolve(true);
-  return new Promise((resolve) => {
-    const finish = (ready: boolean) => {
-      clearTimeout(timer);
-      unsubscribe();
-      resolve(ready);
-    };
-    const timer = setTimeout(() => finish(false), SHELL_WAIT_MS);
-    const unsubscribe = appAtomRegistry.subscribe(atom, (shell) => {
-      if (shell !== null) finish(true);
-    });
-  });
 }
 
 const unconfirmedForks = makeUnconfirmedSideChatForks(() => ({

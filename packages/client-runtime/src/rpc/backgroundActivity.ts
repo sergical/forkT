@@ -63,7 +63,7 @@ interface PendingRetry {
   cancelled: boolean;
 }
 
-function reportFingerprint(report: ClientActivityReportInput): string {
+export function reportFingerprint(report: ClientActivityReportInput): string {
   return JSON.stringify([
     report.clientId,
     report.clientKind,
@@ -93,7 +93,7 @@ function isForeground(state: string | null | undefined): boolean {
   return state === "active" || state === "inactive";
 }
 
-function stableScopeKey(environmentId: EnvironmentId, scope: BackgroundScope): string {
+export function stableScopeKey(environmentId: EnvironmentId, scope: BackgroundScope): string {
   switch (scope.type) {
     case "server-config":
     case "diagnostics":
@@ -108,7 +108,7 @@ function stableScopeKey(environmentId: EnvironmentId, scope: BackgroundScope): s
   }
 }
 
-function scopeForSubscription(
+export function scopeForSubscription(
   observation: EnvironmentRpcSubscriptionObservation,
 ): BackgroundScope | null {
   if (observation.method === WS_METHODS.subscribeResourceTelemetry) {

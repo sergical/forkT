@@ -27,7 +27,7 @@ import { impactHaptic, showAlert } from "../../ui/uikit.ts";
 const SHELL_WAIT_MS = 2_000;
 
 /** Resolves true once a thread this client just created, such as a fork, reaches its state. */
-function waitForThreadShell(ref: ScopedThreadRef): Promise<boolean> {
+export function waitForThreadShell(ref: ScopedThreadRef): Promise<boolean> {
   const atom = environmentThreadShells.threadShellAtom(ref);
   if (appAtomRegistry.get(atom) !== null) return Promise.resolve(true);
   return new Promise((resolve) => {

@@ -1,10 +1,15 @@
 import * as Sentry from "@sentry/react";
-import { describe, expect, it } from "vite-plus/test";
+import { assert, describe, expect, it } from "vite-plus/test";
 import * as Context from "effect/Context";
 import * as Option from "effect/Option";
 import type * as Tracer from "effect/Tracer";
 
-import { filterTransaction, sentryEffectTracer } from "./forkSentry";
+import { filterTransaction, SentryEffectSpan, sentryEffectTracer } from "./forkSentry";
+
+const sentrySpan = (span: Tracer.Span) => {
+  assert(span instanceof SentryEffectSpan);
+  return span.sentry;
+};
 
 const start = (name: string, parent?: Tracer.Span, startTime = 1_000_000_000n) =>
   sentryEffectTracer.span({
@@ -94,11 +99,7 @@ describe("transaction rollover", () => {
     const late = start("EnvironmentRegistry.run", subscription, 40_000_000_000n);
     expect(early.traceId).toBe(subscription.traceId);
     expect(late.traceId).toBe(subscription.traceId);
-    expect(Sentry.getRootSpan((early as unknown as { sentry: Sentry.Span }).sentry)).toBe(
-      (subscription as unknown as { sentry: Sentry.Span }).sentry,
-    );
-    expect(Sentry.getRootSpan((late as unknown as { sentry: Sentry.Span }).sentry)).toBe(
-      (late as unknown as { sentry: Sentry.Span }).sentry,
-    );
+    expect(Sentry.getRootSpan(sentrySpan(early))).toBe(sentrySpan(subscription));
+    expect(Sentry.getRootSpan(sentrySpan(late))).toBe(sentrySpan(late));
   });
 });

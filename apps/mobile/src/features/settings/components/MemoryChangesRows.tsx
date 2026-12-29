@@ -13,7 +13,6 @@ import { forkMemory } from "../../../state/forkMemory";
 import { useEnvironmentQuery } from "../../../state/query";
 import { useAtomCommand } from "../../../state/use-atom-command";
 
-/** Recent automatic memory changes on each environment, each with its own Undo. */
 export function MemoryChangesRows({
   environments,
 }: {
@@ -85,7 +84,7 @@ function ChangeRow({
           />
         )}
       </View>
-      {error && <AppText accessibilityRole="alert">{error}</AppText>}
+      {error && !change.undone && <AppText accessibilityRole="alert">{error}</AppText>}
     </View>
   );
 }

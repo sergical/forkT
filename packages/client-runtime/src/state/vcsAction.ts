@@ -274,14 +274,6 @@ export function vcsActionLabelText(
   return label;
 }
 
-/** @public The action's error in the active language; messages from the server stay as they are. */
-export function vcsActionErrorText(
-  state: Pick<VcsActionState, "error">,
-  resolve: M = mSource,
-): string | null {
-  return state.error === ACTION_FAILED_ERROR ? resolve(ACTION_FAILED_ERROR) : state.error;
-}
-
 function failVcsActionState(
   operation: VcsActionOperation,
   actionId: string,

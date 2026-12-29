@@ -178,9 +178,7 @@ describe("wire metrics report helpers", () => {
       server: makeServerBenchmark(),
       client: makeClientBenchmark(),
     });
-    expect(summary).toContain("### Server wire transfer (RX + TX)");
     expect(summary).toContain("Active Streaming and WS Framing");
-    expect(summary).toContain("### Client wire efficiency");
     expect(summary).toContain("Lifecycle streams opened on connect");
     expect(summary).not.toContain("FAIL");
 

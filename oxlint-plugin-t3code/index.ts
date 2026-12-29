@@ -40,6 +40,7 @@ import requireCenteredScrollGutter from "./rules/require-centered-scroll-gutter.
 import requireDisposableRender from "./rules/require-disposable-render.ts";
 import requireErrorCause from "./rules/require-error-cause.ts";
 import requireSuppressionReason from "./rules/require-suppression-reason.ts";
+import { forkRules } from "./fork-rules.ts";
 
 export default definePlugin({
   meta: {
@@ -86,5 +87,6 @@ export default definePlugin({
     "require-disposable-render": requireDisposableRender,
     "require-error-cause": requireErrorCause,
     "require-suppression-reason": requireSuppressionReason,
+    ...forkRules,
   },
 });

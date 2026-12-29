@@ -28,7 +28,6 @@ import {
   planSidebarThreadDrop,
   applySidebarThreadDrop,
   resolveSidebarReorderableThreadKeys,
-  sortPinnedThreadsForSidebar,
   shouldNavigateAfterThreadPark,
   type SidebarListItem,
   type SidebarListMarker,
@@ -400,7 +399,7 @@ describe("pinOrderKeyBetween", () => {
   });
 });
 
-describe("sortPinnedThreadsForSidebar", () => {
+describe("sortPinnedThreadsByOrderKey", () => {
   const pinnable = (input: { id: string; createdAt: string; pinOrderKey?: string | null }) => ({
     id: input.id,
     createdAt: input.createdAt,
@@ -408,7 +407,7 @@ describe("sortPinnedThreadsForSidebar", () => {
   });
 
   it("sorts keyed threads by key ahead of keyless threads in creation order", () => {
-    const sorted = sortPinnedThreadsForSidebar([
+    const sorted = sortPinnedThreadsByOrderKey([
       pinnable({ id: "keyless-old", createdAt: "2026-03-09T08:00:00.000Z" }),
       pinnable({ id: "second", createdAt: "2026-03-09T09:00:00.000Z", pinOrderKey: "t" }),
       pinnable({ id: "keyless-new", createdAt: "2026-03-09T12:00:00.000Z" }),

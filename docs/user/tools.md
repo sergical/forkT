@@ -3,8 +3,8 @@
 T3 Code can add MCP servers to the agent sessions on an environment and hide skills from its
 agents. Add, edit and remove servers in **Settings → Tools**, or ask an agent to add one: it asks you
 for any key in a private card. Either way, a value marked **Secret** goes to T3 Code's secret store,
-never into settings.json. You can also edit the environment's `<t3-home>/userdata/settings.json`
-(`~/.t3/userdata/settings.json` by default) yourself. T3 Code reads the file as soon as it's saved.
+never into settings.json. You can also edit the environment's `<T3 home>/userdata/settings.json`
+([T3 home](./install.md#t3-code-or-forkt)) yourself. T3 Code reads the file as soon as it's saved.
 Agent sessions get the change when they next start.
 
 The mobile app lists each server once for all your environments. Tap one to sign in, change it, or add

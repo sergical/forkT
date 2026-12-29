@@ -671,6 +671,20 @@ function parseClaudeProcessTable(table: string): ReadonlyArray<ClaudeProcessRow>
   });
 }
 
+/**
+ * Linux `ps` adds the boot time to each start, so a clock correction moves every process. Counting
+ * from this server's own row keeps a process recognizable between reads.
+ */
+function sinceServerStart(rows: ReadonlyArray<ClaudeProcessRow>): ReadonlyArray<ClaudeProcessRow> {
+  const server = rows.find((row) => row.pid === process.pid);
+  return server === undefined
+    ? []
+    : rows.map((row) => ({
+        ...row,
+        startTimeSeconds: row.startTimeSeconds - server.startTimeSeconds,
+      }));
+}
+
 // A job leading its own group takes the processes it started since with it.
 function killClaudeDescendant(row: ClaudeProcessRow) {
   try {
@@ -1857,6 +1871,7 @@ export const makeClaudeQueryRunner = (
       })
       .pipe(
         Effect.map((result) => (result.code === 0 ? parseClaudeProcessTable(result.stdout) : [])),
+        Effect.map((rows) => (platform === "linux" ? sinceServerStart(rows) : rows)),
         Effect.orElseSucceed(() => []),
       );
     const monitor = Option.getOrUndefined(yield* Effect.serviceOption(NativeTelemetryClient));

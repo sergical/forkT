@@ -89,7 +89,8 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
   });
   const [extra, setExtra] = useState<readonly PullRequestThreadComment[]>([]);
   const [cursor, setCursor] = useState<string | null | undefined>();
-  const [busy, setBusy] = useState(false);
+  const [running, setRunning] = useState<"reply" | "resolve" | "more" | null>(null);
+  const busy = running !== null;
   const pending = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -103,15 +104,18 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
     setExtra([]);
     setCursor(undefined);
   });
-  const operation = async (run: () => Promise<AtomCommandResult<unknown, unknown> | undefined>) => {
+  const operation = async (
+    kind: NonNullable<typeof running>,
+    run: () => Promise<AtomCommandResult<unknown, unknown> | undefined>,
+  ) => {
     if (pending.current) return;
     pending.current = true;
-    setBusy(true);
+    setRunning(kind);
     setError(null);
     setNotice(null);
     const result = await run();
     pending.current = false;
-    setBusy(false);
+    setRunning(null);
     if (result && AsyncResult.isFailure(result)) {
       const cause = squashAtomCommandFailure(result);
       setError(
@@ -122,7 +126,7 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
     }
   };
   const post = () =>
-    operation(async () => {
+    operation("reply", async () => {
       if (!permissions.canReply || !body.trim() || !thread) return undefined;
       const submitted = body;
       const response = await reply({
@@ -137,7 +141,7 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
       return response;
     });
   const toggleResolved = () =>
-    operation(async () => {
+    operation("resolve", async () => {
       if (!thread || !permissions.canResolve) return undefined;
       const response = await resolve({
         ...target,
@@ -148,7 +152,7 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
     });
   const nextCursor = cursor === undefined ? thread?.nextCommentsCursor : cursor;
   const more = () =>
-    operation(async () => {
+    operation("more", async () => {
       if (!thread || !nextCursor) return undefined;
       const response = await loadMore({
         ...target,
@@ -300,7 +304,7 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
             ))}
             {nextCursor ? (
               <Button
-                label={busy ? gt`Loading…` : gt`Load more replies`}
+                label={running === "more" ? gt`Loading…` : gt`Load more replies`}
                 disabled={busy}
                 onPress={() => void more()}
               />
@@ -340,7 +344,9 @@ function Discussion({ params }: { params: PullRequestParams & { readonly discuss
               />
               <View>
                 <Button
-                  label={busy ? gt`Posting…` : gt({ context: "verb, button" })`Reply`}
+                  label={
+                    running === "reply" ? gt`Posting…` : gt({ context: "verb, button" })`Reply`
+                  }
                   tone="contrast"
                   disabled={busy || !body.trim()}
                   onPress={() => void post()}

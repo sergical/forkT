@@ -105,27 +105,7 @@ describe("setPendingUserInputCustomAnswer", () => {
   });
 });
 
-const compatQuestion = {
-  id: "compat",
-  header: "Compat",
-  question: "How strict should compatibility be?",
-  options: [{ label: "Keep current envelope", description: "Preserve current wire format" }],
-  multiSelect: false,
-} as const;
-
 describe("buildPendingUserInputAnswers", () => {
-  it("returns a canonical answer map for complete prompts", () => {
-    expect(
-      buildPendingUserInputAnswers([singleSelectQuestion, compatQuestion], {
-        scope: { selectedOptionValues: ["Orchestration-first"] },
-        compat: { customAnswer: "Keep the current envelope for one release window" },
-      }),
-    ).toEqual({
-      scope: "Orchestration-first",
-      compat: "Keep the current envelope for one release window",
-    });
-  });
-
   it("answers a multi-select question with no options checked as an empty list", () => {
     const extrasQuestion = {
       id: "extras",

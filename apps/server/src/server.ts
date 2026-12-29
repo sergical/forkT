@@ -59,6 +59,7 @@ import * as AgentScopeLive from "./process/agentScope.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
 import * as AsarSafeFileSystem from "./AsarSafeFileSystem.ts";
 import * as ProcessLauncher from "./process/ProcessLauncher.ts";
+import * as MacWatchWorker from "./WatchWorker.ts";
 import * as SpawnWorker from "./process/SpawnWorker.ts";
 import * as WatchWorker from "./process/WatchWorker.ts";
 import * as NodePtyAdapter from "./terminal/NodePtyAdapter.ts";
@@ -423,6 +424,7 @@ const layerRelayClient = Layer.unwrap(
 // NodeServices and NodeHttpServer each output Node's own spawner and file system, so each is
 // followed by these.
 const layerFileSystem = WatchWorker.layer.pipe(
+  Layer.provide(MacWatchWorker.layer),
   Layer.provide(AsarSafeFileSystem.layer),
   Layer.provide(NodeServices.layer),
 );
