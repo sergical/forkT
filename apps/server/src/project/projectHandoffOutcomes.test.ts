@@ -1,7 +1,8 @@
-import { assert, it } from "@effect/vitest";
+import { assert, expect, it } from "@effect/vitest";
 import { ProjectId } from "@t3tools/contracts/baseSchemas";
 
 import { seededRandom } from "../../testkit/SeededRandom.ts";
+import { mainReportInstructions } from "./forkCoordinatorInstructions.ts";
 import { assessProjectReport, projectReportSchema } from "./projectHandoffOutcomes.ts";
 
 const RUNS = 200;
@@ -72,5 +73,103 @@ it("reopens a project report only for a missing result or an edit to an unchange
       context,
     );
     for (const { title } of outcomes) assert.include(report?.detail, title, context);
+  }
+});
+
+it("keeps every open outcome in Main's digest and leaves the long findings in the project", () => {
+  const outcome = (title: string, proof: "edit" | "check" | "answer") => ({ title, proof });
+  const schema = projectReportSchema({
+    projectId: ProjectId.make("dispatch"),
+    title: "Labels",
+    task: "Ship the labels",
+    taskType: "build",
+    outcomes: [
+      outcome("Zählung prüfen 📦", "check"),
+      outcome("Publish labels", "check"),
+      outcome("Write the log", "edit"),
+      outcome("Migrate sizes", "edit"),
+      outcome("Audit the dock", "answer"),
+    ],
+  });
+  const row = (status: string, result: string, file?: string) => ({
+    status,
+    result,
+    evidence: "",
+    ...(file === undefined ? {} : { file }),
+  });
+  const findings =
+    "17 Kisten gezählt 📦.\n\n" + "Regal für Regal. ".repeat(100) + "END OF FINDINGS";
+  const blocker = "The registry rejected the token. " + "Context. ".repeat(60) + "Rotate it?";
+  const submitted = (value: Record<string, unknown>) =>
+    ({ value, submittedAt: "2026-12-28T00:00:00.000Z" }) as Parameters<
+      typeof assessProjectReport
+    >[1];
+  const report = assessProjectReport(
+    schema,
+    submitted({ edit4: row("incomplete", "Two sizes are left.", "") }),
+    new Set<string>(),
+    submitted({
+      check1: row("done", findings),
+      check2: row("blocked", blocker),
+      edit3: row("done", "The log is written.", "log.md"),
+      edit4: row("done", "All sizes moved.", "sizes.ts"),
+    }),
+  )!;
+
+  expect(report.summary).toBe("Project handoff incomplete");
+  const lines = report.digest.split("\n");
+  expect(lines).toHaveLength(5);
+  const line = (label: string) => lines.find((text) => text.includes(label));
+  expect(line("Publish labels")).toContain(`[blocked] ${blocker}`);
+  expect(line("Write the log")).toContain("[unverified]");
+  expect(line("Migrate sizes")).toMatch(/\[incomplete\] Conflicting.*Two sizes are left/);
+  expect(line("Audit the dock")).toContain("[incomplete]");
+  expect(line("Zählung")).toContain("[done] 17 Kisten gezählt 📦.");
+  expect(report.digest).not.toContain("END OF FINDINGS");
+  expect(report.detail).toContain("END OF FINDINGS");
+});
+
+it("shortens a large request's digests without losing an outcome, its status or its pointer", () => {
+  const statuses = ["blocked", "incomplete", "done"] as const;
+  const outcomes = Array.from({ length: 12 }, (_, index) => ({
+    // A title can quote a status and hold flags or a link where a shortened label ends.
+    title: `Etikett ${index + 1} 📦 [done] ${index % 2 ? "🇨🇦".repeat(20) : `https://example.com/${"spec/".repeat(20)}`}`,
+    proof: "answer" as const,
+  }));
+  const schema = projectReportSchema({
+    projectId: ProjectId.make("dispatch"),
+    title: "Labels",
+    task: "Ship the labels",
+    taskType: "review",
+    outcomes,
+  });
+  const value = Object.fromEntries(
+    outcomes.map((_, index) => [
+      `answer${index + 1}`,
+      { status: statuses[index % 3]!, result: "Kontext. ".repeat(200), evidence: "" },
+    ]),
+  );
+  const { digest } = assessProjectReport(schema, { value, submittedAt }, new Set())!;
+  const reports = Array.from({ length: 20 }, (_, index) => ({
+    project: `Project ${index}`,
+    title: "Labels",
+    report: `Project handoff incomplete.\n\nt3_thread_wait with runId "run:${index}".\n\n${digest}`,
+    ordinal: index,
+  }));
+
+  const prompt = mainReportInstructions({ original: "Ship the labels.", reports }, 19);
+
+  expect(prompt.length).toBeLessThan(50_000);
+  const { evidence } = JSON.parse(prompt.split("\n").at(-1)!);
+  for (const [index, { result }] of evidence.slice(0, 19).entries()) {
+    expect(result).toContain(`runId "run:${index}"`);
+    for (const row of outcomes.keys()) {
+      const line = result
+        .split("\n")
+        .find((text: string) => text.startsWith(`- Etikett ${row + 1} `));
+      expect(/\[(\w+)\]/.exec(line)?.[1]).toBe(statuses[row % 3]);
+      expect(line.indexOf(" [")).toBeLessThanOrEqual("- ".length + 80);
+      expect((line.match(/\p{Regional_Indicator}/gu) ?? []).length % 2).toBe(0);
+    }
   }
 });

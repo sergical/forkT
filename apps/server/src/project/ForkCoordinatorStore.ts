@@ -216,7 +216,7 @@ export const layer = Layer.effect(
       if (!source) return null;
       const reports = yield* sql<ProjectReport>`
         SELECT coalesce(p.title, h.project_thread_id) AS project, h.title, r.ordinal,
-          substr(json_extract(m.payload_json, '$.text'), 1, 4001) AS report
+          json_extract(m.payload_json, '$.text') AS report
         FROM fork_project_thread_returns h
         LEFT JOIN orchestration_v2_projection_threads t ON t.thread_id = h.project_thread_id
         LEFT JOIN projection_projects p ON p.project_id = t.project_id
