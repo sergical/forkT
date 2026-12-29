@@ -1107,6 +1107,42 @@ describe("resolveSidebarFolderThreads", () => {
       { coordinator: cloneCoordinatorId, workers: [], hiddenCount: 1 },
     ]);
   });
+
+  it("lists every worker of a running request without All threads, then puts them away", () => {
+    const worker = (id: string, request: string, running: boolean) =>
+      makeThread({
+        id: ThreadId.make(id),
+        lineage: {
+          rootThreadId: ThreadId.make(id),
+          parentThreadId: null,
+          relationshipToParent: null,
+          projectHandoff: { id: RunId.make(request), title: request },
+        },
+        ...(running
+          ? {
+              runtime: {
+                status: "running" as const,
+                providerName: "Codex",
+                providerInstanceId: ProviderInstanceId.make("codex"),
+                activeRunId: RunId.make(`run-${id}`),
+                lastError: null,
+                updatedAt: "2026-03-09T10:00:00.000Z",
+              },
+            }
+          : {}),
+      });
+    const listed = (running: boolean) =>
+      resolveSidebarFolderThreads(
+        [
+          worker("busy", "open", running),
+          worker("done", "open", false),
+          worker("old", "reported", false),
+        ],
+        { collapsed: false, drilled: false },
+      ).threads.map((thread) => thread.id);
+    expect(listed(true)).toEqual(["busy", "done"]);
+    expect(listed(false)).toEqual([]);
+  });
 });
 
 describe("resolveSidebarFolderEntries", () => {

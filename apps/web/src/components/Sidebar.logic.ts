@@ -7,7 +7,7 @@ import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
 import { type ThreadListSection } from "@t3tools/client-runtime/state/thread-list";
 import {
   hasUnseenCompletion,
-  needsProjectThreadDecision,
+  partitionProjectFolderWorkers,
   resolveThreadListRowStatus,
   resolveThreadListStatus,
   type ThreadListRowStatusInput,
@@ -1269,11 +1269,7 @@ export function resolveSidebarFolderThreads(
   if (options.drilled) {
     return { coordinator, threads: workers, hiddenThreads: EMPTY_FOLDER_THREADS, threadCount };
   }
-  const threads: SidebarThreadSummary[] = [];
-  const hiddenThreads: SidebarThreadSummary[] = [];
-  for (const worker of workers) {
-    (needsProjectThreadDecision(worker) ? threads : hiddenThreads).push(worker);
-  }
+  const { listed: threads, unlisted: hiddenThreads } = partitionProjectFolderWorkers(workers);
   return { coordinator, threads, hiddenThreads, threadCount };
 }
 

@@ -7,7 +7,7 @@ import {
   isThreadWorking,
   sortInboxThreadsByReturn,
 } from "./threadInbox.ts";
-import { resolveThreadListStatus } from "./threadStatus.ts";
+import { resolveProjectHandoffStatus, resolveThreadListStatus } from "./threadStatus.ts";
 
 const environmentId = EnvironmentId.make("environment-1");
 
@@ -262,5 +262,18 @@ describe("resolveThreadListStatus", () => {
         runtime: { ...runtime, status: "idle" as const, lastError: "persisted" },
       }),
     ).toBe("waiting");
+  });
+});
+
+describe("resolveProjectHandoffStatus", () => {
+  const running = { status: "running" as const, decision: null };
+  const asking = { status: "running" as const, decision: "input" as const };
+  // The coordinator yields to its workers, and the request once read Waiting beside Running.
+  const yielded = { status: "interrupted" as const, coordinatorDecision: null };
+
+  it("reads running while any worker can proceed, and needs you once all of them ask", () => {
+    expect(resolveProjectHandoffStatus({ ...yielded, workers: [running] })).toBe("running");
+    expect(resolveProjectHandoffStatus({ ...yielded, workers: [asking, running] })).toBe("running");
+    expect(resolveProjectHandoffStatus({ ...yielded, workers: [asking, asking] })).toBe("input");
   });
 });

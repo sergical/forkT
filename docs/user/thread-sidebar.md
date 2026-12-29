@@ -78,7 +78,7 @@ Mobile cannot drag threads or add several selected threads to a group; use web o
 
 Enable **Settings → Labs → Boring sidebar (group by project)** on each device to group threads into collapsible project folders. In this mode, the Working section and active thread reordering are disabled. On web and desktop you can still drag a thread onto the composer, or drop it on another project's folder to open **Move to project…** with that project first.
 
-On forkT web and desktop, choose **Coordinator** to talk to a project, or **All threads** for its pinned, active, snoozed and settled threads. You can [hide a project and bring it back](t3-fork.md#work-across-projects). The headings for Main’s requests reflect which workers the coordinator started. You don’t need to enable Thread groups to see them.
+On forkT web and desktop, choose **Coordinator** to talk to a project, or **All threads** for its pinned, active, snoozed and settled threads. An open folder, on mobile too, already shows the workers of a Main request that is still running. You can [hide a project and bring it back](t3-fork.md#work-across-projects). The headings for Main’s requests reflect which workers the coordinator started. You don’t need to enable Thread groups to see them.
 
 On web and desktop, set **Settings → General → Project order** to **Manual**, then drag a project heading onto another heading to move the folder and its threads. Pinned projects stay above unpinned projects.
 

@@ -378,7 +378,7 @@ test(
       );
       const newFieldWorkers = async () =>
         (await projectThreads(fieldNotesId)).filter((thread) => !fieldBaseline.has(thread.id));
-      await expect(screen.getByRole("group", "1 of 2 reports received")).toBeVisible();
+      await expect(screen.getByText("1 of 2 reports received", { exact: true })).toBeVisible();
       const fieldReceipt = await waitForReceipt(2);
       const fieldCoordinatorId = ThreadId.make(fieldReceipt.threadId);
       expect(forkCoordinatorProjectId(fieldCoordinatorId)).toBe(fieldNotesId);
@@ -416,7 +416,7 @@ test(
       });
       await expect(screen.getByRole("link", oneDecision)).toBeVisible();
 
-      await expect(screen.getByRole("group", "1 of 2 reports received")).toHaveCount(0);
+      await expect(screen.getByText("1 of 2 reports received", { exact: true })).toHaveCount(0);
       const beforeShipment = await read(main.id);
       const shipmentWorker = workerIdsByTitle.get("Shipment summary");
       if (shipmentWorker === undefined) throw Error("The shipment worker did not start.");
@@ -435,6 +435,16 @@ test(
           (item) => forkProjectReturnRunId(item) === planningRunIds[1],
         ),
       ).toHaveLength(1);
+      // Closing a request puts its worker away in the sidebar, so Main lists it again.
+      const waitingLink = screen.getByRole("link", /^Shipment summary\s+Needs input$/);
+      const waitingHeading = browser
+        .locator("[data-sidebar-row]")
+        .filter({ hasText: /^\s*Packing list and shipment summary/ });
+      await expect(waitingLink).toHaveCount(0);
+      await waitingHeading.tap();
+      await expect(waitingLink).toBeVisible();
+      await waitingHeading.tap();
+      await expect(waitingLink).toHaveCount(0);
       const waitingRow = screen.getByRole("button", /^Shipment summary, .*Dispatch Desk$/);
       await waitingRow.press("Enter");
       await expect(browser).toHaveURL(new RegExp(`/${encodeURIComponent(shipmentWorker)}$`));
