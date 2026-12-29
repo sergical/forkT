@@ -43,14 +43,8 @@ function clerkTokenReader(clerk: ClerkInstance): () => Promise<string | null> {
     clerk.session ? await clerk.session.getToken(resolveRelayClerkTokenOptions()) : null;
 }
 
-let restoredAccountId: string | null = null;
-
-/** A saved sign-in that loaded late looks like a new one: signed out, then an account. */
-export const isRestoredAccount = (accountId: string) => accountId === restoredAccountId;
-
 // A failed route removal fails the switch, so the next account never activates over the old routes.
 async function cleanUpManagedRelayAccount(): Promise<void> {
-  restoredAccountId = null;
   const [removal, tokenReset] = await Promise.all([
     runAtomCommand(appAtomRegistry, environmentCatalog.removeRelayEnvironments, undefined, {
       reportFailure: false,
@@ -118,13 +112,7 @@ async function restoreClerkSignIn(clerk: ClerkInstance): Promise<void> {
     reloaded.signedInSessions.find(({ id }) => id === reloaded.lastActiveSessionId) ??
     reloaded.signedInSessions[0];
   if (!session || clerk.session) return;
-  restoredAccountId = session.user.id;
-  try {
-    await clerk.setActive({ session: session.id });
-  } catch (error) {
-    restoredAccountId = null;
-    throw error;
-  }
+  await clerk.setActive({ session: session.id });
 }
 
 function restoreSignInWhenOnline(clerk: ClerkInstance): () => void {
