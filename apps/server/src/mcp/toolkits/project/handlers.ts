@@ -665,20 +665,29 @@ const launchesThread = McpToolAccess.startsThreads(
             "Pass modelSelection: the project has no default model. orchestrator_capabilities lists providers and models.",
         });
       // A caller's own selection is inherited as it is, like a delegated task's.
-      const modelSelection =
+      const routedToOtherModel =
+        routing !== undefined &&
+        (resolvedSelection.instanceId !== caller?.modelSelection.instanceId ||
+          resolvedSelection.model !== caller.modelSelection.model);
+      let modelSelection = resolvedSelection;
+      if (
         !replaying &&
         OrchestrationMcp.isAgentCaller(scope) &&
-        (validatedModelSelection !== undefined ||
-          caller === undefined ||
-          (routing !== undefined &&
-            (resolvedSelection.instanceId !== caller.modelSelection.instanceId ||
-              resolvedSelection.model !== caller.modelSelection.model)))
-          ? OrchestrationMcp.agentStartedSelection(
-              resolvedSelection,
-              yield* (yield* ProviderRegistry.ProviderRegistry).getProviders,
-              cwd,
-            )
-          : resolvedSelection;
+        (validatedModelSelection !== undefined || caller === undefined || routedToOtherModel)
+      ) {
+        const providers = yield* (yield* ProviderRegistry.ProviderRegistry).getProviders;
+        // Routing names only a model, so the options saved with it come from the project.
+        if (validatedModelSelection === undefined && routedToOtherModel && projectSettings) {
+          const provider = OrchestrationMcp.withWorkspaceModels(providers, cwd).find(
+            ({ instanceId }) => instanceId === resolvedSelection.instanceId,
+          );
+          const options =
+            provider &&
+            OrchestrationMcp.savedModelOptions(projectSettings, provider, resolvedSelection.model);
+          if (options !== undefined) modelSelection = { ...resolvedSelection, options };
+        }
+        modelSelection = OrchestrationMcp.agentStartedSelection(modelSelection, providers, cwd);
+      }
       let startedRuntimeMode =
         projectDefaults !== undefined && input.runtimeMode === undefined
           ? yield* resolveRuntimeMode(runtimeMode, projectDefaults.defaultRuntimeMode).pipe(

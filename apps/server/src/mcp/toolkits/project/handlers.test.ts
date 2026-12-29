@@ -825,71 +825,89 @@ it.effect("a launch retried with the same clientRequestId replays the first one"
   ),
 );
 
+/** Main launches on Claude, and every pool routes to the OpenCode model instead. */
+const routedLaunchHarness = (
+  launched: Array<ThreadLaunch.ThreadLaunchInput>,
+  overrideModel?: ModelSelection,
+) => {
+  const opencode = ProviderInstanceId.make("opencode");
+  return clientLaunchHarness({
+    runtimeModeCeiling: "full-access",
+    launched,
+    ...(overrideModel === undefined ? {} : { overrideModel }),
+    forkRouting: {
+      excludedDrivers: [],
+      excludedInstances: [],
+      pools: DEFAULT_FORK_ROUTING_POOLS.map((pool) => ({
+        ...pool,
+        models: [{ driver: ProviderDriverKind.make("opencode"), model: "*" }],
+      })),
+    },
+    providers: [
+      {
+        instanceId: opencode,
+        driver: ProviderDriverKind.make("opencode"),
+        enabled: true,
+        installed: true,
+        version: "test",
+        status: "ready",
+        auth: { status: "authenticated" },
+        checkedAt: "1970-01-01T00:00:00.000Z",
+        models: [
+          {
+            slug: "kimi-k3",
+            name: "Kimi",
+            isCustom: false,
+            capabilities: {
+              optionDescriptors: [
+                {
+                  id: "effort",
+                  label: "Effort",
+                  type: "select",
+                  options: [
+                    { id: "medium", label: "Medium" },
+                    { id: "high", label: "High" },
+                  ],
+                },
+                {
+                  id: "serviceTier",
+                  label: "Service Tier",
+                  type: "select",
+                  options: [
+                    { id: "default", label: "Standard" },
+                    { id: "priority", label: "Fast", isDefault: true },
+                  ],
+                  currentValue: "priority",
+                },
+              ],
+            },
+          },
+        ],
+        slashCommands: [],
+        skills: [],
+      },
+    ],
+    callerThread: {
+      id: ThreadId.make("fork:global:1"),
+      projectId: ProjectId.make("project:client-target"),
+      modelSelection: {
+        instanceId: ProviderInstanceId.make("claudeAgent"),
+        model: "claude-opus",
+      },
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+      activeRunId: "run:coordinator",
+      archivedAt: null,
+      deletedAt: null,
+    } as unknown as OrchestrationV2ThreadShell,
+  });
+};
+
 it.effect("a routed launch retried with the same clientRequestId says why it chose the model", () =>
   Effect.gen(function* () {
     const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
-    const opencode = ProviderInstanceId.make("opencode");
-    const { projectId, call } = yield* clientLaunchHarness({
-      runtimeModeCeiling: "full-access",
-      launched,
-      forkRouting: {
-        excludedDrivers: [],
-        excludedInstances: [],
-        pools: DEFAULT_FORK_ROUTING_POOLS.map((pool) => ({
-          ...pool,
-          models: [{ driver: ProviderDriverKind.make("opencode"), model: "*" }],
-        })),
-      },
-      providers: [
-        {
-          instanceId: opencode,
-          driver: ProviderDriverKind.make("opencode"),
-          enabled: true,
-          installed: true,
-          version: "test",
-          status: "ready",
-          auth: { status: "authenticated" },
-          checkedAt: "1970-01-01T00:00:00.000Z",
-          models: [
-            {
-              slug: "kimi-k3",
-              name: "Kimi",
-              isCustom: false,
-              capabilities: {
-                optionDescriptors: [
-                  {
-                    id: "serviceTier",
-                    label: "Service Tier",
-                    type: "select",
-                    options: [
-                      { id: "default", label: "Standard" },
-                      { id: "priority", label: "Fast", isDefault: true },
-                    ],
-                    currentValue: "priority",
-                  },
-                ],
-              },
-            },
-          ],
-          slashCommands: [],
-          skills: [],
-        },
-      ],
-      callerThread: {
-        id: ThreadId.make("fork:global:1"),
-        projectId: ProjectId.make("project:client-target"),
-        modelSelection: {
-          instanceId: ProviderInstanceId.make("claudeAgent"),
-          model: "claude-opus",
-        },
-        runtimeMode: "full-access",
-        interactionMode: "default",
-        providerInstanceId: ProviderInstanceId.make("claudeAgent"),
-        activeRunId: "run:coordinator",
-        archivedAt: null,
-        deletedAt: null,
-      } as unknown as OrchestrationV2ThreadShell,
-    });
+    const { projectId, call } = yield* routedLaunchHarness(launched);
     const launch = call("t3_thread_launch", {
       title: "Fix",
       projectId,
@@ -903,6 +921,23 @@ it.effect("a routed launch retried with the same clientRequestId says why it cho
     expect(launched).toHaveLength(2);
     // Routing picked the model, so nobody asked for its costlier Fast tier.
     expect(launched[0]?.modelSelection.options).toEqual([{ id: "serviceTier", value: "default" }]);
+  }),
+);
+
+it.effect("a routed launch keeps the effort and speed saved with the project's default", () =>
+  Effect.gen(function* () {
+    const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
+    const saved = {
+      instanceId: ProviderInstanceId.make("opencode"),
+      model: "kimi-k3",
+      options: [
+        { id: "effort", value: "high" },
+        { id: "serviceTier", value: "priority" },
+      ],
+    };
+    const { projectId, call } = yield* routedLaunchHarness(launched, saved);
+    yield* call("t3_thread_launch", { title: "Fix", projectId, message: "Fix the bug" });
+    expect(launched.map((launch) => launch.modelSelection)).toEqual([saved]);
   }),
 );
 
