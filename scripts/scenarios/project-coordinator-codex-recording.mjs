@@ -347,7 +347,7 @@ async function reply(params, turn) {
       if (!thread.activeRunId) throw Error("The coordinator has no active work to report.");
       publish("Dispatch Desk is still working on the open request.");
     } else if (
-      requests.some((item) => input.includes(`${item.project} completed`)) ||
+      /^Project handoff completed from /m.test(prompt) ||
       input.includes(shipmentQuestion)
     ) {
       publish("The project result is available above.");

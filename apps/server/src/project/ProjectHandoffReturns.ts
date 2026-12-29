@@ -24,8 +24,14 @@ import {
   type RunId,
   type ProviderThreadId,
   type ThreadId,
+  type TurnItemId,
 } from "@t3tools/contracts/baseSchemas";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import {
+  createAssistantTextSelector,
+  formatAssistantCitationHref,
+} from "@t3tools/shared/assistantCitations";
+import { graphemePrefix } from "@t3tools/shared/graphemes";
 import { formatThreadLink, hasThreadLinks, threadLinkRefs } from "@t3tools/shared/threadLinks";
 import {
   SUBAGENT_RESULT_TURN_ITEM_TYPES,
@@ -60,6 +66,7 @@ import { forkParked } from "../serverActivation.ts";
 import {
   assessProjectReport,
   correctionTitle,
+  digestLine,
   expectsProjectEdits,
   isProjectReport,
 } from "./projectHandoffOutcomes.ts";
@@ -106,7 +113,7 @@ function projectReturnForRun(
       .filter((item) => item.completedByTurnFlush && item.phase !== "commentary")
       .toSorted((a, b) => b.ordinal - a.ordinal)[0];
   const projectedMessageIds = new Set(replies.map((item) => item.messageId));
-  return subagentResultForRun(
+  const result = subagentResultForRun(
     {
       ...report,
       messages:
@@ -121,6 +128,23 @@ function projectReturnForRun(
     },
     run,
   );
+  const reply = answer ?? (result.messageId === null ? undefined : result);
+  return {
+    reply: reply && { messageId: reply.messageId, text: reply.text },
+    // Without replies the result is only the error or stop notice, never the project's prose.
+    reason: digestLine(
+      subagentResultForRun(
+        {
+          messages: [],
+          providerTurns: [],
+          turnItems: report.turnItems.filter((item) => item.type !== "assistant_message"),
+        },
+        run,
+      ).text,
+      600,
+    ),
+    itemIds: [...new Set([answer?.id, result.turnItemId])].filter((id) => id != null),
+  };
 }
 
 // Inbox shows approvals immediately. Give quick decisions time to resolve before
@@ -425,6 +449,37 @@ const changedFilesFor = Effect.fn("ProjectHandoffReturns.changedFilesFor")(funct
   return files;
 });
 
+interface ReportReply {
+  readonly label: string;
+  readonly messageId: MessageId | null;
+  readonly text: string;
+}
+
+/**
+ * Opens one assistant reply, which is the project's prose and not its submitted outcomes. The label
+ * says which reply it is, outside the link because web shows the quote in place of the link text.
+ */
+function replyLink(
+  ref: { readonly environmentId: EnvironmentId; readonly threadId: ThreadId },
+  reply: ReportReply,
+) {
+  const start = reply.text.length - reply.text.trimStart().length;
+  const head = reply.text.slice(start, start + 41).trimEnd();
+  const words = head.length > 40 ? head.search(/\s+\S*$/) : head.length;
+  const length = words > 0 ? words : graphemePrefix(reply.text.slice(start), 40).length;
+  const opening = createAssistantTextSelector(reply.text, start, start + length);
+  if (reply.messageId === null || opening === null) return "";
+  const href = formatAssistantCitationHref({
+    version: 1,
+    ...ref,
+    messageId: reply.messageId,
+    ...opening,
+    // Web prints this context beside the quote.
+    suffix: "",
+  });
+  return `\n\n${reply.label}: [Open](${href})`;
+}
+
 const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handoff: Handoff) {
   const work = yield* handoffWork(handoff);
   if (!work) return;
@@ -453,20 +508,29 @@ const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handof
         projection.messages,
       ) ?? run)
     : run;
+  const reportRuns = run.id === originalRun.id ? [run] : [originalRun, run];
   const report = yield* engine.getThreadRecords(
     threadId,
     ["messages", "turnItems", "providerTurns"],
     {
       messageRoles: ["assistant"],
-      messageRunIds: [originalRun.id],
-      turnItemRunIds: [originalRun.id],
+      messageRunIds: reportRuns.map(({ id }) => id),
+      turnItemRunIds: reportRuns.map(({ id }) => id),
       turnItemTypes: [...SUBAGENT_RESULT_TURN_ITEM_TYPES],
-      providerTurnAttemptIds:
-        originalRun.activeAttemptId === null ? [] : [originalRun.activeAttemptId],
+      providerTurnAttemptIds: reportRuns.flatMap(({ activeAttemptId }) => activeAttemptId ?? []),
     },
   );
   const result = projectReturnForRun(report, originalRun);
+  const check = run.id === originalRun.id ? undefined : projectReturnForRun(report, run);
+  const itemIds = [...new Set([...result.itemIds, ...(check?.itemIds ?? [])])];
   const status = runOutcome(run);
+  // A check that submitted and then failed corrects nothing.
+  const corrected = check !== undefined && status === "completed" && run.output !== undefined;
+  // The run holds the accepted submission. Its tool call can be missing from the thread's activity.
+  const outputRunIds = [
+    ...(originalRun.output === undefined ? [] : [originalRun.id]),
+    ...(corrected ? [run.id] : []),
+  ];
   const root = runs.find((candidate) => candidate.id === handoff.run_id);
   const schema = root?.outputSchema;
   if (runOutcome(originalRun) === "completed" && schema && isProjectReport(schema)) {
@@ -475,7 +539,7 @@ const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handof
     );
     const report = assessProjectReport(
       schema,
-      status === "completed" ? run.output : undefined,
+      corrected ? run.output : originalRun.output,
       // A worker that failed after saving a file still changed it.
       yield* changedFilesFor(threadId, [...owned], workers),
       originalRun.output,
@@ -488,21 +552,36 @@ const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handof
         Object.keys(report.gaps).length > 0 &&
         followUp === undefined &&
         !workers.some((w) => w.status === "cancelled" || w.status === "interrupted");
-      const details = [report.detail];
-      if (workers.length > 0)
-        details.push(`Workers finished: ${finished.length} of ${workers.length}.`);
-      if (status !== "completed") details.push("Evidence check " + status.replace("_", " ") + ".");
-      if (result.messageId !== null || result.turnItemId !== null)
-        details.push(
-          Object.keys(report.gaps).length === 0
-            ? result.text
-            : "Unverified project reply: " + result.text,
+      const notes: string[] = [];
+      if (finished.length < workers.length)
+        notes.push(`Workers finished: ${finished.length} of ${workers.length}.`);
+      if (check && status !== "completed")
+        notes.push(`Evidence check ${status.replace("_", " ")}: ${check.reason}`);
+      const submitted = outputRunIds.at(-1);
+      // People cannot open a submission from a link, so name its run when no reply repeats it.
+      if (!(corrected ? check : result).reply && submitted !== undefined)
+        notes.push(
+          `The ${corrected ? "correction" : "report"} has no written reply. Main can read what run "${submitted}" submitted.`,
         );
+      const replies: ReportReply[] = [];
+      if (corrected && check.reply) replies.push({ label: "Correction", ...check.reply });
+      if (result.reply)
+        replies.push({
+          label: corrected
+            ? "Reply before the correction"
+            : Object.keys(report.gaps).length > 0
+              ? "Project reply, not verified"
+              : "Full report",
+          ...result.reply,
+        });
       return {
         summary: report.summary,
         outcome: report.complete ? ("completed" as const) : ("updated" as const),
-        detail: details.join("\n\n"),
+        detail: [report.digest, ...notes].join("\n\n"),
         workerIds,
+        itemIds,
+        outputRunIds,
+        replies,
         followUp: ask
           ? {
               messageId,
@@ -513,7 +592,7 @@ const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handof
                 required: Object.keys(report.gaps),
               },
               text: [
-                "Check the missing evidence for this handoff once. Submit only the requested corrections with t3_submit_output. Do not repeat actions, change files, start workers, or ask again for a decision. Use existing records only. Preserve other outcomes. Mark missing work incomplete or explain an external blocker.",
+                "Check the missing evidence for this handoff once. Submit only the requested corrections with t3_submit_output. Do not repeat actions, change files, start workers, or ask again for a decision. Use existing records only. Preserve other outcomes. Mark missing work incomplete or explain an external blocker. Then end the turn with the corrected report as your reply.",
                 "Original handoff: " + root.userMessageId,
                 report.detail.slice(0, 4000),
               ].join("\n"),
@@ -522,19 +601,31 @@ const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handof
       };
     }
   }
-  if (status === "completed" && result.messageId === null && result.turnItemId === null) {
+  if (status === "completed" && result.itemIds.length === 0) {
     return {
       summary: "Project finished without a report",
       outcome: "failed" as const,
-      detail: result.text,
+      detail: result.reason,
       workerIds,
+      itemIds,
     };
   }
   return {
     summary: `Project handoff ${status.replace("_", " ")}`,
     outcome: status === "completed" || status === "failed" ? status : ("cancelled" as const),
-    detail: result.text,
+    detail: status === "completed" ? "The project submitted no outcomes." : result.reason,
     workerIds,
+    itemIds,
+    outputRunIds,
+    replies: result.reply
+      ? [
+          {
+            label:
+              status === "completed" ? "Project reply, not verified" : "Last reply before it ended",
+            ...result.reply,
+          },
+        ]
+      : [],
   };
 });
 
@@ -683,6 +774,9 @@ const postReturn = Effect.fn("ProjectHandoffReturns.postReturn")(function* (
     readonly detail: string;
     readonly blockerKey?: string;
     readonly workerIds?: ReadonlyArray<ThreadId>;
+    readonly itemIds?: ReadonlyArray<TurnItemId>;
+    readonly outputRunIds?: ReadonlyArray<RunId>;
+    readonly replies?: ReadonlyArray<ReportReply>;
   },
 ) {
   const commandId = CommandId.make(
@@ -717,7 +811,34 @@ const postReturn = Effect.fn("ProjectHandoffReturns.postReturn")(function* (
     if (worker !== null) links.push(linkFor(workerId, worker.title));
   }
   const workers = links.length > 0 ? `\n\nWork threads: ${links.join(", ")}` : "";
-  const text = `${result.summary} from ${linkFor(threadId, project.title)}.\n\n${result.detail}${workers}`;
+  const heading = `${result.summary} from ${linkFor(threadId, project.title)}.`;
+  const digest = `\n\n${result.detail}${workers}`;
+  // `t3_thread_wait` returns a finished run's accepted submission as `output`; `t3_thread_read`
+  // returns the project's replies and errors. People get links to the replies instead.
+  const inOrder = (ids: ReadonlyArray<string>) => ids.map((id) => `"${id}"`).join(", then ");
+  const pointers = [
+    ...(result.outputRunIds?.length
+      ? [
+          `t3_thread_wait with runId ${inOrder(result.outputRunIds)} returns the submitted outcomes.${result.outputRunIds.length > 1 ? " The later run corrects the earlier one." : ""}`,
+        ]
+      : []),
+    ...(result.itemIds?.length
+      ? [
+          `t3_thread_read with view "activity", maxCharsPerItem 20000 and itemId ${inOrder(result.itemIds)} returns the replies and errors.`,
+        ]
+      : []),
+  ];
+  const read =
+    pointers.length > 0
+      ? `\n\nFull report on demand, with threadId "${threadId}": ${pointers.join(" ")}`
+      : "";
+  const text = heading + read + digest;
+  const detail =
+    heading +
+    digest +
+    (result.replies ?? [])
+      .map((reply) => replyLink({ environmentId: row.environment_id, threadId }, reply))
+      .join("");
   const command = {
     type: "message.dispatch",
     commandId,
@@ -731,7 +852,7 @@ const postReturn = Effect.fn("ProjectHandoffReturns.postReturn")(function* (
       source: { kind: "system" },
       outcome: result.outcome,
       summary: result.summary,
-      detail: text,
+      detail,
     },
     senderThreadId: threadId,
     attachments: [],

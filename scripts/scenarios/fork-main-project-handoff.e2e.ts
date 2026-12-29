@@ -6,6 +6,7 @@ import { CommandId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
+import { parseAssistantCitationHref } from "@t3tools/shared/assistantCitations";
 import { expect } from "e2e";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
@@ -175,7 +176,7 @@ test(
         NodePath.join(project, "incoming"),
         NodePath.join(project, "packing-list.json"),
       );
-      const report = screen.getByText("3 parcels weigh 17 kg.", { exact: true });
+      const report = screen.getByText(/Project evidence: 3 parcels weigh 17 kg\.$/);
       await expect(report).toBeVisible();
       await expect(report).toHaveCount(1);
       await expect(sidebarRow).toHaveCount(0);
@@ -187,10 +188,10 @@ test(
       const result = returns[0];
       expect(result?.type === "notification" && result.outcome).toBe("completed");
       expect(result?.type === "notification" && result.detail).toContain(
-        "Check the weight file [reported] The weight file is readable.",
+        "Check the weight file [done] The weight file is readable.",
       );
       expect(result?.type === "notification" && result.detail).toContain(
-        "Write the weight [reported] Saved the weight.",
+        "Write the weight [done] Saved the weight.",
       );
       expect(await NodeFSP.readFile(NodePath.join(project, "weight.txt"), "utf8")).toBe(
         "3 parcels weigh 17 kg.",
@@ -198,15 +199,37 @@ test(
       expect(result?.type === "notification" && result.detail).toContain(
         `Project handoff completed from ${receipt.link}.`,
       );
-      expect(result?.type === "notification" && result.detail).toContain(
-        `3 parcels weigh 17 kg.\n\n**Packed and checked.** See the [packing guide](https://example.com/packing-guide).`,
+      expect(result?.type === "notification" && result.detail).not.toContain("packing guide");
+      await app.screenshot("main-project-result");
+      // The correction comes first, and each link opens the reply its label names.
+      const detail = (result?.type === "notification" && result.detail) || "";
+      const linked = [...detail.matchAll(/^(.+): \[Open\]\((t3-citation:[^)]+)\)$/gm)];
+      const replies = (await read(ownerId)).messages;
+      expect(
+        linked.map(([, label, href]) => {
+          const id = parseAssistantCitationHref(href ?? "")?.messageId;
+          return [label, replies.find((message) => message.id === id)?.text.split("\n")[0]];
+        }),
+      ).toEqual([
+        ["Correction", "Weight check supplied."],
+        ["Reply before the correction", "3 parcels weigh 17 kg."],
+      ]);
+      await screen.getByRole("link", "Go to quoted response: Weight check supplied.").tap();
+      await expect(browser).toHaveURL(
+        new RegExp(encodeURIComponent(ownerId) + "#assistant-citation="),
+      );
+      await expect(screen.getByText("Weight check supplied.", { exact: true })).toBeVisible();
+      await t3.open(main);
+      await screen.getByRole("link", /^Go to quoted response: 3 parcels weigh 17 kg/).tap();
+      await expect(browser).toHaveURL(
+        new RegExp(encodeURIComponent(ownerId) + "#assistant-citation="),
       );
       await expect(screen.getByRole("link", { name: "packing guide" })).toHaveAttribute(
         "href",
         "https://example.com/packing-guide",
       );
       expect((await read(projectThreadId)).runs).toHaveLength(1);
-      await app.screenshot("main-project-result");
+      await t3.open(main);
       await screen.getByRole("link", "Thread, Packing list", { exact: true }).last().click();
       await expect(browser).toHaveURL(/project-handoff/);
       await expect(screen.getByText("3 parcels weigh 17 kg.", { exact: true })).toBeVisible();
@@ -279,13 +302,27 @@ test(
         expect(coordinator.subagents.filter((worker) => worker.runId === runId)).toHaveLength(1);
       }
       expect(seals.outcome).toBe("completed");
-      expect(seals.detail).toContain("Seal count [reported] Six seals verified.");
+      expect(seals.detail).toContain("Seal count [done] Six seals verified.");
+      // It wrote no reply, so its row names the run and Main reads the submission from that run.
+      expect(seals.detail).toContain("The report has no written reply.");
+      expect(await NodeFSP.readFile(NodePath.join(home, "seals-report"), "utf8")).toContain(
+        "The log is signed.",
+      );
       // An edit that changed no file is reopened once, and a failed recheck keeps the reply.
       expect(record.outcome).toBe("updated");
       expect(record.detail).toContain("No matching file change");
-      expect(record.detail).toContain("Evidence check failed.");
-      expect(record.detail).toContain("Unverified project reply: ");
-      expect(record.detail).toContain("The seal record is saved.");
+      expect(record.detail).toContain("Evidence check failed: The verifier disconnected.");
+      expect(record.detail).toContain("Project reply, not verified: [Open](");
+      // The check submitted before it failed, so what it said must not replace the first report.
+      expect(record.detail).not.toContain("The seal log is locked.");
+      const prompts = await NodeFSP.readFile(NodePath.join(home, "turns.ndjson"), "utf8");
+      const recordText: string = prompts
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line).prompt)
+        .find((prompt) => prompt.includes("- Seal record [unverified]"));
+      expect(recordText).toMatch(/t3_thread_wait with runId "[^"]+" returns/);
+      expect(record.detail).not.toContain("The seal record is saved.");
       expect(
         coordinator.turnItems.filter(
           (item) =>

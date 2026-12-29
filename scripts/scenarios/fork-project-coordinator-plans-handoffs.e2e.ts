@@ -11,6 +11,7 @@ import { CommandId, ThreadId, type RunId } from "@t3tools/contracts/baseSchemas"
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
+import { parseAssistantCitationHref } from "@t3tools/shared/assistantCitations";
 import { expect } from "e2e";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
@@ -59,6 +60,7 @@ const oneDecision = /^Inbox\s*1 pending decision$/;
 const isOpen = ({ status }: { readonly status: string }) =>
   ["queued", "preparing", "starting", "running", "waiting"].includes(status);
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const outcomeRow = (title: string) => new RegExp(`^${escapeRegExp(title)} \\[done\\]`);
 
 test(
   "Main gets independent reports while the project coordinator has a worker waiting",
@@ -346,8 +348,8 @@ test(
         await NodeFSP.writeFile(NodePath.join(home, `finish-${index}`), "");
       }
 
-      for (const [, result] of journeys[1].workers) {
-        await expect(screen.getByText(result, { exact: true })).toBeVisible({ timeout: 40_000 });
+      for (const [title] of journeys[1].workers) {
+        await expect(screen.getByText(outcomeRow(title))).toBeVisible({ timeout: 40_000 });
       }
 
       const fieldNotesId = (await snapshot()).snapshot.projects.find(
@@ -392,7 +394,7 @@ test(
       await app.screenshot("second-project-while-decision-waits");
       await NodeFSP.writeFile(NodePath.join(home, "idle-2"), "");
       await NodeFSP.writeFile(NodePath.join(home, "finish-2"), "");
-      await expect(screen.getByText(journeys[2].workers[0][1], { exact: true })).toBeVisible({
+      await expect(screen.getByText(outcomeRow(journeys[2].workers[0][0]))).toBeVisible({
         timeout: 40_000,
       });
       await expect(screen.getByRole("link", oneDecision)).toBeVisible();
@@ -479,13 +481,13 @@ test(
       const latest = screen.getByRole("button", /^Scroll to end/);
 
       for (const [index, journey] of journeys.entries()) {
-        for (const [, result] of journey.workers) {
+        for (const [title] of journey.workers) {
           // Returning from a worker restores Main's reading position, which can leave newer reports outside the virtualized window.
           if (await latest.isVisible()) await latest.tap();
-          await expect(screen.getByText(result, { exact: true })).toBeVisible({
+          await expect(screen.getByText(outcomeRow(title))).toBeVisible({
             timeout: 40_000,
           });
-          await expect(screen.getByText(result, { exact: true })).toHaveCount(1);
+          await expect(screen.getByText(outcomeRow(title))).toHaveCount(1);
         }
         const expectedCwd =
           journey.project === "Field Notes" ? await NodeFSP.realpath(fieldNotes) : selectedCheckout;
@@ -506,11 +508,15 @@ test(
           ),
         );
         expect(notice.outcome).toBe("completed");
+        // The row links to the reply that holds the whole report.
+        const href = /Full report: \[Open\]\((t3-citation:[^)]+)\)$/.exec(notice.detail ?? "")?.[1];
+        const source = parseAssistantCitationHref(href ?? "");
+        if (!source) throw Error("The project result has no link to its report.");
         expect(
-          notice.detail?.endsWith(
-            `${journey.project} completed ${journey.title}.\n\n${workerReports.join("\n\n")}\n\nVerification complete.`,
-          ),
-        ).toBe(true);
+          (await read(source.threadId)).messages.find(({ id }) => id === source.messageId)?.text,
+        ).toBe(
+          `${journey.project} completed ${journey.title}.\n\n${workerReports.join("\n\n")}\n\nVerification complete.`,
+        );
         for (const [title, result] of journey.workers) {
           await screen.getByRole("link", `Thread, ${title}`, { exact: true }).last().click();
           await expect(screen.getByText(result, { exact: true })).toBeVisible();
@@ -525,6 +531,12 @@ test(
         (run) =>
           !existingRuns.has(run.id) && isForkProjectHandoffReturnMessageId(run.userMessageId),
       );
+      await expect
+        .poll(async () => {
+          const { runs } = await read(main.id);
+          return returnRuns.map(({ id }) => runs.find((run) => run.id === id)?.status);
+        })
+        .toEqual(returnRuns.map(() => "completed"));
       expect(reports).toHaveLength(journeys.length);
       expect(blockers).toHaveLength(1);
       const [blocker] = blockers;
@@ -543,8 +555,8 @@ test(
       );
       await browser.reload();
       for (const journey of journeys) {
-        for (const [, result] of journey.workers) {
-          await expect(screen.getByText(result, { exact: true })).toHaveCount(1);
+        for (const [title] of journey.workers) {
+          await expect(screen.getByText(outcomeRow(title))).toHaveCount(1);
         }
       }
       await app.screenshot("main-project-coordinator-results");

@@ -214,7 +214,7 @@ async function reply(params, turn) {
         check1: { status: "done", result: "Six seals verified.", evidence: "node count.mjs" },
         check2: { status: "done", result: "The log is signed.", evidence: "" },
       });
-      publish("Six seals are intact and the log is signed.");
+      // Ends without a written reply, so the submission is the only report.
     } else if (prompt.includes("Check the missing evidence for this handoff once.")) {
       if (prompt.includes("Write the weight")) {
         await submit({
@@ -238,6 +238,9 @@ async function reply(params, turn) {
           () => true,
         );
         if (denied) NodeFS.writeFileSync(NodePath.join(home, "evidence-only"), "");
+        await submit({
+          edit1: { status: "blocked", result: "The seal log is locked.", file: "", evidence: "" },
+        });
         throw Error("The verifier disconnected.");
       }
     } else if (reviewing && prompt.includes("Record the seals.")) {
@@ -250,6 +253,21 @@ async function reply(params, turn) {
       prompt.includes("Six seals verified.") ||
       prompt.includes("Recorded the seals.")
     ) {
+      const submitted = /t3_thread_wait with runId "([^"]+)"/.exec(prompt);
+      if (submitted && prompt.includes("Six seals verified.")) {
+        await initialize(connection);
+        const projectThread = /with threadId "([^"]+)"/.exec(prompt)[1];
+        const report = await callMcp(
+          connection,
+          "tools/call",
+          {
+            name: "t3_thread_wait",
+            arguments: { threadId: projectThread, runId: submitted[1] },
+          },
+          9,
+        );
+        NodeFS.writeFileSync(NodePath.join(home, "seals-report"), JSON.stringify(report));
+      }
       publish(
         input.includes("Bay 4 is locked.") &&
           input.includes("No dock log.") &&

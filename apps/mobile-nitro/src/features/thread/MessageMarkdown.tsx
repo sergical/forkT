@@ -6,6 +6,7 @@ import type {
   OrchestrationV2MessageMediaSizes,
   OrchestrationV2ProjectedTurnItem,
 } from "@t3tools/contracts/orchestrationV2";
+import { parseAssistantCitationHref } from "@t3tools/shared/assistantCitations";
 import { markdownImageSizeKey } from "@t3tools/shared/markdownLinks";
 import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
 import { resolveLinkedThreadOpen } from "@t3tools/client-runtime/linked-thread";
@@ -100,6 +101,7 @@ import {
   markdownParts,
   rewriteInlineMarkdownImageUrls,
 } from "../markdown/markdownDocument.ts";
+import { goToCitedMessage } from "./AssistantCitationSheet.tsx";
 import { useTimelineEmbedWidth } from "./embedWidth.ts";
 import { openThreadPullRequest } from "./git/threadGit.ts";
 import { hasMentionCandidates, type MentionLinkTarget, useMentionLinks } from "./mentionLinks.ts";
@@ -985,7 +987,10 @@ const MessageMarkdownContent = memo(function MessageMarkdownContent(
   const onLinkPress = useCallback(
     (url: string) => {
       const mention = mentionTarget?.(url) ?? null;
-      if (mention === null) {
+      const citation = parseAssistantCitationHref(url);
+      if (citation !== null) {
+        goToCitedMessage(navigation, threadRef, citation);
+      } else if (mention === null) {
         openLink(url);
       } else if (mention.kind === "model") {
         void showAlert(mention.title, mention.details);
