@@ -13,6 +13,7 @@ import { Button } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
+import { APP_BASE_NAME } from "~/branding";
 
 const FAILURE_TITLES = {
   install: msg("Could not install t3"),
@@ -68,7 +69,7 @@ export function CliCommandSettingsRow() {
     : state.wslDistro !== undefined
       ? !installed
         ? resolve(
-            msg`Run T3 Code's CLI as \`t3\` from any terminal in WSL (${{ distro: state.wslDistro }}).`,
+            msg`Run ${{ app: APP_BASE_NAME }}'s CLI as \`t3\` from any terminal in WSL (${{ distro: state.wslDistro }}).`,
           )
         : state.onPath
           ? resolve(
@@ -78,7 +79,7 @@ export function CliCommandSettingsRow() {
               msg`Installed in WSL (${{ distro: state.wslDistro }}) at ${{ path: state.installedPath }}, which is not on your PATH yet. Add its folder to your PATH to run \`t3\`.`,
             )
       : !installed
-        ? resolve(msg("Run T3 Code's CLI as `t3` from any terminal."))
+        ? resolve(msg`Run ${{ app: APP_BASE_NAME }}'s CLI as \`t3\` from any terminal.`)
         : state.onPath
           ? resolve(
               msg`Installed at ${{ path: state.installedPath }}. Open a new terminal to use it.`,

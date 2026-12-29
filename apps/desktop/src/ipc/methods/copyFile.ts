@@ -17,6 +17,7 @@ import * as IpcChannels from "../channels.ts";
 import { makeIpcMethod } from "../DesktopIpc.ts";
 import { copiedFileName, hostFileOutsideState } from "./copyFilePaths.ts";
 import { getHostEnvironmentId } from "./localEnvironment.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 // No URL field: asset URLs carry signed tokens.
 class CopyFileError extends Schema.TaggedError<CopyFileError>()("CopyFileError", {
@@ -105,7 +106,7 @@ const markDownloaded = Effect.fn("desktop.copyFile.markDownloaded")(function* (f
   } else if (platform === "darwin") {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const seconds = Math.floor((yield* Clock.currentTimeMillis) / 1000);
-    const flags = `0081;${seconds.toString(16)};T3 Code;`;
+    const flags = `0081;${seconds.toString(16)};${PRODUCT_NAME};`;
     yield* spawner.exitCode(
       ChildProcess.make("/usr/bin/xattr", ["-w", "com.apple.quarantine", flags, file], {
         stdin: "ignore",

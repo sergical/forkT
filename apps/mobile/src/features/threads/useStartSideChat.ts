@@ -32,6 +32,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { armAgentAwarenessLiveActivityForLocalWork } from "../agent-awareness/remoteRegistration";
 import { waitForThreadShell } from "./threadForkNavigation";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 const deviceOnly = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 // Secure store keys allow only letters, digits, ".", "-" and "_".
@@ -101,7 +102,7 @@ export function useStartSideChat() {
         threadTitle: title,
         projectTitle:
           appAtomRegistry.get(environmentServerConfigsAtom).get(source.environmentId)?.environment
-            .label ?? "T3 Code",
+            .label ?? PRODUCT_NAME,
       });
 
     if (reused?.messageId !== undefined) {

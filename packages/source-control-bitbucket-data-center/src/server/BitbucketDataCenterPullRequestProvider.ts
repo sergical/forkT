@@ -58,6 +58,7 @@ import {
 } from "./bitbucketDataCenterJson.ts";
 import { repositoryPath } from "./BitbucketDataCenterSourceControlProvider.ts";
 import { countPatch, withGitPrefixes } from "./gitPatchPrefixes.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 type ApiError = BitbucketDataCenterApi.BitbucketDataCenterError;
 
@@ -252,7 +253,7 @@ export const make = Effect.gen(function* () {
         failure(
           "getPullRequest",
           "failed",
-          "Bitbucket sent a pull request T3 Code could not read.",
+          `Bitbucket sent a pull request ${PRODUCT_NAME} could not read.`,
         ),
       ),
     );

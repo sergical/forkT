@@ -4,6 +4,7 @@ import {
   RelayConnectionRegistration,
   RelayConnectionTarget,
 } from "@t3tools/client-runtime/connection";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 import { type EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { RelayClientEnvironmentRecord } from "@t3tools/contracts/relay";
 import { usageAccessPromptKey } from "@t3tools/client-runtime/state/usage-access";
@@ -14,7 +15,7 @@ import {
 } from "@t3tools/client-runtime/state/wrapped";
 import { WRAPPED_MIN_PROMPTS, type WrappedReport } from "@t3tools/shared/wrappedReport";
 import { useNavigate } from "@tanstack/react-router";
-import { T, useGT } from "gt-react";
+import { T, useGT, Var } from "gt-react";
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 
 import { isElectron } from "~/env";
@@ -119,7 +120,7 @@ function Machine({ env }: { readonly env: EnvironmentWrappedStatus }) {
     ready: null,
     loading: gt`reading…`,
     offline: gt`offline`,
-    outdated: gt`update T3 Code there`,
+    outdated: gt`update ${{ app: PRODUCT_NAME }} there`,
     denied: gt`no access to its history`,
     failed: gt`could not be read`,
   }[env.status];
@@ -265,7 +266,15 @@ function StartPage({
   return (
     <>
       <StartSlide
-        title={isTooFew ? <T>Not enough prompts.</T> : <T>Your year in T3 Code.</T>}
+        title={
+          isTooFew ? (
+            <T>Not enough prompts.</T>
+          ) : (
+            <T>
+              Your year in <Var name="app">{PRODUCT_NAME}</Var>.
+            </T>
+          )
+        }
         machines={
           <>
             {machines.map((env) => (

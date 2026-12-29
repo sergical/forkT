@@ -40,6 +40,7 @@ import { useAppearanceTypography } from "../../ui/fonts.ts";
 import { useTheme } from "../../ui/theme.ts";
 import { requestConnectOnboarding } from "./connectOnboarding.ts";
 import { chooseOption, confirmAlert, showAlert } from "../../ui/uikit.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 const linkedAtFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
@@ -174,7 +175,7 @@ function HostRequestRows() {
               {muted(
                 "reported",
                 m(
-                  msg`Reported: ${{ platform }} ${{ arch }}, ${{ product: "T3 Code" }} ${{ version }}`,
+                  msg`Reported: ${{ platform }} ${{ arch }}, ${{ product: PRODUCT_NAME }} ${{ version }}`,
                 ),
               )}
               {observed ? muted("observed", m(msg`Seen from ${{ observed }}`)) : null}

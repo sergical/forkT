@@ -1,4 +1,5 @@
 import { resolveManagedCodexHomeLayout } from "./CodexManagedHome.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { ProviderSetupError } from "@t3tools/contracts/providerSetup";
 import { CodexSettings } from "@t3tools/contracts/settings";
@@ -134,8 +135,7 @@ export const makeCodexManagedRuntime = Effect.fn("makeCodexManagedRuntime")(func
           new ProviderSetupError({
             instanceId: options.instanceId,
             operation: "runtime",
-            detail:
-              "Could not prepare the private managed Codex token listener. Restart T3 and retry.",
+            detail: `Could not prepare the private managed Codex token listener. Restart ${PRODUCT_NAME} and retry.`,
             cause,
           }),
       ),

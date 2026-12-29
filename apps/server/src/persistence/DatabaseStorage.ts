@@ -25,6 +25,7 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as DatabaseMaintenance from "./DatabaseMaintenance.ts";
 import { WAL_SIZE_LIMIT_BYTES } from "./Sqlite.ts";
 import { forkParked } from "../serverActivation.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 // Without a backlog, new writes soon reuse free pages, so return only a few each minute.
 const RECLAIM_PAGES_PER_PASS = 1024;
@@ -325,7 +326,7 @@ const make = Effect.gen(function* () {
   const requestReclaim = Effect.gen(function* () {
     if (restart === null || pending === null || openedFile === null) {
       return yield* new DatabaseReclaimError({
-        reason: `Stop T3 Code on this machine, then run: ${compactCommand}`,
+        reason: `Stop ${PRODUCT_NAME} on this machine, then run: ${compactCommand}`,
       });
     }
     const { autoVacuum, databaseBytes, reclaimableBytes } =
@@ -345,7 +346,7 @@ const make = Effect.gen(function* () {
     );
     if (!DatabaseMaintenance.sameDatabase(openedFile, yield* fs.stat(config.dbPath))) {
       return yield* new DatabaseReclaimError({
-        reason: "The database changed. Restart T3 Code and try again.",
+        reason: `The database changed. Restart ${PRODUCT_NAME} and try again.`,
       });
     }
     yield* fs.remove(failure, { force: true });

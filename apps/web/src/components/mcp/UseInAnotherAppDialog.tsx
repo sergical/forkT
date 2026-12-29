@@ -424,7 +424,9 @@ function GateScreen({
         </GateMessage>
       );
     case "update":
-      return <GateMessage title={gt`Update T3 Code on ${{ environment: name }}`} />;
+      return (
+        <GateMessage title={gt`Update ${{ app: APP_BASE_NAME }} on ${{ environment: name }}`} />
+      );
     case "no-relay-read":
       return (
         <GateMessage
@@ -485,7 +487,7 @@ function GateScreen({
               <CommandBlock command="t3 connect link" />
               <p>
                 <T>
-                  Restart T3 Code on <Var>{name}</Var>.
+                  Restart <Var name="app">{APP_BASE_NAME}</Var> on <Var>{name}</Var>.
                 </T>
               </p>
               {checkAgain}

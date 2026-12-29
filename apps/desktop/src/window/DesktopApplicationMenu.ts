@@ -25,6 +25,7 @@ import * as DesktopClientSettings from "../settings/DesktopClientSettings.ts";
 import * as DesktopUpdates from "../updates/DesktopUpdates.ts";
 import { pickCustomFrontend } from "./DesktopFrontendPicker.ts";
 import * as DesktopWindow from "./DesktopWindow.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 export class DesktopApplicationMenuActionError extends Schema.TaggedError<DesktopApplicationMenuActionError>()(
   "DesktopApplicationMenuActionError",
@@ -113,9 +114,11 @@ const checkForUpdatesFromMenu = Effect.fn("desktop.menu.checkForUpdates")(functi
       title: m(msg("Update ready")),
       message:
         version === null
-          ? m(msg("A new version of T3 Code is ready to install."))
-          : m(msg`T3 Code ${{ version }} is ready to install.`),
-      detail: m(msg("T3 Code will restart to install it. Any running tasks will be interrupted.")),
+          ? m(msg`A new version of ${{ app: PRODUCT_NAME }} is ready to install.`)
+          : m(msg`${{ app: PRODUCT_NAME }} ${{ version }} is ready to install.`),
+      detail: m(
+        msg`${{ app: PRODUCT_NAME }} will restart to install it. Any running tasks will be interrupted.`,
+      ),
       buttons: [m(msg({ context: "button, restarts the app" })`Restart`), m(msg("Later"))],
       defaultId: 0,
       cancelId: 1,

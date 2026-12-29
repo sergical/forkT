@@ -24,6 +24,7 @@ import { Switch } from "../../ui/Switch.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { ProviderIcon } from "../modelPicker/ProviderIcon.tsx";
 import { ProblemRow } from "../settings/ProblemRow.tsx";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 /** Asks before T3 reads an agent's usage files or sign-in. It stays until every agent is answered. */
 export function UsageAccessCard({ prompts }: { readonly prompts: readonly UsageAccessPrompt[] }) {
@@ -73,7 +74,7 @@ export function UsageAccessCard({ prompts }: { readonly prompts: readonly UsageA
           {m(msg("Show agent usage?"))}
         </Text>
         <Text fontSize={16} color={theme.muted} textAlign="center" numberOfLines={0}>
-          {m(msg("Pick the agents whose usage T3 Code may read."))}
+          {m(msg`Pick the agents whose usage ${{ app: PRODUCT_NAME }} may read.`)}
         </Text>
       </View>
       <GroupedSection separated footer={m(msg("You can change this in Settings → Providers."))}>

@@ -83,6 +83,7 @@ import { ProviderStatusDot } from "./ProviderStatusDot.tsx";
 import { ProviderAccount, ProviderSignInKeySection } from "./ProvidersScreen.tsx";
 import { ProviderUsageAccess } from "./ProviderUsageAccess.tsx";
 import { useProviderInstanceEditor } from "./useProviderInstanceEditor.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 export function ProviderScreen() {
   const { environmentId, instanceId } = useRoute().params as SettingsRoutes["Provider"];
@@ -438,7 +439,7 @@ function ProviderDetail(props: {
               footer={
                 (row.driver === "grok" ? provider?.unavailableReason : undefined) ??
                 m(
-                  msg`This provider uses ${{ driver: String(row.driver) }}, which this version of T3 Code doesn't include. Its settings are kept.`,
+                  msg`This provider uses ${{ driver: String(row.driver) }}, which this version of ${{ app: PRODUCT_NAME }} doesn't include. Its settings are kept.`,
                 )
               }
             >

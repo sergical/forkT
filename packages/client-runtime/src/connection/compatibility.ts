@@ -10,6 +10,7 @@ import {
 } from "@t3tools/contracts/environment";
 
 import { ConnectionBlockedError } from "./model.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 export function orchestrationProtocolCompatibilityError(
   descriptor: ExecutionEnvironmentDescriptor,
@@ -29,7 +30,7 @@ export function orchestrationProtocolCompatibilityError(
     : new ConnectionBlockedError({
         reason: "unsupported",
         ...translatableDetail(
-          msg`This client requires a newer server. Update T3 Code on ${{ host: descriptor.label }} to connect.`,
+          msg`This client requires a newer server. Update ${{ app: PRODUCT_NAME }} on ${{ host: descriptor.label }} to connect.`,
         ),
         ...(canSelfUpdate(descriptor) ? { serverUpdateRequired: true } : {}),
       });

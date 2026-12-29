@@ -92,6 +92,7 @@ import { RedactedSensitiveText } from "./RedactedSensitiveText";
 import { SaveMark, useSaveFeedback } from "./SaveFeedback";
 import type { SecretSource } from "./SecretSourceInput";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
+import { APP_BASE_NAME } from "~/branding";
 
 const NO_PROJECTS: ReadonlyArray<{
   readonly id: ProjectId;
@@ -665,7 +666,8 @@ export function ProviderInstanceDetail({
                     <code className="text-foreground">
                       <Var>{String(instance.driver)}</Var>
                     </code>
-                    , which this version of T3 Code doesn't include. Its settings are kept.
+                    , which this version of <Var name="app">{APP_BASE_NAME}</Var> doesn't include.
+                    Its settings are kept.
                   </T>
                 )
               }

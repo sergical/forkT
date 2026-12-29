@@ -26,6 +26,7 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import type { EnvironmentPresentation } from "@t3tools/client-runtime/connection";
 import { type AtomCommand, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import { APP_BASE_NAME } from "~/branding";
 
 export const TIERS = ["off", "minimal", "full"] as const satisfies ReadonlyArray<TelemetryTier>;
 
@@ -42,9 +43,7 @@ export const TIER_DESCRIPTIONS = {
 } satisfies Record<TelemetryTier, string>;
 
 /** Shown before telemetry is turned off. */
-export const OFF_CONFIRMATION = msg(
-  "T3 Code is open source. Telemetry tells us how many people use it and which providers and models they use.",
-);
+export const OFF_CONFIRMATION = msg`${{ app: APP_BASE_NAME }} is open source. Telemetry tells us how many people use it and which providers and models they use.`;
 
 /** A telemetry choice and when the user made it. A default nobody chose has no time. */
 export interface TelemetryChoice {

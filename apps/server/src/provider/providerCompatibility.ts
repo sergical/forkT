@@ -10,6 +10,7 @@ import { brokenVersionDetail } from "@t3tools/provider-core/server/compatibility
 import { satisfiesSemverRange } from "@t3tools/shared/semver";
 import * as Schema from "effect/Schema";
 import packageJson from "../../package.json" with { type: "json" };
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 const StableVersion = TrimmedNonEmptyString.pipe(
   Schema.check(Schema.makeFilter((value) => /^\d+\.\d+\.\d+$/.test(value))),
@@ -90,11 +91,11 @@ export function resolveProviderCompatibility(
       : "unknown";
   const message =
     status === "broken"
-      ? "This provider version is known to be incompatible with this T3 Code release."
+      ? `This provider version is known to be incompatible with this ${PRODUCT_NAME} release.`
       : status === "unsupported"
-        ? "This provider version is outside the supported range for this T3 Code release."
+        ? `This provider version is outside the supported range for this ${PRODUCT_NAME} release.`
         : status === "graceful"
-          ? "This provider version has limited compatibility with this T3 Code release."
+          ? `This provider version has limited compatibility with this ${PRODUCT_NAME} release.`
           : null;
   const recommendedVersion = policy.recommendedVersion ?? null;
   const recommendedRange = policy.recommendedRange ?? null;

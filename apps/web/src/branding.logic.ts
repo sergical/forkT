@@ -1,4 +1,6 @@
-export const FORK_PRODUCT_NAME = "forkT";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
+
+export const FORK_PRODUCT_NAME = PRODUCT_NAME;
 export const FORK_REPOSITORY_URL = "https://github.com/sergical/forkT";
 
 const NIGHTLY_SERVER_VERSION_PATTERN = /^[^-+]+-(?:nightly|preview)\.\d{8}\.\d+$/;

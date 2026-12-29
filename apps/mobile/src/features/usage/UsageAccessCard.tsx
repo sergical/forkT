@@ -24,6 +24,7 @@ import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ProblemRow } from "../settings/components/ProblemRow";
 import { SettingsSection } from "../settings/components/SettingsSection";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 /** Asks before T3 reads an agent's usage files or sign-in. It stays until every agent is answered. */
 export function UsageAccessCard({ prompts }: { readonly prompts: readonly UsageAccessPrompt[] }) {
@@ -75,7 +76,7 @@ export function UsageAccessCard({ prompts }: { readonly prompts: readonly UsageA
       <EmptyState
         variant="plain"
         title={gt`Show agent usage?`}
-        detail={gt`Pick the agents whose usage T3 Code may read.`}
+        detail={gt`Pick the agents whose usage ${{ app: PRODUCT_NAME }} may read.`}
       />
       <View className="gap-5">
         <SettingsSection separated footer={gt`You can change this in Settings → Providers.`}>

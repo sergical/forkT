@@ -1,4 +1,4 @@
-import { msg } from "gt-i18n";
+import { msg, type Msg } from "gt-i18n";
 import { detailFromError, translatableDetail } from "../errors/translatable.ts";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
@@ -58,6 +58,7 @@ import {
   signsInThroughConnect,
   sshTargetKey,
 } from "./routes.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 export interface PairingConnectionInput {
   readonly pairingUrl?: string;
@@ -261,7 +262,7 @@ export function supportsDirectPairing(
   );
 }
 
-const directPairingError = (detail: string) =>
+const directPairingError = (detail: string | Msg) =>
   new ConnectionBlockedError({ reason: "configuration", ...translatableDetail(detail) });
 
 const pairDirectlyConnection = Effect.fn("clientRuntime.connection.onboarding.pairDirectly")(
@@ -302,7 +303,7 @@ const pairDirectlyConnection = Effect.fn("clientRuntime.connection.onboarding.pa
       }
       if (!supportsDirectPairing(prepared.descriptor)) {
         return yield* directPairingError(
-          msg("Update T3 Code on this environment to pair directly."),
+          msg`Update ${{ app: PRODUCT_NAME }} on this environment to pair directly.`,
         );
       }
       return yield* executeConnectedEnvironmentHttpRequest({

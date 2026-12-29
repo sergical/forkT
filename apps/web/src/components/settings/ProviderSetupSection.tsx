@@ -36,6 +36,7 @@ import {
 } from "./ProviderAuthenticationSection";
 import { textDirection } from "~/textDirection";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
+import { APP_BASE_NAME } from "~/branding";
 
 interface ProviderSetupSectionProps {
   readonly environmentId: EnvironmentId;
@@ -295,7 +296,7 @@ function ProviderInstallationRow(
       : program.customBinary
         ? gt`Check the command below.`
         : provider.setup?.canInstall !== true
-          ? gt`T3 Code can't install it here. Install it yourself or set its command below.`
+          ? gt`${{ app: APP_BASE_NAME }} can't install it here. Install it yourself or set its command below.`
           : installerNote === null
             ? null
             : m(installerNote);

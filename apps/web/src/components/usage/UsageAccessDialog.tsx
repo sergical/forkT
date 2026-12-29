@@ -6,7 +6,7 @@ import {
   usageAccessReadsLabel,
 } from "@t3tools/client-runtime/state/usage-access";
 import { useAtomValue } from "@effect/atom-react";
-import { T, useGT, useMessages } from "gt-react";
+import { T, useGT, useMessages, Var } from "gt-react";
 import { useState } from "react";
 
 import { appAtomRegistry } from "~/rpc/atomRegistry";
@@ -27,6 +27,7 @@ import {
 } from "../ui/dialog";
 import { Switch } from "../ui/switch";
 import { toastManager } from "../ui/toast";
+import { APP_BASE_NAME } from "~/branding";
 
 /** Each environment keeps its own answer per agent; one choice here saves to every listed environment. */
 function useUsageAccessChoices(prompts: readonly UsageAccessPrompt[], onAnswered: () => void) {
@@ -153,7 +154,12 @@ function UsageAccessTitle() {
 }
 
 function UsageAccessIntro() {
-  return <T>T3 Code reads these from each agent, system-wide. Pick which agents to allow.</T>;
+  return (
+    <T>
+      <Var name="app">{APP_BASE_NAME}</Var> reads these from each agent, system-wide. Pick which
+      agents to allow.
+    </T>
+  );
 }
 
 function UsageAccessActions({ choices }: { readonly choices: UsageAccessChoices }) {

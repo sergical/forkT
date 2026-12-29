@@ -14,6 +14,7 @@ import * as NodeURL from "node:url";
 import { Type } from "typebox";
 import { piMcpConfig } from "./mcpExtensionSource.ts";
 
+const APP_NAME = piMcpConfig.APP_NAME;
 const ANTHROPIC_FAST_MODE_MODELS = new Set<string>(piMcpConfig.ANTHROPIC_FAST_MODE_MODELS);
 const PI_SKILL_MENTION_PATTERN = new RegExp(piMcpConfig.SKILL_MENTION_PATTERN, "gu");
 const PI_SKILL_TRAILING_PUNCTUATION = new Set(piMcpConfig.SKILL_TRAILING_PUNCTUATION);
@@ -346,7 +347,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
     )
       return;
     ctx.ui.notify(
-      `Pi did not load project settings, extensions, skills, prompts, MCP servers or system prompt files for ${ctx.cwd} because the folder is not trusted. To load them, run the configured Pi binary there with the same PI_CODING_AGENT_DIR (if set), trust the folder or its parent with /trust, then start a new thread in that same worktree. To trust every project, add --approve to Pi's launch arguments in T3 Code settings; to keep them off without this notice, add --no-approve.`,
+      `Pi did not load project settings, extensions, skills, prompts, MCP servers or system prompt files for ${ctx.cwd} because the folder is not trusted. To load them, run the configured Pi binary there with the same PI_CODING_AGENT_DIR (if set), trust the folder or its parent with /trust, then start a new thread in that same worktree. To trust every project, add --approve to Pi's launch arguments in ${APP_NAME} settings; to keep them off without this notice, add --no-approve.`,
       "warning",
     );
   });
@@ -355,7 +356,7 @@ export default async function t3McpExtension(pi: ExtensionAPI) {
   // next input only, and only if no other extension changed its length, or it could hide a skill.
   let inlineContext: { length: number; promptLength: number } | undefined;
   pi.registerCommand(piMcpConfig.INLINE_CONTEXT_COMMAND, {
-    description: "Tell T3 Code's skill loader how much of the next prompt is earlier conversation",
+    description: `Tell ${APP_NAME}'s skill loader how much of the next prompt is earlier conversation`,
     handler: async (args) => {
       const [length = 0, promptLength = 0] = args.trim().split(" ").map(Number);
       inlineContext = { length, promptLength };

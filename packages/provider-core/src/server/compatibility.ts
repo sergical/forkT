@@ -1,6 +1,7 @@
 import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import type { ServerProviderCompatibilityAdvisory } from "@t3tools/contracts/server";
 import * as Effect from "effect/Effect";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 /** Rates a detected provider version against the host's compatibility policy. */
 export type ProviderCompatibilityLookup = (
@@ -20,5 +21,5 @@ export function brokenVersionDetail(input: {
   if (input.advisory?.status !== "broken") return undefined;
   const target =
     input.advisory.recommendedVersion ?? input.advisory.recommendedRange ?? "a newer version";
-  return `${input.name} ${input.version} does not work with this T3 Code release. ${input.action ?? `Update ${input.name}`} to ${target}, then retry.`;
+  return `${input.name} ${input.version} does not work with this ${PRODUCT_NAME} release. ${input.action ?? `Update ${input.name}`} to ${target}, then retry.`;
 }

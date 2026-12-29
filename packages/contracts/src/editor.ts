@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
 import { PositiveInt, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { PRODUCT_NAME } from "./productName.ts";
 
 export const EditorLaunchStyle = Schema.Literals(["direct-path", "goto", "line-column"]);
 export type EditorLaunchStyle = typeof EditorLaunchStyle.Type;
@@ -328,7 +329,7 @@ export class ExternalLauncherNoDesktopSessionError extends Schema.TaggedError<Ex
   },
 ) {
   override get message(): string {
-    return "File Explorer cannot open because the T3 Code server runs outside the Windows desktop session";
+    return `File Explorer cannot open because the ${PRODUCT_NAME} server runs outside the Windows desktop session`;
   }
 }
 

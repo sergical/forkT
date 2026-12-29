@@ -70,6 +70,7 @@ import {
 import * as ConnectionStorage from "./storage";
 import { browserThreadTriageOutboxStore } from "./threadTriageOutboxStore";
 import { clientPresentationMetadata } from "./clientMetadata";
+import { APP_BASE_NAME } from "../branding";
 import { translatableDetail } from "@t3tools/client-runtime/errors";
 
 function currentNetworkStatus(): "unknown" | "offline" | "online" {
@@ -337,7 +338,7 @@ const authenticateDesktopSshEnvironment = Effect.fn(
         return yield* new ConnectionBlockedError({
           reason: "configuration",
           detail: m(
-            msg`${{ label: descriptor.label }} runs T3 Code ${{ serverVersion: descriptor.serverVersion }}, but this desktop is ${{ appVersion }}, and that server could not accept its pairing. Restart the T3 server on ${{ label: descriptor.label }} so it runs ${{ appVersion }}, then retry.`,
+            msg`${{ label: descriptor.label }} runs ${{ app: APP_BASE_NAME }} ${{ serverVersion: descriptor.serverVersion }}, but this desktop is ${{ appVersion }}, and that server could not accept its pairing. Restart the ${{ app: APP_BASE_NAME }} server on ${{ label: descriptor.label }} so it runs ${{ appVersion }}, then retry.`,
           ),
         });
       }),

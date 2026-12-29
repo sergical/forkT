@@ -3,6 +3,7 @@ import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Struct from "effect/Struct";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 // Code points, as the scrubber caps them, so a valid input stays a valid report after redaction.
 const FeedbackText = Schema.String.check(Schema.isMaxCodePoints(300));
@@ -71,8 +72,7 @@ export const FeedbackAwaitingApproval = Schema.Struct({
 });
 export type FeedbackAwaitingApproval = typeof FeedbackAwaitingApproval.Type;
 
-export const FEEDBACK_OFF_MESSAGE =
-  "Agent feedback is off. Turn it on in T3 Code under Settings > Maintenance, then try again.";
+export const FEEDBACK_OFF_MESSAGE = `Agent feedback is off. Turn it on in ${PRODUCT_NAME} under Settings > Maintenance, then try again.`;
 
 export class FeedbackOffError extends Schema.TaggedError<FeedbackOffError>()(
   "FeedbackOffError",

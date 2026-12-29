@@ -42,6 +42,7 @@ import {
   hasGitHubToken,
 } from "./sdk.ts";
 import { copilotUsageLimits } from "./usageLimits.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 const PROBE_TIMEOUT_MS = 20_000;
 
@@ -124,7 +125,7 @@ export const makePendingCopilotProvider = Effect.fn("makePendingCopilotProvider"
     auth: { status: "unknown" },
     message: settings.enabled
       ? "Checking GitHub Copilot CLI availability..."
-      : "GitHub Copilot is disabled in T3 Code settings.",
+      : `GitHub Copilot is disabled in ${PRODUCT_NAME} settings.`,
   });
 });
 

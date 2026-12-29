@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 import type { DeviceToolVersions } from "@t3tools/contracts/device";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Atom from "effect/reactivity/Atom";
@@ -143,6 +144,4 @@ export function deviceToolUpdatePolicy(
         ),
       );
 }
-export const deviceToolUpdateOwnership = msg(
-  "This environment's T3 server chooses device tool versions for itself and its SSH hosts. Update that server to receive newer tool versions; updating only your browser or mobile app does not update a remote server.",
-);
+export const deviceToolUpdateOwnership = msg`This environment's ${{ app: PRODUCT_NAME }} server chooses device tool versions for itself and its SSH hosts. Update that server to receive newer tool versions; updating only your browser or mobile app does not update a remote server.`;

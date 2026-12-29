@@ -54,6 +54,7 @@ import { parseCredentialDestination } from "../mcp/mcpUpstreamDestination.ts";
 import { resolveAgentTools } from "../mcp/resolveAgentTools.ts";
 import * as ProviderSessionManager from "../orchestration-v2/ProviderSessionManager.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 /**
  * Signs an agent's MCP server in through the session that reported it needs
@@ -274,7 +275,7 @@ const make = Effect.gen(function* () {
         throughRunOrdinal: 0,
         keepIf: unfinished,
         reason: "manual_shutdown",
-        detail: `Signed in to ${input.server}; reopening through T3's MCP gateway.`,
+        detail: `Signed in to ${input.server}; reopening through ${PRODUCT_NAME}'s MCP gateway.`,
       });
       if (!released) {
         yield* Effect.logInfo("mcp-sign-in.reopen-deferred", {
@@ -311,7 +312,10 @@ const make = Effect.gen(function* () {
     );
     if (runtime === undefined) return yield* stopped(input.server);
     if (runtime.mcpSignIn === undefined) {
-      return yield* fail(input.server, "This agent can't sign MCP servers in from T3 Code.");
+      return yield* fail(
+        input.server,
+        `This agent can't sign MCP servers in from ${PRODUCT_NAME}.`,
+      );
     }
     return { providerThread, mcpSignIn: runtime.mcpSignIn };
   });
@@ -620,7 +624,7 @@ const make = Effect.gen(function* () {
     const unavailable = unavailableReason(enabled, switchedOn, server);
     if (gatewayDenial !== undefined) return yield* fail(name, gatewayDenial);
     if (unavailable !== undefined || Option.isNone(oauth)) {
-      return yield* fail(name, `T3 Code can't sign ${name} in for the gateway.`);
+      return yield* fail(name, `${PRODUCT_NAME} can't sign ${name} in for the gateway.`);
     }
     return { server, oauth: oauth.value };
   });
@@ -812,7 +816,7 @@ const make = Effect.gen(function* () {
           Effect.mapError((error) =>
             fail(
               input.name,
-              `Saved, but T3 Code couldn't sign out of the old address: ${error.detail}`,
+              `Saved, but ${PRODUCT_NAME} couldn't sign out of the old address: ${error.detail}`,
             ),
           ),
         );

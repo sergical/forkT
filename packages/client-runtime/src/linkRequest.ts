@@ -21,6 +21,8 @@ import { connectionRoutes, routeHttpBaseUrl } from "./connection/routes.ts";
 import type { RelayDiscoveredEnvironment } from "./relay/discovery.ts";
 import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
+import { clientProductName } from "@t3tools/shared/clientProductName";
 
 export type LinkRequestItem = Extract<OrchestrationV2TurnItem, { readonly type: "link_request" }>;
 
@@ -425,8 +427,10 @@ export function linkPairingNotice(
       };
     case "offline":
       return {
-        title: resolve(msg`${{ target }} is not online in T3 Code.`),
-        detail: resolve(msg("Start T3 Code there, then reconnect to link without a pairing code.")),
+        title: resolve(msg`${{ target }} is not online in ${{ app: clientProductName }}.`),
+        detail: resolve(
+          msg`Start ${{ app: PRODUCT_NAME }} there, then reconnect to link without a pairing code.`,
+        ),
         reconnect: true,
       };
   }

@@ -51,6 +51,7 @@ import * as ProcessRunner from "../processRunner.ts";
 import { readLiveServerRuntimeState } from "../serverRuntimeState.ts";
 import { unsetInheritedRepositoryEnv } from "../vcs/VcsProcess.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 /**
  * Short enough that a run which stops to ask the user something is noticed
@@ -1329,12 +1330,12 @@ const answerPendingQuestion = Effect.fn("cli.thread.answerPendingQuestion")(func
   if (requestId === undefined) return null;
   if (fresh) {
     return yield* new ThreadUsageError({
-      detail: `Thread ${threadId} is waiting on a question, so --fresh can't start a new session. Answer the question first (send without --fresh, or in T3 Code).`,
+      detail: `Thread ${threadId} is waiting on a question, so --fresh can't start a new session. Answer the question first (send without --fresh, or in ${PRODUCT_NAME}).`,
     });
   }
   if (others.length > 0) {
     return yield* new ThreadUsageError({
-      detail: `Thread ${threadId} is waiting on ${requestIds.length} questions. Answer them in T3 Code.`,
+      detail: `Thread ${threadId} is waiting on ${requestIds.length} questions. Answer them in ${PRODUCT_NAME}.`,
     });
   }
   const { questions } = yield* tools.call(
@@ -1344,13 +1345,13 @@ const answerPendingQuestion = Effect.fn("cli.thread.answerPendingQuestion")(func
   );
   if (questions.length > 1) {
     return yield* new ThreadUsageError({
-      detail: `Thread ${threadId} is waiting on ${questions.length} questions. Answer them in T3 Code.`,
+      detail: `Thread ${threadId} is waiting on ${questions.length} questions. Answer them in ${PRODUCT_NAME}.`,
     });
   }
   const answers = questions.map((question) => [question.id, messageAnswer(question, message)]);
   if (answers.some(([, answer]) => answer === null)) {
     return yield* new ThreadUsageError({
-      detail: `Thread ${threadId} is waiting on a question this message does not answer. Answer it in T3 Code.`,
+      detail: `Thread ${threadId} is waiting on a question this message does not answer. Answer it in ${PRODUCT_NAME}.`,
     });
   }
   yield* tools.call(

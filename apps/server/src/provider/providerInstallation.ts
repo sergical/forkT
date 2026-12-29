@@ -28,6 +28,7 @@ import {
   mergeProviderInstanceEnvironment,
   withVendorCliInstallPath,
 } from "@t3tools/provider-core/server/instanceEnvironment";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 const ANTIGRAVITY = ProviderDriverKind.make("antigravity");
 const CODEX = ProviderDriverKind.make("codex");
@@ -217,8 +218,7 @@ const make = Effect.fn("makeProviderInstallation")(function* () {
       new ProviderSetupError({
         instanceId,
         operation,
-        detail:
-          "This provider runs a custom executable. Clear Command in its settings to manage installation in T3 Code.",
+        detail: `This provider runs a custom executable. Clear Command in its settings to manage installation in ${PRODUCT_NAME}.`,
       });
     // The vendor scripts install into these folders, so their verify step must look there too.
     const env = yield* withVendorCliInstallPath(
@@ -356,8 +356,7 @@ const make = Effect.fn("makeProviderInstallation")(function* () {
       return yield* new ProviderSetupError({
         instanceId: input.instanceId,
         operation: "remove-install",
-        detail:
-          "T3 Code did not install this CLI, so it cannot remove it. Use the vendor's uninstall steps.",
+        detail: `${PRODUCT_NAME} did not install this CLI, so it cannot remove it. Use the vendor's uninstall steps.`,
       });
     }
     const entries = yield* readEntries(input.instanceId, "remove-install");

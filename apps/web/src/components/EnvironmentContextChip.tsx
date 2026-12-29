@@ -6,6 +6,7 @@ import { useEnvironmentLabel, useEnvironmentMachine } from "~/state/environments
 import { ContextChip, ContextChipLabel } from "./ContextChip";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
+import { APP_BASE_NAME } from "~/branding";
 
 /**
  * Inline chip for a mentioned machine, in the composer and in sent messages. Prefers the
@@ -32,7 +33,11 @@ export function EnvironmentContextChip(props: {
           <ContextChipLabel>{label}</ContextChipLabel>
         </ContextChip>
       }
-      label={knownLabel !== null ? gt`T3 Code environment` : gt`Machine not in this app`}
+      label={
+        knownLabel !== null
+          ? gt`${{ app: APP_BASE_NAME }} environment`
+          : gt`Machine not in this app`
+      }
     />
   );
 }

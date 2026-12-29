@@ -59,6 +59,7 @@ import { MatrixListRow, type MatrixNote } from "./EnvironmentMatrix.tsx";
 import { startMcpServerEditor } from "./mcpServerEditor.ts";
 import { runToolWrite, toolCommands, useTools } from "./tools.ts";
 import { UnreadToolsSection, useAddedServerSignIn } from "./ToolsScreen.tsx";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 /** apps/mobile's server page: how each environment runs it, and what can be done with it there. */
 export function ToolsServerScreen() {
@@ -380,7 +381,10 @@ function ServerPage(props: {
               title={agent.label}
               note={
                 agent.unsupported
-                  ? { tone: "muted", text: msg("Uses SSE, which T3 Code doesn't support.") }
+                  ? {
+                      tone: "muted",
+                      text: msg`Uses SSE, which ${{ app: PRODUCT_NAME }} doesn't support.`,
+                    }
                   : null
               }
               {...(single ? {} : { value: m(toolAgentWhere(agent)) })}

@@ -44,6 +44,7 @@ import { firstManagedDenial, usePrimaryManagedPolicy } from "~/state/managedPoli
 import { hasDesktopNotifications, hasNotificationSound } from "~/threadNotifications";
 import { threadPopoutsSupported } from "~/threadPopoutStore";
 import { useNotificationMode } from "./useNotificationMode";
+import { APP_BASE_NAME } from "~/branding";
 
 export function LabsSettingsPanel() {
   const subsection = useSettingsSubsection();
@@ -233,8 +234,8 @@ function KeepRunningInTrayRow() {
       devicePreference
       description={
         navigator.platform.toLowerCase().includes("linux")
-          ? gt`Closing the window keeps T3 Code running in the system tray, so agents and remote connections keep working. Open or quit it from the tray icon. If your desktop has no system tray, closing the window quits T3 Code.`
-          : gt`Closing the window keeps T3 Code running in the system tray, so agents and remote connections keep working. Open or quit it from the tray icon.`
+          ? gt`Closing the window keeps ${{ app: APP_BASE_NAME }} running in the system tray, so agents and remote connections keep working. Open or quit it from the tray icon. If your desktop has no system tray, closing the window quits ${{ app: APP_BASE_NAME }}.`
+          : gt`Closing the window keeps ${{ app: APP_BASE_NAME }} running in the system tray, so agents and remote connections keep working. Open or quit it from the tray icon.`
       }
       status={permissionMessage}
       control={

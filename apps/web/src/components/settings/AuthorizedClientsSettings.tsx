@@ -68,6 +68,7 @@ import { ManagedControl } from "../ManagedPolicy";
 import { ConnectionStatusDot } from "../ConnectionStatusDot";
 import { ITEM_ROW_CLASSNAME, ITEM_ROW_INNER_CLASSNAME } from "./itemRows";
 import { formatAccessTimestamp } from "./ConnectionsSettings.logic";
+import { APP_BASE_NAME } from "../../branding";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 /** The server stamps expiry and connection times, so they are read against its clock. */
@@ -305,8 +306,8 @@ export const PairingLinkListRow = memo(function PairingLinkListRow({
               {canEnableNetworkAccess ? (
                 <T>
                   Network access is off, so this link has no QR code. To pair over your local
-                  network, turn on Network access in Sharing &amp; access. After <Var>T3 Code</Var>{" "}
-                  restarts, create a new link.
+                  network, turn on Network access in Sharing &amp; access. After{" "}
+                  <Var name="app">{APP_BASE_NAME}</Var> restarts, create a new link.
                 </T>
               ) : (
                 <T>

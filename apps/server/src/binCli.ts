@@ -50,6 +50,7 @@ import {
   keepOutboundFetchOnHttp1,
   trustSystemCertificates,
 } from "./outboundHttp.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 const layerCliRuntime = Layer.mergeAll(
   NodeServices.layer,
@@ -211,8 +212,7 @@ function makeSubcommandEntries(
     },
     {
       name: "environment",
-      description:
-        "Name this environment, or link other T3 Code environments so agents here can work there.",
+      description: `Name this environment, or link other ${PRODUCT_NAME} environments so agents here can work there.`,
       load: () => import("./cli/environment.ts").then((m) => m.environmentCommand),
     },
     {
@@ -222,7 +222,7 @@ function makeSubcommandEntries(
     },
     {
       name: "browser",
-      description: "Open pages in T3's browser and set it up on this host.",
+      description: `Open pages in ${PRODUCT_NAME}'s browser and set it up on this host.`,
       load: () => import("./cli/browser.ts").then((m) => m.browserCommand),
     },
     {
@@ -242,8 +242,7 @@ function makeSubcommandEntries(
     },
     {
       name: "feedback",
-      description:
-        "Send feedback about T3 Code to the T3 team. Set Agent feedback to Automatic in Settings > Maintenance to send from the CLI. To review a report first, ask your agent in a thread.",
+      description: `Send feedback about ${PRODUCT_NAME} to the T3 team. Set Agent feedback to Automatic in Settings > Maintenance to send from the CLI. To review a report first, ask your agent in a thread.`,
       load: () => import("./cli/feedback.ts").then((m) => m.feedbackCommand),
     },
     {
@@ -253,9 +252,8 @@ function makeSubcommandEntries(
     },
     {
       name: "up",
-      shortDescription: "Set up remote access and the T3 Code background service.",
-      description:
-        "Set up remote access and the T3 Code background service. Access flags skip the question, and routes not named keep their settings. Without a terminal, a needed restart runs without asking and stops running agent turns.",
+      shortDescription: `Set up remote access and the ${PRODUCT_NAME} background service.`,
+      description: `Set up remote access and the ${PRODUCT_NAME} background service. Access flags skip the question, and routes not named keep their settings. Without a terminal, a needed restart runs without asking and stops running agent turns.`,
       load: () => import("./cli/up.ts").then((m) => m.upCommand),
     },
     {
@@ -265,7 +263,7 @@ function makeSubcommandEntries(
     },
     {
       name: "service",
-      description: "Manage the T3 Code background service.",
+      description: `Manage the ${PRODUCT_NAME} background service.`,
       load: () => import("./cli/service.ts").then((m) => m.serviceCommand),
     },
     {
@@ -330,7 +328,7 @@ function makeSubcommandEntries(
     {
       name: "triage",
       description:
-        "Investigate a T3 Code problem on this machine with Claude Code, Codex, or Antigravity, and help file a good issue.",
+        "Investigate a problem with upstream T3 Code on this machine with Claude Code, Codex, or Antigravity, and help file a good issue.",
       load: () => import("./cli/triage.ts").then((m) => m.triageCommand),
     },
     cloudEnabled

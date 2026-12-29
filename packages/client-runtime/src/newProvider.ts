@@ -72,6 +72,7 @@ import {
   normalizeProviderAccentColor,
   resolveProviderInstanceDisplayName,
 } from "./state/providerInstanceDisplay.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 const ACP_REGISTRY_DRIVER = "acpRegistry";
 const CODEX_DRIVER = ProviderDriverKind.make("codex");
@@ -570,7 +571,7 @@ function missingProviderProgramsNote(
       : msg`${{ provider }} isn't installed on ${{ environments: labels }}. You can add it now, and it works there once it is.`;
   }
   return unchecked
-    ? msg`T3 Code checks whether ${{ provider }} is installed once you add it.`
+    ? msg`${{ app: PRODUCT_NAME }} checks whether ${{ provider }} is installed once you add it.`
     : null;
 }
 
@@ -920,7 +921,7 @@ export function newProviderNameProblem(
   return resolveProviderInstanceDisplayName({ instanceId, driver, displayName: name }) === name
     ? null
     : resolve(
-        msg`T3 Code uses the name ${{ name }} for the provider itself. Choose another one for this account.`,
+        msg`${{ app: PRODUCT_NAME }} uses the name ${{ name }} for the provider itself. Choose another one for this account.`,
       );
 }
 

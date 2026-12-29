@@ -46,6 +46,7 @@ import * as DesktopObservability from "../app/DesktopObservability.ts";
 import * as DesktopTelemetryPublisher from "../telemetry/DesktopTelemetryPublisher.ts";
 import * as DesktopBrowserHost from "../preview/DesktopBrowserHost.ts";
 import * as DesktopWslEnvironment from "../wsl/DesktopWslEnvironment.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 const INITIAL_RESTART_DELAY = Duration.millis(500);
 const MAX_RESTART_DELAY = Duration.seconds(10);
@@ -1113,9 +1114,7 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
                       yield* logInstanceError("backend refused incompatible database", { reason });
                       yield* reportStartupFailure(
                         m(
-                          msg(
-                            "This version of T3 Code does not support the database’s migration history. Use the build that last wrote to the database or install a compatible update.",
-                          ),
+                          msg`This version of ${{ app: PRODUCT_NAME }} does not support the database’s migration history. Use the build that last wrote to the database or install a compatible update.`,
                         ),
                         "incompatible-database",
                       );

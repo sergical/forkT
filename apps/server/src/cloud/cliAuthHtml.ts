@@ -1,4 +1,5 @@
 import { rawAsset } from "../rawAsset.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 export type LoopbackAuthorizationStage = "dev" | "nightly" | "latest";
 
@@ -11,9 +12,9 @@ function resolveLoopbackAuthorizationStage(): LoopbackAuthorizationStage {
 const template = rawAsset("cloud/cliAuth.raw.html");
 
 const stageBrands = {
-  dev: "T3 Code (Dev)",
-  nightly: "T3 Code (Nightly)",
-  latest: "T3 Code",
+  dev: `${PRODUCT_NAME} (Dev)`,
+  nightly: `${PRODUCT_NAME} (Nightly)`,
+  latest: PRODUCT_NAME,
 } as const satisfies Record<LoopbackAuthorizationStage, string>;
 
 export function renderLoopbackAuthorizationCompleteHtml(

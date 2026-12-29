@@ -64,6 +64,7 @@ import { ProviderWizardAuthenticationStep } from "./ProviderWizardAuthentication
 import { useSecretSources } from "./SecretSourceInput";
 import { SettingsGroup } from "./SettingsGroup";
 import { SettingsRow } from "./settingsLayout";
+import { APP_BASE_NAME } from "~/branding";
 
 const CODEX_DRIVER_KIND = ProviderDriverKind.make("codex");
 const ACP_DRIVER_KIND = ProviderDriverKind.make("acpRegistry");
@@ -210,8 +211,8 @@ function CodexAccountChoice({
       <AlertDescription>
         <p className="text-muted-foreground">
           <T>
-            With a ChatGPT account, T3 Code installs its own copy of Codex and signs it in with your
-            browser.
+            With a ChatGPT account, <Var name="app">{APP_BASE_NAME}</Var> installs its own copy of
+            Codex and signs it in with your browser.
           </T>
         </p>
       </AlertDescription>

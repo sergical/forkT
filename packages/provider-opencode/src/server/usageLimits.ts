@@ -20,6 +20,7 @@ import {
   makeUsageLimits,
 } from "@t3tools/provider-core/server/usageLimits";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 const AuthFile = Schema.Struct({ "opencode-go": Schema.optionalKey(Schema.Unknown) });
 const ApiAuth = Schema.Struct({ type: Schema.Literal("api"), key: Schema.String });
@@ -165,7 +166,7 @@ export const readOpenCodeGoUsageLimits = Effect.fn("readOpenCodeGoUsageLimits")(
       Effect.option,
     );
     if (Option.isNone(decoded))
-      return failed("T3 Code could not read the OpenCode Go usage response.");
+      return failed(`${PRODUCT_NAME} could not read the OpenCode Go usage response.`);
     const body = decoded.value;
     const windows: ServerProviderUsageWindow[] = [
       {

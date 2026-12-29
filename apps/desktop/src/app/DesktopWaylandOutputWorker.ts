@@ -6,6 +6,7 @@ import * as NodePath from "node:path";
 import * as NodeWorkerThreads from "node:worker_threads";
 
 import { CLOSE_INHERITED_FDS_THEN_EXEC } from "../electron/appImageRelaunch.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 export interface DesktopWaylandOutputWorkerData {
   readonly args: ReadonlyArray<string>;
@@ -25,7 +26,10 @@ const { args, canRestart } = NodeWorkerThreads.workerData as DesktopWaylandOutpu
 
 function report(message: string): void {
   try {
-    NodeFS.writeSync(2, `T3 Code cannot start on Wayland: no display is connected. ${message}\n`);
+    NodeFS.writeSync(
+      2,
+      `${PRODUCT_NAME} cannot start on Wayland: no display is connected. ${message}\n`,
+    );
   } catch {
     // A closed stderr must not prevent the restart.
   }

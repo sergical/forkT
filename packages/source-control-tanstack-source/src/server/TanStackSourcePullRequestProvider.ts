@@ -32,6 +32,7 @@ import * as Events from "./tanStackSourceEvents.ts";
 import * as Hosts from "./tanStackSourceHosts.ts";
 import * as Json from "./tanStackSourceJson.ts";
 import * as Listing from "./tanStackSourceListing.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 const KIND = definition.kind;
 
@@ -859,7 +860,7 @@ export const make = Effect.gen(function* () {
         default:
           return yield* failure(
             input.action,
-            `TanStack Source cannot ${input.action} from T3 Code.`,
+            `TanStack Source cannot ${input.action} from ${PRODUCT_NAME}.`,
           );
       }
     }),

@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 import { storeReviewUrl } from "@t3tools/client-runtime/app-store";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
@@ -125,7 +126,9 @@ export function AboutScreen() {
                   ? { subtitle: m(msg`Last known host version ${{ version }}`) }
                   : {
                       detail:
-                        version === undefined ? m(msg("Not connected")) : `T3 Code ${version}`,
+                        version === undefined
+                          ? m(msg("Not connected"))
+                          : `${PRODUCT_NAME} ${version}`,
                     })}
               />
             );

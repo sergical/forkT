@@ -4,6 +4,7 @@ import * as NodePath from "node:path";
 
 import { assert, describe, it } from "@effect/vitest";
 import { McpServerName } from "@t3tools/contracts/agentTools";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 import {
   CheckpointId,
   EnvironmentId,
@@ -2590,8 +2591,7 @@ describe("AcpAdapter", () => {
               i.type === "system_notice" ? [{ message: i.message, level: i.level }] : [],
             ),
           Array.from({ length: noticed }, () => ({
-            message:
-              "MCP servers skipped: linear, sentry\n\nThis agent does not accept MCP servers that connect over HTTP, so T3 Code left them out of this session. Local command servers and signed-in servers routed through the MCP gateway still work.",
+            message: `MCP servers skipped: linear, sentry\n\nThis agent does not accept MCP servers that connect over HTTP, so ${PRODUCT_NAME} left them out of this session. Local command servers and signed-in servers routed through the MCP gateway still work.`,
             level: "warning" as const,
           })),
         );

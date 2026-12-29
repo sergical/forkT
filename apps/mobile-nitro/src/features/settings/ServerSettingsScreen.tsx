@@ -63,6 +63,7 @@ import {
 } from "./scopedServerSettings.ts";
 import { DatabaseStorageNotice } from "./DatabaseStorageNotice.tsx";
 import { SourceControlSections } from "./SourceControlScreens.tsx";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 export const SERVER_SETTINGS_TITLES: Record<ServerSettingsPage, string | Msg> = {
   threads: msg({ context: "settings page title" })`Threads`,
@@ -1054,7 +1055,7 @@ function MaintenanceSections(props: {
 const AGENT_FEEDBACK_CHOICES: ReadonlyArray<{
   readonly mode: AgentFeedbackMode;
   readonly title: string;
-  readonly description: string;
+  readonly description: string | Msg;
 }> = [
   { mode: "off", title: msg("Off"), description: msg("Agents send no feedback to the T3 team.") },
   {
@@ -1065,7 +1066,7 @@ const AGENT_FEEDBACK_CHOICES: ReadonlyArray<{
   {
     mode: "auto",
     title: msg("Automatic"),
-    description: msg("Agents also report T3 Code problems they hit on their own."),
+    description: msg`Agents also report ${{ app: PRODUCT_NAME }} problems they hit on their own.`,
   },
 ];
 

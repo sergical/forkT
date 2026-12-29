@@ -7,6 +7,7 @@ import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 
 import { isElectron } from "~/env";
 
 import { Button } from "../ui/button";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 import { CARD_INSET, type CardFrame, exportFilename, fit, measure, type Scene } from "./scene";
 
 /* The height of Button's `touch` size, and the least width of a control in the grid. */
@@ -383,7 +384,7 @@ export function CardStage({
           <SceneSvg
             scene={scene}
             id={`card-${portrait ? "port" : "land"}-${frame}`}
-            label={gt`T3 Code Wrapped ${{ year }} share card`}
+            label={gt`${{ app: PRODUCT_NAME }} Wrapped ${{ year }} share card`}
           />
         </div>
       </div>

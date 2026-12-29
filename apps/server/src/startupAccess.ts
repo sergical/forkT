@@ -24,6 +24,7 @@ import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import { hostShellWord } from "./cli/invocation.ts";
 import * as DirectEndpoints from "./environment/DirectEndpoints.ts";
 import { resolveBaseDir } from "./os-jank.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 export interface HeadlessServeAccessInfo {
   readonly connectionString: string;
@@ -267,7 +268,7 @@ export const renderTerminalQrCode = (value: string, margin = 2): string => {
 
 const formatHeadlessServeOutput = (accessInfo: HeadlessServeAccessInfo): string =>
   [
-    "T3 Code server is ready.",
+    `${PRODUCT_NAME} server is ready.`,
     `Connection string: ${accessInfo.connectionString}`,
     `Token: ${accessInfo.token}`,
     `Pairing URL: ${accessInfo.pairingUrl}`,
@@ -364,7 +365,7 @@ export const headlessServeOutput = Effect.fn("headlessServeOutput")(function* (o
       ? "t3 pair"
       : `t3 pair --base-dir ${hostShellWord(yield* HostProcess.Platform, baseDir)}`;
   return [
-    "T3 Code server is ready.",
+    `${PRODUCT_NAME} server is ready.`,
     `Connection string: ${yield* resolveServeConnectionString}`,
     `Run \`${pairCommand}\` on this machine to connect a device.`,
     "",

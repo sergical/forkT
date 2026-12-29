@@ -64,6 +64,7 @@ import { issueListFiltersAtom, issueProjectFilterAtom, issueSearchQuery } from "
 import { issueViewMatches, type IssueSavedViewScope } from "./issueSavedViews";
 import { SavedViewsMenu } from "../layout/workspace/SavedViewsMenu";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 const DEFAULT_ISSUE_LIST_INPUT = { state: "open", involvement: "all", limit: 50 } as const;
 const STATES = {
@@ -640,7 +641,7 @@ export function IssuesScreen(
                         : capable.length > 0
                           ? gt`Reconnect to load issues.`
                           : environments.length > 0
-                            ? gt`Update the environment's T3 Code server to browse issues.`
+                            ? gt`Update the environment's ${{ app: PRODUCT_NAME }} server to browse issues.`
                             : gt`Add an environment in Settings to browse its issues.`)
                 }
                 variant="plain"

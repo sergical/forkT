@@ -37,6 +37,7 @@ import {
 } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
+import { APP_BASE_NAME } from "~/branding";
 
 function useHostRequestDecision(accountId: string | null) {
   const gt = useGT();
@@ -69,7 +70,7 @@ function HostRequestDetails({ request }: { readonly request: RelayHostRequest })
     <>
       <p>
         <T>
-          Reported: <Var>{platform}</Var> <Var>{arch}</Var>, T3 Code{" "}
+          Reported: <Var>{platform}</Var> <Var>{arch}</Var>, <Var name="app">{APP_BASE_NAME}</Var>{" "}
           <Var>{request.reported.version}</Var>
         </T>
       </p>

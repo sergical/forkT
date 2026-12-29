@@ -18,6 +18,7 @@ import {
   type CaptureSetupStep,
 } from "./SnapShotSetupDialog.logic";
 import { msg, T, useGT, useMessages } from "gt-react";
+import { APP_BASE_NAME } from "~/branding";
 
 const SETUP_STEPS = [
   { id: "access", label: msg({ context: "setup step: capture permissions" })`Access` },
@@ -174,7 +175,7 @@ export function SnapShotSetupDialog({
                     helper?.status === "update-required"
                       ? gt`Update the capture helper`
                       : gt`Allow snapshots`,
-                  description: gt`T3 Code's capture helper lets you capture other apps and return to your draft. It's included with forkT.`,
+                  description: gt`${{ app: APP_BASE_NAME }}'s capture helper lets you capture other apps and return to your draft. It's included with forkT.`,
                 }
           : backend === "niri"
             ? {

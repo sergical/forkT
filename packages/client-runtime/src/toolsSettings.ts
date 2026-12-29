@@ -19,6 +19,7 @@ import { msg, type Msg } from "gt-i18n";
 
 import type { EnvironmentPresentation } from "./connection/presentation.ts";
 import type { AtomCommandResult } from "./state/runtime.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 const MCP_SERVER_GROUPS = ["signed-in", "needs-sign-in", "other"] as const;
 export type McpServerGroup = (typeof MCP_SERVER_GROUPS)[number];
@@ -212,15 +213,13 @@ export async function removeMcpServer(
 }
 
 /** What the Remove confirmation says will happen. */
-export function removeMcpServerCopy(source: McpServerSource): string {
+export function removeMcpServerCopy(source: McpServerSource): string | Msg {
   if (source === "agent") {
-    return msg(
-      "Agents in T3 Code will stop loading this server. The original config stays in place. You can turn it back on under Found in your agents.",
-    );
+    return msg`Agents in ${{ app: PRODUCT_NAME }} will stop loading this server. The original config stays in place. You can turn it back on under Found in your agents.`;
   }
   return source.transport.type === "http"
-    ? msg("T3 Code signs out unless another configuration uses this sign-in.")
-    : msg("Agents stop getting it from T3 Code.");
+    ? msg`${{ app: PRODUCT_NAME }} signs out unless another configuration uses this sign-in.`
+    : msg`Agents stop getting it from ${{ app: PRODUCT_NAME }}.`;
 }
 
 /**
@@ -551,27 +550,23 @@ export function mcpServerNoteCopy(
     case "signed-in-turned-off":
       return {
         label: msg({ context: "MCP server status" })`Turned off`,
-        detail: msg("Turned off in settings. T3 Code still holds its sign-in."),
+        detail: msg`Turned off in settings. ${{ app: PRODUCT_NAME }} still holds its sign-in.`,
       };
     case "signed-in-local":
       return {
         label: msg({ context: "MCP server runs locally as a command" })`Local`,
-        detail: msg("Runs on this machine. T3 Code still holds its sign-in."),
+        detail: msg`Runs on this machine. ${{ app: PRODUCT_NAME }} still holds its sign-in.`,
       };
     case "signed-in-insecure":
       return {
         label: msg({ context: "MCP server uses unencrypted HTTP" })`Plain HTTP`,
-        detail: msg(
-          "Plain HTTP to another machine; T3 Code won't send it a sign-in. T3 Code still holds its sign-in.",
-        ),
+        detail: msg`Plain HTTP to another machine; ${{ app: PRODUCT_NAME }} won't send it a sign-in. ${{ app: PRODUCT_NAME }} still holds its sign-in.`,
       };
     case "unreachable":
       if (note.unreachableReason === "untrusted-certificate") {
         return {
           label: msg({ context: "MCP server status" })`Untrusted certificate`,
-          detail: msg(
-            "T3 Code couldn't verify the MCP server's TLS certificate when checking for sign-in. If you use a private CA, set NODE_EXTRA_CA_CERTS to its PEM file and restart the T3 Code server.",
-          ),
+          detail: msg`${{ app: PRODUCT_NAME }} couldn't verify the MCP server's TLS certificate when checking for sign-in. If you use a private CA, set NODE_EXTRA_CA_CERTS to its PEM file and restart the ${{ app: PRODUCT_NAME }} server.`,
         };
       }
       return {
@@ -600,7 +595,7 @@ export function mcpServerNoteCopy(
     case "insecure":
       return {
         label: msg({ context: "MCP server uses unencrypted HTTP" })`Plain HTTP`,
-        detail: msg("Plain HTTP to another machine; T3 Code won't send it a sign-in."),
+        detail: msg`Plain HTTP to another machine; ${{ app: PRODUCT_NAME }} won't send it a sign-in.`,
       };
     case "turned-off":
       return {

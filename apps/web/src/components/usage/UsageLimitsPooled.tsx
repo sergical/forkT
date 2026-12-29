@@ -53,6 +53,7 @@ import {
   formatResetsIn,
   resetCreditChoices,
 } from "@t3tools/shared/usageLimitsCopy";
+import { APP_BASE_NAME } from "~/branding";
 
 export function accountInitials(email: string): string {
   const [local = "", domain = ""] = email.split("@");
@@ -747,8 +748,8 @@ type ExternalUsageLink = ReturnType<typeof collectExternalUsageLinks>[number];
 function ExternalUsageMessage({ link }: { readonly link: ExternalUsageLink }) {
   return link.url === CHATGPT_USAGE_URL ? (
     <T>
-      T3 Code cannot show limits for ChatGPT connections. View your usage in ChatGPT, or use a Codex
-      CLI subscription login to see limits here.
+      <Var name="app">{APP_BASE_NAME}</Var> cannot show limits for ChatGPT connections. View your
+      usage in ChatGPT, or use a Codex CLI subscription login to see limits here.
     </T>
   ) : (
     (link.message ?? null)

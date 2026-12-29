@@ -11,6 +11,7 @@ import type * as CodexSchema from "effect-codex-app-server/schema";
 
 import { createAttachmentId, resolveAttachmentPath } from "../attachmentStore.ts";
 import { isCodexAudio } from "./CodexAudio.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 type McpItem = Extract<CodexSchema.V2ThreadItem, { type: "mcpToolCall" }>;
 
@@ -50,8 +51,8 @@ export function codexSoundDeliveryFailure(item: McpItem, reason: "save" | "turn-
     error: {
       message:
         reason === "turn-ended"
-          ? "The turn ended before T3 Code could deliver the audio."
-          : "T3 Code could not save the generated audio.",
+          ? `The turn ended before ${PRODUCT_NAME} could deliver the audio.`
+          : `${PRODUCT_NAME} could not save the generated audio.`,
     },
     result: null,
   };

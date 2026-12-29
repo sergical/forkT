@@ -59,6 +59,7 @@ import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { ActionRow, ConfirmRow, Note, TextBlock } from "./controls.tsx";
 import { checkEnvironmentUpdate } from "./environmentUpdate.ts";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 
 function failureText(
   result: AtomCommandResult<unknown, unknown>,
@@ -308,7 +309,7 @@ export function ServerUpdateSection(props: {
         ? m(msg("Installing update…"))
         : m(msg("Downloading update…"))
     : props.outdated && release === null
-      ? m(msg`This app needs a newer version of ${{ product: "T3 Code" }} on this machine.`)
+      ? m(msg`This app needs a newer version of ${{ product: PRODUCT_NAME }} on this machine.`)
       : release === null
         ? null
         : release.targetVersion === null
@@ -322,7 +323,7 @@ export function ServerUpdateSection(props: {
   const failure = failureMessage === null ? null : splitMoreInfoLink(failureMessage);
 
   return (
-    <GroupedSection title="T3 Code">
+    <GroupedSection title={PRODUCT_NAME}>
       <TextBlock
         title={
           version === null

@@ -10,6 +10,7 @@ import {
   type AcpRegistrySearchResult,
   type AcpRegistryDistribution as AcpRegistryDistributionKind,
 } from "@t3tools/contracts/acpRegistry";
+import { PRODUCT_NAME } from "@t3tools/contracts/productName";
 import { TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
 import type { AcpRegistryDistributionPreference } from "../settings.ts";
 import type { AcpRegistrySettings } from "../settings.ts";
@@ -1482,7 +1483,7 @@ export const makeAcpRegistryCatalog = Effect.fn("AcpRegistryCatalog.make")(funct
       if (!(yield* isSamePath(globalPrefix, managedPrefix))) {
         return yield* new AcpRegistryError({
           reason: "install_failed",
-          detail: `'${managerPath}' reported global prefix ${globalPrefix} instead of T3's managed prefix ${managedPrefix}. It may be a shim that ignores --prefix; put a real npm first on PATH.`,
+          detail: `'${managerPath}' reported global prefix ${globalPrefix} instead of ${PRODUCT_NAME}'s managed prefix ${managedPrefix}. It may be a shim that ignores --prefix; put a real npm first on PATH.`,
         });
       }
       const packageRoot = path.join(globalRoot, ...packageIdentity.name.split("/"));
@@ -1701,7 +1702,7 @@ export const makeAcpRegistryCatalog = Effect.fn("AcpRegistryCatalog.make")(funct
         ) {
           return yield* new AcpRegistryError({
             reason: "install_failed",
-            detail: `Did not reinstall ACP Registry agent ${agent.id} because a session, terminal or another T3 Code server may be using it.`,
+            detail: `Did not reinstall ACP Registry agent ${agent.id} because a session, terminal or another ${PRODUCT_NAME} server may be using it.`,
           });
         }
       });
