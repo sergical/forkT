@@ -100,6 +100,7 @@ export function ScheduledTaskBranchScreen() {
     session?.environmentId ?? null,
     project?.workspaceRoot ?? null,
     sanitizedQuery,
+    m,
   );
 
   if (session === null) return <MissingDraft />;
@@ -199,6 +200,17 @@ export function ScheduledTaskBranchScreen() {
             );
           })
         )}
+        {visibleBranches.length > 0 && pages.error !== null ? (
+          <Text
+            key="page-error"
+            fontSize={13}
+            color={theme.secondary}
+            numberOfLines={0}
+            layout={{ paddingLeft: 20, paddingRight: 20, paddingTop: 4, paddingBottom: 8 }}
+          >
+            {pages.error}
+          </Text>
+        ) : null}
         {pages.loadMore === null ? null : (
           <LoadMoreRow key={`more:${visibleBranches.length}`} onLoad={pages.loadMore} />
         )}
@@ -208,7 +220,9 @@ export function ScheduledTaskBranchScreen() {
 }
 
 // Only this screen reads it, so it reseeds from live rows each time the screen opens.
-const destinationThreadShellsAtom = quietThreadShellList(environmentThreadShells.threadShellsAtom);
+const destinationThreadShellsAtom = quietThreadShellList(
+  environmentThreadShells.visibleThreadShellsAtom,
+);
 
 export function ScheduledTaskThreadScreen() {
   const theme = useTheme();

@@ -1,5 +1,5 @@
 import { PRODUCT_NAME } from "@t3tools/contracts/productName";
-import type { DeviceToolVersions } from "@t3tools/contracts/device";
+import type { DeviceSummary, DeviceToolVersions } from "@t3tools/contracts/device";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Atom from "effect/reactivity/Atom";
 
@@ -96,6 +96,17 @@ export function createDeviceEnvironmentAtoms<R, E>(
       concurrency,
     }),
   };
+}
+
+/** Running devices lead, whatever their platform, so a long stopped list never buries them. */
+export function groupDevices(devices: ReadonlyArray<DeviceSummary>) {
+  const byName = [...devices].sort((a, b) => a.name.localeCompare(b.name));
+  return (["running", "ios", "android"] as const)
+    .map((kind) => ({
+      kind,
+      devices: byName.filter((device) => (device.booted ? "running" : device.platform) === kind),
+    }))
+    .filter((group) => group.devices.length > 0);
 }
 
 export function deviceToolVersionLabels(

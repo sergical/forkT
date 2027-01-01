@@ -117,7 +117,7 @@ export function LocalPreviewScreen(props?: { readonly inspector?: LocalPreviewIn
           }
         : null;
 
-  const { ink, scheme } = browserInk(pageColor || theme.sheet);
+  const { ink, scheme } = browserInk(pageColor || theme.sheetSolid);
 
   return (
     <BrowserChrome

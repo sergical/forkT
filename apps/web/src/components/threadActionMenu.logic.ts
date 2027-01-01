@@ -130,6 +130,8 @@ export interface ThreadActionMenuState {
   /** The server marks unread against the latest run's completion, so in-flight runs cannot be. */
   readonly hasCompletedRun: boolean;
   readonly isCoordinator?: boolean;
+  /** False when `thread.toggleRead` would mark read or refuse, so hide its hint on Mark unread. */
+  readonly canToggleUnread?: boolean;
   readonly supports: {
     readonly settlement: boolean;
     readonly autoSettleOptOut: boolean;
@@ -264,6 +266,7 @@ export const THREAD_ACTION_SHORTCUTS: Partial<Record<ThreadActionMenuId, Keybind
   pin: "thread.pin",
   unpin: "thread.pin",
   "regenerate-title": "thread.regenerateTitle",
+  "mark-unread": "thread.toggleRead",
 };
 
 function coordinatorActions(items: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>>) {
@@ -300,9 +303,11 @@ function sentryTextConsentItems(
 function withShortcutDetails(
   items: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>>,
   shortcutLabel: ThreadActionMenuState["shortcutLabel"],
+  canToggleUnread: boolean,
 ): ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> {
   if (!shortcutLabel) return items;
   return items.map((item) => {
+    if (item.id === "mark-unread" && !canToggleUnread) return item;
     const command = THREAD_ACTION_SHORTCUTS[item.id];
     const label = command ? shortcutLabel(command) : null;
     return label ? { ...item, detail: label } : item;
@@ -400,11 +405,14 @@ function lockForReadOnly(
   });
 }
 
-/**
- * The sidebar row menu: text only, in four groups (status, edit and organize, transfer and copy,
- * remove). Header-only actions such as New thread on branch and Auto-settle stay in the thread
- * header and command palette, and project settings and filters stay in the project controls.
- */
+function newThreadOnBranchItem(branch: string, resolve: MessageResolver) {
+  return {
+    id: "new-thread-on-branch" as const,
+    label: resolve(msg`New thread on ${{ branch }}`),
+  };
+}
+
+/** The sidebar row menu uses text only. Project settings and filters live in the project controls. */
 export function buildSidebarThreadMenuItems(
   state: SidebarThreadMenuState,
   resolve: MessageResolver = mSource,
@@ -526,6 +534,7 @@ export function buildSidebarThreadMenuItems(
       ),
     ],
     [
+      ...(state.branch ? [newThreadOnBranchItem(state.branch, resolve)] : []),
       ...(state.canPopout
         ? [
             {
@@ -569,7 +578,11 @@ export function buildSidebarThreadMenuItems(
   const groupedItems = joinMenuGroups(
     state.isCoordinator ? groups.map(coordinatorActions) : groups,
   );
-  const items = withShortcutDetails(groupedItems, state.shortcutLabel);
+  const items = withShortcutDetails(
+    groupedItems,
+    state.shortcutLabel,
+    state.canToggleUnread !== false,
+  );
   return state.canOperate ? items : lockForReadOnly(items, state.canTriage === true);
 }
 
@@ -601,13 +614,7 @@ export function buildThreadActionMenuItems(
         ]
       : []),
     ...(state.branch
-      ? [
-          {
-            id: "new-thread-on-branch" as const,
-            label: resolve(msg`New thread on ${{ branch: state.branch }}`),
-            icon: "message-square-plus",
-          },
-        ]
+      ? [{ ...newThreadOnBranchItem(state.branch, resolve), icon: "message-square-plus" }]
       : []),
     ...(state.supports.pinning
       ? [
@@ -749,6 +756,10 @@ export function buildThreadActionMenuItems(
     },
   ];
   const availableItems = state.isCoordinator ? coordinatorActions(menuItems) : menuItems;
-  const items = withShortcutDetails(availableItems, state.shortcutLabel);
+  const items = withShortcutDetails(
+    availableItems,
+    state.shortcutLabel,
+    state.canToggleUnread !== false,
+  );
   return state.canOperate ? items : lockForReadOnly(items, state.canTriage === true);
 }

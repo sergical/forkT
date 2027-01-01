@@ -6,7 +6,11 @@ import {
 import { type ComponentProps, useLayoutEffect } from "react";
 import { useIncrementalTimelineEntries } from "../../hooks/useIncrementalTimelineEntries";
 import type { TimelineEntriesInput, TimelineEntry } from "../../session-logic";
-import { useThreadNodes, useTimelineVisibleTurnItems } from "../../state/entities";
+import {
+  useThreadCatchingUp,
+  useThreadNodes,
+  useTimelineVisibleTurnItems,
+} from "../../state/entities";
 import {
   peekRememberedThreadTimeline,
   rememberReadyThreadTimeline,
@@ -46,6 +50,9 @@ export function ThreadTimeline({
 }) {
   const visibleTurnItems = useTimelineVisibleTurnItems(threadDetailRef);
   const nodes = useThreadNodes(threadDetailRef);
+  // A thread reopened from memory reads "live" until its sync answers, so `syncing` misses it.
+  // Only a working thread follows its end smoothly, so only that one listens.
+  const awaitingSync = useThreadCatchingUp(timelineProps.isWorking ? threadDetailRef : null);
   const remembered = peekRememberedThreadTimeline<ReadonlyArray<TimelineEntry>>(activeThreadKey);
   const serverEntries = useIncrementalTimelineEntries(
     activeThreadKey,
@@ -93,6 +100,7 @@ export function ThreadTimeline({
         {...timelineProps}
         {...(forkOnboarding ? { emptyState: forkOnboarding } : {})}
         syncing={syncing}
+        awaitingSync={awaitingSync}
         timelineEntries={displayedEntries}
       />
     </FileLinkOpenerContext>

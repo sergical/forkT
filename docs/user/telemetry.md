@@ -1,4 +1,4 @@
-# Product usage data and diagnostics
+# Privacy and telemetry
 
 forkT starts with telemetry **Off** and ships without a collector address, so it sends no usage events to T3 Code. Crash reporting has separate controls.
 
@@ -22,21 +22,11 @@ If forkT fails to start on desktop or web, open **More options if it keeps faili
 
 ## Agent feedback
 
-Ask your agent to write up a bug or missing capability. Choose how reports are made in **Settings → Maintenance → Agent feedback**.
-
-- **When I ask** (default) shows you a report when you ask for one. Nothing is sent until you approve it.
-- **Off** disables feedback tools and `t3 feedback`.
-- **Automatic** also lets agents report problems on their own. These reports can include the problem kind, tool or command name, error code, provider, and model. They exclude report and conversation text. This mode enables `t3 feedback` CLI reporting (up to 10 reports per hour).
-
-A report you approve contains what the agent expected, what happened, and any workaround (up to 300 characters each), plus an outline of recent turns without their text. If you select **Include the conversation**, it also contains up to 16 KB of conversation text. A report sent without a card contains only the problem kind, the tool or command name, the error code when known, and the provider and model.
-
-Before saving a report, forkT tries to remove your home folder, username, hostname, workspace paths, branch, project title, Git remotes, and secret-like strings. This is best effort, so read the preview. Reports are sent without your install ID or host details.
-
-forkT keeps a copy of each report on your machine. See them with `t3 feedback list [--json]`. A report leaves your machine only when you have set a collector and telemetry is Minimal or Full. Otherwise the card says the report was not sent.
+In **Settings → Maintenance → Agent feedback**, choose **Off**, **When I ask** (default) or **Automatic**. Review redactions before approving. **Include the conversation** adds up to 16 KB of text. Automatic reports omit conversation and free-form text but can include tool names, error codes, provider and model. Reports stay local unless you have set a collector and telemetry is Minimal or Full. Inspect them with `t3 feedback list`.
 
 ## Agent activity for mobile notifications
 
-**Settings → Sharing & access → Publish agent activity** sends project and thread titles, model names, and turn status to the T3 Connect relay for [mobile notifications and live activities](./mobile-notifications.md). This is not telemetry, and the telemetry level does not change it. Turn it off on the host if you don't want it.
+**Settings → Sharing & access → Publish agent activity** shares project and thread titles, models and status with the relay for [phone alerts](./remote-access.md#mobile-notifications). Turn it off separately on each host.
 
 ## Export diagnostics to your own OpenTelemetry receiver
 

@@ -108,19 +108,25 @@ function BranchPicker(props: { readonly draft: NewChatDraft }) {
   const worktree = workspaceMode === "worktree";
   const canSwitch = useEnvironmentScope(context.environmentId, AuthSourceControlWriteScope);
   const [query, setQuery] = useState("");
+  const sanitizedQuery = sanitizeNewRefName(query);
   const pages = useBranchPages(
     project?.environmentId ?? null,
     project?.workspaceRoot ?? null,
-    sanitizeNewRefName(query.trim()),
+    sanitizedQuery,
+    m,
   );
   const [switching, setSwitching] = useState<string | null>(null);
-  const selected = worktree ? context.baseBranch : context.currentBranch;
+  const selected = worktree
+    ? props.draft.pullRequestReference
+      ? null
+      : context.baseBranch
+    : context.currentBranch;
 
   const select = async (branch: VcsRef) => {
     if (switching !== null || project === null) return;
     dismissKeyboard();
     if (worktree) {
-      updateNewChat({ baseBranch: branch.name });
+      updateNewChat({ baseBranch: branch.name, pullRequestReference: undefined });
       navigation.goBack();
       return;
     }
@@ -214,7 +220,7 @@ function BranchPicker(props: { readonly draft: NewChatDraft }) {
                 ? m(msg("Loading branches…"))
                 : pages.error !== null
                   ? m(msg("Couldn't load branches"))
-                  : query.trim().length > 0
+                  : sanitizedQuery.length > 0
                     ? m(msg("No matching branches"))
                     : m(msg("No branches available"))
             }
@@ -248,6 +254,17 @@ function BranchPicker(props: { readonly draft: NewChatDraft }) {
             />
           );
         })}
+        {branches.length > 0 && pages.error !== null ? (
+          <Text
+            key="page-error"
+            fontSize={13}
+            color={theme.secondary}
+            numberOfLines={0}
+            layout={{ paddingLeft: 20, paddingRight: 20, paddingTop: 4, paddingBottom: 8 }}
+          >
+            {pages.error}
+          </Text>
+        ) : null}
         {pages.loadMore === null ? null : (
           <LoadMoreRow key={`more:${branches.length}`} onLoad={pages.loadMore} />
         )}

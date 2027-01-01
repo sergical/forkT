@@ -254,7 +254,8 @@ const handoffWork = Effect.fn("ProjectHandoffReturns.handoffWork")(function* (ha
       sourcePlanRef?.threadId === threadId ? [sourcePlanRef.planId] : [],
     ),
   );
-  const run = delegatedTaskResultRun(runs, projection.messages);
+  const { limitedRunIds } = yield* engine.delegatedWaitState(threadId, projection);
+  const run = delegatedTaskResultRun(runs, projection.messages, limitedRunIds);
   if (run === undefined) return;
   const workers = projection.subagents.filter(
     (task) =>
@@ -267,7 +268,7 @@ const handoffWork = Effect.fn("ProjectHandoffReturns.handoffWork")(function* (ha
     (plan) =>
       plan.status === "active" && owned.has(plan.run_id) && !answeredPlans.has(plan.plan_id),
   );
-  return { run, workers, projection, owned, runs, awaitingPlan, threadId };
+  return { run, workers, projection, owned, runs, awaitingPlan, threadId, limitedRunIds };
 });
 
 export const projectProgress = Effect.fn("ProjectHandoffReturns.progress")(
@@ -505,7 +506,7 @@ const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handof
   const work = yield* handoffWork(handoff);
   if (!work) return;
   const engine = yield* OrchestratorV2;
-  const { run, workers, projection, owned, runs, awaitingPlan, threadId } = work;
+  const { run, workers, projection, owned, runs, awaitingPlan, threadId, limitedRunIds } = work;
   const blockers = yield* pendingDecisions(threadId, [...owned]);
   for (const task of workers) {
     if (task.childThreadId !== null && isOrchestrationV2WorkActive(task.status)) {
@@ -527,6 +528,7 @@ const resultFor = Effect.fn("ProjectHandoffReturns.resultFor")(function* (handof
     ? (delegatedTaskResultRun(
         runs.filter((r) => r.ordinal < followUp.ordinal),
         projection.messages,
+        limitedRunIds,
       ) ?? run)
     : run;
   const reportRuns = run.id === originalRun.id ? [run] : [originalRun, run];

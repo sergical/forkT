@@ -20,7 +20,7 @@ On desktop and web, running work shows in the sidebar, under its project folder.
 
 In the sidebar’s folder view, workers started for a new Main request appear together under its title. While any of them is working or needs you, they show in the open folder. Collapse that heading to put the workers away. Expand **All threads** to see the rest of the project’s work, including finished requests. A **+** after the count means there’s older history to load. Threads you started yourself and older workers without a recorded request remain separate.
 
-To put a project aside, right-click its name and choose **Hide from sidebar**. This only changes the list on this device. Work continues and questions still reach **Inbox**. To bring the folder back, expand **Hidden projects** and choose **Show in sidebar**. To remove a finished project from project pickers too, [archive it in Settings](project-settings.md#pin-and-archive-projects).
+To put a project aside, right-click its name and choose **Hide from sidebar**. This only changes the list on this device. Work continues and questions still reach **Inbox**. To bring the folder back, expand **Hidden projects** and choose **Show in sidebar**. To remove a finished project from project pickers too, [archive it in Settings](project-settings.md).
 
 ## Memory and Dream
 
