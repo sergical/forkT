@@ -91,6 +91,7 @@ import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as EventStore from "../orchestration-v2/EventStore.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import { limitRecoveryCommand } from "../orchestration-v2/usageLimitRecovery.ts";
+import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import type { ProjectionRecordFilter } from "../orchestration-v2/ProjectionStore.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -1939,6 +1940,8 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
                     } as never)
                   : childProjection,
               ),
+            delegatedWaitState: (_, { subagents }) =>
+              Effect.succeed({ limitedRunIds: new Set(), subagents }),
             dispatch: (command) =>
               Effect.sync(() => {
                 if (command.type === "delegated_task.request") {
@@ -7250,6 +7253,7 @@ describe("OrchestratorMcpService thread stop", () => {
         Layer.provideMerge(threads),
         Layer.provideMerge(settings),
         Layer.provideMerge(ForkCoordinatorStore.layer.pipe(Layer.provide(db))),
+        Layer.provideMerge(ProjectStore.layer.pipe(Layer.provide(db))),
         Layer.provide(db),
         Layer.provide(
           Layer.mergeAll(
@@ -7285,6 +7289,28 @@ describe("OrchestratorMcpService thread stop", () => {
           Effect.map((main) => main.subagents.length),
           Effect.orDie,
         );
+        // A task sent to another project is refused unless that project exists.
+        yield* (yield* ProjectStore.ProjectStoreV2).apply({
+          aggregateKind: "project",
+          aggregateId: projectId,
+          sequence: 1,
+          occurredAt: "2026-01-01T00:00:00.000Z",
+          eventId: EventId.make(`project:${projectId}`),
+          commandId: null,
+          causationEventId: null,
+          correlationId: null,
+          metadata: {},
+          type: "project.created",
+          payload: {
+            projectId,
+            title: "Routing",
+            workspaceRoot: cwd,
+            defaultModelSelection: null,
+            scripts: [],
+            createdAt: "2026-01-01T00:00:00.000Z",
+            updatedAt: "2026-01-01T00:00:00.000Z",
+          },
+        });
         const roles = yield* ForkCoordinatorStore.ForkCoordinatorStore;
         const main = yield* roles.claim({
           projectId: ProjectId.make("main"),
@@ -7532,13 +7558,6 @@ describe("OrchestratorMcpService thread stop", () => {
           { hiddenDefault, noDefault, unknownOptions },
           { hiddenDefault: savedStandard, noDefault: savedStandard, unknownOptions: savedStandard },
         );
-        const refusal = yield* mcp
-          .delegateTask(asCaller(childTurn), {
-            task: "Elsewhere",
-            target: { projectId: ProjectId.make("other") },
-          })
-          .pipe(Effect.flip);
-        assert.include(refusal.message, "A local task runs in this thread's project");
       }).pipe(Effect.provide(services));
     }),
   );

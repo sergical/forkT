@@ -1134,6 +1134,7 @@ function makeLocalCommandHarness(input: {
           getRuntimeRecoveryProjection,
           getRun,
           getProviderSwitchHistory: () => Effect.succeed([]),
+          getProviderWakeUpIds: () => Effect.succeed(new Set()),
           getTurnStartHistory: () =>
             input.sideChat !== undefined || input.previousTurn !== undefined
               ? Effect.succeed([])
