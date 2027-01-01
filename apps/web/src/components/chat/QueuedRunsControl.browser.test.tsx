@@ -243,11 +243,13 @@ it("keeps a blocked skill confirmation available and blocks edits during the sen
         run: { id: "run:queued", userMessageId: "message:queued" },
         text: "$review",
         attachments: [],
+        canSend: true,
       },
       {
         run: { id: "run:later", userMessageId: "message:later" },
         text: "Later",
         attachments: [],
+        canSend: true,
       },
     ],
   };

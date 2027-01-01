@@ -19,6 +19,7 @@ test(
     await screen.getByRole("button", "New note").tap();
     await screen.getByRole("textbox", "Title").fill("Unfinished");
     await browser.keyboard.press("ControlOrMeta+k");
+    await expect(screen.getByRole("dialog", "Command palette")).toBeVisible();
     await browser.keyboard.type("Ship on Fridays");
     await screen.getByRole("option", /Ship on Fridays/).tap();
     await app.screenshot("memory-from-palette");
