@@ -3262,6 +3262,7 @@ it.each([
             projectedItem: {
               item: {
                 type: "notification",
+                threadId: "thread",
                 source: { kind: "delegated_task", taskIds: ["review"] },
                 outcome: "completed",
               },

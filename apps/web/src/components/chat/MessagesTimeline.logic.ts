@@ -1329,18 +1329,20 @@ function groupTimelineEntriesByTurn(
           isMonitorWake(wake.projectedItem?.item)))
     ) {
       wakeTargetByRunId.set(wake.runId, previousKey);
+      const item = wake.projectedItem?.item;
+      const completedTask =
+        item?.type === "notification" &&
+        item.outcome === "completed" &&
+        item.source.kind === "delegated_task";
       // Only a wake folded into earlier work duplicates the result on the launch card.
       // A separate response needs the notice above its own work to explain why it began.
-      if (foldTargets?.get(wake.runId) !== wake.runId) {
+      // Main's launch card always stays in view, so there the notice would repeat the result.
+      if (
+        foldTargets?.get(wake.runId) !== wake.runId ||
+        (completedTask && isForkMainCoordinatorThreadId(item.threadId))
+      ) {
         wakeEntryIds.add(entry.id);
-        const item = wake.projectedItem?.item;
-        if (
-          item?.type === "notification" &&
-          item.outcome === "completed" &&
-          item.source.kind === "delegated_task"
-        ) {
-          completedWakeIds.add(entry.id);
-        }
+        if (completedTask) completedWakeIds.add(entry.id);
       }
     }
     if (timelineEntryStartsResponse(entry) && !wakeEntryIds.has(entry.id)) {
