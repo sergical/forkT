@@ -59,7 +59,7 @@ jobs:
   # Always runs, and only reads: a fork archive ships only when the fork's own CI built it.
   fork_archives:
     name: Fork archives
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Checkout
@@ -555,6 +555,15 @@ jobs:
         with:
           mode: restore
           suite: ${{ matrix.group }}
+
+      # The Cursor SDK's tests run its sandbox helper, which needs user namespaces. GitHub's
+      # Ubuntu 24.04 image blocks them for unprivileged processes through AppArmor.
+      - name: Allow unprivileged user namespaces
+        if: >-
+          matrix.group == 'Other' &&
+          (needs.changes.outputs.test_packages == '' ||
+          contains(steps.select.outputs.packages, '@t3tools/provider-cursor'))
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
       - name: Test
         if: steps.select.outputs.packages != ''
