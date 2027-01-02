@@ -5742,7 +5742,12 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           WHERE thread_id = ${threadId}
             AND status <> 'queued'
             AND NOT (status = 'cancelled' AND json_extract(payload_json, '$.startedAt') IS NULL)
-            AND NOT (status = 'completed' AND json_extract(payload_json, '$.startedAt') IS NULL)
+            -- A damaged payload reads as a run that ran.
+            AND NOT (
+              status = 'completed'
+              AND CASE WHEN json_valid(payload_json)
+                THEN json_extract(payload_json, '$.startedAt') IS NULL ELSE 0 END
+            )
           ORDER BY completed_at IS NULL DESC, completed_at DESC, ordinal DESC, run_id DESC
           LIMIT 1
         )
@@ -6103,7 +6108,12 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 status = 'cancelled'
                 AND json_extract(payload_json, '$.startedAt') IS NULL
               )
-              AND NOT (status = 'completed' AND json_extract(payload_json, '$.startedAt') IS NULL)
+              -- A damaged payload reads as a run that ran.
+              AND NOT (
+                status = 'completed'
+                AND CASE WHEN json_valid(payload_json)
+                  THEN json_extract(payload_json, '$.startedAt') IS NULL ELSE 0 END
+              )
               ${
                 filter?.latestExecutedRunSkipsIdleCompactions === true
                   ? sql`AND NOT ${isSilentShellRun("executed")}`
@@ -7971,9 +7981,11 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 latest.status = 'cancelled'
                 AND json_extract(latest.payload_json, '$.startedAt') IS NULL
               )
+              -- A damaged payload reads as a run that ran.
               AND NOT (
                 latest.status = 'completed'
-                AND json_extract(latest.payload_json, '$.startedAt') IS NULL
+                AND CASE WHEN json_valid(latest.payload_json)
+                  THEN json_extract(latest.payload_json, '$.startedAt') IS NULL ELSE 0 END
               )
             -- latestExecutedRun: the run that ended last (runRanAfter).
             ORDER BY latest.completed_at IS NULL DESC, latest.completed_at DESC,
@@ -13812,9 +13824,11 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           candidate.status = 'cancelled'
           AND json_extract(candidate.payload_json, '$.startedAt') IS NULL
         )
+        -- A damaged payload reads as a run that ran.
         AND NOT (
           candidate.status = 'completed'
-          AND json_extract(candidate.payload_json, '$.startedAt') IS NULL
+          AND CASE WHEN json_valid(candidate.payload_json)
+            THEN json_extract(candidate.payload_json, '$.startedAt') IS NULL ELSE 0 END
         )
       ORDER BY candidate.completed_at IS NULL DESC, candidate.completed_at DESC,
         candidate.ordinal DESC, candidate.run_id DESC

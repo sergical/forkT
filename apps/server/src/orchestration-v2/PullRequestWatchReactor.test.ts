@@ -1473,6 +1473,7 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
   it.effect("wakes a thread while another thread's pull request is still being read", () =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const eventSink = yield* EventSink.EventSinkV2;
       const merged = yield* createWatchedThread("read-merged");
       const slow = yield* createWatchedThread("read-slow");
       const slowRead = yield* Deferred.make<void>();
@@ -1503,9 +1504,20 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
         orchestrator.getThreadRecords(merged.threadId, ["messages"]),
         ({ messages }) => messages.flatMap((message) => message.notification?.summary ?? []),
       );
+      const beforeSweep = yield* eventSink.latestSequence({ threadId: merged.threadId });
       const sweep = yield* Effect.forkChild(reactor.sweep);
       yield* Deferred.await(slowRead);
       yield* TestClock.adjust("1 minute");
+      // forkT's dispatch takes more steps than the clock adjustment waits for. A wake held
+      // until the pass ends never arrives here, and the test times out.
+      yield* eventSink.stream({ threadId: merged.threadId, afterSequence: beforeSweep }).pipe(
+        Stream.filter(
+          ({ event }) =>
+            event.type === "message.updated" && event.payload.notification !== undefined,
+        ),
+        Stream.take(1),
+        Stream.runDrain,
+      );
       const duringSlowRead = yield* wakes;
       yield* TestClock.adjust("5 minutes");
       yield* Fiber.join(sweep);
@@ -1719,7 +1731,13 @@ it.layer(layerTest)("PullRequestWatchReactor", (it) => {
               threadId,
               runId: run.id,
               occurredAt: now,
-              payload: { ...run, status: "completed", completedAt: now },
+              // forkT reads a completed run with no start as a handoff record, not a turn.
+              payload: {
+                ...run,
+                status: "completed",
+                startedAt: run.startedAt ?? now,
+                completedAt: now,
+              },
             },
           ],
           effects: [],
